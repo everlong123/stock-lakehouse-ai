@@ -1,4 +1,4 @@
-# Đánh giá phản biện Stock Lakehouse AI — 19/11/2026
+# Đánh giá phản biện Anchor — 19/11/2026
 
 ## 1. Phạm vi và kết luận
 

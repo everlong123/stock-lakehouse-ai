@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDown, ArrowUp, Loader2, Play } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { errorMessage } from "@/api/client";
 import { EquityCurve } from "@/components/charts/EquityCurve";
 import { EmptyState } from "@/components/common/EmptyState";
-import { ErrorState } from "@/components/common/ErrorState";
 import { MetricCard } from "@/components/dashboard/MetricCard";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { BacktestParameterForm } from "@/components/backtesting/BacktestParameterForm";
+import { VerdictPanel } from "@/components/backtesting/VerdictPanel";
 import { useMarket } from "@/hooks/useMarket";
 import { useBacktest } from "@/hooks/useBacktest";
 import { useI18n, t } from "@/lib/i18n";
+import { BacktestLimits, StrategySpec } from "@/types/backtesting";
 import { formatNumber, formatPercent, formatPrice, shortDate, currencyForSymbol } from "@/utils/format";
 import { toast } from "sonner";
 
@@ -19,7 +19,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 6,
-  fontSize: 12,
+  fontSize: 13,
 };
 
 /**
@@ -39,8 +39,21 @@ const tooltipStyle = {
  * strategy so that both tabs measure the SAME rule. The single-symbol run
  * and the population report then answer the same question at two scales,
  * and switching tabs does not silently change what is being compared.
+ *
+ * WHY THE RESULT IS LED BY THE VERDICT
+ * -----------------------------------
+ * The reader's question is not "what were the eight metrics" but "did the
+ * timing add anything over just holding the stock?". The verdict panel
+ * answers that in one sentence and shows the rows behind it. The metrics
+ * below it are the detail, not the headline.
  */
-export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
+export function SingleSymbolBacktest({
+  strategy,
+  limits,
+}: {
+  strategy: string;
+  limits: BacktestLimits | null;
+}) {
   const { symbol } = useMarket();
   const { locale } = useI18n();
   const { run } = useBacktest(symbol);
@@ -49,11 +62,22 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
   const [capital, setCapital] = useState(10000);
   const [fee, setFee] = useState(0.001);
   const [slip, setSlip] = useState(0.0005);
-  const [shortW, setShortW] = useState(20);
-  const [longW, setLongW] = useState(50);
-  const [rsiPeriod, setRsiPeriod] = useState(14);
-  const [lower, setLower] = useState(30);
-  const [upper, setUpper] = useState(70);
+
+  // The parameter values, kept for EVERY strategy so switching back does
+  // not lose the reader's work. The form only shows the ones the running
+  // strategy reads.
+  const [values, setValues] = useState<Record<string, number>>({
+    short_window: 20,
+    long_window: 50,
+    rsi_period: 14,
+    lower_threshold: 30,
+    upper_threshold: 70,
+  });
+
+  const spec: StrategySpec | undefined = useMemo(
+    () => limits?.strategies.find((item) => item.id === strategy),
+    [limits, strategy],
+  );
 
   const result = run.data;
   // The portfolio is denominated in the traded instrument's own currency:
@@ -62,13 +86,30 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
   // the symbol.
   const currency = currencyForSymbol(symbol);
 
+  /**
+   * The payload carries ONLY the parameters of the running strategy.
+   *
+   * WHY: the server refuses a request whose parameters break the rule of
+   * the strategy it is running. Sending the other strategy's values
+   * would be sending values the run never reads, and a stale one of them
+   * would be a request the server has to reason about for no reason.
+   */
+  const payload = useMemo(() => {
+    const base: Record<string, unknown> = {
+      strategy,
+      initial_capital: capital,
+      transaction_fee: fee,
+      slippage: slip,
+    };
+    for (const parameter of spec?.parameters ?? []) {
+      base[parameter.key] = values[parameter.key] ?? parameter.default;
+    }
+    return base;
+  }, [strategy, capital, fee, slip, spec, values]);
+
   const onRun = async () => {
     try {
-      await run.mutateAsync({
-        strategy, initial_capital: capital, transaction_fee: fee, slippage: slip,
-        short_window: shortW, long_window: longW,
-        rsi_period: rsiPeriod, lower_threshold: lower, upper_threshold: upper,
-      });
+      await run.mutateAsync(payload);
       toast.success(t("backtest.done", locale));
     } catch (error) {
       toast.error(errorMessage(error, t("backtest.run_error", locale)));
@@ -77,75 +118,39 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
 
   return (
     <div className="space-y-12">
-      <section className="rounded border border-hairline bg-surface p-4">
-        <h2 className="mb-4 font-display text-body font-semibold">
-          {`${t("backtest.form_title", locale)} ${symbol}`}
-        </h2>
-        <div className="grid gap-4 md:grid-cols-4">
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("backtest.capital", locale)}</span>
-            <Input type="number" value={capital} onChange={(e) => setCapital(Number(e.target.value))} />
-          </label>
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("backtest.fee", locale)}</span>
-            <Input type="number" step="0.0001" value={fee} onChange={(e) => setFee(Number(e.target.value))} />
-          </label>
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("backtest.slippage", locale)}</span>
-            <Input type="number" step="0.0001" value={slip} onChange={(e) => setSlip(Number(e.target.value))} />
-          </label>
-
-          {strategy === "ma_crossover" ? (
-            <>
-              <label className="block text-small">
-                <span className="label mb-1 block">{t("backtest.short_ma", locale)}</span>
-                <Input type="number" value={shortW} onChange={(e) => setShortW(Number(e.target.value))} />
-              </label>
-              <label className="block text-small">
-                <span className="label mb-1 block">{t("backtest.long_ma", locale)}</span>
-                <Input type="number" value={longW} onChange={(e) => setLongW(Number(e.target.value))} />
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="block text-small">
-                <span className="label mb-1 block">{t("backtest.rsi_period", locale)}</span>
-                <Input type="number" value={rsiPeriod} onChange={(e) => setRsiPeriod(Number(e.target.value))} />
-              </label>
-              <label className="block text-small">
-                <span className="label mb-1 block">{t("backtest.lower", locale)}</span>
-                <Input type="number" value={lower} onChange={(e) => setLower(Number(e.target.value))} />
-              </label>
-              <label className="block text-small">
-                <span className="label mb-1 block">{t("backtest.upper", locale)}</span>
-                <Input type="number" value={upper} onChange={(e) => setUpper(Number(e.target.value))} />
-              </label>
-            </>
-          )}
-          <div className="flex items-end md:col-span-2">
-            <Button variant="primary" onClick={() => void onRun()} disabled={run.isPending} className="w-full">
-              {run.isPending ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" />
-                  {t("backtest.running", locale)}
-                </>
-              ) : (
-                <>
-                  <Play size={14} />
-                  {t("backtest.run", locale)}
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
-        {run.isError ? <ErrorState message={errorMessage(run.error, t("backtest.run_error", locale))} /> : null}
-      </section>
+      <BacktestParameterForm
+        strategy={spec}
+        values={values}
+        onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
+        capital={capital}
+        fee={fee}
+        slippage={slip}
+        onCapitalChange={setCapital}
+        onFeeChange={setFee}
+        onSlippageChange={setSlip}
+        onRun={() => void onRun()}
+        running={run.isPending}
+        error={run.isError ? errorMessage(run.error, t("backtest.run_error", locale)) : null}
+        limits={limits}
+        runLabel={t("backtest.run", locale)}
+        runningLabel={t("backtest.running", locale)}
+        symbol={symbol}
+      />
 
       {result ? (
         <>
-          {/* Eight metrics: a 4-column hairline grid, no boxes. */}
+          {/*
+            THE HEADLINE. The verdict panel comes FIRST because it is the
+            answer to the question the reader actually has.
+          */}
+          <VerdictPanel verdict={result.verdict} currency={currency} />
+
+          {/* The detail metrics, below the answer. */}
           <section>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 md:grid-cols-4">
+            <div className="section-head">
+              <h2 className="section-title">{t("backtest.metrics_title", locale)}</h2>
+            </div>
+            <div className="metric-grid grid-cols-2 md:grid-cols-4">
               <MetricCard
                 label={t("backtest.term_return", locale)}
                 value={formatPercent(result.total_return)}
@@ -160,42 +165,6 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
             </div>
           </section>
 
-          {/* The benchmark row: the same bars, the same fees, the only
-              difference is that the baseline never sells. Without it the
-              return above has nothing to be measured against. */}
-          {result.benchmark ? (
-            <section>
-              <div className="section-head">
-                <h2 className="section-title">{t("backtest.benchmark_title", locale)}</h2>
-              </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 md:grid-cols-4">
-                <MetricCard
-                  label={t("backtest.bh_return", locale)}
-                  value={formatPercent(result.benchmark.total_return ?? 0)}
-                />
-                <MetricCard
-                  label={t("backtest.bh_sharpe", locale)}
-                  value={formatNumber(result.benchmark.sharpe_ratio ?? 0)}
-                />
-                <MetricCard
-                  label={t("backtest.bh_drawdown", locale)}
-                  value={formatPercent(result.benchmark.maximum_drawdown ?? 0)}
-                />
-                <MetricCard
-                  label={t("backtest.excess", locale)}
-                  value={
-                    result.excess_return_vs_benchmark == null
-                      ? "—"
-                      : formatPercent(result.excess_return_vs_benchmark)
-                  }
-                />
-              </div>
-              <p className="mt-3 text-small text-muted">
-                {t("backtest.benchmark_note", locale)}
-              </p>
-            </section>
-          ) : null}
-
           <div className="grid gap-12 xl:grid-cols-2">
             <section>
               <div className="section-head">
@@ -204,6 +173,9 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
               <div className="pt-4">
                 <EquityCurve data={result.equity_curve} benchmark={result.benchmark?.equity_curve} />
               </div>
+              <p className="mt-3 text-small text-muted">
+                {t("backtest.benchmark_note", locale)}
+              </p>
             </section>
             <section>
               <div className="section-head">
@@ -214,7 +186,7 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
                   <AreaChart data={result.drawdown}>
                     <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
                     <XAxis dataKey="timestamp" hide />
-                    <YAxis stroke="hsl(var(--muted))" fontSize={12} />
+                    <YAxis stroke="hsl(var(--muted))" fontSize={13} />
                     <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
                     <Area
                       type="monotone"
@@ -240,9 +212,29 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
               <table className="table">
                 <thead className="sticky top-0">
                   <tr>
-                    {["Entry", "Exit", "Entry $", "Exit $", "Qty", "Fees", "PnL", "Return"].map((col) => (
-                      <th key={col}>{col}</th>
-                    ))}
+                    {/*
+                      THE COLUMN HEADERS ARE TRANSLATED, NOT HARD-CODED.
+
+                      The trade table is the last block on the page, and its
+                      headers used to be English literals ("Entry", "Exit",
+                      "Qty", ...) while every other label on the page
+                      followed the active locale. Switching to English left
+                      the table in English anyway; switching to Vietnamese
+                      left it in English too - the one block that never
+                      changed.
+
+                      The header cells are also RIGHT-ALIGNED as numbers
+                      (they hold prices, quantities and money), which is why
+                      they do not use the usual left-aligned label style.
+                    */}
+                    <th>{t("backtest.col_entry_date", locale)}</th>
+                    <th>{t("backtest.col_exit_date", locale)}</th>
+                    <th className="text-right">{t("backtest.col_entry_price", locale)}</th>
+                    <th className="text-right">{t("backtest.col_exit_price", locale)}</th>
+                    <th className="text-right">{t("backtest.col_quantity", locale)}</th>
+                    <th className="text-right">{t("backtest.col_fees", locale)}</th>
+                    <th className="text-right">{t("backtest.col_pnl", locale)}</th>
+                    <th className="text-right">{t("backtest.col_return", locale)}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -260,7 +252,7 @@ export function SingleSymbolBacktest({ strategy }: { strategy: string }) {
                         </span>
                       </td>
                       <td>
-                          <Badge variant={trade.return_pct >= 0 ? "up" : "negative"}>
+                        <Badge variant={trade.return_pct >= 0 ? "up" : "negative"}>
                           {trade.return_pct >= 0 ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
                           {formatPercent(trade.return_pct)}
                         </Badge>

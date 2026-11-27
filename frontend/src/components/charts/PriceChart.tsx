@@ -1,4 +1,4 @@
-import {
+﻿import {
   CartesianGrid,
   Line,
   LineChart,
@@ -27,7 +27,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 13,
   boxShadow: "var(--shadow-lg)",
 };
 
@@ -67,10 +67,10 @@ export function PriceChart({ data }: PriceChartProps) {
             tickFormatter={shortDate}
             minTickGap={32}
             stroke="hsl(var(--muted))"
-            fontSize={12}
+            fontSize={13}
             tickLine={false}
           />
-          <YAxis domain={["auto", "auto"]} stroke="hsl(var(--muted))" fontSize={12} tickLine={false} />
+          <YAxis domain={["auto", "auto"]} stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
           <Line
             type="monotone"

@@ -2,6 +2,123 @@ export interface ForecastPoint {
   timestamp: string;
   actual: number | null;
   predicted: number;
+  /**
+   * The close of the session BEFORE the one being predicted.
+   *
+   * WHY IT IS CARRIED: it is the anchor of the naive persistence
+   * baseline ("tomorrow equals today"), so the chart can draw the
+   * baseline curve without recomputing it from a different data source.
+   */
+  reference_close?: number | null;
+}
+
+/**
+ * The naive persistence baseline, scored on the same hold-out rows as
+ * the model.
+ *
+ * WHY IT MATTERS: on a price series that behaves like a random walk,
+ * "tomorrow's close equals today's close" is very hard to beat. A model
+ * whose MAE equals this baseline has not learned anything, no matter how
+ * good its curve looks.
+ */
+export interface ForecastBaseline {
+  available: boolean;
+  name?: string;
+  description?: string;
+  sessions?: number;
+  mae?: number | null;
+  rmse?: number | null;
+  mape?: number | null;
+  reason?: string;
+}
+
+/**
+ * One band's two edges at one confidence level.
+ *
+ * WHY THE EDGES ARE ABSOLUTE PRICES
+ * --------------------------------
+ * The band is anchored on the model's own point estimate, so `low` and
+ * `high` are prices the market could actually reach. The offsets are
+ * also carried, because the frontend needs them to re-anchor the band
+ * when the reader switches the chart to the "% change" view.
+ */
+export interface ForecastBandLevel {
+  lower_offset: number;
+  upper_offset: number;
+  low: number;
+  high: number;
+  center: number;
+}
+
+/** The band for one future session. */
+export interface ForecastBand {
+  timestamp: string;
+  horizon: number;
+  predicted: number;
+  levels: Record<string, ForecastBandLevel>;
+  source?: string | null;
+  spread_scale?: number | null;
+  probability_above_anchor?: number | null;
+  /**
+   * The median residual, in price units.
+   *
+   * WHY IT IS CARRIED
+   * -----------------
+   * A large bias means the model is wrong in the SAME direction every
+   * time - a systematic defect, not noise. When it is large enough, the
+   * band does not even contain its own point estimate.
+   */
+  bias?: number | null;
+  /** False when the band does not contain the model's own forecast. */
+  contains_point_estimate?: boolean | null;
+}
+
+/**
+ * How the model's error spread compares with the naive baseline's.
+ *
+ * WHY IT IS SHOWN
+ * ---------------
+ * A band that is not narrower than the naive "tomorrow = today" band
+ * means the model has added nothing, whatever the curve looks like.
+ * Hiding this would make an honest but weak model look strong.
+ */
+export interface ForecastBaselineComparison {
+  available: boolean;
+  model_residual_std?: number | null;
+  baseline_residual_std?: number | null;
+  ratio?: number | null;
+  model_is_narrower?: boolean;
+  verdict?: string;
+  reason?: string;
+}
+
+/**
+ * The empirical uncertainty band - the fan chart.
+ *
+ * WHY IT IS BUILT FROM MEASURED RESIDUALS
+ * ---------------------------------------
+ * The point forecast of a random-walk-like price is a straight line,
+ * and a straight line alone implies a precision the model does not
+ * have. This band says how wide the range of outcomes is, using the
+ * model's OWN measured hold-out errors. It is NOT a simulated price
+ * path and NOT a Gaussian assumption.
+ */
+export interface ForecastUncertainty {
+  available: boolean;
+  reason?: string;
+  anchor_close?: number | null;
+  anchor_timestamp?: string | null;
+  residual_samples?: number | null;
+  bands?: ForecastBand[];
+  levels?: Record<string, ForecastBandLevel>;
+  probability_above_anchor?: number | null;
+  band_source?: string | null;
+  volatility_scaled?: boolean | null;
+  spread_scale?: number | null;
+  bias?: number | null;
+  contains_point_estimate?: boolean | null;
+  baseline_comparison?: ForecastBaselineComparison | null;
+  interpretation?: string;
 }
 
 export interface ForecastResponse {
@@ -16,6 +133,10 @@ export interface ForecastResponse {
    * - "training_split" - the metrics recorded when the model was trained.
    */
   metrics_source?: "chart_holdout" | "training_split" | "unavailable_independent_evaluation";
+  /** The naive persistence baseline over the same rows. */
+  baseline?: ForecastBaseline | null;
+  /** The empirical uncertainty band around the forecast. */
+  uncertainty?: ForecastUncertainty | null;
   parameters?: Record<string, unknown> | string | null;
   predictions: ForecastPoint[];
   forecast_available?: boolean;

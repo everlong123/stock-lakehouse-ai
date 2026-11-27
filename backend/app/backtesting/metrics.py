@@ -13,7 +13,7 @@ def compute_metrics(
     trades: list[Trade],
     initial_capital: float,
     periods_per_year: float = 252.0,
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     """Compute academic backtest statistics from an equity curve and closed trades."""
     if not equity_curve:
         return {
@@ -23,7 +23,7 @@ def compute_metrics(
             "sharpe_ratio": 0.0,
             "maximum_drawdown": 0.0,
             "number_of_trades": 0,
-            "profit_factor": 0.0,
+            "profit_factor": None,
         }
     equity = pd.Series([point["equity"] for point in equity_curve], dtype=float)
     final_capital = float(equity.iloc[-1])
@@ -42,9 +42,7 @@ def compute_metrics(
     win_rate = (len(wins) / len(pnls)) if pnls else 0.0
     gross_profit = float(sum(wins)) if wins else 0.0
     gross_loss = float(abs(sum(losses))) if losses else 0.0
-    profit_factor = (gross_profit / gross_loss) if gross_loss > 0 else (float("inf") if gross_profit > 0 else 0.0)
-    if profit_factor == float("inf"):
-        profit_factor = 99.99
+    profit_factor = gross_profit / gross_loss if gross_loss > 0 else None
     return {
         "total_return": float(total_return),
         "final_capital": final_capital,
@@ -52,7 +50,7 @@ def compute_metrics(
         "sharpe_ratio": float(sharpe),
         "maximum_drawdown": float(max_dd),
         "number_of_trades": int(len(trades)),
-        "profit_factor": float(profit_factor),
+        "profit_factor": profit_factor,
     }
 
 

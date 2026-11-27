@@ -64,7 +64,7 @@ export function ThemeToggle({ className }: { className?: string }) {
             title={option.label}
             aria-label={option.label}
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded transition-colors",
+              "flex h-9 w-9 items-center justify-center rounded transition-colors",
               active
                 ? "bg-primary text-on-primary"
                 : "text-muted hover:bg-surface-3 hover:text-ink",

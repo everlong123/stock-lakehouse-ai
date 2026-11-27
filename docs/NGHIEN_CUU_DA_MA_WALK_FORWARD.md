@@ -1,6 +1,6 @@
 # NGHIÊN CỨU ĐA MÃ: WALK-FORWARD + ĐƯỜNG CƠ SỞ MUA & GIỮ
 
-> **Cập nhật 19/11/2026:** kết quả mới có **102 mã / 14 nhóm thị trường / 3.724 cửa sổ cặp**, sau khi sửa phân nhóm. Xem mục 8.7 của [tài liệu chính](HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md) và [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md). Phần 101 mã/13 sàn bên dưới là snapshot 11/11, giữ để tra cứu lịch sử, không dùng làm kết quả hiện tại.
+> **Cập nhật 20/11/2026:** kết quả mới có **102 mã / 14 nhóm thị trường / 3.722 cửa sổ cặp**, sau khi sửa phân nhóm. Xem mục 8.7 của [tài liệu chính](HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md) và [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md). Phần 101 mã/13 sàn bên dưới là snapshot 11/11, giữ để tra cứu lịch sử, không dùng làm kết quả hiện tại.
 
 > **Tài liệu này dành cho bạn — người mới.**
 > Mỗi khái niệm kỹ thuật đều được giải thích bằng **đời thường trước**, rồi mới nêu **tên thuật ngữ** sau.
@@ -50,7 +50,7 @@
 | 1 | **Vì sao một mã cổ phiếu không đủ?** | Một mã trong một thập kỷ đo phần lớn "cổ phiếu đó tăng", không phải "chiến lược đúng". | Phần 1 |
 | 2 | **Đường cơ sở mua & giữ là gì?** | Mua đầu kỳ giữ cuối kỳ, cùng phí, cùng cách khớp lệnh. | Phần 2 |
 | 3 | **Kết quả đa mã ra sao?** | Cả 2 chiến lược **không** vượt được đường cơ sở trên phần lớn mã. | Phần 4 |
-| 4 | **Phân bố theo sàn thì sao?** | Kết luận giống nhau trên 13 sàn: không sàn nào chiến lược thắng rõ. | Phần 5 |
+| 4 | **Phân bố theo nhóm thị trường thì sao?** | Kết luận giống nhau trên 14 nhóm: không nhóm nào chiến lược thắng rõ. | Phần 5 |
 
 ---
 
@@ -638,9 +638,9 @@ frontend/src/
 | Yêu cầu đồ án | Thực hiện ở đâu | Bằng chứng |
 |---|---|---|
 | Kiểm định chiến lược ngoài mẫu | `app/backtesting/walk_forward.py` | 3.687 cửa sổ kiểm tra trên 101 mã |
-| Có đường cơ sở so sánh | `app/backtesting/benchmark.py` | 91,1% mã mua & giữ có lãi |
+| Có đường cơ sở so sánh | `app/backtesting/benchmark.py` | 88,2% mã mua & giữ có lãi |
 | Báo cáo phân phối, không phải một số | `scripts/run_multi_symbol_walkforward.py` | median Sharpe, % mã lãi, theo sàn |
-| Phân phối theo sàn | `scripts/run_multi_symbol_walkforward.py` → `by_exchange` | 13 sàn |
+| Phân phối theo nhóm thị trường | `scripts/run_multi_symbol_walkforward.py` → `by_exchange` | 14 nhóm |
 | Thêm đường baseline vào cùng biểu đồ | `frontend/src/components/charts/EquityCurve.tsx` | 2 đường trên cùng trục |
 | Không bịa số khi thiếu dữ liệu | `api/v1/endpoints/backtesting.py` | trả lý do + lệnh, không trả số giả |
 | Có test cho từng bất biến | `backend/tests/test_backtest_benchmark.py` | 6 test |

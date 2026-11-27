@@ -81,6 +81,30 @@ def system_status() -> dict:
         "last_pipeline_run": _last_pipeline_run(),
     }
 
+    # WHY THE LOCAL-FALLBACK WARNING IS EXPLICIT
+    # ------------------------------------------
+    # When MinIO is down the backend falls back to the local filesystem
+    # copy of the lakehouse. That copy is a real dataset, so every price
+    # still looks plausible - but it is a SNAPSHOT, frozen at whatever
+    # day the last successful ingest happened.
+    #
+    # Measured on 2026-11-22: `backend/data/` still held 42,665 bronze /
+    # 33,472 silver / 32,984 gold files, all last written on 2026-11-20 -
+    # two days behind MinIO. If MinIO had been down, the web would have
+    # served those two-day-old prices while every service reported
+    # "online".
+    #
+    # A green "online" row next to silently stale prices is exactly the
+    # kind of thing this project forbids: a number that looks real and is
+    # not current, with nothing saying so. So the status page states it.
+    if not minio_mode:
+        payload["data_freshness_warning"] = (
+            "MinIO is unreachable, so the lakehouse is being served from the "
+            "local filesystem copy. That copy is a snapshot frozen at the "
+            "last successful ingest - prices shown now may be days old. "
+            "Start MinIO to serve current data."
+        )
+
     # The quality gate's verdict belongs on the status page: it is the one
     # number that says whether the DATA is trustworthy, not just whether the
     # services are up. A backend that is fully online while serving

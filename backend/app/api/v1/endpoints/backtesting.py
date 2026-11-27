@@ -3,10 +3,10 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_backtest_service, get_db
-from app.schemas.backtesting import BacktestRequest
+from app.api.dependencies import get_backtest_service, get_db, get_walk_forward_service
+from app.schemas.backtesting import BacktestRequest, WalkForwardRequest
 from app.schemas.common import ok
-from app.services.backtest_service import BacktestService
+from app.services.backtest_service import BacktestService, WalkForwardService
 
 router = APIRouter(prefix="/backtests", tags=["backtesting"])
 
@@ -86,6 +86,34 @@ def multi_symbol_report(
     return ok(payload, message="Multi-symbol walk-forward report.")
 
 
+@router.get("/limits")
+def backtest_limits() -> dict:
+    """The bounds the backtest schema enforces, served to the UI.
+
+    WHY THE UI FETCHES THESE INSTEAD OF HARD-CODING THEM
+    ----------------------------------------------------
+    The form has to refuse a value the server will refuse, and it has to
+    refuse it with the SAME rule. Two copies of the same bound drift
+    apart the moment one of them is edited - and then the form either
+    lets through a value the server rejects (HTTP 422 with no clue
+    which field was wrong) or blocks a value the server would accept.
+
+    So the bound lives in exactly one place, the catalog, and the form
+    reads it from here.
+
+    WHAT THE PAYLOAD NOW CARRIES
+    ----------------------------
+    Besides the numeric bounds, it carries the STRATEGY CATALOG: which
+    parameters belong to which strategy, and the cross-field rule of
+    each. That is what lets the form show only the inputs the running
+    strategy reads - and refuse a combination before the request is
+    sent, instead of returning a bare 422.
+    """
+    from app.schemas.backtesting import limits_payload
+
+    return ok(limits_payload(), message="The bounds the backtest endpoint enforces.")
+
+
 @router.post("/run")
 def run_backtest(
     payload: BacktestRequest,
@@ -94,6 +122,47 @@ def run_backtest(
 ) -> dict:
     result = service.run(payload.model_dump(), db=db)
     return ok(result, message="Historical backtest finished. This is not live trading.")
+
+
+@router.post("/walk-forward")
+def run_walk_forward(
+    payload: WalkForwardRequest,
+    service: WalkForwardService = Depends(get_walk_forward_service),
+) -> dict:
+    """Walk-forward validation on ONE symbol, window by window.
+
+    WHY THIS ENDPOINT EXISTS
+    ------------------------
+    The page used to offer a single-symbol backtest on one tab and a
+    multi-symbol walk-forward report on the other. The two are two
+    different questions, and a reader who only ever saw the population
+    report had to take its median on faith - there was no way to see what
+    ONE window actually did.
+
+    This endpoint is the middle step. It runs the same rolling windows on
+    one symbol and returns every window's numbers, so the reader can see:
+
+    * how the strategy behaved on each out-of-sample slice,
+    * how it compared with buy-and-hold ON THAT SLICE, and
+    * how many of the slices it won.
+
+    The multi-symbol report is the same measurement aggregated over a
+    sample of the universe. Both are now reachable, so the population
+    number can be traced back to a single window.
+
+    WHY IT IS A SEPARATE CALL AND NOT A MODE OF `/run`
+    --------------------------------------------------
+    The walk-forward replays the strategy over every window, so it costs
+    roughly the same as a backtest per window. It has its own inputs -
+    the window geometry - and its own output shape. Folding it into
+    `/run` would have made the response shape depend on a flag, and the
+    UI would have had to branch on every field.
+    """
+    result = service.run(payload.model_dump())
+    return ok(
+        result,
+        message="Walk-forward validation finished. The windows are out-of-sample measurements.",
+    )
 
 
 @router.get("/history")

@@ -11,7 +11,8 @@ process until it finished (measured: a 30s index download froze ``/health``
 for the full 30s).
 """
 
-from typing import Annotated
+from datetime import date, datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 
@@ -178,4 +179,93 @@ def get_cash_flow(
     provider = EnhancedFundamentalProvider()
     df = provider.get_cash_flow(symbol.upper(), years=years)
     return df.to_dict("records") if not df.empty else []
+
+
+@router.get("/fundamental/{symbol}/stored")
+def get_stored_fundamentals(symbol: str):
+    """Read the fundamentals that were INGESTED into the Silver layer.
+
+    WHY THIS ENDPOINT EXISTS
+    ------------------------
+    The endpoints above call the provider on every request. That is the
+    live view - always fresh, but it costs a round-trip to Yahoo and it
+    disappears when the provider changes.
+
+    This endpoint reads what the lakehouse actually holds, which is the
+    view that can be cited: a stored row has a `source` and an
+    `ingestion_time`, so it can be traced back to the provider that
+    produced it.
+
+    An empty layer is reported as an empty result with a reason, not as
+    a fabricated zero.
+    """
+    from app.lakehouse.fundamentals_silver import FundamentalsSilverLayer
+
+    layer = FundamentalsSilverLayer()
+    symbol = symbol.upper()
+
+    datasets = {
+        "metrics": layer.read_history(symbol, years=10, dataset=FundamentalsSilverLayer.METRICS_DIR),
+        "income": layer.read_history(symbol, years=10, dataset=FundamentalsSilverLayer.INCOME_DIR),
+        "balance": layer.read_history(symbol, years=10, dataset=FundamentalsSilverLayer.BALANCE_DIR),
+        "cashflow": layer.read_history(symbol, years=10, dataset=FundamentalsSilverLayer.CASHFLOW_DIR),
+    }
+
+    available = {name: len(frame) for name, frame in datasets.items() if not frame.empty}
+    if not available:
+        return {
+            "symbol": symbol,
+            "available": False,
+            "source_layer": "silver_fundamentals",
+            "reason": (
+                "Chưa có dữ liệu cơ bản được lưu cho mã này. "
+                "Lệnh nạp: POST /api/v1/data/fundamental/ingest "
+                f'với body ["{symbol}"].'
+            ),
+        }
+
+    return {
+        "symbol": symbol,
+        "available": True,
+        "source_layer": "silver_fundamentals",
+        "datasets": available,
+        "data": {
+            name: _jsonable(frame.to_dict("records"))
+            for name, frame in datasets.items()
+            if not frame.empty
+        },
+    }
+
+
+def _jsonable(records: list[dict]) -> list[dict]:
+    """Turn pandas/numpy values into plain JSON types.
+
+    A stored row carries ``pandas.Timestamp`` and ``numpy`` scalars, and
+    FastAPI's default encoder rejects both: "Object of type Timestamp is
+    not JSON serializable". The values are converted here so the endpoint
+    answers with real ISO timestamps and real numbers.
+    """
+    import math
+
+    from pandas import Timestamp
+
+    def convert(value: Any) -> Any:
+        if isinstance(value, Timestamp):
+            return value.isoformat()
+        if isinstance(value, (datetime, date)):
+            return value.isoformat()
+        if value is None or isinstance(value, (str, bool, int)):
+            return value
+        if isinstance(value, float):
+            return None if (math.isnan(value) or math.isinf(value)) else value
+        # numpy scalars expose .item()
+        item = getattr(value, "item", None)
+        if callable(item):
+            try:
+                return convert(item())
+            except Exception:  # noqa: BLE001
+                pass
+        return str(value)
+
+    return [{key: convert(value) for key, value in record.items()} for record in records]
 

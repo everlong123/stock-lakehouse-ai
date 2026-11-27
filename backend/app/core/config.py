@@ -41,7 +41,7 @@ if _LOCAL_ENV.exists():
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for the Stock Lakehouse platform."""
+    """Runtime configuration for the Anchor platform."""
 
     model_config = SettingsConfigDict(
         # .env values are loaded after we already injected .env.local into
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
         protected_namespaces=("settings_",),
     )
 
-    app_name: str = "StockVision AI"
+    app_name: str = "Anchor"
     app_env: Literal["development", "production", "test"] = "development"
     app_debug: bool = True
 
@@ -279,14 +279,16 @@ def get_settings() -> Settings:
     """Return a cached Settings instance."""
     config = Settings()
     # The Windows launcher supplies the current WSL address. WSL changes this
-    # address after shutdown; keep the configured ports and credentials.
+    # address after shutdown. The full-stack launcher uses the Compose ports,
+    # not obsolete relay ports or local-storage overrides in .env.local.
     wsl_ip = os.environ.get("STOCK_LH_WSL_IP") if os.name == "nt" else None
     if wsl_ip:
         host = str(IPv4Address(wsl_ip))
+        config.storage_backend = "minio"
         config.mysql_host = host
-        config.database_url = make_url(config.database_url).set(host=host).render_as_string(hide_password=False)
-        _, separator, port = config.minio_endpoint.rpartition(":")
-        config.minio_endpoint = f"{host}:{port}" if separator else host
+        config.mysql_port = 3307
+        config.database_url = make_url(config.database_url).set(host=host, port=3307).render_as_string(hide_password=False)
+        config.minio_endpoint = f"{host}:9000"
     return config
 
 

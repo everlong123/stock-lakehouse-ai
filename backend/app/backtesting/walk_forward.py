@@ -25,9 +25,10 @@ from app.backtesting.engine import BacktestEngine
 from app.backtesting.metrics import compute_metrics
 from app.backtesting.simulator import simulate
 from app.backtesting.strategies import STRATEGY_MAP
+from app.backtesting.strategy_catalog import collect_parameters, validate_parameters
 from app.core.exceptions import BacktestError
 from app.core.logging_config import get_logger
-from app.lakehouse.session import as_utc_timestamp
+from app.lakehouse.session import as_utc_timestamp, inclusive_date_end
 
 logger = get_logger(__name__)
 
@@ -151,6 +152,13 @@ class WalkForwardValidator:
         """
         if strategy_name not in STRATEGY_MAP:
             raise BacktestError(f"Unknown strategy: {strategy_name}")
+
+        # The parameters are validated HERE, through the shared catalog,
+        # so the walk-forward run refuses exactly what the single-symbol
+        # backtest refuses - and only the parameters of the strategy
+        # that was requested.
+        validate_parameters(strategy_name, parameters or {})
+        parameters = collect_parameters(strategy_name, parameters)
 
         # Load data
         frame = self._load_data(symbol, start_date, end_date)
@@ -542,7 +550,7 @@ class WalkForwardValidator:
         if start_date:
             frame = frame[frame["timestamp"] >= as_utc_timestamp(start_date)]
         if end_date:
-            frame = frame[frame["timestamp"] <= as_utc_timestamp(end_date)]
+            frame = frame[frame["timestamp"] <= as_utc_timestamp(inclusive_date_end(end_date))]
 
         frame = frame.dropna(subset=["open", "high", "low", "close"]).reset_index(drop=True)
         return frame
@@ -594,6 +602,17 @@ KẾT QUẢ MANG TÍNH THAM KHẢO, KHÔNG PHẢI KHUYẾN NGHỊ ĐẦU TƯ.
                 "excess_return_consistency": result.excess_return_consistency,
                 "windows_compared": result.windows_compared,
             },
+            # The verdict, computed on the server.
+            #
+            # WHY IT IS HERE
+            # --------------
+            # A reader who opens the walk-forward result sees a table of
+            # windows and a pile of averages. The ONE question they came
+            # with - "does this rule beat simply holding the stock?" -
+            # needs all of that read into a single sentence, and the
+            # server has every number needed to write it. The page
+            # renders it; it does not compute it.
+            "verdict": WalkForwardValidator._build_verdict(result),
             "windows": [
                 {
                     "window_id": w.window_id,
@@ -608,12 +627,136 @@ KẾT QUẢ MANG TÍNH THAM KHẢO, KHÔNG PHẢI KHUYẾN NGHỊ ĐẦU TƯ.
                     "test_benchmark_return": w.test_benchmark_return,
                     "test_benchmark_sharpe": w.test_benchmark_sharpe,
                     "test_excess_return": w.test_excess_return,
+                    # Whether this window beat the baseline. The page shows
+                    # it as a mark, so the reader can see the losing
+                    # windows at a glance instead of doing the
+                    # subtraction on every row.
+                    "beat_benchmark": (
+                        None
+                        if w.test_excess_return is None
+                        else w.test_excess_return > 0
+                    ),
                     "passed": w.passed,
                     "error": w.error,
                 }
                 for w in result.windows
             ],
             "disclaimer": result.disclaimer,
+        }
+
+    @staticmethod
+    def _build_verdict(result: WalkForwardResult) -> dict[str, Any]:
+        """The paired comparison of the whole walk-forward run.
+
+        WHY A VERDICT AND NOT JUST THE AVERAGES
+        ---------------------------------------
+        The averages hide the thing that matters. A strategy that wins
+        big in three windows and loses badly in seven has a good average
+        return and is NOT a strategy that beats the baseline - it is a
+        strategy whose average hides its own instability.
+
+        So the verdict reports:
+        * the paired excess return (the mean over windows of
+          strategy minus buy-and-hold, both measured on the same bars),
+        * how many windows the strategy won, and
+        * how consistent the wins were.
+
+        AND IT STATES THE HONEST CAVEAT: when the strategy beat the
+        baseline with a SMALLER drawdown but a LOWER return, that is a
+        different claim from "the strategy made more money", and the two
+        must not be read as one.
+        """
+        excess = result.avg_excess_return
+        windows_compared = result.windows_compared
+        wins = result.excess_return_consistency
+
+        rows = []
+        for label, key in (
+            ("Lợi nhuận kiểm tra", "avg_test_return"),
+            ("Sharpe kiểm tra", "avg_test_sharpe"),
+            ("Sụt giảm tối đa", "avg_test_max_drawdown"),
+        ):
+            value = getattr(result, key, None)
+            baseline = {
+                "avg_test_return": result.avg_benchmark_return,
+                "avg_test_sharpe": result.avg_benchmark_sharpe,
+                "avg_test_max_drawdown": result.avg_benchmark_max_drawdown,
+            }[key]
+            if value is None or baseline is None:
+                continue
+            difference = value - baseline
+            # WHY THE SIGN IS THE SAME FOR EVERY ROW
+            # ---------------------------------------
+            # The drawdown is stored as a NEGATIVE fraction (-0.03 means
+            # "lost 3%"). So a SMALLER loss is a LARGER number: -0.03 is
+            # better than -0.10, and the difference is positive. That means
+            # "higher is better" holds for the drawdown row too - but for
+            # the opposite reason than for the return row.
+            #
+            # The earlier version special-cased the drawdown as
+            # "lower is better" and then compared the raw difference,
+            # which reported a smaller drawdown as a LOSS. The verdict
+            # said the strategy's drawdown was worse when it was in fact
+            # three times better.
+            better = difference > 0
+            rows.append(
+                {
+                    "label": label,
+                    # The stable, language-neutral identifier of the row.
+                    # The page maps it to the reader's language; the
+                    # Vietnamese `label` above stays as the fallback for
+                    # any client that does not know the key.
+                    "metric_key": key,
+                    "strategy": value,
+                    "benchmark": baseline,
+                    "difference": difference,
+                    "better": better,
+                }
+            )
+
+        if excess is None or windows_compared == 0:
+            headline = (
+                "Không có cửa sổ nào đủ dữ liệu để so sánh với đường cơ sở mua và giữ."
+            )
+            headline_key = "walkforward.headline_no_data"
+        elif excess > 0:
+            headline = (
+                f"Trên {windows_compared} cửa sổ kiểm tra ngoài mẫu, chiến lược vượt "
+                f"mua và giữ trung bình {excess * 100:.2f}% mỗi cửa sổ, và thắng ở "
+                f"{(wins or 0) * 100:.0f}% số cửa sổ."
+            )
+            headline_key = "walkforward.headline_beats"
+        else:
+            headline = (
+                f"Trên {windows_compared} cửa sổ kiểm tra ngoài mẫu, chiến lược KHÔNG vượt "
+                f"mua và giữ: chênh lệch trung bình là {excess * 100:.2f}% mỗi cửa sổ, và chỉ "
+                f"{(wins or 0) * 100:.0f}% số cửa sổ thắng được đường cơ sở."
+            )
+            headline_key = "walkforward.headline_lags"
+
+        # The headline as STRUCTURE, so the page can rebuild the sentence in
+        # the reader's language. The Vietnamese sentence above stays as the
+        # fallback for clients that do not know the key.
+        headline_params = {
+            "windows": str(windows_compared),
+            "excess": f"{excess * 100:.2f}%" if excess is not None else "—",
+            "wins": f"{(wins or 0) * 100:.0f}%",
+        }
+
+        return {
+            "headline": headline,
+            "headline_key": headline_key,
+            "headline_params": headline_params,
+            "rows": rows,
+            "windows_compared": windows_compared,
+            "windows_won": int(round((wins or 0) * windows_compared)) if windows_compared else 0,
+            "excess_return": excess,
+            "excess_consistency": wins,
+            # The train/test ratio, annualised on both sides so the two
+            # lengths are comparable. Near 1 means the strategy
+            # generalises; a large value means it only worked on the
+            # period it was fitted to.
+            "overfitting_ratio": result.overfitting_ratio,
         }
 
 

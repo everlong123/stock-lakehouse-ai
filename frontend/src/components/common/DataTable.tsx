@@ -61,7 +61,7 @@ export function DataTable<Row extends object>({
   return (
     <div
       className={cn(
-        "overflow-auto rounded border border-hairline bg-surface shadow-sm",
+        "overflow-auto rounded-lg border border-hairline bg-surface shadow-sm",
         maxHeight,
       )}
     >
@@ -96,13 +96,13 @@ export function DataTable<Row extends object>({
                       })
                     }
                     className={cn(
-                      "inline-flex min-h-8 items-center gap-1 transition-colors",
+                      "inline-flex min-h-9 items-center gap-1.5 transition-colors",
                       active ? "text-ink" : "hover:text-ink",
                     )}
                   >
                     {column.label}
                     <Arrow
-                      size={11}
+                      size={12}
                       className={cn(
                         "shrink-0",
                         active ? "text-primary" : "text-hairline",
@@ -120,7 +120,7 @@ export function DataTable<Row extends object>({
             <tr>
               <td
                 colSpan={columns.length}
-                className="px-4 py-10 text-center text-small text-muted"
+                className="px-4 py-12 text-center text-small text-muted"
               >
                 {emptyMessage}
               </td>

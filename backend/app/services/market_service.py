@@ -393,6 +393,11 @@ class MarketService:
             "volume": float(last["volume"]),
             "change_pct": change_pct,
             "source_layer": last.get("layer", "gold"),
+            # The provider that supplied this row. Every Bronze/Silver/Gold
+            # row carries it, so a served price can be traced back to the
+            # exchange feed it came from - which is what separates a real
+            # quote from an invented one.
+            "source": last.get("source"),
             "interval": interval,
             "latest_session": latest_day.isoformat() if latest_day else None,
             "age_calendar_days": age,

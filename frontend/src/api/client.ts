@@ -34,11 +34,65 @@ export function errorMessage(error: unknown, fallback: string): string {
   }
   if (isBackendOffline(error)) return "Cannot connect to backend API.";
   if (axios.isAxiosError(error)) {
-    const payload = error.response?.data as { message?: string } | undefined;
+    const payload = error.response?.data as
+      | { message?: string; detail?: unknown }
+      | undefined;
     // Prefer the server's own message: a 504 from the agent service carries
     // a specific, actionable explanation that is more useful than the
     // generic axios text.
-    return payload?.message || error.message || fallback;
+    if (payload?.message) return payload.message;
+    const detail = validationDetail(payload?.detail);
+    if (detail) return detail;
+    return error.message || fallback;
   }
   return fallback;
+}
+
+/**
+ * Turn FastAPI's 422 `detail` into one sentence a reader can act on.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * FastAPI answers a request-validation failure with HTTP 422 and a
+ * `detail` ARRAY of error objects:
+ *
+ *     [{"loc": ["body", "short_window"], "msg": "..."}, ...]
+ *
+ * The client's error handler only looked at `message`, so the array was
+ * dropped and the reader saw the useless text "Request failed with status
+ * code 422" - with no field named and nothing to change.
+ *
+ * Two shapes have to be handled:
+ *
+ * 1. A FIELD error - `loc` ends with the field name, `msg` says what is
+ *    wrong with it. These are the useful ones.
+ * 2. A MODEL error - the cross-field rule ("short must be shorter than
+ *    long") raised by a model validator. Its `loc` is empty, because it
+ *    is about the request as a whole. The message still explains the
+ *    rule, so it is kept as-is.
+ *
+ * The result is the joined set of the messages, so a request that breaks
+ * three rules names all three.
+ */
+export function validationDetail(detail: unknown): string | null {
+  if (!detail) return null;
+  if (typeof detail === "string") return detail.trim() || null;
+  if (!Array.isArray(detail)) return null;
+
+  const messages = detail
+    .map((item) => {
+      if (typeof item === "string") return item;
+      if (!item || typeof item !== "object") return null;
+      const record = item as { msg?: unknown; loc?: unknown };
+      const message = typeof record.msg === "string" ? record.msg : null;
+      if (!message) return null;
+      // Pydantic prefixes a model-validator message with "Value error, ".
+      // The prefix adds nothing for the reader.
+      return message.replace(/^Value error,\s*/, "");
+    })
+    .filter((value): value is string => Boolean(value));
+
+  if (!messages.length) return null;
+  // The same rule can be reported twice; the reader does not need it twice.
+  return Array.from(new Set(messages)).join(" · ");
 }

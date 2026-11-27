@@ -142,6 +142,9 @@ def get_tape(
             "currency": latest.get("currency") or currency_for_symbol(sym),
             "timestamp": latest["timestamp"],
             "source_layer": latest.get("source_layer"),
+            # The provider behind the quote, so a price on the tape can be
+            # traced back to the feed it came from.
+            "source": latest.get("source"),
         }
 
     if requested:

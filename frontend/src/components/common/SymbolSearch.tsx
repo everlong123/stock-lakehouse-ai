@@ -86,8 +86,8 @@ export function SymbolSearch({
 
   return (
     <div ref={rootRef} className={cn("relative w-full", className)}>
-      <label className="flex h-9 items-center gap-2 rounded border border-hairline bg-surface px-3 transition-colors focus-within:border-primary focus-within:shadow-sm">
-        <Search size={14} className="shrink-0 text-muted" aria-hidden="true" />
+      <label className="flex h-10 items-center gap-2.5 rounded-lg border border-hairline bg-surface px-3 transition-colors focus-within:border-primary focus-within:shadow-sm">
+        <Search size={16} className="shrink-0 text-muted" aria-hidden="true" />
         <span className="sr-only">{placeholder}</span>
         <input
           ref={inputRef}
@@ -127,15 +127,15 @@ export function SymbolSearch({
               inputRef.current?.focus();
             }}
             aria-label="Xoá tìm kiếm"
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted hover:text-ink"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:text-ink"
           >
-            <X size={12} />
+            <X size={14} />
           </button>
         ) : null}
       </label>
 
       {open ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-80 overflow-y-auto rounded border border-hairline bg-surface shadow-popover">
+        <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-80 overflow-y-auto rounded-lg border border-hairline bg-surface shadow-popover">
           {matches.length === 0 ? (
             <p className="px-3 py-3 text-small text-muted">
               Không có mã nào khớp trong lakehouse.
@@ -151,7 +151,7 @@ export function SymbolSearch({
                       onMouseEnter={() => setCursor(index)}
                       onClick={() => commit(symbol)}
                       className={cn(
-                        "flex min-h-9 w-full items-center justify-between gap-3 px-3 text-left transition-colors",
+                        "flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left transition-colors",
                         index === cursor ? "bg-primary/10" : "hover:bg-surface-2",
                       )}
                     >

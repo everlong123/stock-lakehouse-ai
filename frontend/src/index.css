@@ -74,11 +74,20 @@
     --shadow-popover: 0 16px 40px -10px rgb(18 24 40 / 0.22), 0 4px 10px -4px rgb(18 24 40 / 0.10);
 
     /* ── Type scale — five sizes, no more ───────────────────────── */
-    --fs-display: 40px;
-    --fs-heading: 24px;
-    --fs-body:    16px;
-    --fs-small:   14px;
-    --fs-label:   12px;
+    /* WHY THE NUMBERS CHANGED (đo ngày 20/11/2026): the old ramp was
+       40 / 24 / 16 / 14 / 12. The 14px step carried most of the page's
+       text and the 12px step carried every caption, which is below the
+       project's own readability floor — the complaint was "the text is
+       small and hard to read", and it was accurate. The ramp is now
+       44 / 28 / 17 / 15 / 13: `small` is the floor for READABLE text,
+       so `label` is a caption size, and the display size grew because the
+       quote price is the biggest object on a quote page and it was losing
+       to the chrome around it. */
+    --fs-display: 44px;
+    --fs-heading: 28px;
+    --fs-body:    17px;
+    --fs-small:   15px;
+    --fs-label:   13px;
 
     /* ── Spacing — base 4px ──────────────────────────────────────── */
     --sp-1:  4px;
@@ -157,8 +166,12 @@
     background: hsl(var(--canvas));
     color: hsl(var(--ink));
     font-family: "DM Sans", system-ui, -apple-system, sans-serif;
-    font-size: var(--fs-small);
-    line-height: 1.5;
+    /* WHY THE BASE SIZE IS `--fs-body` AND NOT `--fs-small`: the document
+       used to inherit 14px, so every element that did not set its own
+       size was two steps smaller than the type ramp intends. The base is
+       now the body size, and the smaller sizes are opt-in. */
+    font-size: var(--fs-body);
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* A theme switch repaints every surface. Without this the switch
@@ -223,27 +236,35 @@
      interactive and not a data block, use a hairline rule + whitespace
      instead of a panel. */
   .panel {
-    @apply rounded border border-hairline bg-surface;
+    @apply rounded-lg border border-hairline bg-surface;
     box-shadow: var(--shadow-sm);
   }
 
   /* A recessed region: table heads, inactive strips, code blocks. */
   .recessed {
-    @apply rounded border border-hairline bg-surface-2;
+    @apply rounded-lg border border-hairline bg-surface-2;
   }
 
   /* ── Section header: title left, controls right, hairline under ─── */
   .section-head {
     @apply flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4;
   }
+  /*
+    WHY THE SECTION TITLE IS AT THE HEADING SIZE AND NOT THE BODY SIZE:
+    a section title is a HEADING, not a label — it names a region of the
+    page and the reader navigates by it. At the body size (17px) it read
+    as a caption sitting next to the paragraph underneath it, and the
+    paragraph looked like the real content. The heading step (28px)
+    puts the hierarchy back: page title > section title > body.
+  */
   .section-title {
-    @apply font-display text-body font-semibold text-ink;
+    @apply font-display text-heading font-semibold text-ink;
   }
   .section-sub {
-    @apply mt-1 text-small text-muted;
+    @apply mt-1.5 text-small text-muted;
   }
 
-  /* ── The label: uppercase, tracked, 12px. Every UI caption. ─────── */
+  /* ── The label: uppercase, tracked, 13px. Every UI caption. ─────── */
   .label {
     @apply font-mono text-label uppercase text-muted;
   }
@@ -291,14 +312,39 @@
     @apply w-full text-left text-small;
   }
   .table thead th {
-    @apply whitespace-nowrap border-b border-hairline bg-surface-2 px-3 py-2
-           text-label font-medium uppercase text-muted;
+    @apply whitespace-nowrap border-b border-hairline bg-surface-2 px-4 py-3
+           text-label font-semibold uppercase text-muted;
   }
   .table tbody td {
-    @apply border-b border-hairline px-3 py-2 align-middle;
+    @apply border-b border-hairline px-4 py-2.5 align-middle;
   }
   .table tbody tr:last-child td { @apply border-b-0; }
   .table tbody tr:hover { @apply bg-surface-2; }
+
+  /* ── The metric grid ───────────────────────────────────────────────
+     WHY A DEDICATED CLASS: a row of statistics is a TABLE of one
+     dimension, and the rule that divides it has to divide it correctly
+     at every breakpoint. The old approach put `border-l` on each card
+     and cancelled it with `first:border-l-0`, which only works for a
+     single-row list: in a two-column grid the first item of the SECOND
+     row kept its rule, so a hairline hung on the left of the panel with
+     nothing to divide.
+
+     The grid here solves it structurally. The container is painted in the
+     hairline colour and the cells are painted in the surface colour, so
+     a 1px gap between two cells shows the hairline THROUGH the gap. The
+     rules are therefore always between two things, at every column
+     count, with no `:first-child` special-casing to get wrong.
+     ─────────────────────────────────────────────────────────────────── */
+  .metric-grid {
+    display: grid;
+    gap: 1px;
+    background-color: hsl(var(--hairline));
+    border-block: 1px solid hsl(var(--hairline));
+  }
+  .metric-grid > * {
+    background-color: hsl(var(--surface));
+  }
 
   /* ── Segmented control ────────────────────────────────────────────── */
   .segmented {
@@ -313,41 +359,41 @@
     @apply bg-primary text-on-primary;
   }
 
-  /* ── Nav tab: a button shape, not a bare link ─────────────────────────
-     WHY A BUTTON SHAPE: seven underlined links in a row read as a
-     sitemap. A reader has to hunt for the active one, and the hit area
-     is only as tall as the text. Giving every destination a real
-     44px target makes the active page obvious at a glance.
+  /* ── Nav tab: a raised pill, not a bare link ────────────────────────
+     WHY A PILL AND NOT AN UNDERLINED WORD: the previous bar was a flat
+     row of 14px grey words with a 2px rule under the active one. It read
+     as a terminal strip — no shape to aim at, and "where am I" answered
+     by a hairline that is easy to lose on a busy screen. The navigation
+     is the one piece of chrome the reader touches on every page, so it
+     gets a real button shape with a real hit area, and the active state
+     is carried by a TINT plus a weight change rather than by a rule.
 
-     WHY NO BORDER ON THE INACTIVE STATE: the bar carries three clusters
-     side by side, and drawing a box around every item would turn the row
-     into a wall of grey rectangles. The inactive state is a flat label
-     that lifts onto a recessed surface on hover.
+     WHY NO SOLID ACCENT FILL: the header already spends a solid accent
+     on the language switch, and a second solid accent on the same screen
+     would dilute the first one. The tint says "active" just as clearly.
 
-     WHY THE ACTIVE STATE IS A SOFT TINT, NOT A SOLID FILL: the symbol
-     picker and the active language chip in the header are already solid
-     `primary`. A third solid accent on the same screen would dilute the
-     first one, so the active tab takes the accent as a 10% tint with
-     primary text - still unmistakable, but a different weight.
+     WHY THE ICON CHANGES COLOUR WITH THE STATE: the glyph is the fast
+     path for recognition, and leaving it muted while the word is tinted
+     would split the state across two pieces of type.
 
-     WHY NO PRIMARY BORDER ON THE ACTIVE STATE: `primary` is allowed for
-     exactly one thing per surface. Spending it on the text AND the
-     background AND the border would be three claims on one accent, and
-     the border adds nothing the tint does not already say.
+     WHY THE HOVER IS A RECESSED SURFACE AND NOT A TINT: hovering the
+     ACTIVE tab would otherwise brighten the accent, which reads as a
+     second state the reader has to disambiguate. Hovering a recessed
+     surface is neutral and only applies to the inactive items.
      ─────────────────────────────────────────────────────────────────── */
   .navtab {
-    @apply inline-flex min-h-11 min-w-max items-center justify-center gap-2
-           whitespace-nowrap rounded border border-transparent bg-transparent
-           px-3 text-small font-medium text-muted transition-colors;
+    @apply inline-flex min-h-10 min-w-max items-center justify-center gap-2
+           whitespace-nowrap rounded-lg border border-transparent bg-transparent
+           px-4 text-small font-medium text-muted transition-colors;
   }
   .navtab:hover { @apply bg-surface-2 text-ink; }
+  .navtab[aria-current="page"] {
+    @apply border-primary/20 bg-primary/10 font-semibold text-primary;
+  }
   /* The global `:focus-visible` outline is inherited on purpose: a ring
      would be a box-shadow, and the design system allows a shadow only on
      true overlays. */
   .navtab:focus-visible { @apply text-ink; }
-  .navtab[aria-current="page"] {
-    @apply bg-primary/10 font-semibold text-primary;
-  }
   .navtab[aria-current="page"]:hover { @apply bg-primary/15 text-primary; }
 
   /* ── Status dot: green when live, muted when idle ─────────────────── */
@@ -411,39 +457,26 @@
   /* ── Denser rows ──────────────────────────────────────────────────
      The session table can hold 2 500 rows. At 40px a row the reader
      scrolls through a column of white space to find one number, so the
-     row drops to ~28px: less padding, the SAME 14px type. Nothing gets
+     row drops to ~36px: less padding, the SAME 15px type. Nothing gets
      smaller, only the air around it. */
   .table tbody td {
-    @apply border-b border-hairline px-3 py-1 align-middle;
+    @apply border-b border-hairline px-4 py-2 align-middle;
   }
   .table thead th {
-    @apply px-3 py-2;
+    @apply px-4 py-2.5;
   }
   .table tbody tr {
     transition: background-color 120ms linear;
   }
 
   /* ── The nav underline ─────────────────────────────────────────────
-     The active tab carries a 2px accent rule that grows out from the
-     centre. It is a state change, not decoration, and it moves in the
-     same 160ms as the rest of the interface. */
-  .navtab {
-    position: relative;
-  }
-  .navtab::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    height: 2px;
-    width: 0;
-    background: hsl(var(--primary));
-    transform: translateX(-50%);
-    transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .navtab[aria-current="page"]::after {
-    width: calc(100% - 16px);
-  }
+     REMOVED (đo ngày 20/11/2026): the active tab used to carry a 2px
+     accent rule that grew out from the centre. That was the right answer
+     for a flat row of bare words, and the wrong one for a row of pills —
+     with a tinted pill already carrying the state, the rule was a second
+     signal saying the same thing, drawn on top of the pill's own edge.
+     The active destination is now carried by the tint, the accent icon
+     and the weight change. */
 
   /* ── A long table paints only what is on screen ───────────────────
      The browser can skip the layout and paint of the off-screen rows
@@ -598,6 +631,5 @@
   .flash-up,
   .flash-down,
   .page-enter { animation: none; }
-  .navtab::after { transition: none; }
   .theme-fade { animation: none; }
 }

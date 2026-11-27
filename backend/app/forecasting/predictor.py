@@ -62,7 +62,7 @@ Day la cong cu phan tich, khong phai tu van tai chinh chuyen nghiep.
 GENERAL_DISCLAIMER = """
 MUC DICH SU DUNG
 
-StockVision AI ho tro:
+Anchor ho tro:
 - Tra cuu du lieu va phan tich thi truong chung khoan
 - Du bao gia bang cac mo hinh thong ke va hoc may
 - Danh gia chien luoc tren du lieu lich su
@@ -303,17 +303,257 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
             metrics = recomputed
             metrics_source = "chart_holdout"
 
+    # The baseline the model has to beat.
+    #
+    # WHY THIS IS HERE
+    # ---------------
+    # On a price series that behaves like a random walk, the forecast of
+    # "tomorrow's close equals today's close" is very hard to beat. A
+    # model whose MAE is the same as that naive forecast has NOT learned
+    # anything, no matter how good its chart looks.
+    #
+    # The user reported that the forecast curve "looks like a straight
+    # line" for all three models. The answer is not that the chart is
+    # broken - it is that the models sit close to the naive baseline, so
+    # the honest comparison has to be on the page. Without the baseline
+    # the reader can only see the shape of the curve and has no way to
+    # judge it.
+    #
+    # The baseline is computed from the SAME hold-out rows as the model,
+    # so the two numbers are comparable.
+    baseline = _score_baseline(history)
+
+    # The uncertainty band: how wide is the range of outcomes around the
+    # forecast?
+    #
+    # WHY A POINT FORECAST ALONE IS NOT ENOUGH
+    # -----------------------------------------
+    # The measured reality of this system is that the models sit within a
+    # fraction of a percent of the naive baseline. A single line cannot
+    # express that honestly, because a line implies a precision the model
+    # does not have. What CAN be expressed honestly is the WIDTH of the
+    # error the model has actually made, measured on its own hold-out
+    # rows - which is what this band is.
+    #
+    # The band is NOT a simulated price path and NOT a Gaussian
+    # assumption: it is the empirical quantile of the model's real
+    # residuals. See `app/forecasting/uncertainty.py`.
+    uncertainty = _build_uncertainty(history, future, baseline)
+
     return {
         "symbol": symbol.upper(),
         "model_name": model_name,
         "horizon": horizon,
         "metrics": metrics,
         "metrics_source": metrics_source,
+        "baseline": baseline,
+        "uncertainty": uncertainty,
         "parameters": registry.get("parameters"),
         "forecast_available": bool(future),
         "forecast_reason": forecast_reason,
         "predictions": points,
         "disclaimer": FORECAST_DISCLAIMER,
+    }
+
+
+def _build_uncertainty(
+    history: list[dict[str, Any]],
+    future: list[dict[str, Any]],
+    baseline: dict[str, Any],
+) -> dict[str, Any]:
+    """Describe how wide the range of outcomes around the forecast is.
+
+    WHAT THIS DOES NOT DO
+    ---------------------
+    It does not simulate a price path. There is no random walk drawn here
+    and no invented scenario. Every number comes from the model's OWN
+    measured errors on its OWN hold-out rows, so the band is a statement
+    about how wrong this model has actually been, not a guess about the
+    future.
+
+    WHY IT MATTERS FOR THE STRAIGHT LINE
+    -------------------------------------
+    The user reported that all three models draw a straight line. That is
+    the honest output of a model whose skill against the naive baseline is
+    near zero: the point forecast is flat because the conditional mean of
+    a random walk is flat. But "flat" is not the same as "certain". The
+    band says how much room there is, and a wide band around a flat line
+    is a MUCH more honest picture than the flat line alone.
+
+    WHAT THE PAGE GETS
+    -------------------
+    * A band per future session, widened by the horizon.
+    * The probability that the price ends above the anchor close.
+    * Whether the model's band is narrower than the naive baseline's.
+      If it is not, the model has added nothing, and the page says so.
+    """
+    from app.forecasting.uncertainty import (
+        MIN_RESIDUAL_SAMPLES,
+        build_band,
+        collect_residuals,
+        compare_with_baseline,
+    )
+
+    if not history:
+        return {
+            "available": False,
+            "reason": "Chưa có dữ liệu hold-out để đo sai số thực nghiệm của mô hình.",
+            "bands": [],
+            "levels": {},
+        }
+
+    residuals = collect_residuals(history)
+    one_step = residuals.get(1, [])
+    if len(one_step) < MIN_RESIDUAL_SAMPLES:
+        return {
+            "available": False,
+            "reason": (
+                f"Chỉ có {len(one_step)} sai số thực nghiệm trên tập hold-out, "
+                f"ít hơn mức tối thiểu {MIN_RESIDUAL_SAMPLES} để dựng dải bất định đáng tin."
+            ),
+            "bands": [],
+            "levels": {},
+        }
+
+    # The anchor: the last close that actually happened. Every band is
+    # measured from it, so the reader can compare the band with the
+    # current price directly.
+    anchor: float | None = None
+    for point in reversed(history):
+        actual = point.get("actual")
+        if actual is not None and np.isfinite(actual):
+            anchor = float(actual)
+            break
+    if anchor is None:
+        return {
+            "available": False,
+            "reason": "Không tìm được giá đóng cửa cuối cùng để làm mốc của dải bất định.",
+            "bands": [],
+            "levels": {},
+        }
+
+    # The naive baseline's residuals, over the same rows, so the two
+    # bands can be compared on equal terms.
+    baseline_values: list[float] = []
+    for point in history:
+        actual = point.get("actual")
+        reference = point.get("reference_close")
+        if actual is None or reference is None:
+            continue
+        if not (np.isfinite(actual) and np.isfinite(reference)):
+            continue
+        baseline_values.append(float(actual) - float(reference))
+    baseline_residuals = {1: baseline_values}
+    comparison = compare_with_baseline(residuals, baseline_residuals)
+
+    # One band per future session, widening with the horizon.
+    bands: list[dict[str, Any]] = []
+    for step, point in enumerate(future, start=1):
+        point_estimate = float(point.get("predicted"))
+        band = build_band(residuals, horizon=step, point_estimate=point_estimate, anchor_close=anchor)
+        if not band.get("available"):
+            continue
+        bands.append(
+            {
+                "timestamp": point.get("timestamp"),
+                "horizon": step,
+                "predicted": point_estimate,
+                "levels": band.get("levels", {}),
+                "source": band.get("source"),
+                "spread_scale": band.get("spread_scale"),
+                "probability_above_anchor": band.get("probability_above_anchor"),
+                "bias": band.get("bias"),
+                "contains_point_estimate": band.get("contains_point_estimate"),
+            }
+        )
+
+    # The headline band, read at the full requested horizon.
+    headline_estimate = float(future[-1].get("predicted")) if future else anchor
+    headline_band = build_band(
+        residuals,
+        horizon=len(future) or 1,
+        point_estimate=headline_estimate,
+        anchor_close=anchor,
+    )
+
+    return {
+        "available": True,
+        "anchor_close": round(anchor, 6),
+        "anchor_timestamp": next(
+            (p.get("timestamp") for p in reversed(history) if p.get("actual") is not None),
+            None,
+        ),
+        "residual_samples": len(one_step),
+        "bands": bands,
+        "levels": headline_band.get("levels", {}),
+        "probability_above_anchor": headline_band.get("probability_above_anchor"),
+        "band_source": headline_band.get("source"),
+        "volatility_scaled": headline_band.get("volatility_scaled"),
+        "spread_scale": headline_band.get("spread_scale"),
+        "bias": headline_band.get("bias"),
+        "contains_point_estimate": headline_band.get("contains_point_estimate"),
+        "baseline_comparison": comparison,
+        "interpretation": (
+            "Dải bất định dựng từ sai số THỰC NGHIỆM của chính mô hình trên tập hold-out, "
+            "không phải đường giá mô phỏng. Bề rộng dải là thước đo mức độ bất định của "
+            "bản thân mô hình dự báo."
+        ),
+    }
+
+
+def _score_baseline(history: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score the naive persistence forecast over the same hold-out rows.
+
+    THE BASELINE
+    ------------
+    "Today's close is tomorrow's close." It uses no model, no feature
+    and no parameter, so it is the floor a forecaster has to beat.
+
+    WHY IT IS SCORED HERE AND NOT STORED
+    -----------------------------------
+    The baseline is a property of the DATA, not of the model: it is the
+    same for every model, over the same rows. Computing it from the
+    hold-out history that is already in hand means the number always
+    describes the curve the reader is looking at, even after the
+    provider restates old bars.
+
+    WHY THERE IS NO "SKILL" NUMBER HERE
+    -----------------------------------
+    The skill score (1 - model_mae / baseline_mae) depends on the MODEL,
+    so it cannot live in a baseline that is shared by every model. It is
+    computed by the caller that has both numbers.
+    """
+    import numpy as np
+
+    actual: list[float] = []
+    naive: list[float] = []
+    for point in history:
+        if point.get("actual") is None:
+            continue
+        reference = point.get("reference_close")
+        if reference is None or not np.isfinite(reference):
+            continue
+        actual.append(float(point["actual"]))
+        naive.append(float(reference))
+
+    if len(actual) < 2:
+        return {
+            "available": False,
+            "reason": "The hold-out history is too short to score a baseline.",
+        }
+
+    actual_array = np.array(actual, dtype=float)
+    naive_array = np.array(naive, dtype=float)
+    errors = np.abs(actual_array - naive_array)
+    denominator = np.maximum(np.abs(actual_array), 1e-8)
+    return {
+        "available": True,
+        "name": "persistence",
+        "description": "Dự báo mùa: giá đóng cửa hôm nay bằng giá đóng cửa hôm qua.",
+        "sessions": int(actual_array.size),
+        "mae": float(errors.mean()),
+        "rmse": float(np.sqrt(((actual_array - naive_array) ** 2).mean())),
+        "mape": float((errors / denominator).mean() * 100.0),
     }
 
 

@@ -167,7 +167,7 @@ def _silver_diverged_from_bronze(
     bronze: BronzeLayer,
     silver: SilverLayer,
 ) -> bool:
-    """True when Silver holds a different close than Bronze for the newest session.
+    """True when Silver holds a different close than Bronze for a shared session.
 
     WHY THIS EXISTS
     ---------------
@@ -207,23 +207,42 @@ def _silver_diverged_from_bronze(
     settled close), a relative gap of 0.58% on the newest bar, and the
     symbol could never recover on its own.
 
-    Comparing the newest close of Bronze against the newest close of Silver
-    closes that hole: the refresh now sees the layers disagreeing and
-    rebuilds, which restores convergence.
+    WHY THE NEWEST SESSIONS ARE COMPARED, NOT JUST THE NEWEST ONE
+    -------------------------------------------------------------
+    The first version of this probe compared the newest close of Bronze
+    against the newest close of Silver. That cannot work for a 24/7
+    instrument: Bronze holds TODAY'S FORMING bar (crypto's daily bar is
+    stamped at 00:00Z of the day it covers), while Silver deliberately skips
+    it. The two layers therefore never share a newest session, the probe
+    saw a different day every time and concluded there was nothing to
+    compare - so the divergence underneath was never detected.
+
+    Measured on 2026-11-22: BTC-USD served 55660.72 for 2026-11-21 while
+    Bronze held the settled 60094.09, a 8.0% gap on a daily bar, and the
+    quality gate reported ``layer_agreement: failed`` for the symbol on
+    every pass. Comparing the newest sessions the two layers SHARE
+    excludes the forming bar and makes the real disagreement visible.
     """
     try:
-        bronze_day, bronze_close = bronze.newest_session_close(symbol)
-        if bronze_day is None or bronze_close is None:
+        bronze_closes = bronze.recent_session_closes(symbol, limit=5)
+        if not bronze_closes:
             return False
-        silver_day, silver_close = silver.newest_session_close(symbol)
-        if silver_day is None or silver_close is None:
+        silver_closes = silver.recent_session_closes(symbol, limit=5)
+        if not silver_closes:
             # Silver is missing or empty - that is a rebuild too.
             return True
-        if silver_day != bronze_day:
-            # Silver is behind on the trading day; the watermark guard below
-            # already covers that case, so do not double-report it here.
+
+        shared = [day for day in bronze_closes if day in silver_closes]
+        if not shared:
+            # The layers share no session at all, so there is nothing to
+            # compare on. The watermark guard below covers the case where
+            # Silver simply lags Bronze.
             return False
-        return _closes_differ(bronze_close, silver_close)
+
+        for day in shared:
+            if _closes_differ(bronze_closes[day], silver_closes[day]):
+                return True
+        return False
     except Exception as exc:  # noqa: BLE001 - a probe failure must not break the pass
         logger.warning("AutoRefresh: divergence probe failed for %s: %s", symbol, exc)
         return False

@@ -57,7 +57,7 @@ Normalising it away would misalign every bar against its own market open.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time
 
 import pandas as pd
 
@@ -451,6 +451,15 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
     report["rows_out"] = int(len(out))
     report["days_out"] = int(out["timestamp"].dt.date.nunique())
     return out, report
+
+
+def inclusive_date_end(value: object) -> object:
+    """Expand a calendar date to the end of that day, preserving explicit times."""
+    if isinstance(value, str) and len(value) == 10 and value[4] == "-" and value[7] == "-":
+        value = date.fromisoformat(value)
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return datetime.combine(value, time.max)
+    return value
 
 
 def as_utc_timestamp(value: object) -> pd.Timestamp:

@@ -481,6 +481,11 @@ def run_report(
         ),
         "errors": errors,
         "elapsed_seconds": round(elapsed, 1),
+        # The note is a CAVEAT about what the numbers mean. It is sent
+        # as a machine key as well as as text, so the page can state it
+        # in the reader's language; the English text stays as the
+        # fallback for clients that do not know the key.
+        "note_key": "walkforward.note_caveat",
         "note": (
             "Historical measurement only. A backtest measures what happened, "
             "not what will happen. The buy-and-hold baseline is simulated on "

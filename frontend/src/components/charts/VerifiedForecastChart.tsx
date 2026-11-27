@@ -1,4 +1,4 @@
-import {
+﻿import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -18,7 +18,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 13,
   boxShadow: "var(--shadow-lg)",
 };
 
@@ -83,12 +83,12 @@ export function VerifiedForecastChart({
               tickFormatter={(v) => shortDate(String(v))}
               minTickGap={32}
               stroke="hsl(var(--muted))"
-              fontSize={12}
+              fontSize={13}
             />
             <YAxis
               domain={["auto", "auto"]}
               stroke="hsl(var(--muted))"
-              fontSize={12}
+              fontSize={13}
               width={64}
               tickFormatter={(v: number) => v.toFixed(0)}
             />
@@ -141,11 +141,11 @@ export function VerifiedForecastChart({
                   tickFormatter={(v) => shortDate(String(v))}
                   minTickGap={32}
                   stroke="hsl(var(--muted))"
-                  fontSize={12}
+                  fontSize={13}
                 />
                 <YAxis
                   stroke="hsl(var(--muted))"
-                  fontSize={12}
+                  fontSize={13}
                   width={64}
                   tickFormatter={(v: number) => v.toFixed(0)}
                 />

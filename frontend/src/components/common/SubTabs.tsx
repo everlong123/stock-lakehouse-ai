@@ -55,13 +55,13 @@ export function SubTabs<T extends string>({ tabs, active, onChange, aside, class
               aria-selected={selected}
               onClick={() => onChange(tab.id)}
               className={cn(
-                "group relative flex min-h-11 shrink-0 flex-col justify-center px-3 text-left transition-colors",
+                "group relative flex min-h-12 shrink-0 flex-col justify-center px-4 text-left transition-colors",
                 selected ? "text-ink" : "text-muted hover:text-ink",
               )}
             >
               <span
                 className={cn(
-                  "whitespace-nowrap text-small transition-colors",
+                  "whitespace-nowrap text-body transition-colors",
                   selected && "font-semibold",
                 )}
               >

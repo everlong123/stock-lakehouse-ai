@@ -21,12 +21,12 @@ export function EmptyState({ message, hint, icon, action, className }: EmptyStat
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded border border-dashed border-hairline bg-surface-2/60 px-6 py-12 text-center",
+        "flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-hairline bg-surface-2/60 px-6 py-12 text-center",
         className,
       )}
     >
-      <span className="text-muted">{icon ?? <FileSearch size={20} />}</span>
-      <p className="text-small font-medium text-ink">{message}</p>
+      <span className="text-muted">{icon ?? <FileSearch size={24} />}</span>
+      <p className="text-body font-semibold text-ink">{message}</p>
       {hint ? <p className="max-w-sm text-small text-muted">{hint}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

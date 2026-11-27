@@ -22,10 +22,8 @@ interface PageHeaderProps {
  * WHY THE SUBTITLE IS MUTED AND SHORT: it is context, not content. If it
  * needs two sentences it belongs in the body, not under the title.
  *
- * WHY NO CARD AROUND IT: a page title sitting in a bordered box is the
- * single most common "AI generated" tell. A title, one line of context
- * and a hairline is enough — the hairline is what separates the header
- * from the content, and it costs 1px instead of a whole box.
+ * A title, one line of context, and a hairline separate the header from
+ * the content without enclosing it in another card.
  */
 export function PageHeader({
   section,
@@ -40,13 +38,20 @@ export function PageHeader({
         {section ? (
           <div className="mb-2 font-mono text-label uppercase text-muted">{section}</div>
         ) : null}
-        <h1 className="font-display text-heading text-ink">{title}</h1>
+        {/*
+          WHY THE PAGE TITLE IS THE DISPLAY SIZE: it is the largest text
+          on the page and it names the page. The previous size (24px) was
+          the same step the section titles use, so a page title and a
+          section title were indistinguishable — the reader lost the
+          top of the hierarchy. The display step restores it.
+        */}
+        <h1 className="font-display text-display font-bold text-ink">{title}</h1>
         {subtitle ? (
-          <p className="section-sub max-w-3xl">{subtitle}</p>
+          <p className="section-sub mt-2 max-w-3xl">{subtitle}</p>
         ) : null}
       </div>
       {aside || actions ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {aside}
           {actions}
         </div>

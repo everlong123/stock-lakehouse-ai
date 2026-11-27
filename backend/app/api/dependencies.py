@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.logging_config import get_logger
 from app.database.session import check_database_connection, get_session_factory
 from app.services.agent_service import AgentService
-from app.services.backtest_service import BacktestService
+from app.services.backtest_service import BacktestService, WalkForwardService
 from app.services.dashboard_service import DashboardService
 from app.services.forecasting_service import ForecastingService
 from app.services.indicator_service import IndicatorService
@@ -49,6 +49,10 @@ def get_forecasting_service() -> ForecastingService:
 
 def get_backtest_service() -> BacktestService:
     return BacktestService()
+
+
+def get_walk_forward_service() -> WalkForwardService:
+    return WalkForwardService()
 
 
 def get_dashboard_service() -> DashboardService:

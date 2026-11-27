@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+﻿import { useMemo } from "react";
 import {
   Bar,
   BarChart,
@@ -55,7 +55,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 13,
   fontFamily: '"IBM Plex Mono", monospace',
   padding: "8px 12px",
   boxShadow: "var(--shadow-lg)",
@@ -95,10 +95,10 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
           </linearGradient>
         </defs>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={12} tickLine={false} />
+        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={13} tickLine={false} />
         <YAxis
           stroke={AXIS}
-          fontSize={12}
+          fontSize={13}
           fontFamily='"IBM Plex Mono", monospace'
           domain={["auto", "auto"]}
           width={64}
@@ -106,7 +106,7 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
         />
         <Tooltip
           contentStyle={tooltipStyle}
-          labelStyle={{ color: AXIS, fontSize: 12, marginBottom: 4 }}
+          labelStyle={{ color: AXIS, fontSize: 13, marginBottom: 4 }}
           labelFormatter={(v) => barPeriodLabel(String(v), barInterval, locale)}
           formatter={(v: number) => [formatPrice(v, currency), locale === "vi" ? "Giá đóng cửa" : "Close"]}
           itemStyle={{ color: BRAND, fontWeight: 600 }}
@@ -157,10 +157,10 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
     <ResponsiveContainer>
       <BarChart data={bars} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={12} tickLine={false} />
+        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={13} tickLine={false} />
         <YAxis
           stroke={AXIS}
-          fontSize={12}
+          fontSize={13}
           fontFamily='"IBM Plex Mono", monospace'
           tickFormatter={(v: number) =>
             v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(0)}K` : `${v}`
@@ -168,7 +168,7 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
         />
         <Tooltip
           contentStyle={tooltipStyle}
-          labelStyle={{ color: AXIS, fontSize: 12, marginBottom: 4 }}
+          labelStyle={{ color: AXIS, fontSize: 13, marginBottom: 4 }}
           labelFormatter={(v) => barPeriodLabel(String(v), barInterval, locale)}
           formatter={(v: number) => [formatVolume(v), locale === "vi" ? "Khối lượng" : "Volume"]}
           itemStyle={{ color: AXIS }}

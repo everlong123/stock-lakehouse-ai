@@ -466,13 +466,26 @@ class LLMClient:
 
 
 def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
-    """Convert OpenAI-style messages to Gemini's contents[] format."""
-    system_text = ""
+    """Convert OpenAI-style messages to Gemini's contents[] format.
+
+    WHY THE SYSTEM MESSAGES ARE JOINED INSTEAD OF OVERWRITTEN
+    ---------------------------------------------------------
+    Gemini's API takes exactly ONE `systemInstruction`. The agent builds
+    TWO system messages: the full SYSTEM_PROMPT (product identity, hard
+    rules, formatting) and a short per-request note about the resolved
+    ticker.
+
+    Join both messages so the model receives the Anchor identity and
+    formatting rules together with the per-request ticker context.
+    """
+    system_parts: list[str] = []
     contents: list[dict[str, Any]] = []
     for msg in messages:
         role = msg.get("role")
         if role == "system":
-            system_text = msg.get("content") or ""
+            text = msg.get("content") or ""
+            if text:
+                system_parts.append(text)
             continue
         if role == "user":
             contents.append({
@@ -510,7 +523,7 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
                     },
                 }],
             })
-    return system_text, contents
+    return "\n\n".join(system_parts), contents
 
 
 def _convert_to_gemini_tools(tools: list[dict[str, Any]], system_text: str, contents: list[dict[str, Any]]) -> dict[str, Any]:

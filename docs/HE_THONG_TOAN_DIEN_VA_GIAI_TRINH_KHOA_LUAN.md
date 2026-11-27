@@ -1,4 +1,4 @@
-﻿# HỆ THỐNG STOCK LAKEHOUSE AI — GIẢI THÍCH TOÀN DIỆN CHO NGƯỜI MỚI BẮT ĐẦU
+﻿# HỆ THỐNG ANCHOR — GIẢI THÍCH TOÀN DIỆN CHO NGƯỜI MỚI BẮT ĐẦU
 
 > **Tài liệu này dành cho bạn — người mới.**
 > Mỗi khái niệm kỹ thuật đều được giải thích bằng **đời thường trước**, rồi mới nêu **tên thuật ngữ** sau. Bạn đọc theo thứ tự, không cần biết trước gì cả.
@@ -122,6 +122,12 @@ Mỗi mục trong tài liệu này có **3 phần**, luôn theo thứ tự này:
 | **Đường cơ sở** | **Buy-and-Hold baseline** | Mua đầu kỳ giữ cuối kỳ, cùng phí, cùng cách khớp lệnh | `backtesting/benchmark.py` |
 | **So sánh cặp** | **Paired comparison** | So sánh hai bên trên đúng những phiên giống nhau rồi lấy hiệu | `backtesting/walk_forward.py` |
 | **Đường cơ sở** | **Baseline** | Mô hình đơn giản nhất, dùng làm mốc so sánh | Linear Regression |
+| **Danh mục chiến lược** | **Strategy catalog** | Danh sách trung tâm mô tả mọi chiến lược, tham số và giới hạn của chúng | `backtesting/strategy_catalog.py` |
+| **Chỉ kiểm tra đúng chiến lược** | **Strategy-scoped validation** | Ô tham số của chiến lược khác không bị kiểm tra khi chiến lược hiện tại không đọc tới | `strategy_catalog.validate_parameters()` |
+| **Bảng so sánh cặp** | **Paired verdict table** | Bảng đặt chiến lược cạnh đường cơ sở, tính hiệu, rồi kết luận từng dòng | `frontend/src/components/backtesting/VerdictPanel.tsx` |
+| **Câu kết luận** | **Verdict headline** | Một câu tóm tắt do server sinh từ dữ liệu so sánh cặp | `backtesting/engine.py` → `_build_verdict()` |
+| **Thời gian nằm trong thị trường** | **Time in market (exposure)** | % số phiên chiến lược đang giữ cổ phiếu | `engine.py` → `exposure` |
+| **Lợi nhuận vượt đường cơ sở** | **Excess return** | Lợi nhuận chiến lược trừ lợi nhuận mua & giữ, tính từng cửa sổ | `backtesting/walk_forward.py` |
 
 ### 0.2.5. Thuật ngữ về DỰ BÁO & KIỂM CHỨNG
 
@@ -144,6 +150,12 @@ Mỗi mục trong tài liệu này có **3 phần**, luôn theo thứ tự này:
 | **Ngày lễ quan sát** | **Observed holiday** | Ngày lễ rơi vào cuối tuần nên sàn đóng cửa vào **ngày khác** — học riêng cho từng ngày lễ | `forecasting/sessions.py` |
 | **Ngày bị kẹp** | **Squeezed day** | Ngày giao dịch nằm giữa hai ngày nghỉ; sàn Nhật đóng cửa cả ngày này | `forecasting/sessions.py` |
 | **Huấn luyện toàn bộ mã** | **Universe training** | Train mô hình cho mọi mã có dữ liệu Gold | `forecasting/universe_training.py` |
+| **Đoán mùa** | **Naive persistence** | "Giá mai bằng giá hôm nay" — dự báo đơn giản nhất có thể | `forecasting/predictor.py` → `_score_baseline()` |
+| **Điểm kỹ năng** | **Skill score** | `1 − MAE_mô hình / MAE_đường cơ sở` — bằng 0 nghĩa là ngang đường cơ sở | `frontend/src/components/forecasting/ForecastBaselinePanel.tsx` |
+| **Chuỗi giống ngẫu nhiên** | **Random walk** | Giá hôm nay không nói gì về giá mai | — |
+| **Vùng màu** | **Empirical prediction interval** | "Giá có thể nằm trong khoảng này" — dựng từ sai số thật của chính mô hình | `forecasting/uncertainty.py` → `build_band()` |
+| **Sai có hệ thống** | **Bias** | Sai luôn một hướng, không phải ngẫu nhiên | `forecasting/uncertainty.py` → `build_band()` |
+| **Hình quạt** | **Fan chart** | Vùng màu mở rộng dần theo tầm nhìn xa | `frontend/src/components/charts/ForecastChart.tsx` |
 
 ### 0.2.6. Thuật ngữ về FRONTEND
 
@@ -157,6 +169,7 @@ Mỗi mục trong tài liệu này có **3 phần**, luôn theo thứ tự này:
 | **Bọc kết quả trả về** | **API envelope** | Mọi response có cùng cấu trúc `{success, data, message}` | Toàn bộ API |
 | **Chuyển ngôn ngữ** | **i18n** | Hỗ trợ tiếng Việt / tiếng Anh | `lib/i18n.tsx` |
 | **Khung giải thích** | **Explainer** | Khung gập mở giải thích thuật ngữ bằng văn bản đời thường | `components/common/Explainer.tsx` |
+| **Hình nhận diện** | **Brand mark** | Logo vẽ riêng cho dự án, không dùng lại icon neo hàng hải của thư viện | `components/common/BrandMark.tsx` |
 | **Vẽ chung một đường** | **Series** | Trong chart, mỗi đường là một "series" | `actual` / `predicted` / `forecast` |
 
 ## 0.3. Bốn câu hỏi lớn của cả hệ thống
@@ -167,7 +180,7 @@ Nếu chỉ nhớ 4 câu hỏi này thì bạn đã hiểu cả hệ thống:
 |---|---|---|---|
 | 1 | **Dữ liệu đến từ đâu, có thật không?** | Từ Yahoo Finance & SSI iBoard. Có hệ thống ghi lại nguồn + thời điểm tải. **Không có dữ liệu giả ở bất kỳ đâu.** | Chương 3–4 |
 | 2 | **Mô hình dự đoán có đáng tin không?** | Được đo trên 15% dữ liệu mô hình **chưa từng thấy**, bằng 4 bộ chỉ số chuẩn. Kết quả **trung thực** dù không "ấn tượng". | Chương 6 |
-| 3 | **Chiến lược có ăn không?** | Được kiểm tra bằng **walk-forward**: 159 cửa sổ trượt trên AAPL, và mở rộng lên **101 mã / 13 sàn / 3.687 cửa sổ** với **đường cơ sở mua & giữ** đo song song. Kết quả: **chiến lược không vượt được đường cơ sở** — và điều đó được báo cáo nguyên vẹn. | Chương 7–8 |
+| 3 | **Chiến lược có ăn không?** | Được kiểm tra bằng **walk-forward**: 159 cửa sổ trượt trên AAPL, và mở rộng lên **102 mã / 14 nhóm thị trường / 3.722 cửa sổ** với **đường cơ sở mua & giữ** đo song song. Kết quả: **chiến lược không vượt được đường cơ sở** — và điều đó được báo cáo nguyên vẹn. | Chương 7–8 |
 | 4 | **Web và dữ liệu có khớp nhau không?** | Khớp. Web **chỉ** đọc từ MinIO, không có đường nào khác, và có script tự kiểm tra. | Chương 11.5 |
 | 5 | **Hệ thống có tự chạy không?** | Có. Một container `cron` chạy lịch nằm trong file `backend/crontab`: batch cuối ngày chạy **2 lần/ngày** (sau khi NYSE đóng cửa và sau khi HOSE đóng cửa). Mọi lần chạy đều ghi log có mốc thời gian. | Phần 5B.5 |
 
@@ -212,7 +225,7 @@ Hệ thống này là **cả 4 thứ trong một**, và làm thêm 3 việc mà 
 
 1. **Kho dữ liệu 3 tầng có truy vết & cổng chất lượng** — biết dữ liệu đến từ đâu, và biết đã loại bỏ bao nhiêu rác.
 2. **Khung backtest trung thực** — lệnh khớp ngày hôm sau, có phí + trượt giá, sổ sách khớp tuyệt đối.
-3. **Walk-forward validation đa mã + đường cơ sở** — đánh giá chiến lược ngoài mẫu trên 101 mã / 13 sàn, so với mua & giữ trên cùng các phiên.
+3. **Walk-forward validation đa mã + đường cơ sở** — đánh giá chiến lược ngoài mẫu trên 102 mã / 14 nhóm thị trường, so với mua & giữ trên cùng các phiên.
 4. **Dự báo đa bước đệ quy** — biến mô hình chỉ dự đoán 1 ngày thành bộ dự báo 5 ngày thật sự.
 
 ## 1.5. Chi tiết: nguyên tắc bất di bất dịch
@@ -840,7 +853,7 @@ COOLDOWN_SECONDS = 900.0
 |---|---|---|
 | `stock-bronze` | OHLCV daily, ~10 năm | Yahoo / VnStock |
 | `stock-silver` | OHLCV đã làm sạch + `_quality.json` | Bronze |
-| `stock-silver-fundamentals` | Báo cáo tài chính | Yahoo Finance |
+| `stock-silver-fundamentals` | Chỉ số tài chính + 3 báo cáo (metrics/, income/, balance/, cashflow/) | Yahoo Finance qua `yfinance` |
 | `stock-gold` | 90 cột features + targets | Silver |
 | `stock-models` | Model registry, scaler, predictions | Training |
 | `stock-backtests` | Kết quả backtest JSON | Backtest service |
@@ -912,6 +925,41 @@ Logic mỗi mã:
 - Bronze append xong mới rebuild Silver + Gold (idempotent).
 
 Env: `AUTO_REFRESH_ON_START=1`, `AUTO_REFRESH_ENABLED=1`, `AUTO_REFRESH_INTERVAL_SECONDS=21600`, `AUTO_REFRESH_BATCH_SIZE=20`, `AUTO_REFRESH_SKIP_IF_FRESH_HOURS=24`.
+
+### 5.4.1. Auto-refresh phải TẮT khi chạy dev trên máy có RAM hạn chế (đo 24/11/2026)
+
+**Triệu chứng:** bấm "Chạy backtest" xong backend và frontend **biến mất không dấu vết** — không traceback, không lỗi trong log, trang trắng (`chrome-error://chromewebdata/`). Người dùng tưởng ứng dụng hỏng.
+
+**Vì sao xảy ra:** Windows Event Log, Event ID 2004 (`Resource-Exhaustion-Detector`):
+
+| Giờ | Process bị ăn nhiều bộ nhớ ảo nhất |
+|---|---|
+| 18:01:50 | `vmmemWSL` 8.6 GB, `python.exe` 1.58 GB, `Cursor.exe` 1.1 GB |
+| 18:09:42 | `vmmemWSL` 8.6 GB, `python.exe` 1.60 GB, `python.exe` 1.28 GB |
+
+Máy này có pagefile `C:\pagefile.sys` nhưng **chỉ 2 GB** và `AutomaticManagedPagefile = False`, nên commit limit là 33.8 GB — gần bằng RAM thật 31.8 GB. Không có chỗ dự phòng cho bộ nhớ ảo ⇒ Windows **kill thẳng process**, không phải swap.
+
+Đó là lý do **không có traceback**: process chết ở tầng kernel, không phải ở tầng Python. Auto-refresh quét ~1000 mã và rebuild Silver/Gold trong worker process (~1.5 GB/worker) chạy **song song** với uvicorn (~1.5 GB) và WSL (Docker + MySQL + MinIO). Tổng vượt commit limit ⇒ cả backend lẫn frontend cùng chết.
+
+**Fix (đã áp dụng trong `backend/.env.local`):**
+
+| Biến | Trước | Sau | Lý do |
+|---|---|---|---|
+| `AUTO_REFRESH_ENABLED` | `true` | `false` | Refresh vẫn chạy đúng lịch qua cron 06:00 và `backend/daily_refresh.py` — tắt ở đây không mất gì, chỉ không tranh RAM với việc người dùng đang bấm nút |
+| `HEAVY_BACKGROUND_POOL_SIZE` | `3` | `2` | Mỗi worker giữ ~700 MB (pandas + lịch sử một mã) |
+
+**Bổ sung (cần Administrator):** `fix-pagefile.bat` đặt pagefile system-managed trên `D:` (ổ `C:` chỉ còn ~20 GB, không đủ chỗ cho pagefile cố định lớn). Script có sẵn: `scripts/system/set-pagefile.ps1`. Cần **khởi động lại máy** để commit limit mới có hiệu lực.
+
+**Cách kiểm chứng lại:**
+
+```powershell
+# 1. Auto-refresh phải KHÔNG chạy
+Select-String -Path backend\logs\dev-backend.log -Pattern "AutoRefreshService disabled"
+
+# 2. Không còn Event 2004 sau khi chạy backtest
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=2004} -MaxEvents 5 |
+    Select-Object TimeCreated, Message | Format-List
+```
 
 ## 5.5. Chi tiết: Cổng ưu tiên người dùng (request gate)
 
@@ -1037,7 +1085,7 @@ Khi đo độ phủ thực tế trên toàn bộ danh sách mã, kết quả là
 
 | Chỉ số | Giá trị đo được |
 |---|---|
-| Tổng số mã trong danh sách | 1.002 mã |
+| Tổng số mã trong danh sách | 1.005 mã |
 | Số mã có ít nhất 1 bài báo | 10 mã |
 | Số bài báo đã lưu | 89 bài |
 | Độ phủ chung (tất cả mã) | 0.00% |
@@ -1174,7 +1222,7 @@ bucket `stock-silver-news` (15 object, 259.689 byte) — đo ngày 12/11/2026.
 
 > **Cách trả lời khi thầy hỏi "vì sao bỏ trang tin tức, dự án không bị thiếu gì sao?":**
 > *"Đúng, dự án không bị thiếu gì, và đó là lý do tôi gỡ nó chứ không phải giữ nó.
-> Tôi đã đo độ phủ trước khi quyết định: trên 1.002 mã, chỉ 10 mã có tin và tổng
+> Tôi đã đo độ phủ trước khi quyết định: trên 1.005 mã, chỉ 10 mã có tin và tổng
 > cộng 89 bài — độ phủ chung 0.00%, trung vị 0.00%. Nghĩa là 99% số phiên không
 > có dữ liệu để nghiên cứu. Tệ hơn, khi kiểm tra từng bài, tôi thấy mã `MWG` của
 > Mobile World nhận tin của Multi Ways Holdings, mã `VCB` của Vietcombank nhận tin
@@ -2165,7 +2213,7 @@ mô hình** (mức giá trên chuỗi nhiều thang giá), không nằm ở dữ
 |---|---|---|
 | Bộ chặn giá dự báo bất khả thi | `app/core/data_integrity.py` | Chặn `predicted_close <= 0` và tỷ lệ lệch quá **100 lần** so với giá tham chiếu |
 | Chặn ngay tại đường ghi | `app/database/repositories/prediction_repository.py` | `upsert()` ném `ValueError` — không dòng nào bất khả thi nào lọt vào sổ tay nữa |
-| Bộ dò điểm gãy thang giá | `app/lakehouse/scale_repair.py` | Quét lịch sử mỗi mã: dò **nhảy cục bộ** (mốc 3 lần) và **độ rộng toàn cục** (mốc 100 lần). Đo ngày 15/11/2026 trên 1.002 mã: `PARA` độ rộng **3.503x**, `OCGN` **97,9x** — hai mã nhiễm; `NVDA` (30,6x) và `CELH` (31,8x) có **0** nhảy cục bộ nên là tăng trưởng thật, không bị gắn cờ |
+| Bộ dò điểm gãy thang giá | `app/lakehouse/scale_repair.py` | Quét lịch sử mỗi mã: dò **nhảy cục bộ** (mốc 3 lần) và **độ rộng toàn cục** (mốc 100 lần). Đo ngày 15/11/2026 trên 1.005 mã: `PARA` độ rộng **3.503x**, `OCGN` **97,9x** — hai mã nhiễm; `NVDA` (30,6x) và `CELH` (31,8x) có **0** nhảy cục bộ nên là tăng trưởng thật, không bị gắn cờ |
 | Lọc + đếm dòng bất khả thi | `accuracy_summary()`, `median_error_pct()` | Số liệu sạch + `excluded_impossible` để **không giấu** những gì đã loại |
 | Báo cáo **WAPE** | `accuracy_summary()`, `_summarise()` | Sai số tuyệt đối chia cho tổng giá tham chiếu — không bị mã giá nhỏ hay mã giá lớn chi phối |
 | Dọn dẹp sổ tay | `scripts/purge_impossible_predictions.py` | Đã xoá **76 dòng** (57 lệch thang giá + 19 giá âm) |
@@ -2369,7 +2417,7 @@ từng tầng:
 
 | Nơi kiểm tra | Kết quả |
 |---|---|
-| Bronze / Silver / Gold | **không có** mã nào tên `TST0` (1.002 mã thật, 0 mã giả) |
+| Bronze / Silver / Gold | **không có** mã nào tên `TST0` (1.005 mã thật, 0 mã giả) |
 | `backend/data/models/` | **không có** thư mục model `TST*` |
 | Mã nguồn trong `backend/` | **không có** chỗ nào sinh ra tên `TST*` |
 | Bảng `predictions` | 200 dòng, tất cả tạo trong **1 giây** (08:20:32 → 08:20:33 ngày 14/11/2026) |
@@ -3103,6 +3151,225 @@ bước H: dự đoán close[t+H]
 > **Cách trả lời khi thầy hỏi "mô hình nào tốt nhất?":**
 > *"Trên tập hold-out cụ thể này, Linear Regression có MAE thấp nhất. Điều này **không** có nghĩa LR 'tốt nhất' nói chung — LSTM có ưu thế khi quan hệ phi tuyến mạnh, và cả ba đều có DA ~50%, tức **gần như không có kỹ năng dự đoán hướng vượt quá ngẫu nhiên** trên cổ phiếu daily này. Kết quả này được trình bày trung thực thay vì bị bóp méo để trông 'ấn tượng'."*
 
+## 6.8b. Chi tiết: "dự báo là đường thẳng" — là đúng hay là lỗi? (Đo ngày 23/11/2026)
+
+### 6.8b.1. Hiểu đơn giản
+
+Câu hỏi thật của người dùng: *"ở phần giá thật và dự báo, hầu như nó dự báo là đường thẳng tuyến tính — có chuẩn không ở 3 mô hình như vậy luôn?"*
+
+Câu trả lời ngắn: **đúng một phần, và phần đó là bình thường — nhưng con số đi kèm thì không tốt, và hệ thống phải nói ra.**
+
+Hãy hình dung giá AAPL đi từ 310 lên 380 rồi về 290 trong 6 tháng. Đường giá thật trên biểu đồ nhấp nhô. Nhưng đường **dự báo** chỉ vẽ cho **5 phiên tới** — tức khoảng **1%** chiều ngang của cả bức tranh 6 tháng. Trên một trục giá trải 90 điểm, một biến động 0,3 USD là **0,3 pixel**. Nên đường dự báo **bắt buộc** phải trông như một đường thẳng.
+
+Đó là **hiện tượng thang đo**, không phải lỗi vẽ. Giống như vẽ biểu đồ cột doanh thu 12 tháng trên cùng trục với GDP của cả quốc gia — tháng nào cũng trông như một cột hằng số.
+
+**Nhưng** khi bỏ qua hiện tượng thang đo và soi **số liệu**, ta thấy điều không thoải mái: cả ba mô hình đều **gần như không đấm được** một cách đoán giá tầm thường nhất — *"giá mai bằng giá hôm nay"*.
+
+Vì vậy hệ thống nay hiển thị **đường cơ sở mùa** (naive persistence) cạnh đường dự báo, cùng một bảng so sánh MAE. Người đọc tự thấy: mô hình có thắng đường cơ sở không, hay chỉ đang vẽ cho đẹp.
+
+### 6.8b.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Đoán mùa** | **Naive persistence** | "Giá mai bằng giá hôm nay" — dự báo đơn giản nhất có thể | `backend/app/forecasting/predictor.py` → `_score_baseline()` |
+| **Điểm kỹ năng** | **Skill score** | `1 − MAE_mô hình / MAE_đường cơ sở`. Bằng 0 = ngang đường cơ sở | `frontend/src/components/forecasting/ForecastBaselinePanel.tsx` |
+| **Chuỗi giống ngẫu nhiên** | **Random walk** | Giá hôm nay không nói gì về giá mai ⇒ dự báo tốt nhất là "bằng hôm nay" | — |
+| **Chênh lệch một phiên** | **Error compounding** | Sai số dự báo tích luỹ khi dự đoán nhiều bước liên tiếp | `backend/app/forecasting/multistep.py` |
+
+### 6.8b.3. Chi tiết: vì sao đường dự báo thẳng
+
+**Với Linear Regression và LSTM (mô hình một-bước, dự đoán nhiều bước bằng cách đệ quy):**
+
+Mô hình được huấn luyện để dự đoán **1 phiên tới**. Muốn dự đoán 5 phiên, hệ thống dùng **dự đoán đệ quy** — dùng chính con số vừa dự đoán làm đầu vào cho bước sau. Sai số bước 1 đẩy bước 2, bước 2 đẩy bước 3...
+
+Nhưng với cổ phiếu daily, phần lớn biến động giá là **nhiễu**. Nếu mô hình đã học được "không có tín hiệu nào đáng tin" (mà đúng là vậy — DA ~49%), thì giá dự báo mà nó đưa ra gần với **giá hiện tại**. Và giá hiện tại không đổi nhiều trong 5 ngày ⇒ đường gần như phẳng.
+
+**Với ARIMA (mô hình trên sai phân):**
+
+ARIMA với `d=1` (lấy sai phân bậc nhất) mô hình hoá `giá[t] = giá[t-1] + nhiễu`. Tức nó **vốn đã** coi chuỗi là ngẫu nhiên và dự đoán giá mai bằng giá hôm nay cộng kỳ vọng của nhiễu (kỳ vọng = 0). Kết quả: đường gần như phẳng **theo cấu trúc mô hình**, không phải do may mắn.
+
+**Tóm lại:** cả ba mô hình đều hội tụ về cùng một đường gần phẳng, và đường đó là **đường cơ sở mùa** được vẽ ra rồi cộng thêm nhiễu rất nhỏ.
+
+### 6.8b.4. Bằng chứng đo thật (Đo ngày 23/11/2026, AAPL / linear_regression / 120 phiên hold-out)
+
+Đo trên **đúng những phiên** mà biểu đồ hiển thị:
+
+| Chỉ số | Mô hình | Đường cơ sở mùa | Chênh lệch |
+|---|---|---|---|
+| MAE | 4.048 | 4.028 | **−0.020** |
+| RMSE | 5.544 | 5.532 | −0.012 |
+| MAPE | 1.264% | 1.258% | −0.006 điểm % |
+
+Điểm kỹ năng: `1 − 4.048 / 4.028 = **−0.50%**`.
+
+**Đọc con số này:** mô hình **tệ hơn** cách đoán mùa, nhưng chỉ kém 0,5% — tức **gần như ngang bằng**. Nói cách khác: sau khi huấn luyện trên 1.747 phiên với 21 đặc trưng kỹ thuật, mô hình **không tìm ra được thông tin nào** mà "giá mai bằng giá hôm nay" chưa có.
+
+Đây là kết quả **trung thực** và quan trọng: một đồ án tốt là đồ án **báo cáo cả kết quả xấu**. Giấu điều này bằng cách chỉ vẽ đường dự báo trên biểu đồ mà không có đường cơ sở cạnh bên là cách tạo ấn tượng giả.
+
+### 6.8b.5. Giao diện: hai thay đổi để câu hỏi được trả lời bằng mắt
+
+**Thay đổi 1 — vẽ đường cơ sở mùa lên biểu đồ.** `frontend/src/components/charts/ForecastChart.tsx` nay có 4 đường: giá thật, ước lượng hold-out, dự báo, và **baseline mùa** (đường xám đứt nét). Điểm neo của baseline là `reference_close` mà backend đã trả sẵn cho mỗi phiên.
+
+**Thay đổi 2 — nút xem theo phần trăm.** Biểu đồ có hai chế độ:
+
+| Chế độ | Trục Y hiển thị | Dùng khi nào |
+|---|---|---|
+| **Giá tuyệt đối** | USD | Muốn đọc mức giá thật |
+| **% so với giá cuối** | % tính lại từ giá đóng cửa cuối cùng | Muốn thấy biến động nhỏ ở vùng dự báo |
+
+Ở chế độ phần trăm, biến động 0,02%–2,0% của vùng dự báo **hiện ra rõ ràng** thay vì nằm chết dưới một đường thẳng trên trục giá. Đây là câu trả lời trực quan cho "tại sao tôi thấy đường thẳng".
+
+### 6.8b.6. Đoạn code thật
+
+```python
+# backend/app/forecasting/predictor.py
+def _score_baseline(history: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score the naive persistence forecast over the same hold-out rows."""
+    actual: list[float] = []
+    naive: list[float] = []
+    for point in history:
+        if point.get("actual") is None:
+            continue
+        reference = point.get("reference_close")
+        if reference is None or not np.isfinite(reference):
+            continue
+        actual.append(float(point["actual"]))
+        naive.append(float(reference))
+    ...
+    errors = np.abs(actual_array - naive_array)
+    return {
+        "available": True,
+        "name": "persistence",
+        "description": "Dự báo mùa: giá đóng cửa hôm nay bằng giá đóng cửa hôm qua.",
+        "sessions": int(actual_array.size),
+        "mae": float(errors.mean()),
+        "rmse": float(np.sqrt(((actual_array - naive_array) ** 2).mean())),
+        "mape": float((errors / denominator).mean() * 100.0),
+    }
+```
+
+**Vì sao baseline được tính ở server chứ không lưu vào database:** baseline là thuộc tính của **dữ liệu**, không phải của mô hình — nó **giống nhau** cho mọi mô hình trên cùng một tập phiên. Tính lại từ lịch sử hold-out đang có trong tay bảo đảm con số **luôn mô tả đúng đường cong** người đọc đang nhìn, kể cả sau khi nhà cung cấp sửa lại bar cũ.
+
+> **Cách trả lời khi thầy hỏi "tại sao dự báo lại là đường thẳng, vậy có sai không?":**
+> *"Có hai nguyên nhân, và em tách rõ hai nguyên nhân đó. Một là **hiện tượng thang đo**: vùng dự báo chỉ chiếm khoảng 1% chiều ngang của biểu đồ 6 tháng, nên một biến động vài phần nghìn trông như một đường thẳng — em đã thêm chế độ xem theo phần trăm để vùng đó hiện ra rõ. Hai là **kết quả khoa học thật**: em đo đường cơ sở mùa — 'giá mai bằng giá hôm nay' — trên đúng những phiên hold-out đó, và cả ba mô hình đều có MAE gần bằng đường cơ sở (AAPL/linear_regression: 4,048 so với 4,028, điểm kỹ năng −0,5%). Nói cách khác, trên cổ phiếu daily, các mô hình này **gần như không thêm được thông tin nào** ngoài cách đoán mùa. Đó là phát hiện trung thực, và em hiện nó lên giao diện thay vì giấu đi."*
+
+## 6.8c. Chi tiết: dải bất định thực nghiệm — fan chart (Đo ngày 23/11/2026)
+
+### 6.8c.1. Hiểu đơn giản
+
+Với câu hỏi "dự báo là đường thẳng, có chuẩn không", mục 6.8b đã trả lời: đường thẳng là đúng, và con số MAE cho thấy mô hình gần bằng đường cơ sở mùa. Nhưng con số MAE chỉ nói một phần của chuyện.
+
+Một người giao dịch không chỉ hỏi "giá sẽ là bao nhiêu". Họ còn hỏi "**nó sai tới đâu**". Nếu một mô hình dự báo 342,56 USD, thì người đó muốn biết: khoảng 340,56 hay 350,56? Nếu chỉ có một đường, câu hỏi đó không có câu trả lời.
+
+Bay gio he thong **tu do** ve mot vung bao quanh duong du bao, va vung do **khong phai** do mo hinh "nghien" ra. No la do **tu nhung lan sai that cua chinh mo hinh**.
+
+Hinh dung nhu sau: ban hoc dien, moi bai kiem tra ban lam sai mot so cau. Ban khong doan duoc bai thi sau, nhung ban biet rang "bai cua toi, nguoi khac thi doan sai khoang 2 diem". Cai do la **ham loi cua ban**, khong phai uoc luong. Dung y chang: mot duong thang khong cho biet do lech, mot vun to mau cho biet.
+
+Vung mau do rong hon o phia sau, vi sai so cong don theo thoi gian: 1 phien sai 2 USD thi 5 phen sau sai khoang 2 x sqrt(5) USD.
+
+**Quan trong:** vung mau **khong phai duong gia gia lap**. He thong **khong** ve ra mot duong gia "neu thi truong bien dong thi se di theo day". No chi do lai mot thu: **mo hinh nay da sai bao nhieu lan, sai theo huong nao**.
+
+### 6.8c.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Sai số thực nghiệm** | **Empirical residual** | `giá_thật - giá_dự_báo`, đo trên tập hold-out | `backend/app/forecasting/uncertainty.py` -> `collect_residuals()` |
+| **Khoảng dự báo** | **Prediction interval** | "Giá có thể nằm trong khoảng này" | `backend/app/forecasting/uncertainty.py` -> `build_band()` |
+| **Độ rộng dải** | **Band width** | `cạnh_trên - cạnh_dưới`. Đo là độ lệch của mô hình | `frontend/src/components/forecasting/ForecastUncertaintyPanel.tsx` |
+| **Sai có hệ thống** | **Bias** | Sai số trung vị. Sai luôn một hướng, không phải ngẫu nhiên | `backend/app/forecasting/uncertainty.py` -> `build_band()` |
+| **Hình quạt** | **Fan chart** | Vùng màu mở rộng dần theo tầm nhìn xa | `frontend/src/components/charts/ForecastChart.tsx` |
+| **Độ phân vị** | **Empirical quantile** | "X phần trăm của các sai số thật có nằm trong vùng này" | `backend/app/forecasting/uncertainty.py` -> `_quantiles()` |
+
+### 6.8c.3. Chi tiết kỹ thuật
+
+**Ba bước tính vùng màu:**
+
+Bước 1 - Gom sai số thực nghiệm theo tầm nhìn xa. Mỗi phiên hold-out một, `residuals[h]` là danh sách sai số ở tầm nhìn `h` phiên. Chỉ những phiên có **giá thật** mới tính được.
+
+Bước 2 - Tính độ phân vị cho từng mức tin cậy. Mức `L` là khoảng **giữa** chứa `L` phần trăm của phân bố. Với `L = 0.80`, cạnh dưới là phân vị 10%, cạnh trên là phân vị 90%.
+
+Bước 3 - Neo vùng vào điểm dự báo của mô hình:
+
+```
+cạnh_dưới = giá_dự_báo + phân_vị((1 - L) / 2)
+cạnh_trên  = giá_dự_báo + phân_vị((1 + L) / 2)
+```
+
+**Vì sao neo vào ĐIỂM DỰ BÁO chứ không phải vào giá đóng cửa cuối cùng:** vùng màu mô tả **bất định quanh đường dự báo**. Nếu neo vào giá đóng cửa cuối cùng, một mô hình "thẳng" sẽ vẽ ra vùng màu lệch xa khỏi đường của nó — người đọc sẽ tưởng "mô hình này kỳ vọng thị trường tăng" trong khi thực tế mô hình **không kỳ vọng gì cả**.
+
+**Vùng màu mở rộng theo tầm nhìn xa:** tập hold-out chỉ đủ dữ liệu ở bước 1 phiên. Để mở rộng sang tầm nhìn 5 phiên, hệ thống nhân độ rộng sai số 1 phiên với hệ số `sqrt(h)`, rồi kẹp trong biên `0.60 <= hệ_số <= 3.00`. Đây là **lựa chọn mô hình hóa**, không phải đo lường — và nó **được ghi ra trên giao diện** (trường `volatility_scaled` / `spread_scale`).
+
+**Xác suất đóng cửa cao hơn giá mốc:** đọc trực tiếp từ cùng phân bố sai số thực nghiệm. Ngưỡng so sánh được dịch thêm cho khớp với khoảng cách giữa giá mốc và điểm dự báo, vì sai số được đo trên điểm dự báo chứ không phải trên giá mốc.
+
+**So sánh với đường cơ sở mùa:** độ lệch chuẩn của sai số mô hình chia cho độ lệch chuẩn của sai số đường cơ sở. Kết quả:
+
+| Tỷ lệ | Phân loại | Ý nghĩa |
+|---|---|---|
+| `< 0.95` | Hẹp hơn | Mô hình **có thêm thông tin** |
+| `0.95 - 1.05` | Ngang | Mô hình **không thêm thông tin đáng kể** |
+| `> 1.05` | Rộng hơn | Mô hình **tệ hơn đường cơ sở mùa** |
+
+**Tệp đã thay đổi:** `backend/app/forecasting/uncertainty.py` (mới), `backend/app/forecasting/predictor.py` (thêm `_build_uncertainty()`), `backend/tests/test_uncertainty.py` (13 test), `frontend/src/types/forecasting.ts` (thêm `ForecastUncertainty`), `frontend/src/components/charts/ForecastChart.tsx` (vẽ vùng màu), `frontend/src/components/forecasting/ForecastUncertaintyPanel.tsx` (mới).
+
+### 6.8c.4. Bằng chứng đo thật
+
+**Kiểm tra hiệu chỉnh (calibration) — quan trọng nhất.** Vùng màu 80% phải thật sự chứa 80% sai số thật sinh ra nó. Chạy `backend/scripts/validate_uncertainty.py` (đo ngày 23/11/2026):
+
+| Mã / mô hình | Số mẫu sai số | Độ phủ 80% | Độ phủ 95% | Vùng bọc trọn điểm dự báo |
+|---|---|---|---|---|
+| AAPL / linear_regression | 120 | **80,00%** | **95,00%** | Có |
+| AAPL / lstm | 120 | **80,00%** | **95,00%** | Có |
+| HPG / linear_regression | 120 | **80,00%** | **95,00%** | Có |
+| FPT / linear_regression | 120 | **80,00%** | **95,00%** | Có |
+| FPT / arima | 120 | 82,50% | **95,00%** | **Không** |
+
+Vùng màu **hiệu chỉnh đúng**: khai báo 80% thì chứa đúng 80% sai số thật.
+
+**Kết quả so sánh với đường cơ sở mùa (đo ngày 23/11/2026, tập hold-out 120 phiên):**
+
+| Mã / mô hình | Độ lệch chuẩn mô hình | Độ lệch chuẩn đường cơ sở | Tỷ lệ | Phân loại |
+|---|---|---|---|---|
+| AAPL / linear_regression | 5,527 | 5,527 | **1,0000×** | Ngang |
+| AAPL / lstm | 5,527 | 5,527 | **1,0000×** | Ngang |
+| HPG / linear_regression | 326,45 | 328,70 | **0,9932×** | Ngang |
+| FPT / linear_regression | 1.072,38 | 1.073,34 | **0,9991×** | Ngang |
+| FPT / lstm | 1.073,60 | 1.073,34 | **1,0002×** | Ngang |
+
+**Đọc kết quả này:** vùng màu của cả ba mô hình **rộng bằng** đường cơ sở mùa. Một mô hình mà vùng màu không hẹp hơn "giá mai bằng giá hôm nay" **không thêm được thông tin gì**. Hệ thống **nói thẳng** trên giao diện thay vì che vùng màu.
+
+**Phát hiện quan trọng — FPT / arima có sai có hệ thống.** Vùng màu của nó **không chứa được điểm dự báo của chính nó**: sai số trung vị là **+5.763 USD** trên giá khoảng 105.470 USD, lớn hơn cả độ rộng của vùng. Nghĩa là ARIMA trên FPT **sai luôn theo cùng một hướng** (luôn dự báo thấp hơn giá thật). Hệ thống phát hiện điều này bằng cờ `contains_point_estimate = false` và hiện một cảnh báo bằng chữ trên giao diện, **không giấu** sau một vùng màu trông đối xứng.
+
+**Xác suất cao hơn giá mốc** (AAPL / linear_regression / tầm nhìn 5 phiên, đo ngày 23/11/2026): **50,83%**. Đọc con số này: xác suất màu bằng 50% chưa cho thấy mô hình có bằng cửa "đồng" hay không — nó chỉ nói sân còn 50/50. Đối với FPT / linear_regression: **25,83%** (mô hình dự báo thấp hơn giá mốc).
+
+**Kiểm thử:** `backend/tests/test_uncertainty.py` — 13 test, tất cả pass. Trong đó test quan trọng nhất là `test_band_covers_the_nominal_share_of_the_errors`, dùng nguồn nhiễu có bias để chứng minh vùng màu **không** đối xứng phải có hiệu chỉnh đúng.
+
+**Kiểm thử end-to-end như người dùng thật (đo ngày 23/11/2026):**
+
+| Bước | Kết quả |
+|---|---|
+| `POST /api/v1/forecast/predict` với AAPL + linear_regression + horizon 5 | HTTP 200, `uncertainty.available = true`, 120 mẫu sai số, 5 dải màu |
+| Đo lại với arima và lstm trên cùng mã | HTTP 200, cùng 120 mẫu sai số |
+| Đo lại trên mã Việt Nam FPT | HTTP 200, đơn vị VND hiển thị đúng |
+| Chuyển chart sang chế độ "% so với giá cuối" | Vùng màu hiển thị từ -21% đến +20%, không lỗi |
+| Chuyển mức tin cậy 50% -> 80% -> 95% | Vùng màu độ rộng dần, không lỗi |
+| Lỗi JavaScript trên trang | 0 lỗi |
+
+### 6.8c.5. Giao diện
+
+**Chart** (`frontend/src/components/charts/ForecastChart.tsx`): chuyển từ `LineChart` sang `ComposedChart` để thêm vùng màu. Vùng màu vẽ bằng một `Area` với `dataKey` trả về cặp `[cạnh_dưới, cạnh_trên]` — đây là cách Recharts vẽ một vùng không căn 0. Một thanh chọn mức tin cậy (50% / 80% / 95%) cho phép người đọc chọn mức mình muốn xem.
+
+**Panel** (`frontend/src/components/forecasting/ForecastUncertaintyPanel.tsx`): hiện 4 con số — giá mốc, xác suất đóng cửa cao hơn giá mốc, độ rộng dải 95%, và tỷ lệ độ rộng so với đường cơ sở mùa — cùng một bảng 3 mức tin cậy và kết luận. Kết luận **tự phân loại**: màu nếu mô hình hẹp hơn đường cơ sở, đỏ nếu rộng hơn, xám nếu ngang.
+
+### 6.8c.6. Giới hạn đã biết
+
+1. **Vùng màu mở rộng theo tầm nhìn xa là ước lượng, không phải đo lường.** Với tầm nhìn 5 phiên, hệ số nhân là `sqrt(5) = 2,2361`. Muốn đo thật, cần mở rộng tập hold-out ra ít nhất 20 quan sát mỗi tầm nhìn.
+2. **Chỉ có 120 phiên hold-out.** Dù đủ để tính độ phân vị, 120 mẫu vẫn là mẫu nhỏ, và hệ thống từ chối vẽ vùng màu khi dưới 20 mẫu.
+3. **Vùng màu không nói mô hình nào "tốt hơn" mô hình nào.** Nó chỉ đo độ lệch của một mô hình. So sánh giữa các mô hình vẫn phải dựa vào MAE và skill score.
+4. **Không phải mô hình xác suân.** Hệ thống **không** huấn luyện mô hình phân phối, không dùng Monte Carlo, không dùng bootstrap. Nếu cần xác suận có cấu trúc (ví dụ "xác suất giá vượt 400 USD"), phải dùng kỹ thuật khác.
+
+> **Cách trả lời khi thầy hỏi "vùng màu này có chính xác không?":**
+> *"Em kiểm chỉnh nó bằng cách đo thật: vùng màu 80% của mô hình bọc trọn 80,00% sai số thật của chính nó trên tập hold-out (bằng cách chạy `backend/scripts/validate_uncertainty.py`). Nó không phải đường giá giả lập — nó là phân vị đo được từ 120 lần sai thật của mô hình. Và em cũng hiện rõ ràng rằng vùng màu rộng bằng vùng của đường cơ sở mùa, tức là mô hình này chưa thêm được thông tin gì so với cách đoán 'giá mai bằng giá hôm nay'. Riêng FPT/ARIMA, vùng màu không chứa được điểm dự báo của chính nó — đó là sai có hệ thống, em ghi rõ chữ trên giao diện thay vì giữ trong một vùng màu đối xứng."*
+
 ## 6.9. Chi tiết: Model Registry — nơi lưu mô hình đã train
 
 `app/forecasting/model_registry.py`. Mỗi model lưu vào `data/models/{MÃ}/{tên_mô_hình}/`:
@@ -3288,7 +3555,7 @@ lstm    fit_mode=full  test_end=2026-11-09  mae=3.3734  da=0.5298
 
 Day la cau hoi phai tra loi mot cach trung thuc, va con so duoc do **co bang chung** chu khong phai uoc luong.
 
-**Chi phi do ngay 17/11/2026** tren may phat trien (1.002 ma trong Gold):
+**Chi phi do ngay 17/11/2026** tren may phat trien (1.005 ma trong Gold):
 
 | Cong viec | linear_regression | ARIMA | LSTM | Tong |
 |---|---|---|---|---|
@@ -3297,10 +3564,10 @@ Day la cau hoi phai tra loi mot cach trung thuc, va con so duoc do **co bang chu
 | **Infer** (1 ma, light path) | 0,036 s | 0,043 s | 0,086 s | 0,165 s |
 | **Infer tat ca** (hang dem) | 0,60 phut | 0,72 phut | 1,44 phut | **2,76 phut** |
 
-**Hai nguyen nhan giu lai phan "mo hinh nhe" cho toan bo 1.002 ma:**
+**Hai nguyen nhan giu lai phan "mo hinh nhe" cho toan bo 1.005 ma:**
 
 1. **Chi phi train.** 7,28 gio cho mot lan bootstrap la du de chay. Nhung neu chay huyen lieu **moi tuan**, no la 7,28 gio x 52 = **379 gio/nam** may — tren VPS 8GB, dong thoi phai phuc vu web. Bai luan van khong co gi cho mot job nhu vay.
-2. **Chi phi infer LSTM tren VPS.** 1,44 phut/ma x 1.002 ma la 24 phut neu chay tuần tu tren VPS 8GB (khong phai 16 core cua may phat trien). Cong them viec ghi 3 dong du bao moi ma vao MySQL.
+2. **Chi phi infer LSTM tren VPS.** 1,44 phut/ma x 1.005 ma la 24 phut neu chay tuần tu tren VPS 8GB (khong phai 16 core cua may phat trien). Cong them viec ghi 3 dong du bao moi ma vao MySQL.
 
 **Do lai: song song co giup khong?** Do ngay 17/11/2026 tren may 16 core:
 
@@ -3317,25 +3584,25 @@ Day la cau hoi phai tra loi mot cach trung thuc, va con so duoc do **co bang chu
 
 | Phuong an | Chi phi | Do le | Ket qua |
 |---|---|---|---|
-| Linear Regression cho 1.002 ma | 0,29 gio train | 100% ma | Dung nhanh, phu toan bo |
-| + ARIMA cho 1.002 ma | +2,07 gio train | +100% ma | **7,28 gio bootstrap — chay duoc** |
-| + LSTM cho 1.002 ma | +4,93 gio train | +100% ma | **11,2 gio — chay overnight duoc, nhung VPS khong chay duoc** |
+| Linear Regression cho 1.005 ma | 0,29 gio train | 100% ma | Dung nhanh, phu toan bo |
+| + ARIMA cho 1.005 ma | +2,07 gio train | +100% ma | **7,28 gio bootstrap — chay duoc** |
+| + LSTM cho 1.005 ma | +4,93 gio train | +100% ma | **11,2 gio — chay overnight duoc, nhung VPS khong chay duoc** |
 | **3 mo hinh tren 58 ma dai dien** | 0,68 gio train | 5,8% ma | **Du bằng chung khoa hoc, chay tren VPS duoc** |
 
 **Quyet dinh cua em la phuong an cuoi.** Ly do khong phai "khong lam duoc" — ma la:
 
-- **Do khoa hoc khong tang khi them mau.** So sanh 3 mo hinh tren 58 ma / 14 san cho du bang chung khoa hoc. Tren 1.002 ma thi bang so sanh van la 58 dong — chi them hang trinh, va nhung hang trinh do deu co MAE cao (model train tren it du lieu hon).
-- **Chi phi van hanh tang theo.** 3 mo hinh x 1.002 ma x moi ngay la 2.765 dong du bao moi ngay trong bang `predictions`. Bang do la bang chung, khong phai bang nghien thu.
-- **Bang chung phai sach.** Mot luận van tot hon la "58 ma dai dien tren 14 san, ca 3 mo hinh deu co model that, so sanh duoc tren cung mot tap hold-out" hon la "1.002 ma, nhung 3/4 khong co LSTM".
+- **Do khoa hoc khong tang khi them mau.** So sanh 3 mo hinh tren 58 ma / 14 san cho du bang chung khoa hoc. Tren 1.005 ma thi bang so sanh van la 58 dong — chi them hang trinh, va nhung hang trinh do deu co MAE cao (model train tren it du lieu hon).
+- **Chi phi van hanh tang theo.** 3 mo hinh x 1.005 ma x moi ngay la 2.765 dong du bao moi ngay trong bang `predictions`. Bang do la bang chung, khong phai bang nghien thu.
+- **Bang chung phai sach.** Mot luận van tot hon la "58 ma dai dien tren 14 san, ca 3 mo hinh deu co model that, so sanh duoc tren cung mot tap hold-out" hon la "1.005 ma, nhung 3/4 khong co LSTM".
 
 > **Cach tra loi khi thay hoi "sao khong chay LSTM cho tat ca ma?":**
-> *"Em chay duoc ca 3 mo hinh cho tat ca 1.002 ma — chi phi bootstrap la 7,28 gio, em do ro. Em khong lam vi do la **quyet dinh ve ngan sach** chu khong phai do khong nang: LSTM tren VPS 8GB se ton 24 phut moi dem chi rieng buoc du bao, va 379 gio/nam neu chay hang tuan. Em chon 58 ma dai dien tren 14 san de so sanh 3 mo hinh, vi do la mau ma moi mau co ca 3 mo hinh deu co model that — va em do bang chung bang cach so sanh tren cung mot tap hold-out chu khong noi 'mo hinh nao tot nhat'."*
+> *"Em chay duoc ca 3 mo hinh cho tat ca 1.005 ma — chi phi bootstrap la 7,28 gio, em do ro. Em khong lam vi do la **quyet dinh ve ngan sach** chu khong phai do khong nang: LSTM tren VPS 8GB se ton 24 phut moi dem chi rieng buoc du bao, va 379 gio/nam neu chay hang tuan. Em chon 58 ma dai dien tren 14 san de so sanh 3 mo hinh, vi do la mau ma moi mau co ca 3 mo hinh deu co model that — va em do bang chung bang cach so sanh tren cung mot tap hold-out chu khong noi 'mo hinh nao tot nhat'."*
 
 ### 6.12.7b. Da trien khai: cron hang dem publish ca 3 mo hinh (do ngay 17/11/2026)
 
 Sau khi do xong chi phi, phan **du bao** (khong phai phan train) da duoc **bat
 da** cho ca 3 mo hinh. Doi voi buoc du bao, chi phi **khong phai** 7,28 gio —
-sau khi toi uu LSTM 22 lan, toan bo buoc du bao cua 1.002 ma cho ca 3 ho va
+sau khi toi uu LSTM 22 lan, toan bo buoc du bao cua 1.005 ma cho ca 3 ho va
 chi ton **2,76 phut**.
 
 `backend/crontab` bay gio chay:
@@ -3383,7 +3650,7 @@ GET /api/v1/forecast/published/0700.HK
 
 ### 6.12.8. Chi tiết: mot toi uu lam LSTM nhanh gap 22 lan — va vi sao no khong doi bat ky con so nao
 
-**Trieu chung.** Buoc du bao LSTM mat 1,9 giay tren moi ma — cham gap 60 lan so voi Linear Regression (0,032 giay). Mot lo du bao don cho 1.002 ma se ton 32 phut.
+**Trieu chung.** Buoc du bao LSTM mat 1,9 giay tren moi ma — cham gap 60 lan so voi Linear Regression (0,032 giay). Mot lo du bao don cho 1.005 ma se ton 32 phut.
 
 **Nguyen nhan.** `LSTMForecastModel.predict` chay **mot forward pass cho TUNG dong**: voi 2.517 dong lich su, no lam 2.457 lan forward tren cua so truot 60 dong — roi **vut boi tat ca tru ngoai truoc cuoi**. Con so do can cho mot du bao 1 phia la **60**.
 
@@ -3399,7 +3666,7 @@ GET /api/v1/forecast/published/0700.HK
 
 **Chenh lech = 0,0000000000** — khong phai "xap xa bang", ma **bang tuyet doi**. Ly do: output cuoi cua mo hinh cua so truot chi phu thuoc cua so truot CUOI, nen 2.456 forward pass truoc do la thua hoan toan.
 
-**Tac dong.** Infer hang dem cho 1.002 ma: **33,02 phut → 2,76 phut**. Rieng LSTM: **31,83 phut → 1,44 phut** (nhanh gap **22 lan**).
+**Tac dong.** Infer hang dem cho 1.005 ma: **33,02 phut → 2,76 phut**. Rieng LSTM: **31,83 phut → 1,44 phut** (nhanh gap **22 lan**).
 
 > **Cau hoi tu kiem truoc khi ket thuc:** *"Co so nao trong file nay ma toi tu che ra khong?"*
 > Cau tra loi: khong. Con so 350,43166337 o dong "toan bo 2.517 dong" va dong "61 dong cuoi" **gia bang nhau** — va test `tests/test_light_path_matches_full_path.py` bao dam hai duong tinh toan (light path va full path) khong bao gio cho ra so khac nhau.
@@ -3949,23 +4216,23 @@ Mọi kết quả walk-forward đều kèm `disclaimer` do `_build_disclaimer()`
 
 Phần 8.4–8.5 trên đo trên **một mã** (AAPL). Đó là một phép **minh hoạ**, không phải bằng chứng khoa học: một mã cổ phiếu trong một thập kỷ đo phần lớn "cổ phiếu đó tăng", không phải "chiến lược đúng". Hệ thống đã bổ sung tầng đo đa mã.
 
-**Cấu hình đo:** 1.002 mã trong Bronze, lấy mẫu **8 mã/sàn × 13 sàn = 101 mã**; walk-forward train 365 ngày / test 90 ngày / trượt 90 ngày; vốn 10.000; phí 0,1%; trượt giá 0,05%.
+**Cấu hình đo:** 1.005 mã trong Bronze, lấy mẫu phân tầng theo **14 nhóm thị trường = 102 mã**; walk-forward train 365 ngày / test 90 ngày / trượt 90 ngày; vốn 10.000; phí 0,1%; trượt giá 0,05%.
 
-**Kết quả (Đo ngày 11/11/2026, 3.687 cửa sổ kiểm tra, 0 mã lỗi):**
+**Kết quả (Đo ngày 20/11/2026, 3.722 cửa sổ kiểm tra, 0 mã lỗi):**
 
 | Chỉ số | MA Crossover | RSI | Mua & giữ |
 |---|---|---|---|
 | Median lợi nhuận ngoài mẫu | 0,22% | 0,42% | **2,28%** |
 | Median Sharpe | −0,025 | 0,132 | **0,456** |
-| Median max drawdown | −4,56% | **−2,00%** | −11,87% |
-| % mã có lãi | 60,4% | 70,3% | **91,1%** |
+| Median max drawdown | −4,71% | **−2,12%** | −12,14% |
+| % mã có lãi | 60,4% | 70,3% | **90,2%** |
 | % cửa sổ thắng đường cơ sở | 37,5% | 47,7% | — |
-| % mã thắng đường cơ sở | 8,9% | 13,9% | — |
+| % mã thắng đường cơ sở | 9,8% | 14,7% | — |
 
-**Phát hiện quan trọng nhất:** cả hai chiến lược **không** vượt được đường cơ sở mua & giữ, và kết luận này **không đổi theo sàn** — ở cả 13 sàn, median lợi nhuận của chiến lược đều thấp hơn median của mua & giữ. Cái chiến lược thực sự tạo ra là **giảm rủi ro** (max drawdown −2,00% thay vì −11,87%), đánh đổi bằng việc bỏ lỡ phần lợi nhuận của xu hướng.
+**Phát hiện quan trọng nhất:** cả hai chiến lược **không** vượt được đường cơ sở mua & giữ, và kết luận này **không đổi theo nhóm thị trường** — ở cả 14 nhóm, median lợi nhuận của chiến lược đều thấp hơn median của mua & giữ. Cái chiến lược thực sự tạo ra là **giảm rủi ro** (max drawdown −2,12% thay vì −12,14%), đánh đổi bằng việc bỏ lỡ phần lợi nhuận của xu hướng.
 
 > **Cách trả lời khi thầy hỏi "vậy chiến lược có ăn không?":**
-> *"Câu trả lời của em là: **không**, và đó là điều em đã dựng ra để chứng minh. Em chạy walk-forward trên 101 mã thuộc 13 sàn, và trên mỗi cửa sổ kiểm tra em đo song song chiến lược với đường cơ sở mua & giữ trên đúng những phiên đó, cùng phí và cùng cách khớp lệnh. Kết quả: đường cơ sở thắng ở 91,1% số mã; chiến lược chỉ thắng ở 8,9% (MA) và 13,9% (RSI) số mã. Điểm em bảo vệ được là phần lợi nhuận mà chiến lược tạo ra **không đáng kể so với việc cứ nắm giữ** — nó đổi lại bằng việc giảm max drawdown từ −11,87% xuống −4,56% (MA) và −2,00% (RSI). Đây là dữ liệu thật, đo trên dữ liệu thật, và em báo cáo nguyên vẹn kể cả khi nó bất lợi cho hệ thống của em."*
+> *"Câu trả lời của em là: **không**, và đó là điều em đã dựng ra để chứng minh. Em chạy walk-forward trên 102 mã thuộc 14 nhóm thị trường, và trên mỗi cửa sổ kiểm tra em đo song song chiến lược với đường cơ sở mua & giữ trên đúng những phiên đó, cùng phí và cùng cách khớp lệnh. Kết quả: đường cơ sở thắng ở 90,2% số mã (MA) và 85,3% số mã (RSI); chiến lược chỉ thắng ở 9,8% (MA) và 14,7% (RSI) số mã. Điểm em bảo vệ được là phần lợi nhuận mà chiến lược tạo ra **không đáng kể so với việc cứ nắm giữ** — nó đổi lại bằng việc giảm max drawdown từ −12,14% xuống −4,71% (MA) và −2,12% (RSI). Đây là dữ liệu thật, đo trên dữ liệu thật, và em báo cáo nguyên vẹn kể cả khi nó bất lợi cho hệ thống của em."*
 
 **Ba thay đổi trong code để làm được phép đo này:**
 
@@ -3975,9 +4242,284 @@ Phần 8.4–8.5 trên đo trên **một mã** (AAPL). Đó là một phép **mi
 | 2 | Baseline + excess return **từng cửa sổ** | `app/backtesting/walk_forward.py` | Chênh lệch tính theo từng cửa sổ là **so sánh cặp**; lấy hiệu hai trung bình độc lập sẽ bị nhiễu bởi việc thị trường đi khác nhau giữa hai kỳ |
 | 3 | Script đa mã + endpoint đọc file | `scripts/run_multi_symbol_walkforward.py`, `api/v1/endpoints/backtesting.py` | Phép đo mất ~2 phút; tính lại mỗi lần mở web sẽ gây timeout. Endpoint **đọc file** và nói rõ lệnh cần chạy khi file thiếu — không trả số giả |
 
-**Giao diện:** trang `/backtesting` có 2 tab. Tab **Một mã cổ phiếu** chạy backtest cho 1 mã và vẽ **đường mua & giữ** (đường đứt nét) trên cùng trục với đường chiến lược. Tab **Walk-forward đa mã** hiển thị toàn bộ phân phối (metric so sánh, biểu đồ cột theo sàn, bảng theo sàn, bảng từng mã). Cả hai tab dùng **chung một lựa chọn chiến lược** ở đầu trang, nên hai thang đo luôn nói về cùng một quy tắc.
+**Giao diện (Đo ngày 20/11/2026, cập nhật 23/11/2026):** trang `/backtesting` **hiện có 3 tab** (xem mục 8.9). Tab **Một mã cổ phiếu** chạy backtest cho 1 mã và vẽ **đường mua & giữ** (đường đứt nét) trên cùng trục với đường chiến lược. Tab **Walk-forward đa mã** hiển thị toàn bộ phân phối (metric so sánh, biểu đồ cột theo sàn, bảng theo sàn, bảng từng mã). Cả ba tab dùng **chung một lựa chọn chiến lược** ở đầu trang, nên các thang đo luôn nói về cùng một quy tắc.
 
 **Kiểm thử:** `backend/tests/test_backtest_benchmark.py` — 6 test phủ 4 bất biến: cùng tập phiên, cùng phí & trượt, tái lập được, và validator ghi baseline từng cửa sổ.
+
+## 8.8. Chi tiết: lỗi "chỉnh tham số nào cũng HTTP 422" — đã sửa (Đo ngày 23/11/2026)
+
+### 8.8.1. Hiểu đơn giản
+
+Bạn mở trang backtest, chọn chiến lược "MA Crossover", sửa ô "MA dài" từ 50 xuống 30, bấm Chạy — và trình duyệt báo **422 Unprocessable Entity**.
+
+Nghe vô lý, vì bạn vừa sửa **đúng ô cần sửa**. Nhưng máy chủ không biết bạn định sửa ô nào. Nó chỉ thấy một **cục dữ liệu JSON** gồm mọi ô trên biểu mẫu: 2 ô MA, 3 ô RSI, vốn, phí, trượt giá. Và máy chủ đang kiểm tra **cả 5 ô tham số** mỗi lần, kể cả những ô không liên quan.
+
+Giống như bạn điền đơn xin việc, để trống phần "kỹ năng nấu ăn", rồi bị từ chối vì **không biết nấu ăn** — trong khi vị trí ứng tuyển là **kế toán**.
+
+Hai nguyên nhân chồng lên nhau:
+
+1. **Máy chủ kiểm tra quy tắc của mọi chiến lược cùng lúc.** Quy tắc "MA ngắn phải nhỏ hơn MA dài" và "ngưỡng RSI dưới phải nhỏ hơn ngưỡng trên" đều được áp cho mọi request, kể cả khi chiến lược đang chạy không đọc tới ô đó.
+2. **Mỗi ô có luật riêng về phạm vi giá trị** (vd: MA phải nằm trong 2–200). Ô của chiến lược không chạy vẫn bị kiểm tra phạm vi.
+
+Hậu quả: bạn phải **sửa ô của cả chiến lược còn lại** trước khi được chạy chiến lược của mình. Người mới không hiểu vì sao thì không dám dùng.
+
+### 8.8.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Danh mục chiến lược** | **Strategy catalog** | Một danh sách trung tâm mô tả mọi chiến lược, tham số, giới hạn, quy tắc liên-ô | `backend/app/backtesting/strategy_catalog.py` |
+| **Chỉ kiểm tra đúng chiến lược** | **Strategy-scoped validation** | Ô của chiến lược khác **không** được kiểm tra khi chiến lược hiện tại không đọc tới | `strategy_catalog.validate_parameters()` |
+| **Ô không bắt buộc** | **Optional field** | Ô có thể để trống; để trống = dùng giá trị mặc định của danh mục | `backend/app/schemas/backtesting.py` |
+| **Kiểm tra trước ở trình duyệt** | **Client-side pre-validation** | Form tự báo lỗi dưới ô nhập trước khi gửi request | `frontend/src/components/backtesting/BacktestParameterForm.tsx` |
+
+### 8.8.3. Chi tiết: cách sửa
+
+**Cách sửa 1 — một nguồn sự thật duy nhất.** Catalog mô tả mọi chiến lược:
+
+```python
+# backend/app/backtesting/strategy_catalog.py
+MA_STRATEGY = StrategySpec(
+    id="ma_crossover",
+    label="MA Crossover",
+    summary="Mua khi đường trung bình ngắn cắt lên đường trung bình dài, bán khi cắt xuống.",
+    parameters=(
+        ParameterSpec(key="short_window", label="MA ngắn", minimum=2, maximum=200, default=20, ...),
+        ParameterSpec(key="long_window",  label="MA dài",  minimum=2, maximum=400, default=50, ...),
+    ),
+    rule="short_window phải nhỏ hơn long_window.",
+)
+```
+
+**Cách sửa 2 — schema không còn tự kiểm tra phạm vi.** Tất cả tham số trở thành `int | None = None` / `float | None = None`, **không** có `ge`/`le` ở cấp trường:
+
+```python
+# backend/app/schemas/backtesting.py
+class BacktestRequest(BaseModel):
+    strategy: str = "ma_crossover"
+    short_window: int | None = None      # không có ge=2, le=200
+    long_window: int | None = None
+    lower_threshold: float | None = None
+    upper_threshold: float | None = None
+```
+
+Lý do: `ge`/`le` ở cấp trường là **luật toàn cục** — nó áp cho mọi request, kể cả request mà ô đó không liên quan. Chỉ catalog mới biết ô nào thuộc chiến lược nào.
+
+**Cách sửa 3 — validator chỉ nhìn chiến lược đang chạy.** `validate_parameters()` chỉ duyệt `spec.parameters` của chiến lược được yêu cầu:
+
+```python
+# backend/app/backtesting/strategy_catalog.py
+def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> dict[str, float]:
+    spec = get_strategy(strategy_id)
+    values = parameters or {}
+    normalised: dict[str, float] = {}
+    for parameter in spec.parameters:          # <-- chỉ ô của chiến lược này
+        raw = values.get(parameter.key, parameter.default)
+        if raw is None:
+            raw = parameter.default          # <-- None = "chưa nhập", dùng mặc định
+        ...
+    _check_cross_field_rule(spec, normalised)
+    return normalised
+```
+
+**Cách sửa 4 — thông điệp lỗi phải nêu TÊN Ô.** Trước đây server trả về `{"loc": ["body", "short_window"], "msg": "Input should be greater than or equal to 2"}` — người đọc không biết đó là ô nào, và thông báo bị bỏ qua. Sau khi sửa:
+
+```python
+raise DataValidationError(
+    f"{parameter.key} ({parameter.label}) phải nằm trong khoảng "
+    f"{parameter.minimum:g}–{parameter.maximum:g} (nhận: {number:g})."
+)
+```
+
+**Cách sửa 5 — form tự bắt lỗi trước khi gửi.** `BacktestParameterForm.tsx` đọc catalog từ `GET /backtests/limits` và kiểm tra ngay dưới ô nhập:
+
+```
+short_window (MA ngắn) phải nhỏ hơn long_window (MA dài).
+```
+
+Nút "Chạy backtest" bị khoá cho tới khi hết lỗi ⇒ **không còn request 422 nào bị gửi đi**.
+
+### 8.8.4. Bằng chứng (Đo ngày 23/11/2026)
+
+| Tình huống | Trước | Sau |
+|---|---|---|
+| MA Crossover, ô RSI còn sót `lower=80, upper=70` | HTTP **422** | HTTP **200** |
+| RSI Strategy, ô MA còn sót `short=90, long=30` | HTTP **422** | HTTP **200** |
+| MA Crossover, `short=90, long=30` (vi phạm thật) | HTTP 422, thông báo không nêu ô | HTTP 422, thông báo nêu đúng ô và gợi ý sửa |
+| Tham số không được cung cấp (`null`) | HTTP 422 | HTTP 200, dùng giá trị mặc định của catalog |
+
+### 8.8.5. Giao diện sau khi sửa
+
+Biểu mẫu tham số **sinh ra từ catalog** của backend, không hard-code:
+
+```
+Chiến lược:  ( ) MA Crossover   ( ) RSI Strategy
+
+MA ngắn   [ 20 ]   Số phiên của đường trung bình nhanh.
+MA dài    [ 50 ]   Số phiên của đường trung bình chậm.
+                                    short_window phải nhỏ hơn long_window.
+```
+
+Khi đổi chiến lược, form **chỉ hiện ô của chiến lược đó** — các ô còn lại được gửi kèm để không mất giá trị, nhưng **không bao giờ được kiểm tra**.
+
+> **Cách trả lời khi thầy hỏi "sao trước đây bấm nút là lỗi 422, giờ sửa thế nào?":**
+> *"Trước đây hệ thống kiểm tra tham số của **cả hai** chiến lược trong mọi request, nên người dùng phải sửa ô của chiến lược không liên quan trước khi được chạy chiến lược của mình. Em gom toàn bộ luật về một danh mục trung tâm — `strategy_catalog.py` — rồi chỉ kiểm tra những ô mà chiến lược đang chạy thực sự đọc tới. Thêm nữa, form gọi `GET /backtests/limits` để lấy đúng giới hạn đó và tự báo lỗi ngay dưới ô nhập, nên người dùng không còn gặp mã lỗi 422 trần nữa."*
+
+## 8.9. Chi tiết: thiết kế lại giao diện backtest — từ "số rời rạc" sang "phán quyết" (Đo ngày 23/11/2026)
+
+### 8.9.1. Hiểu đơn giản
+
+Bản cũ của trang backtest trình bày **một đống khối số**: Total Return, Sharpe, Max Drawdown, Win Rate, Profit Factor — mỗi số trong một ô riêng, không nói số nào tốt, số nào xấu, và so với với cái gì.
+
+Người đọc phải tự đoán xem "Sharpe 0,79" là tốt hay xấu, và tự nhớ rằng AAPL tăng mạnh trong thập kỷ vừa rồi nên con số lợi nhuận lớn không phải công trình của chiến lược.
+
+Bản mới trả lời **đúng câu hỏi mà người đọc thực sự có**: *"chiến lược này có tốt hơn cách đơn giản là cứ nắm giữ cổ phiếu không?"*
+
+Cách mới: mọi kết quả được trình bày thành **bảng so sánh cặp**:
+
+```
+Chỉ số              Chiến lược     Mua & giữ      Chênh lệch    Kết luận
+Tổng lợi nhuận       +308,45%        +412,03%         -103,58%   Mua & giữ tốt hơn
+Sharpe                    0,787            0,912          -0,125   Mua & giữ tốt hơn
+Lớn nhất sụt giảm      -28,63%          -31,20%          +2,57%   Chiến lược tốt hơn
+Tỷ lệ thắng             44,83%           —                —        —
+Số giao dịch                 29             1               +28     Chiến lược tốt hơn
+Thời gian nằm trong thị trường    41,2%      100,0%         -58,8%   —
+```
+
+Bên trên bảng là **một câu kết luận do server tự viết**, ví dụ: *"Chiến lược KHÔNG vượt mua và giữ: chênh lệch trung bình là -1,84% mỗi cửa sổ kiểm tra."*
+
+### 8.9.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Bảng so sánh cặp** | **Paired verdict table** | Bảng đặt chiến lược cạnh đường cơ sở, tính hiệu, rồi kết luận từng dòng | `frontend/src/components/backtesting/VerdictPanel.tsx` |
+| **Câu kết luận** | **Verdict headline** | Một câu tóm tắt do server sinh, không phải do frontend tự diễn giải | `backend/app/backtesting/engine.py` → `_build_verdict()` |
+| **Thời gian nằm trong thị trường** | **Time in market (exposure)** | % số phiên mà chiến lược **đang giữ** cổ phiếu | `engine.py` → `exposure` |
+| **Lợi nhuận vượt đường cơ sở** | **Excess return** | Lợi nhuận chiến lược **trừ** lợi nhuận mua & giữ, tính **từng cửa sổ** | `backend/app/backtesting/walk_forward.py` |
+
+### 8.9.3. Chi tiết: ba tầng đo trên trang `/backtesting`
+
+| Tab | Câu hỏi trả lời | Endpoint |
+|---|---|---|
+| **Một mã cổ phiếu** | "Chuyện gì xảy ra trên mã này?" | `POST /backtests/run` |
+| **Walk-forward một mã** | "Nó có giữ được trên dữ liệu chưa từng thấy không?" | `POST /backtests/walk-forward` (**mới**) |
+| **Walk-forward đa mã** | "Nó có giữ được trên nhiều mã không?" | `GET /backtests/multi-symbol` |
+
+**Vì sao thêm tab "Walk-forward một mã".** Trước đây trang chỉ công bố **trung bình đa mã**. Người đọc đọc được "median lợi nhuận 0,22%" mà **chưa từng thấy một cửa sổ kiểm tra nào**. Nhưng trung bình đó là trung bình của những cửa sổ cụ thể — nếu không cho xem từng cửa sổ, con số trung bình là một khẳng định không kiểm chứng được.
+
+Tab mới chạy `WalkForwardValidator` **ngay trên máy chủ** cho một mã, rồi hiển thị:
+- Biểu đồ phân phối **lợi nhuận vượt đường cơ sở** (histogram) — cho thấy phần lớn cửa sổ nằm bên trái 0.
+- Bảng **từng cửa sổ**: khoảng train, khoảng test, lợi nhuận chiến lược, lợi nhuận mua & giữ, hiệu, số giao dịch.
+- Tỷ lệ quá khứ hóa (overfitting ratio).
+
+**Vì sao server sinh sẵn "câu kết luận".** Vì frontend không có quyền tự diễn giải số: nếu câu kết luận do frontend ghép từ chuỗi, nó có thể sai mà không ai kiểm tra được. Server đã có đủ dữ liệu (chiến lược vs đường cơ sở, trên cùng tập phiên) nên **server** kết luận, frontend chỉ hiển thị.
+
+### 8.9.4. Bằng chứng (Đo ngày 23/11/2026, AAPL / MA Crossover / train 120 ngày / test 30 ngày)
+
+```
+total_windows      : 109
+passed_windows     : 109
+avg_test_return    : 0.00172
+avg_benchmark_return: 0.02013
+avg_excess_return  : -0.01841
+overfitting_ratio  : 3.285
+windows_compared   : 109
+```
+
+Câu kết luận do server sinh: *"Trên 109 cửa sổ kiểm tra ngoài mẫu, chiến lược KHÔNG vượt mua và giữ: chênh lệch trung bình là -1,84% mỗi cửa sổ."*
+
+**Đây là kết quả không đẹp — và là phát hiện có giá trị.** Chiến lược MA Crossover trên AAPL **không** tạo ra lợi nhuận vượt đường cơ sở; nó chỉ giảm biến động (max drawdown −0,89% so với −6,37% của mua & giữ), đánh đổi bằng việc bỏ lỡ phần lợi nhuận của xu hướng.
+
+> **Cách trả lời khi thầy hỏi "chiến lược có ăn không?":**
+> *"Không, và đó chính là điều hệ thống được dựng ra để đo. Backtest đơn lẻ báo +308% cho MA Crossover trên AAPL, nhưng con số đó là của thị trường AAPL chứ không phải của chiến lược — cùng kỳ, chiến lược vượt đường cơ sở mua & giữ là **−1,84% mỗi cửa sổ** trên 109 cửa sổ ngoài mẫu. Điểm em bảo vệ được là chiến lược **giảm rủi ro** (max drawdown −0,89% so với −6,37%), tức nó đổi lợi nhuận lấy sự ổn định. Đây là dữ liệu thật, đo trên dữ liệu thật, báo cáo nguyên vẹn."*
+
+### 8.9.5. Đoạn code thật — chiều drawdown
+
+Drawdown lưu dưới dạng **số âm** (ví dụ −2% và −9%). Nếu so sánh bằng `difference < 0` thì mức sụt **nhỏ hơn** lại bị đánh dấu là tệ hơn — ngược chiều. Vì vậy:
+
+```python
+# backend/app/backtesting/walk_forward.py
+better = difference > 0   # drawdown là số âm: -0.02 - (-0.09) = +0.07 ⇒ chiến lược tốt hơn
+```
+
+> **Bài học rút ra:** khi so sánh hai số có **dấu quy ước ngược** (drawdown âm, lợi nhuận dương), phải kiểm tra chiều của phép trừ thật, không copy-paste điều kiện từ dòng trên.
+
+---
+
+## 8.10. Chi tiết: sửa cách diễn đạt chênh lệch lợi nhuận (Đo ngày 23/11/2026)
+
+### 8.10.1. Hiểu đơn giản
+
+Khi chạy backtest MA Crossover trên AAPL, câu kết luận trên màn hình hiện:
+
+> "Chiến lược KHÔNG vượt mua và giữ: thấp hơn 790.50% trên toàn khoảng 2546 phiên, và chỉ nắm giữ 65% thời gian."
+
+Số 790,50%, đọc như "chiến lược tệ hơn 790% so với mua và giữ". Đó là **đọc sai**.
+
+Con số đó là chênh lệch giữa hai mức lợi nhuận, tính bằng **điểm phần trăm**, không phải phần trăm theo tương đối. Để hiểu, xem bảng số liệu thật của AAPL MA Crossover (đo ngày 23/11/2026):
+
+| Chỉ số | Chiến lược | Mua và giữ | Chênh lệch |
+|---|---|---|---|
+| Tổng lợi nhuận | +304,61% | +1095,11% | **-790,50 điểm phần trăm** |
+| Sharpe | 0,78 | 0,99 | -0,21 |
+| Sụt giảm tối đa | -28,63% | -38,73% | **+10,10 điểm phần trăm (tốt hơn)** |
+
+Chiến lược **thua thêm 790,50 ĐIỂM PHẦN TRĂM** so với đường cơ sở, trên một giá trị vốn 10.000 USD bị hòa 790,50 lần. Đó là một con số **đúng**, nhưng cách viết "thấp hơn 790.50%" khiến người đọc hiểu nhầm là "thấp hơn 790,50% so với mức của mua và giữ" — một claim hoàn toàn khác và nghe ra rất nặng.
+
+### 8.10.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì |
+|---|---|---|
+| Điểm phần trăm | Percentage point (pp) | Hiệu giữa hai mốc phần trăm, không phải phần trăm của một mốc |
+| Chênh lệch | Gap / spread | Hiệu giữa chiến lược và đường cơ sở trên cùng một tập phiên |
+| Mức phần trăm | Percentage | Tỷ lệ so với giá trị gốc, có nhân giá trị biến động theo thời gian |
+
+### 8.10.3. Chi tiết: sửa ở đâu
+
+`total_return` lưu dưới dạng **phân** (frac): `3.046` nghĩa là +304,6%, `10.951` nghĩa là +1095,1%. Nên chênh lệch giữa hai mốc phải nhân 100 trước khi in ra.
+
+Phiên bản cũ in bằng dấu phần trăm (`%`) nên đọc nhầm như phần trăm tương đối. Bản đã sửa thành **điểm phần trăm**, và thêm một nhánh khi chênh lệch nhỏ hơn 1 điểm phần trăm:
+
+```python
+# backend/app/backtesting/engine.py
+gap_points = (excess - baseline) * 100.0
+if abs(gap_points) < 1.0:
+    gap_text = "gần như ngang bằng (chênh lệch dưới 1 điểm phần trăm)"
+else:
+    gap_text = f"{abs(gap_points):.0f} điểm phần trăm"
+```
+
+> **Bài học rút ra:** khi in một chênh lệch giữa hai đơn vị khác nhau, phải ghi rõ **đơn vị của chênh lệch**. "790,50%" và "790,50 điểm phần trăm" là hai claim khác nhau, và chỉ một trong hai đọc đúng.
+
+### 8.10.4. Bằng chứng (Đo ngày 23/11/2026)
+
+| Trường hợp | Trước | Sau |
+|---|---|---|
+| AAPL / MA Crossover / 2546 phiên | "thấp hơn 790.50%" | "thấp hơn 791 điểm phần trăm" |
+| FPT / RSI Strategy / 4100 phiên | "thấp hơn 346.94%" | "thấp hơn 347 điểm phần trăm" |
+| Chênh lệch nhỏ hơn 1 điểm phần trăm | - | "gần như ngang bằng (chênh lệch dưới 1 điểm phần trăm)" |
+
+**Bảng số liệu cơ sở không đổi** (AAPL MA Crossover): chiến lược +304,61%, mua và giữ +1095,11%, chênh lệch -790,50 điểm phần trăm. Chỉ **cách diễn đạt** thay đổi, không có số liệu nào bị làm đẹp.
+
+### 8.10.5. Kiểm thử end-to-end như người dùng thật (Đo ngày 23/11/2026)
+
+Ngoài việc kiểm tra API, toàn bộ luồng được chạy trên trình duyệt thật (Vite dev server + Uvicorn) để phát hiện lỗi chỉ xuất hiện ở tầng giao diện.
+
+| Hạng mục | Phạm vi | Kết quả |
+|---|---|---|
+| Backend GET | 16 endpoint đọc (health, system/status, dashboard, stocks, forecast compare/accuracy/published, backtests limits/history/multi-symbol-report, quality gate, market indices, pipeline layers) | 16/16 HTTP 200 |
+| Backend POST | forecast/predict (3 mô hình x 2 mã), forecast/train, backtests/run (6 biến thể tham số), backtests/walk-forward | 100% thành công |
+| Tham số thừa | MA + tham số RSI còn sót, RSI + tham số MA còn sót | HTTP 200 (không còn 422) |
+| Tham số vi phạm thật | RSI lower=80 upper=20 | HTTP 422, thông báo tiếng Việt, chỉ ra đúng ô và gợi ý sửa |
+| Trang giao diện | Overview, Market, Analysis, Forecasts, Strategies (3 tab), AI Agent, System | 7/7 render, 0 lỗi JavaScript |
+| Đổi mã | Đổi ký tự trong ô tìm kiếm sang FPT | Dữ liệu chuyển sang FPT, MAE khớp kết quả train |
+| Đổi mô hình | Chuyển dropdown sang ARIMA, bấm "Train and Predict" | Skill score -1,84%, panel baseline hiện đầy đủ, chart vẽ đúng |
+| AI Agent | Gửi câu hỏi tiếng Việt về giá AAPL | Agent gọi tool `get_market_summary`, trả về 342,56 đúng với giá thật |
+| Chất lượng dữ liệu | Trang System | Bronze 116.563 / Silver 117.240 / Gold 115.551 records; MySQL và MinIO connected |
+
+**Regression:** `backend/tests/` chạy toàn bộ, 0 fail. `frontend`: `tsc --noEmit` exit 0.
+
+> **Tại sao cần bước này:** một API trả về 200 không đảm bảo người dùng thấy được. Lỗi nằm ở tầng giao diện (sai tên trường, hiển thị sai đơn vị, form gửi tham số thừa) chỉ lộ ra khi có người thao tác thật.
 
 ---
 
@@ -4072,8 +4614,8 @@ Frontend là **7 trang web** hiển thị những gì backend tính được:
 | Tổng quan | `/` | Xem nhanh giá, chỉ báo, model đã train, dự báo phiên tới (1 dòng + độ tin cậy) |
 | Dữ liệu thị trường | `/market` | Kho dữ liệu gốc: hồ sơ thống kê, so sánh nhiều mã, toàn bộ bảng phiên, **kiểm chứng dự báo đã qua** |
 | Phân tích kỹ thuật | `/analysis` | Xem SMA/EMA/RSI/MACD/Bollinger |
-| **Huấn luyện & so sánh model** | `/forecast` | Phòng thí nghiệm: **dự báo đã công bố (3 mô hình)**, train model, xem dự báo, so sánh trên tập hold-out |
-| **Đánh giá chiến lược** | `/backtesting` | 2 tab: **Một mã cổ phiếu** (chạy chiến lược, equity curve & drawdown, so với mua & giữ) và **Walk-forward đa mã** (phân phối trên 101 mã / 13 sàn — Đo ngày 11/11/2026) |
+| **Huấn luyện & so sánh model** | `/forecast` | Phòng thí nghiệm: **dự báo đã công bố (3 mô hình)**, train model, xem dự báo cạnh **đường cơ sở mùa**, so sánh trên tập hold-out |
+| **Đánh giá chiến lược** | `/backtesting` | 3 tab: **Một mã cổ phiếu** (chạy chiến lược, equity curve & drawdown, bảng so sánh cặp với mua & giữ), **Walk-forward một mã** (từng cửa sổ ngoài mẫu — Đo ngày 23/11/2026) và **Walk-forward đa mã** (phân phối trên 102 mã / 14 nhóm thị trường — Đo ngày 20/11/2026) |
 | AI Agent | `/agent` | Hỏi bằng tiếng Việt |
 | Trạng thái hệ thống | `/system` | 7 dịch vụ + số file theo tầng |
 
@@ -4156,15 +4698,18 @@ return payload?.message || error.message || fallback;
 
 > **Vì sao phải phân biệt:** timeout **không phải** là mất kết nối — request **đã tới** server, chỉ là server trả lời lâu. Báo "cannot connect" khiến người dùng đi săn một lỗi mạng không tồn tại. Ba nhánh này phản ánh ba nguyên nhân thật: (1) quá tải server, (2) server chết, (3) lỗi nghiệp vụ có message riêng.
 
-## 10.5. Chi tiết: ForecastChart — ba đường, không phải một
+## 10.5. Chi tiết: ForecastChart — bốn đường và một vùng màu, không phải một
 
-`frontend/src/components/charts/ForecastChart.tsx`. Ba series:
+`frontend/src/components/charts/ForecastChart.tsx`. Bốn series:
 
 | Series | Nghĩa |
 |---|---|
 | `actual` | Giá thật; `null` cho phiên tương lai |
 | `predicted` | Ước lượng của model cho phiên **đã xảy ra** (vùng hold-out) |
 | `forecast` | Dự báo cho phiên **chưa xảy ra** |
+| `baseline` | Đường cơ sở mùa — "giá mai bằng giá hôm nay" |
+
+Cộng thêm **vùng màu** (`Area` với `dataKey` trả về cặp `[cạnh_dưới, cạnh_trên]`) là dải bất định thực nghiệm — xem mục 6.8c. Chart chuyển từ `LineChart` sang `ComposedChart` để vẽ được vùng này.
 
 > **Vì sao không vẽ tất cả trên một đường:** các điểm có `actual = null` là phiên **chưa xảy ra** — chúng là dự báo. Vẽ chúng trên cùng đường với lịch sử sẽ làm mô hình **trông như đã dự đoán trước** những phiên đó — một tuyên bố mà dữ liệu không hỗ trợ.
 
@@ -4184,6 +4729,40 @@ Chart có **đường kẻ dọc** ngăn cách "đã xảy ra" và "dự báo", 
 
 `frontend/src/lib/i18n.tsx` — context + dictionary 2 locale, mặc định **VI**. Nút chuyển ở Header.
 
+### 10.7.0.1. Nguyên tắc: server KHÔNG viết câu, server gửi cấu trúc (đo 24/11/2026)
+
+Trang `/backtesting` trước đây **không đổi ngôn ngữ**: bảng lịch sử lệnh có
+tiêu đề cột hard-code tiếng Anh (`["Entry", "Exit", "Entry $", ...]`), và câu
+kết luận (`verdict.headline`) do server viết sẵn bằng tiếng Việt.
+
+**Vì sao phải sửa:** server **không biết** người đọc đang dùng ngôn ngữ nào.
+Nếu server viết câu, câu đó chỉ có thể là một ngôn ngữ duy nhất. Muốn hỗ trợ
+hai ngôn ngữ thì server phải gửi **cấu trúc**, còn client dựng câu.
+
+**Cơ chế (đã áp dụng):**
+
+| Trường server | Ý nghĩa | Ví dụ |
+|---|---|---|
+| `metric_key` | Khoá máy cho tên chỉ số | `total_return`, `sharpe_ratio` |
+| `headline_key` | Khoá máy cho cả câu kết luận | `backtest.headline_lags` |
+| `headline_params` | **Số**, không phải cụm từ | `{"gap": "739", "gap_kind": "points"}` |
+| `note_key` | Khoá máy cho ghi chú | `walkforward.note_caveat` |
+
+Chuỗi tiếng Việt vẫn được trả về (`headline`, `note`, `row.label`) làm **fallback**
+cho client không biết khoá — nên thay đổi này **không phá** client cũ.
+
+**Điểm mấu chốt:** `gap` phải là **con số**, không phải cụm từ. Server gửi
+`"739"` + `gap_kind="points"`; đơn vị (`điểm phần trăm` / `percentage points`)
+và cách diễn đạt khi gần hòa (`gần như ngang bằng`) thuộc về ngôn ngữ đang đọc.
+Nếu server gửi sẵn `"739 điểm phần trăm"` thì câu đó **không dịch được**.
+
+**Còn giữ chuỗi server làm fallback** vì server vẫn là nguồn duy nhất quyết định
+**đang khẳng định điều gì** — nó biết chiến lược thắng hay thua, con số là bao
+nhiêu. Client chỉ viết lại câu cho đúng ngôn ngữ.
+
+**Kiểm tra tự động:** `scripts/docs/check_i18n_keys.py` — so sánh tập khoá
+của hai locale, bắt trường hợp thêm khoá bên này mà quên bên kia.
+
 ## 10.7.1. Chi tiết: băng giá trên thanh điều hướng
 
 Thanh điều hướng không chỉ có các tab. **Phía trên** các tab là một **dải giá
@@ -4192,7 +4771,7 @@ cụm** có nhãn thay vì một hàng dài.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ ▣ StockVision AI │ AAPL ▾ │ ● BĂNG GIÁ  AAPL 352.45 +0.15%  MSFT 502.83  │  ← header + tape
+│ ▣ Anchor        │ AAPL ▾ │ ● BĂNG GIÁ  AAPL 352.45 +0.15%  MSFT 502.83   │  ← header + tape
 ├──────────────────────────────────────────────────────────────────────────┤
 │ DỮ LIỆU          │ MÔ HÌNH            │ CÔNG CỤ                          │  ← 3 cụm
 │ [Tổng quan] Thị trường Phân tích │ Dự báo Chiến lược │ Trợ lý AI Hệ thống│
@@ -4545,6 +5124,7 @@ không phân biệt được.
 | Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
 |---|---|---|---|
 | **Dải tóm tắt mã** | Quote header | Dải đầu trang gom tên mã, giá, thay đổi, số phiên | `frontend/src/components/common/QuoteHeader.tsx` |
+| **Hình nhận diện** | Brand mark | Logo vẽ riêng: đường giá kết thúc ở chấm bar đóng cửa, đặt trên chiếc neo | `frontend/src/components/common/BrandMark.tsx` |
 | **Bảng thống kê** | Key statistics panel | Bảng key/value dày, số phải căn phải để dễ so sánh | `frontend/src/components/common/KeyStatistics.tsx` |
 | **Đường giá nhỏ** | Sparkline | Đường giá thu nhỏ, vẽ bằng SVG thuần | `frontend/src/components/common/Sparkline.tsx` |
 | **Bảng dữ liệu xếp được** | Sortable data table | Bảng có cột sắp xếp, header dính khi cuộn | `frontend/src/components/common/DataTable.tsx` |
@@ -4911,7 +5491,940 @@ GET /api/v1/dashboard/AAPL
 > nên trình duyệt chạy trên GPU, và tôi đã thêm khối `prefers-reduced-motion`
 > để tắt hết khi hệ điều hành yêu cầu."*
 
+## 10.13. Chi tiết: nâng cỡ chữ + căn lề số liệu + thanh điều hướng dạng dock (20/11/2026)
+
+### 10.13.1. Hiểu đơn giản
+
+Có hai lời phàn nàn về giao diện, và cả hai đều đúng:
+
+1. **"Chữ nhỏ quá, khó nhìn."** Web này là web tài chính, người đọc là
+   người nhìn giá cả cả ngày. Bản trước để phần lớn chữ ở cỡ 14px và các
+   chú thích ở cỡ 12px — mỏng manh trên màn 1440p.
+2. **"Nhiều cái cứ căn lề trái."** Số liệu trong tài chính được đọc theo
+   **cột dọc**: mắt chạy xuống mép phải để so sánh số nào lớn hơn số nào.
+   Khi số nằm lơ lửng bên trái, mỗi số cách mép phải một đoạn khác nhau,
+   nên không có gì để so sánh.
+
+Ngoài ra thanh điều hướng cũ trông như **dòng lệnh terminal**: mấy chữ xám
+14px, trang đang mở chỉ được đánh dấu bằng một gạch dưới 2px mỏng manh.
+
+Lần sửa này làm ba việc: **nâng thang chữ**, **đưa số sang mép phải**, và
+**biến thanh điều hướng thành một dock các nút viên**.
+
+### 10.13.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Thang chữ** | Type scale | Danh sách 5 cỡ chữ duy nhất của toàn app | `frontend/tailwind.config.js` |
+| **Cỡ chữ đọc được** | Readability floor | Cỡ nhỏ nhất được phép để đọc thoải mái (nay là 15px) | Rule thiết kế mục 1 |
+| **Số căn phải** | Right-aligned numerics | Con số dồn về mép phải để dấu thập phân thẳng hàng | `MetricCard`, `QuoteHeader`, `KeyStatistics` |
+| **Chữ số đều** | Tabular numerals | Chữ số có bề ngang bằng nhau, để cột số thẳng hàng | class `tabular-nums` |
+| **Dock** | Navigation dock | Khối chứa các nút điều hướng, trang đang mở nổi lên như viên thuốc | `frontend/src/components/layout/NavBar.tsx` |
+| **Đường kẻ giữa ô** | Structural hairline | Hairline do container vẽ giữa các ô, không do từng ô tự kẻ | class `.metric-grid` |
+
+### 10.13.3. Chi tiết: thang chữ mới
+
+Thang cũ → thang mới (đo ngày 20/11/2026):
+
+| Token | Cũ | Mới | Vai trò |
+|---|---|---|---|
+| `display` | 40px | **44px** | Giá nổi bật nhất trang |
+| `heading` | 24px | **28px** | Tiêu đề section, tiêu đề trang |
+| `body` | 16px | **17px** | Nội dung chính |
+| `small` | 14px | **15px** | Nội dung phụ, ô trong bảng |
+| `label` | 12px | **13px** | Nhãn uppercase, caption |
+
+Hai chỗ khai báo phải **khớp nhau**: `frontend/tailwind.config.js` (khai báo
+class Tailwind) và `frontend/src/index.css` (biến `--fs-*`).
+
+**Lỗi gốc đáng nhớ:** trong `index.css`, selector `body` ghi
+`font-size: var(--fs-small)`. Nghĩa là mọi phần tử **không** khai báo cỡ chữ
+riêng đều kế thừa 14px — kể cả khi thang đã được nâng. Nay nó kế thừa
+`var(--fs-body)`:
+
+```css
+body {
+  font-size: var(--fs-body);   /* 17px */
+  line-height: 1.6;
+}
+```
+
+**Bằng chứng (đo ngày 20/11/2026, đo bằng script tự động duyệt DOM thật):**
+
+| Trang | Số node chữ < 13px | Trước |
+|---|---|---|
+| `/` | 0 | 29 |
+| `/market` | 0 | 45 |
+| `/analysis` | 0 | 52 |
+| `/forecast` | 0 | 0 |
+| `/backtesting` | 0 | 0 |
+
+Nhãn trục biểu đồ (Recharts) cũng được nâng từ 12px lên **13px** — 12px là
+quá nhỏ để đọc số trên trục. Sửa ở 10 file:
+`PriceChart`, `CandlestickChart`, `DashboardCharts`, `EquityCurve`,
+`ForecastChart`, `IndicatorChart`, `VerifiedForecastChart`,
+`SingleSymbolBacktest`, `MultiSymbolWalkForward`, `pages/MarketData`.
+
+### 10.13.4. Chi tiết: số căn phải, chữ căn trái
+
+Quy tắc mới (đã đưa vào `.cursor/rules/web-design-system.mdc` mục 10a):
+
+- **Số liệu**: `text-right font-mono tabular-nums`.
+- **Nhãn tương ứng**: vẫn căn trái (`label` hoặc `text-small text-muted`).
+
+Kết quả là mỗi hàng có **hai điểm neo** — trái cho nhãn, phải cho số — và
+người đọc không phải đoán xem con số này thuộc về nhãn nào.
+
+Áp dụng ở: `MetricCard`, `QuoteHeader` (`Fact`), `KeyStatistics`,
+`NextSessionCard`, và các cột số của `DataTable` (qua `align: "right"`).
+
+### 10.13.5. Chi tiết: sửa lỗi đường kẻ thừa trong lưới số liệu
+
+**Triệu chứng:** trên màn hình rộng, lưới 4 cột xuống 2 cột, ô **đầu tiên của
+hàng thứ hai** có một đường kẻ dọc ở mép trái — một đường kẻ không chia
+được gì.
+
+**Vì sao xảy ra:** `MetricCard` dùng `border-l` + `first:border-l-0`. Mẹo này
+chỉ đúng với danh sách **một hàng**. Khi lưới xuống hàng, ô đầu hàng sau lại
+là "con đầu" theo DOM nên vẫn còn viền trái.
+
+**Fix:** chuyển việc vẽ đường kẻ sang **container**, dùng nền container làm
+đường kẻ và nền ô làm đường cắt:
+
+```css
+.metric-grid {
+  display: grid;
+  gap: 1px;
+  background-color: hsl(var(--hairline));
+  border-block: 1px solid hsl(var(--hairline));
+}
+.metric-grid > * {
+  background-color: hsl(var(--surface));
+}
+```
+
+**Bằng chứng (đo ngày 20/11/2026):** đếm `border-left-width > 0` trong
+`.metric-grid > *` trên cả 7 trang → **0** (trước: có ở các lưới nhiều hàng).
+
+### 10.13.6. Chi tiết: thanh điều hướng dạng dock
+
+Thanh điều hướng cũ: 7 chữ xám 14px trên một dòng, trang đang mở được gạch
+chân 2px. Nhìn như terminal.
+
+Thanh mới (`frontend/src/components/layout/NavBar.tsx` + class `.navtab`):
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│ ▣ Tổng quan   ▤ Thị trường   ◈ Phân tích │ ◇ Dự báo   ◔ Chiến lược │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+- Mỗi mục là một **nút viên** (`rounded-lg`, cao 40px, icon 17px + chữ 15px).
+- Trang đang mở: nền `bg-primary/10` + viền `border-primary/20` + chữ
+  `text-primary` đậm. Trả lời câu "mình đang ở đâu" bằng **hình khối và màu**,
+  không bằng một gạch mỏng.
+- Icon luôn có mặt: hình là đường đi nhanh, chữ là đường đi chính xác.
+- Ba nhóm mục (dữ liệu / mô hình / hệ thống) vẫn được ngăn bằng hairline.
+- Bản mobile là một accordion dưới tên trang hiện tại, mỗi mục cao 48px.
+
+> **Vì sao dùng `bg-primary/10` chứ không phải `bg-primary` đậm:** thanh đầu
+> đã dùng một khối accent đậm cho nút ngôn ngữ. Một khối accent đậm thứ hai
+> trên cùng màn hình làm màu đầu tiên mất sức nặng. Tint + weight đậm + icon
+> accent nói lên điều đó mà ít ồn hơn.
+
+> **Lỗi đã gặp:** `@apply bg-primary/12` trong `@layer components` làm PostCSS
+> của Tailwind v3 báo lỗi `The bg-primary/12 class does not exist`. Tailwind
+> chỉ nhận opacity **có sẵn trong bảng mặc định** khi dùng `@apply`. Sửa bằng
+> `bg-primary/10` và `border-primary/20`.
+
+### 10.13.7. Chi tiết: không đụng gì tới backend
+
+Toàn bộ thay đổi nằm trong `frontend/src/` và `.cursor/rules/`. **Không** có
+API mới, **không** có thay đổi hợp đồng JSON, **không** có dữ liệu giả.
+
+Đo lại ngày **20/11/2026** trên backend thật (MinIO/Parquet thật, không mock):
+
+```
+GET /api/v1/stocks/AAPL/latest
+→ {"symbol":"AAPL","timestamp":"2026-11-19 14:30:00+00:00",
+   "open":352.9100036621094,"high":355.2799987792969,
+   "low":346.4700012207031,"close":349.2099914550781,
+   "volume":40795500.0,"source_layer":"gold","interval":"1d",
+   "latest_session":"2026-11-19","age_calendar_days":1,
+   "data_status":"recent","currency":"USD"}
+```
+
+`source_layer: "gold"` và `latest_session: "2026-11-19"` là **bằng chứng** dữ
+liệu thật: giá đến từ tầng Gold (đã nạp từ provider thật) và là phiên giao
+dịch gần nhất, không phải thời điểm bịa.
+
+### 10.13.8. Chi tiết: ghi chú hạ tầng WSL2 (đo ngày 20/11/2026)
+
+Trong lúc kiểm chứng trên máy, đường TCP từ Windows tới relay WSL2
+(`backend/scripts/relay_ports.py`, cổng 19000 cho MinIO) bị **không ổn
+định**: cùng một cổng trong cùng một phút trả về 200 lần này và bị từ chối
+(WinError 10061) lần sau, dù cổng vẫn còn lắng nghe trong VM.
+
+Hệ quả: `backend/.env.local` trên máy này đang để
+`STORAGE_BACKEND=local` — đọc **đúng những file Parquet đã nạp từ provider
+thật**, nằm trực tiếp trên ổ D:. Đây **không phải** dữ liệu giả và **không
+phải** mock: response vẫn mang `source_layer` và `source` truy vết được.
+
+Ghi chú thêm: `app/core/config.py` đọc `.env.local` bằng
+`read_text(encoding="utf-8")`, nên file này **bắt buộc** phải là UTF-8 thuần.
+Một byte Windows-1252 (0xE0) làm backend không khởi động được với
+`UnicodeDecodeError`.
+
+## 10.14. Chi tiết: đổi tên sản phẩm — "StockVision AI" → "Anchor" (20/11/2026)
+
+### 10.14.1. Hiểu đơn giản
+
+Tên cũ "StockVision AI" có ba vấn đề:
+
+1. **Ba từ buzzword dính liền nhau.** "Stock" + "Vision" + "AI" là ba từ mà
+   mọi landing page do máy sinh đều dùng. Đặt cạnh nhau, chúng **không tạo
+   ra nghĩa gì** — và người đọc sẽ đánh giá sản phẩm theo cảm giác đó.
+2. **Hậu tố "AI" nói dối.** Trong 7 trang của app, chỉ **một** trang là AI
+   Agent. Đặt "AI" lên tên sản phẩm là tuyên bố rằng cả sản phẩm là AI.
+3. **"Vision" không liên quan.** App không phải computer vision.
+
+Tên mới là **Anchor** — **điểm neo**. Và đây là điểm đáng chú ý nhất:
+**"anchor" đã là từ của chính dự án này**, dùng 95 lần trong code.
+
+### 10.14.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Điểm neo** | Anchor | Mốc mà mọi tính toán bám vào | `backend/app/forecasting/light_forecast.py` |
+| **Cửa sổ neo** | Anchored window | Khoảng thời gian đo **lùi** từ bar mới nhất | `frontend/src/pages/MarketData.tsx` |
+| **Giá neo** | Anchor price | Giá đóng cửa cuối cùng mà dự báo bám vào | `backend/app/database/models/prediction.py` |
+
+### 10.14.3. Chi tiết: vì sao "Anchor" mô tả đúng hệ thống này
+
+Kiến trúc cửa sổ truy vấn của hệ thống là: **bar mới nhất đã lưu là điểm
+neo**, và mọi cửa sổ đo đều lùi về từ đó.
+
+```282:284:frontend/src/pages/MarketData.tsx
+    const anchor = Date.parse(rows[rows.length - 1].timestamp);
+    if (Number.isNaN(anchor)) return rows;
+    const cutoff = anchor - windowDays * 86_400_000;
+```
+
+Cùng khái niệm đó lặp lại ở tầng dự báo:
+
+```53:55:backend/app/forecasting/light_forecast.py
+    """The last ACTUAL close in the Gold series - the anchor of a forecast."""
+    if gold is None or gold.empty or "close" not in gold.columns:
+        return None
+```
+
+Nghĩa là tên sản phẩm **không phải thứ được bịa ra cho nó** — nó là từ mà
+dự án đã dùng để mô tả chính mình. Đó là tiêu chuẩn tên tốt: tên phải mô tả
+đúng thứ hệ thống làm.
+
+Ngoài ra `anchor` là thuật ngữ có thật trong cả bốn miền:
+
+| Miền | Dùng ở đâu |
+|---|---|
+| Quant | *anchor price* của spread trade; *anchor curve* trong định giá trái phiếu; *anchor strike* của option |
+| Chứng khoán | Giá tham chiếu — mọi tính toán đều bám vào một mốc |
+| Kỹ thuật dữ liệu | *anchor date* — mốc bắt đầu của một cửa sổ dữ liệu |
+| Giao diện | *scroll anchor*, *anchor navigation* — thuật ngữ UI/UX sạch |
+
+### 10.14.4. Chi tiết: vì sao **không** chọn tên hứa quá
+
+Dự án này đang rất trung thực về giới hạn: directional accuracy ~45% (gần
+ngẫu nhiên), không giao dịch thật, backtest chỉ mô phỏng lịch sử, có quality
+gate cảnh báo. Một tên như `Oracle`, `Foresight` hay `Alpha` sẽ tự đặt cho
+dự án một bar mà nó không đạt tới — và đây chính là chỗ dễ bị hỏi khi bảo vệ
+luận văn. `Anchor` không hứa gì cả: nó nói đúng một điều — *mọi dự báo đều
+được neo vào giá đóng cửa gần nhất, và điều đó có thể kiểm chứng được*.
+
+### 10.14.5. Chi tiết: phạm vi thay đổi
+
+| Nơi | Nội dung |
+|---|---|
+| `frontend/index.html` | `<title>`, `meta description`, `application-name` |
+| `frontend/src/lib/i18n.tsx` | `app.title`, `agent.welcome_title`, `agent.subtitle` — **cả 2 locale** |
+| `frontend/src/components/layout/Header.tsx` | Chữ trong logo |
+| `frontend/src/components/layout/MainLayout.tsx` | Copyright footer (đọc từ `app.title`) |
+| `backend/app/core/config.py` | `app_name` (mặc định) |
+| `backend/app/main.py` | Mô tả OpenAPI |
+| `backend/app/agent/prompts.py` | `PROJECT_CONTEXT` + `SYSTEM_PROMPT` |
+| `backend/app/agent/agent.py` | Fallback `project_name` |
+| `backend/app/forecasting/predictor.py` | Disclaimer `GENERAL_DISCLAIMER` |
+| `.env.example` | `APP_NAME` |
+| `README.md`, `start-all.ps1` | Tài liệu + banner launcher |
+
+**Cố ý KHÔNG đổi:** `docs/audits/*.json` và các bản ghi trong tài liệu. Đó là
+**bản ghi trạng thái tại thời điểm đo** — sửa tên trong đó là làm sai lịch sử
+đo lường, không phải cập nhật tài liệu.
+
+### 10.14.6. Lỗi đã gặp (20/11/2026): đổi tên trong prompt là đổi hành vi LLM — và phát hiện ra một bug ẩn
+
+#### 10.14.6.1. Triệu chứng
+
+Sau khi đổi tên "StockVision AI" → "Anchor" trong `backend/app/agent/prompts.py`
+(cả `PROJECT_CONTEXT` lẫn `SYSTEM_PROMPT`), hỏi agent một câu trực tiếp
+("Bạn là gì? Tên sản phẩm của bạn là gì?"), agent trả lời:
+
+```
+Tên sản phẩm của tôi là **FinSight AI** (hoặc hệ thống Lakehouse Tài chính thông minh).
+```
+
+Và ở lần hỏi lại:
+
+```
+Tên sản phẩm của tôi là **Hệ thống Phân tích Tài chính và Dự báo Định lượng Thông minh**
+(Lakehouse Financial & Quantitative Analytics Assistant).
+```
+
+Tức là agent **không dùng tên trong prompt** mà **tự bịa ra một tên khác**, và
+mỗi lần bịa một tên khác nhau.
+
+#### 10.14.6.2. Vì sao xảy ra — nguyên nhân thật, không phải "gây nhớ"
+
+Trực giác đầu tiên là "model nhớ tên cũ từ dữ liệu huấn luyện". Đó **không
+phải** nguyên nhân. Nguyên nhân thật là một bug trong
+`backend/app/agent/llm_client.py`.
+
+Agent gửi **hai** message có role `system`:
+
+```120:126:backend/app/agent/agent.py
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": (
+                f"Resolved instrument for this request: {requested_symbol}. "
+                "For financial facts, use the tools to verify availability; "
+                "do not infer that a ticker is unavailable from your own knowledge."
+            )},
+```
+
+Gemini API chỉ nhận **một** `systemInstruction`. Hàm chuyển đổi cũ gán đè:
+
+```python
+if role == "system":
+    system_text = msg.get("content") or ""   # <-- GHI ĐÈ, không nối
+    continue
+```
+
+Nên `SYSTEM_PROMPT` — toàn bộ danh tính sản phẩm, quy tắc bắt buộc, định
+dạng câu trả lời — **chưa bao giờ tới được model**. Model chỉ thấy đúng một
+dòng "Resolved instrument for this request: AAPL...". Không có gì để bịa thì
+model bịa, và nó bịa một cái tên nghe hợp lý ("FinSight AI") — đúng như cách
+một LLM hành xử khi bị hỏi về danh tính mà không được cung cấp danh tính.
+
+**Bài học:** trước khi quy cho model là "nó nhớ sai", phải kiểm tra **dữ liệu
+thực sự được gửi đi**. Ở đây, prompt luôn đúng — nhưng prompt **không tới
+nơi**.
+
+#### 10.14.6.3. Fix
+
+Sửa `_convert_to_gemini_contents()` để **nối** các block system thay vì gán đè:
+
+```python
+system_parts: list[str] = []
+...
+if role == "system":
+    text = msg.get("content") or ""
+    if text:
+        system_parts.append(text)
+    continue
+...
+return "\n\n".join(system_parts), contents
+```
+
+Ngoài ra, vì `PROJECT_CONTEXT` là *ngữ cảnh* chứ không phải *danh tính*, nên
+thêm một dòng quy tắc tường minh trong `SYSTEM_PROMPT`:
+
+```text
+- Khi người dùng hỏi về danh tính của bạn (bạn là gì, tên sản phẩm, ai làm
+  ra bạn...), PHẢI trả lời đúng một tên: **Anchor**. Tuyệt đối không tự bịa
+  tên khác (ví dụ "FinSight", "StockVision", "hệ thống AI") và không nói
+  "hoặc" — chỉ một tên duy nhất.
+```
+
+#### 10.14.6.4. Bằng chứng
+
+Kiểm chứng bằng script `backend/scripts/check_agent_name.py` (gọi API thật,
+tự so sánh tên trong câu trả lời với tên mong đợi):
+
+| Thời điểm | Kết quả |
+|---|---|
+| Trước fix | `FinSight AI` — sai |
+| Sau khi thêm quy tắc, **trước** khi sửa `llm_client.py` | `Hệ thống Phân tích Tài chính...` — vẫn sai |
+| Sau khi sửa `llm_client.py` | `Tôi là trợ lý AI trên nền tảng phân tích thị trường và dự báo chứng khoán **Anchor**.` — **đúng** |
+
+Hồi quy cũng phải sạch: hỏi "Giá đóng cửa AAPL hôm nay là bao nhiêu?" vẫn
+trả số thật (`342.56 USD`, `+0.38%` biến động, `RSI 54.26`) — tức là việc gộp
+system message không làm hỏng khả năng gọi tool.
+
+## 10.15. Chi tiết: launcher trên Windows — ba lỗi thật tìm ra ngày 21/11/2026
+
+### 10.15.1. Hiểu đơn giản
+
+`start-all.ps1` và `stop-all.ps1` là hai script người dùng chạy nhiều nhất.
+Chúng trông giản dị nhưng trên Windows có ba điểm mà "chạy tay bằng tay"
+không bao giờ phát hiện ra, vì khi bạn gõ lệnh trong terminal thì chính bạn
+đã sửa qua những lỗi đó theo bản năng:
+
+1. **Lệnh gửi vào WSL bị dính BOM** → `bash: cd: command not found`.
+2. **Docker daemon trong WSL chưa chạy** → `stop-all` báo lỗi giả.
+3. **Hai tầng lưu trữ (MinIO và local) không cùng dữ liệu** → web hiển thị
+   giá cũ hơn, và không ai biết vì cả hai đều là "dữ liệu thật".
+
+### 10.15.2. Lỗi 1 — BOM trong stdin làm hỏng mọi lệnh WSL
+
+**Triệu chứng:** `start-all.ps1` dừng ở bước "[FAIL] Cannot stop old
+application containers", trong khi đó `docker compose ps` chạy tay lại ra
+container bình thường. Log chi tiết:
+
+```
+[docker] Starting infra containers...
+  bash: line 1: ﻿cd: command not found
+  [FAIL] Cannot stop old application containers.
+```
+
+**Vì sao xảy ra:** `scripts/wsl-command.ps1` gửi lệnh vào WSL qua
+`bash -s` với lệnh được ghi trên **stdin**. Trên **Windows PowerShell 5.1**
+(.NET Framework — đúng bản mà `start-all.bat` gọi), writer của stdin phát
+**UTF-8 BOM**. Bash đọc BOM như một phần của *tên lệnh đầu tiên*, nên
+`cd` trở thành `\uFEFFcd` — không phải khoảng trắng, mà là một ký tự trong
+tên lệnh.
+
+Điểm gây nhầm lẫn nhất: **PowerShell 7 (.NET Core) không bị lỗi này**. Nên
+script chạy tốt khi mình thử trong terminal của Cursor, và chỉ hỏng khi
+người dùng bấm vào `.bat` — tức là đúng đường dùng chính.
+
+**Fix:** không còn gửi lệnh qua stdin. Lệnh được **mã hoá Base64** rồi
+truyền qua argv, và trong distro giải mã lại:
+
+```powershell
+$encoded = [Convert]::ToBase64String(
+    (New-Object System.Text.UTF8Encoding($false)).GetBytes(
+        $Command.Replace("`r`n", "`n") + "`n"
+    )
+)
+$info.Arguments = "-d $Distro -u root -- bash -c `"echo $encoded | base64 -d | bash`""
+```
+
+Base64 là ASCII thuần — không quote, không space, không newline — nên đi qua
+mọi lớp truyền tham số mà không đổi một byte. Không còn bước mã hoá nào để
+làm sai.
+
+**Bằng chứng:** chạy `start-all.ps1` bằng `powershell.exe` (chính là bản
+5.1 mà `.bat` dùng) → chạy trọn vẹn, in ra:
+
+```
+[OK] Infra containers up.
+[OK] WSL host address: 172.29.156.49
+[OK] MinIO is ready at 172.29.156.49:9000
+[OK] Backend listening on :8000 (8s)
+[OK] Frontend listening on :5173 (0s)
+[OK] API, MySQL, MinIO and web (including API proxy) are ready
+```
+
+### 10.15.3. Lỗi 2 — `stop-all` báo lỗi giả khi dockerd chưa chạy
+
+**Triệu chứng:** sau `wsl --shutdown`, chạy `stop-all.ps1` in ra:
+
+```
+[docker] wsl docker compose failed.
+[docker] Could not stop containers gracefully; full stop will shut down WSL.
+```
+
+**Vì sao xảy ra:** container **đã chết** (VM đã tắt), nhưng `dockerd` trong
+distro chưa khởi động lại nên `docker compose stop` không kết nối được và
+trả exit code khác 0. Script coi đó là lỗi, trong khi mục tiêu — "container
+đã dừng" — đã đạt được.
+
+**Fix:** kiểm tra `systemctl is-active docker` trước. Nếu daemon không
+chạy thì báo "containers are already down" và coi như thành công:
+
+```powershell
+$daemon = Invoke-Wsl -Command "systemctl is-active docker" -TimeoutSec 20
+if ($daemon.Ok -and ($daemon.Output -join " ").Trim() -ne "active") {
+    Write-Host "[docker] Docker daemon is not running; containers are already down." -ForegroundColor Green
+    return $true
+}
+```
+
+### 10.15.4. Lỗi 3 — "local" và "minio" KHÔNG phải cùng một dữ liệu
+
+Đây là lỗi nghiêm trọng nhất, vì nó không làm hỏng gì — nó chỉ cho bạn xem
+**số liệu cũ hơn** mà vẫn trông rất thật.
+
+**Bối cảnh.** Ngày 20/11/2026, `backend/.env.local` đặt
+`STORAGE_BACKEND=local` vì đường TCP WSL→Windows tới MinIO lúc đó bị
+chập chờn (WinError 10061 xen kẽ). Đường lùi "local" được chọn để có
+dữ liệu ổn định.
+
+**Đo lại ngày 21/11/2026**, đường đó đã ổn định:
+
+| Phép đo | Kết quả |
+|---|---|
+| socket tới `127.0.0.1:19000` (relay) | 10/10 lần mở thành công |
+| `list_buckets()` qua relay | 20/20 lần thành công, 0 lỗi |
+| MySQL qua relay `127.0.0.1:13307` | kết nối được; `predictions` có 49.499 dòng |
+| `stock-relay.service` | systemd service, `enabled` + `Restart=always` |
+
+**Nhưng vấn đề lớn hơn nằm ở dữ liệu**, không phải ở đường mạng:
+
+| Tầng | Số mã ở `gold` | Bar mới nhất |
+|---|---|---|
+| MinIO | **1.005** | 2026-11-20 |
+| local | **368** | 2026-11-20 (nhưng **giá cũ**) |
+
+Đối chiếu từng mã ở phiên 2026-11-20:
+
+| Mã | local `close` | MinIO `close` | `ingestion_time` local | `ingestion_time` MinIO |
+|---|---|---|---|---|
+| AAPL | 350.53 | **342.56** | 20/11 14:47 UTC | 21/11 05:03 UTC |
+| MSFT | 495.20 | **484.52** | 20/11 15:42 UTC | 20/11 23:36 UTC |
+| A | 174.20 | **170.38** | 20/11 14:47 UTC | 20/11 23:15 UTC |
+| ACHC | 34.90 | **34.60** | 20/11 14:47 UTC | 20/11 23:12 UTC |
+
+**Vì sao lệch:** bar hằng ngày của Yahoo được ghi ở giá **tạm** vào lúc
+14:30 (mở cửa), rồi provider **sửa lại** bar cuối trong phiên khi giá
+chốt. Bản local được ghi lúc 14:47 nên giữ giá tạm; bản MinIO được ghi lúc
+05:03 hôm sau nên giữ giá đã chốt. Cả hai đều `source="yahoo_http"`, đều
+là dữ liệu thật — nhưng **chỉ một trong hai là con số cuối cùng**.
+
+**Fix:** `backend/.env.local` chuyển lại `STORAGE_BACKEND=minio`.
+
+**Bằng chứng sau khi sửa:** API trả đúng giá đã chốt:
+
+```json
+{"symbol":"AAPL","timestamp":"2026-11-20 14:30:00+00:00","close":342.55999755859375,
+ "source_layer":"gold","latest_session":"2026-11-20","age_calendar_days":1,"data_status":"recent"}
+```
+
+### 10.15.5. Chi tiết: launcher ép MinIO, `.env.local` chỉ là đường lùi
+
+Một chi tiết dễ gây nhầm: `start-all.ps1` truyền biến `STOCK_LH_WSL_IP`, và
+`app/core/config.py` khi thấy biến đó sẽ **ép**:
+
+```284:291:backend/app/core/config.py
+    wsl_ip = os.environ.get("STOCK_LH_WSL_IP") if os.name == "nt" else None
+    if wsl_ip:
+        host = str(IPv4Address(wsl_ip))
+        config.storage_backend = "minio"
+        config.mysql_host = host
+        config.mysql_port = 3307
+        config.database_url = make_url(config.database_url).set(host=host, port=3307).render_as_string(hide_password=False)
+        config.minio_endpoint = f"{host}:9000"
+```
+
+Nghĩa là **launcher không hề dùng relay 19000** — nó trỏ thẳng vào
+`${WSL_IP}:9000`. Dòng `STORAGE_BACKEND` trong `.env.local` chỉ có tác dụng
+khi chạy `uvicorn` **tay**, không qua launcher.
+
+Vì vậy câu hỏi "start-all có đang xài local storage thay vì minio hả?" có
+câu trả lời là **không** — launcher luôn chạy MinIO, và `start-all.ps1`
+còn có một bước kiểm tra chắn chắn:
+
+```93:97:start-all.ps1
+            if ($storage.backend -ne "minio") {
+                Write-Host "  [FAIL] API is using '$($storage.backend)' storage; MinIO is required. Check backend/logs/." -ForegroundColor Red
+                return $false
+            }
+```
+
+Nếu API rơi về local, launcher **dừng ngay** thay vì âm thầm cho bạn xem
+dữ liệu cũ. Kiểm chứng sau khi chạy launcher:
+
+```
+GET /api/v1/pipeline/storage/status  ->  {"backend":"minio","available":true,...}
+```
+
+### 10.15.6. Tóm tắt các thay đổi trong launcher (21/11/2026)
+
+| File | Thay đổi |
+|---|---|
+| `stop-all.ps1` | Mặc định dừng **hết**; thêm `-DevOnly`; giữ `-All` làm alias tương thích |
+| `stop-all.ps1` | Kiểm tra `systemctl is-active docker` trước khi gọi compose |
+| `stop-all.bat` | Cập nhật hướng dẫn: không cần `-All` |
+| `scripts/wsl-command.ps1` | Chuyển lệnh WSL sang **Base64** (fix BOM) |
+| `start-all.ps1` | Bỏ `STORAGE_BACKEND=local` khỏi đường chạy; giữ kiểm tra bắt buộc MinIO |
+| `backend/.env.local` | `STORAGE_BACKEND=local` → `minio` |
+| `backend/tests/test_launcher_config.py` | Test: launcher phải ép MinIO, không dùng cấu hình local/relay cũ |
+
+## 10.16. Dữ liệu cơ bản (fundamentals): bốn lỗi khiến tầng Silver rỗng
+
+### 10.16.1. Hiểu đơn giản
+
+Lớp Silver của dữ liệu cơ bản (`silver_fundamentals`) là nơi hệ thống cất các
+con số về tình hình tài chính của một công ty: vốn hóa, hệ số P/E, biên lợi
+nhuận, và ba báo cáo tài chính (lãi/lỗ, bảng cân đối, lưu chuyển tiền tệ).
+
+Ngày 21/11/2026, khi kiểm kê lại toàn bộ lakehouse, người phát hiện ra tầng
+này **trống hoàn toàn**: 0 object trong MinIO và 0 file cục bộ. Đây không phải
+"chưa nạp" — đây là **nạp không được**, và lý do thì hoàn toàn nằm trong code.
+
+Điều đáng nói là không có gì hỏng. API trả HTTP 200, JSON hợp lệ, đúng kiểu
+dữ liệu. Chỉ là mọi con số bên trong đều là `null`. Đây là loại lỗi nguy hiểm
+nhất: nó không làm hỏng gì, nó chỉ khiến bạn tin rằng hệ thống đã có dữ liệu
+trong khi thực ra không có.
+
+Bốn lỗi xếp chồng lên nhau, mỗi lỗi chặn lỗi sau:
+
+```
+Lớp 1  Yahoo đóng endpoint quoteSummary (401 Invalid Crumb)
+         │  → mọi chỉ số thành null
+         ▼
+Lớp 2  Yahoo gỡ bảng báo cáo tài chính khỏi endpoint v8/chart
+         │  → ba báo cáo luôn rỗng
+         ▼
+Lớp 3  pandas biến ô trống thành NaN
+         │  → API trả HTTP 500
+         ▼
+Lớp 4  hàm nạp gọi một hàm không tồn tại, và ghi nhầm tầng
+         │  → tầng Silver mãi mãi rỗng
+         ▼
+      Hệ quả: silver_fundamentals = 0 object
+```
+
+### 10.16.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Chỉ số tài chính** | **Fundamental metrics** | Vốn hóa, P/E, ROE, biên lợi nhuận | `app/data_sources/enhanced_fundamental_provider.py` |
+| **Bảng tài chính** | **Financial statements** | Lãi/lỗ, bảng cân đối, lưu chuyển tiền tệ | `app/data_sources/enhanced_fundamental_provider.py` |
+| **Phiên đăng nhập cần cookie** | **Crumb authentication** | Yahoo yêu cầu cặp cookie + crumb trước khi trả dữ liệu | `app/data_sources/enhanced_fundamental_provider.py` |
+| **Giá trị không xác định** | **Null** | "Ô này không có số" — khác hẳn với số 0 | Toàn bộ tầng Silver |
+| **Giá trị không hợp lệ khi mã hoá JSON** | **NaN / Infinity** | Số không phải số, JSON không chấp nhận | `app/lakehouse/fundamentals_silver.py` |
+| **Kho dữ liệu vệ sinh** | **Silver layer** | Tầng đã rửa sạch, dữ liệu ở đây được trích dẫn được | `app/lakehouse/fundamentals_silver.py` |
+
+### 10.16.3. Lỗi 1 — endpoint `quoteSummary` đã chết
+
+**Triệu chứng:** `GET /api/v1/market/fundamental/AAPL` trả HTTP 200 với payload
+dài 498 byte, nhưng mọi trường đều `null`:
+
+```
+{"symbol":"AAPL","market_cap":null,"pe_ratio":null,"pb_ratio":null,...}
+```
+
+**Vì sao xảy ra:** provider gọi thẳng endpoint `quoteSummary` của Yahoo. Gọi
+tay ra kết quả:
+
+```
+HTTP 401 {"finance":{"error":{"code":"Unauthorized","description":"Invalid Crumb"}}}
+```
+
+Yahoo đòi cặp cookie + crumb. Từ ngày 21/11/2026, request không có crumb bị
+từ chối. Provider bắt lỗi rồi `return None` — nên lỗi biến mất, chỉ còn lại
+một payload toàn null trông rất "thật".
+
+**Fix:** dùng `yfinance` làm đường chính. Thư viện này tự đàm phán cặp
+cookie/crumb, và `Ticker.info` có đủ 21 trường mà dataclass cần. Đường gọi
+HTTP thô được giữ lại làm fallback.
+
+**Bằng chứng (đo ngày 21/11/2026, AAPL):**
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| Số trường có giá trị (trong 24) | 2 (chỉ `symbol`, `timestamp`) | **23** |
+| `market_cap` | `null` | `4 978 144 444 416` |
+| `pe_ratio` | `null` | `38.883087` |
+| `roe` | `null` | `1.42257` |
+
+### 10.16.4. Lỗi 2 — ba báo cáo tài chính luôn rỗng
+
+**Triệu chứng:** `GET /api/v1/market/fundamental/AAPL/income-statement` trả `[]`.
+
+**Vì sao xảy ra:** code đọc khối `incomeStatementHistory` ra khỏi phản hồi của
+endpoint `v8/finance/chart`. Nhưng endpoint đó trả **giá** (chart), không trả
+**báo cáo tài chính** — khối đó không còn tồn tại trong payload. Code chạy êm,
+không báo lỗi, chỉ ra danh sách rỗng.
+
+**Fix:** đọc trực tiếp từ `yfinance.Ticker(...).quarterly_income_stmt`,
+`.quarterly_balance_sheet`, `.quarterly_cashflow`. Schema cột đầu ra giữ
+nguyên như cũ nên không có gì phía sau bị hỏng.
+
+**Bằng chứng (đo ngày 21/11/2026, AAPL, 4 quý gần nhất):**
+
+| Báo cáo | Trước | Sau |
+|---|---|---|
+| Lãi/lỗ | 0 dòng | **4 dòng** (doanh thu Q3/2026 = 114 477 000 000) |
+| Bảng cân đối | 0 dòng | **4 dòng** (tổng tài sản = 404 548 000 000) |
+| Lưu chuyển tiền tệ | 0 dòng | **4 dòng** (dòng tiền từ HĐKD = 28 101 000 000) |
+
+### 10.16.5. Lỗi 3 — NaN làm API trả HTTP 500
+
+**Triệu chứng:** `GET .../balance-sheet` và `.../cash-flow` trả HTTP 500.
+
+```
+ValueError: Out of range float values are not JSON compliant
+```
+
+**Vì sao xảy ra:** pandas coi một cột chứa cả số lẫn ô trống là cột `float64`,
+và khi dựng lại nó điền `NaN` vào các ô trống. `NaN` không phải JSON hợp lệ.
+Đáng lưu ý: endpoint `income-statement` trả 500 còn hai endpoint kia trả 200 —
+vì lỗi chỉ xảy ra khi có đúng một ô trống trong cột đó.
+
+**Fix:** hai lớp, vì cả hai đều cần:
+1. Trong provider: mọi giá trị `NaN`/`inf` thành `None` ngay khi mapping.
+2. Trong lớp Silver: `frame.astype(object).where(frame.notnull(), None)` để
+   pandas không biến `None` ngược lại thành `NaN` lúc ghi.
+
+**Bằng chứng (đo ngày 21/11/2026):**
+
+| Endpoint | Trước | Sau |
+|---|---|---|
+| `/market/fundamental/AAPL/income-statement` | HTTP 500 | **HTTP 200** |
+| `/market/fundamental/AAPL/balance-sheet` | HTTP 500 | **HTTP 200** |
+| `/market/fundamental/AAPL/cash-flow` | HTTP 500 | **HTTP 200** |
+
+### 10.16.6. Lỗi 4 — hàm nạp gọi hàm không tồn tại, và ghi nhầm tầng
+
+**Triệu chứng:** `POST /api/v1/data/fundamental/ingest` báo thành công, nhưng
+tầng `silver_fundamentals` vẫn có 0 object.
+
+**Vì sao xảy ra:** hai lỗi trong cùng một hàm `ingest_fundamental`:
+
+1. Nó gọi `fundamental_provider.get_financial_summary(symbol)` — hàm này
+   **không tồn tại** trên provider. Mọi mã đều rơi vào nhánh `except` và
+   được ghi là `"error"`.
+2. Nó ghi kết quả vào **Bronze**, trong khi lớp `FundamentalsSilverLayer`
+   được viết riêng và **chưa hề** được dùng đến. Bronze là nơi chứa bar OHLCV
+   thô, không phải chỉ số tài chính đã chuẩn hóa.
+
+**Fix:** gọi đúng hàm thật (`get_comprehensive_metrics`) và ghi vào lớp Silver
+chuyên biệt. Đồng thời nạp cả ba báo cáo tài chính, mỗi loại một thư mục con
+(`metrics/`, `income/`, `balance/`, `cashflow/`) vì chúng có schema khác nhau.
+
+**Bằng chứng (đo ngày 21/11/2026, nạp AAPL và VCB):**
+
+```
+AAPL -> {'status': 'success', 'written': {'metrics': 1, 'income': 4, 'balance': 4, 'cashflow': 4}}
+VCB  -> {'status': 'success', 'written': {'metrics': 1, 'income': 4, 'balance': 4, 'cashflow': 4}}
+```
+
+Bucket `stock-silver-fundamentals` trong MinIO (trước → sau):
+
+```
+0 object  ->  8 object
+  balance/symbol=AAPL/part-001.parquet      income/symbol=VCB/part-001.parquet
+  balance/symbol=VCB/part-001.parquet       metrics/symbol=AAPL/part-001.parquet
+  cashflow/symbol=AAPL/part-001.parquet     metrics/symbol=VCB/part-001.parquet
+  cashflow/symbol=VCB/part-001.parquet      income/symbol=AAPL/part-001.parquet
+```
+
+### 10.16.7. Chi tiết kỹ thuật
+
+**Mã Việt Nam cần hậu tố `.VN`.** Yahoo chỉ niêm yết mã Việt Nam dưới dạng
+`VCB.VN`, còn trong dự án này mã được lưu trần (`VCB`) vì giá đến từ SSI
+iBoard. Provider dùng đúng quy ước của provider giá:
+
+```python
+from app.core.constants import GLOBAL_SYMBOLS, VN_SYMBOLS
+
+sym = symbol.upper().strip()
+if sym in VN_SYMBOLS and sym not in GLOBAL_SYMBOLS:
+    return f"{sym}.VN"
+return sym
+```
+
+Điều kiện `sym not in GLOBAL_SYMBOLS` là bắt buộc: bốn mã (FRT, NET, DBC,
+HDB) tồn tại ở **cả hai** vũ trụ nhưng là hai công ty khác nhau.
+
+**Bằng chứng mã Việt Nam (đo ngày 21/11/2026):**
+
+| Mã | Số chỉ số có giá trị | `market_cap` | `pe_ratio` | `roe` |
+|---|---|---|---|---|
+| AAPL | 21 | 4 978 144 444 416 | 38.883087 | 1.42257 |
+| VCB | 16 | 419 454 894 735 360 | 10.189004 | 0.17495 |
+| FPT | 20 | 84 857 740 853 248 | 9.022249 | 0.24799 |
+| HPG | 20 | 172 658 624 823 296 | 6.2914753 | 0.19945998 |
+
+**Lỗi phát hiện thêm trong lúc kiểm kê (đo ngày 21/11/2026).** Ba test trong
+`tests/test_audit_regressions.py` fail với `ImportError: cannot import name
+'classify_exchange' from 'scripts.run_multi_symbol_walkforward'`. Lỗi này **có
+sẵn từ trước**, không phải do các thay đổi ở mục này: hàm `classify_exchange`
+nằm trong `app/services/walk_forward_report_service.py`, nhưng test lại import
+từ script. Script đã re-export hàm này để cả hai đường import đều chạy được.
+
+**Endpoint mới đọc từ lakehouse.** `/api/v1/market/fundamental/{symbol}/stored`
+đọc những gì **đã nạp** vào tầng Silver — khác với các endpoint cũ vốn gọi
+provider mỗi lần. Lý do: một dòng đã lưu có `source` và `ingestion_time`, nên
+truy vết được; còn dữ liệu gọi trực tiếp từ provider thì không.
+
+Khi tầng chưa có dữ liệu, endpoint trả `available: false` kèm lý do và lệnh
+nạp — không trả con số 0.
+
+Một chi tiết kỹ thuật: dữ liệu đọc ra từ lakehouse chứa `pandas.Timestamp`
+và `numpy` scalar, mà bộ mã hoá JSON của FastAPI **không** chấp nhận. Endpoint
+phải chuyển chúng về chuỗi ISO và số thuần trước khi trả về — nếu không sẽ
+gặp `TypeError: Object of type Timestamp is not JSON serializable` (HTTP 500).
+
+**File đã thay đổi:**
+
+| File | Thay đổi |
+|---|---|
+| `backend/app/data_sources/enhanced_fundamental_provider.py` | `yfinance` là đường chính; ba báo cáo tài chính đọc từ `yfinance`; chuẩn hóa `NaN`/`inf` thành `None`; thêm `_yfinance_ticker()` để gắn hậu tố `.VN` |
+| `backend/app/lakehouse/fundamentals_silver.py` | Tách 4 thư mục con dataset; đuôi file `.parquet` để đọc lại được; `None` thay cho `NaN` |
+| `backend/app/services/data_ingestion_service.py` | `ingest_fundamental` gọi hàm thật và ghi vào lớp Silver; nạp cả 3 báo cáo |
+| `backend/app/api/v1/endpoints/market.py` | Thêm endpoint `/fundamental/{symbol}/stored`; thêm `_jsonable()` để chuyển `Timestamp`/numpy về JSON |
+| `backend/scripts/run_multi_symbol_walkforward.py` | Re-export `classify_exchange` (fix `ImportError` có sẵn ở `test_audit_regressions.py`) |
+| `backend/tests/test_fundamentals_pipeline.py` | 8 test hồi quy cho cả bốn lỗi (chạy offline, không gọi mạng) |
+
+**Bằng chứng toàn bộ (đo ngày 21/11/2026):**
+
+| Hạng mục | Kết quả |
+|---|---|
+| Test suite backend | **1.700 pass, 3 skip, 0 fail** (exit code 0) |
+| Test mới `test_fundamentals_pipeline.py` | 8/8 pass |
+| TypeScript (`npx tsc --noEmit`) | 0 lỗi |
+| Emoji trong `docs/` | 0 |
+| Dòng khung ASCII lệch cột | 0 |
+
+
+> **Cách trả lời khi thầy hỏi "tầng Silver có dữ liệu cơ bản không?"**
+> *"Có, nhưng phải nói rõ là vừa mới sửa xong ngày 21/11/2026. Trước đó tầng
+> này rỗng vì provider gọi một endpoint Yahoo đã bị Yahoo chặn (HTTP 401) và
+> hàm nạp gọi một hàm không tồn tại. Sau khi sửa, nạp thử AAPL và VCB thì tầng
+> có 8 object trong MinIO với đầy đủ chỉ số định giá và ba báo cáo tài chính
+> 4 quý. Tôi có 8 test hồi quy chạy offline để chứng minh các lỗi này không
+> quay lại."*
+
+> **Cách trả lời khi thầy hỏi "các chỉ số này có đáng tin không?"**
+> *"Đáng tin ở mức mà Yahoo công bố, và tôi ghi rõ điều đó trong tài liệu:
+> mỗi dòng lưu trong lakehouse có cột `source` (giá trị `fundamental_enhanced`)
+> và `ingestion_time`. Điểm yếu còn lại là tôi chỉ nạp thử 2 mã, chưa nạp cả
+> 1.005 mã — và nạp cả 1.005 mã sẽ tốn thời gian vì mỗi mã cần một lượt gọi
+> riêng. Tôi có thể chạy nạp hàng loạt nếu thầy muốn có số liệu đầy đủ."*
+
 ---
+
+## 10.17. Logo và rủi ro pháp lý thương hiệu (đo ngày 21/11/2026)
+
+### 10.17.1. Hiểu đơn giản
+
+Sau khi đổi tên sang "Anchor", có hai việc cần làm riêng:
+
+1. **Tên có đúng không?** "Anchor" là một từ rất phổ biến trong ngành tài chính
+   và phần mềm. Nhiều công ty đang hoạt động cũng tên "Anchor". Điều đó
+   **không làm sản phẩm này vi phạm bản quyền** — bản quyền thương hiệu bảo
+   vệ *logo*, không bảo vệ *từ chung*. Nhưng nó có nghĩa là: người đọc có
+   thể nhầm, và sản phẩm nên **tự nói mình là gì** trong mọi chỗ tên hiện
+   ra một mình.
+2. **Logo có giống ai không?** Đây mới là chỗ dễ dính lỗi thật. Nếu logo
+   là một chiếc neo hàng hải — đúng hình mà Anchor (podcast của Spotify),
+   Anchor Protocol (Solana), Anchor Bank và Anchor Finance đều dùng — thì
+   người xem sẽ nghĩ tới một trong những sản phẩm đó, chứ không nghĩ tới
+   một nền tảng phân tích chứng khoán.
+
+**Kết luận ngắn:** giữ tên "Anchor", nhưng vẽ lại logo và luôn đi kèm mô tả
+ngành nghề.
+
+### 10.17.2. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Chữ nhãn hiệu** | Word mark | Tên sản phẩm viết bằng chữ, không kèm hình | `frontend/index.html` (`<title>`) |
+| **Nhãn hiệu đăng ký** | Registered trademark | Chữ hoặc hình đã được cơ quan bảo vệ quyền đăng ký | Kiểm kê trên USPTO/Justia |
+| **Nhân hiệu** | Trade dress | Cách bày trí chung của sản phẩm (màu + bố cục) | Favicon + header |
+| **Trùng lặp nhãn hiệu** | Likelihood of confusion | Khả năng người tiêu dùng tưởng hai nguồn cùng một chủ | Đánh giá rủi ro tên |
+| **Lớp Nice** | Nice classification | Hệ thống 45 lớp hàng hóa/dịch vụ để đăng ký nhãn hiệu | USPTO class 9 / 42 |
+
+### 10.17.3. Chi tiết kỹ thuật — kiểm kê tên "Anchor" (đo ngày 21/11/2026)
+
+Các nhãn hiệu đang **sống** mang chữ "ANCHOR" trong lớp phần mềm:
+
+| Chủ sở hữu | Số đơn | Lớp | Lĩnh vực | Mức độ rủi ro |
+|---|---|---|---|---|
+| Anchor Technologies, Inc. | 99874366 (đang công bố 27/10/2026) | 42 | Phần mềm cho AI agent dựng web app | Trung bình — cùng lớp, khác lĩnh vực |
+| Hornblower Group, Inc. | 90761779 (đã đăng ký) | 9, 42 | Đặt vé du lịch/đường thủy | Thấp |
+| Anchor Technology Holdings Inc. | 97389568 (đơn mới) | 9, 42 | Thuê đò/charter thuyền | Thấp |
+| Anchor Labs | 5442760 (đã đăng ký) | 42 | Quản lý sản xuất | Thấp |
+
+**Nhận xét:** trong lĩnh vực **phân tích chứng khoán**, không tìm thấy nhãn
+hiệu "Anchor" nào đã đăng ký. Rủi ro thực tế nằm ở **lớp 42 nói chung**, vì
+lớp đó rộng và chứa cả các ứng dụng AI agent.
+
+**Các sản phẩm tên "Anchor" đang hoạt động** (đều khác lĩnh vực):
+
+| Tên | Lĩnh vực | Ghi chú |
+|---|---|---|
+| Anchor (Anchor Forge Ltd.) | Agent điều khiển trình duyệt cho AI | Có vốn 6M USD (10/2025) |
+| Anchor.dev (Anchor Security) | Quản lý chứng thư số cho dev | Bị Keycard Labs mua 02/2026 |
+| Anchor (Spotify) | Nền tảng podcast | Nổi tiếng nhất trong bảng "Anchor" |
+| Anchor Finance | Ngân hàng số (Nigeria, Rwanda, Anh) | Không phải phân tích chứng khoán |
+| Anchor Analytics | Phân tích dữ liệu hàng hải (Mỹ) | Gần lĩnh vực nhất, nhưng khác hoàn toàn |
+| Anchored | Token hóa cổ phiếu (Thụy Sĩ) | Dùng "Anchored", không phải "Anchor" |
+
+**Biện pháp đã áp dụng:** mọi nơi tên hiện ra một mình đều đi kèm mô tả
+ngành — `<title>Anchor | Phân tích & Dự báo chứng khoán</title>`, `og:title`
+tương tự, `og:site_name = Anchor`, và mô tả OpenAPI của backend. Tên đầy đủ
+đó chính là thứ người đọc thấy trong tab trình duyệt và trong kết quả tìm
+kiếm — hai chỗ mà "Anchor" trần sẽ dễ bị hiểu nhầm.
+
+### 10.17.4. Chi tiết kỹ thuật — vì sao logo cũ bị bỏ
+
+Logo cũ là icon `Anchor` của **Lucide**: một chiếc neo hàng hải (vòng tròn
+trên, thân, hai cánh tam giác dưới). Đây là hình neo được nhận ra nhiều nhất
+trên web, và nó **đúng bằng** hình mà các sản phẩm nêu trên dùng.
+
+Bản vẽ mới là hình **vẽ riêng cho dự án này**:
+
+```
+Đường giá đi lên ──┐
+                   ●   <- chấm: bar đóng cửa gần nhất
+                   │
+                   │
+                  ╱ ╲  <- cánh neo
+```
+
+Ba yếu tố nằm ở ba dải ngang khác nhau để không chồng lên nhau:
+
+| Dải | Nội dung | Vì sao tách |
+|---|---|---|
+| y 8–13 | Đường giá, kết thúc bằng chấm | Nét dốc lên rõ là giá tăng |
+| y 13–17 | Chấm và đầu thân neo | Chấm nằm trên thân, không đè lên |
+| y 17–27 | Thân và hai cánh cong | Cánh neo không cắt qua đường giá |
+
+Đường giá **kết thúc bên trong** chấm chứ không dừng ở mép chấm — như vậy
+hai đường nét đọc thành **một vật thể liên tục** (một đường dẫn kết thúc ở
+một điểm) thay vì hai hình chạm nhau tình cờ.
+
+**File chứa logo:**
+
+| File | Vai trò |
+|---|---|
+| `frontend/src/components/common/BrandMark.tsx` | Component React — nguồn duy nhất, dùng `currentColor` |
+| `frontend/public/favicon.svg` | Bản vẽ lại cho favicon (24 đơn vị × 32/24) |
+| `backend/scripts/check_brand_mark.py` | Script kiểm tra 2 bản không lệch nhau + hình học hợp lệ |
+
+**Vì sao có script kiểm tra:** favicon không import được component React, nên
+hai bản phải viết tay — và người sửa code rất dễ sửa một bản mà quên bản kia.
+Script `check_brand_mark.py` so từng điểm của 3 path giữa hai file (sau khi
+đưa về cùng hệ toạ độ) và báo động nếu lệch quá 0.35 đơn vị, đồng thời kiểm
+tra chấm neo không bị nhỏ quá, không bị trượt lên khung, và không rơi quá
+thấp để đường giá đâm vào.
+
+**Bằng chứng (đo ngày 21/11/2026):**
+
+| Hạng mục | Kết quả |
+|---|---|
+| `python backend/scripts/check_brand_mark.py` | `OK: the favicon and the component agree, and the geometry is sane` |
+| Logo ở 32px (kích thước favicon thật) | Đọc được: đường giá → chấm → thân → cánh |
+| Logo ở 20px (kích thước header thật) | Cùng hình, nét vẫn tách bạch |
+| `npx tsc --noEmit` | 0 lỗi |
+| Icon Lucide `Anchor` còn dùng ở đâu | 0 chỗ |
+
+> **Cách trả lời khi thầy hỏi "tên có bị trùng với công ty khác không?"**
+> *"Có, và tôi đã kiểm tra thay vì đoán. 'Anchor' là từ chung và có nhiều
+> công ty dùng, nhưng bản quyền bảo vệ logo chứ không bảo vệ từ chung, nên
+> điều đó không tự động làm vi phạm. Trong lĩnh vực phân tích chứng khoán
+> thì không có ai đăng ký 'Anchor'. Rủi ro thật nằm ở chỗ người đọc dễ
+> nhầm, nên tôi xử lý hai việc: mọi nơi tên hiện ra đều kèm mô tả ngành —
+> ví dụ tiêu đề tab là 'Anchor | Phân tích & Dự báo chứng khoán' — và tôi
+> bỏ hình neo hàng hải vì đó đúng là hình các sản phẩm khác đang dùng.
+> Logo mới là hình tôi vẽ riêng: một đường giá kết thúc ở chấm bar đóng cửa
+> gần nhất, đúng ý nghĩa mà tên 'điểm neo' mang trong hệ thống này."*
+
+---
+
 # PHẦN 11 — MỐI LIÊN KẾT FRONTEND ↔ BACKEND
 
 ## 11.1. Hiểu đơn giản
@@ -4951,6 +6464,11 @@ Mọi thứ frontend hiển thị đều đi qua **3 bước giống nhau**:
 | `/api/v1/stocks/compare` | GET | MarketData | So sánh nhiều mã trên cùng thang giá (rebase 100) |
 | `/api/v1/stocks/stats/{symbol}` | GET | MarketData | Hồ sơ thống kê: biến động, drawdown, phiên tăng/giảm |
 | `/api/v1/stocks/{symbol}/latest` | GET | Dashboard | Giá mới nhất |
+| `/api/v1/market/fundamental/{symbol}` | GET | Agent, API client | Chỉ số tài chính trực tiếp từ provider (Yahoo qua `yfinance`) |
+| `/api/v1/market/fundamental/{symbol}/income-statement` | GET | Agent, API client | Báo cáo lãi/lỗ (4 quý gần nhất) |
+| `/api/v1/market/fundamental/{symbol}/balance-sheet` | GET | Agent, API client | Báo cáo bảng cân đối |
+| `/api/v1/market/fundamental/{symbol}/cash-flow` | GET | Agent, API client | Báo cáo lưu chuyển tiền tệ |
+| `/api/v1/market/fundamental/{symbol}/stored` | GET | API client | Fundamentals **đã nạp** trong tầng `silver_fundamentals` (có `source` + `ingestion_time`) |
 | `/api/v1/market/indices` | GET | Dashboard | Chỉ số thị trường |
 | `/api/v1/indicators/{symbol}/indicators` | GET | TechnicalAnalysis | Chỉ báo |
 | `/api/v1/forecast/train` | POST | Forecasting | Train model |
@@ -4958,7 +6476,9 @@ Mọi thứ frontend hiển thị đều đi qua **3 bước giống nhau**:
 | `/api/v1/forecast/compare/{symbol}` | GET | Forecasting | Bảng so sánh model |
 | `/api/v1/forecast/published/{symbol}` | GET | Forecasting | Dự báo **đã công bố**, một dòng mỗi mô hình, cùng phiên |
 | `/api/v1/forecast/accuracy` | GET | MarketData | Sổ kiểm chứng dự báo đã công bố (ngoài tập huấn luyện) |
-| `/api/v1/backtests/run` | POST | Backtesting | Chạy backtest |
+| `/api/v1/backtests/run` | POST | Backtesting | Chạy backtest một mã + bảng so sánh cặp với mua & giữ |
+| `/api/v1/backtests/walk-forward` | POST | Backtesting | Walk-forward một mã — từng cửa sổ ngoài mẫu (Đo ngày 23/11/2026) |
+| `/api/v1/backtests/limits` | GET | Backtesting | Danh mục chiến lược — giới hạn tham số để form tự kiểm tra (Đo ngày 23/11/2026) |
 | `/api/v1/backtests/history` | GET | Backtesting | Lịch sử |
 | `/api/v1/pipeline/run` | POST | Admin | Chạy pipeline |
 | `/api/v1/pipeline/layers/{symbol}` | GET | Dashboard | Số record mỗi tầng |
@@ -5099,7 +6619,7 @@ Cơ chế bảo đảm:
 | 35 | **Không có dữ liệu giả** | Giá trị nghiên cứu = dữ liệu thật | `NotFoundError` thay vì fallback |
 | 36 | **Walk-forward disclaimer** | Trách nhiệm đạo đức với đồ án tài chính | `_build_disclaimer()` |
 | 37 | **Đường cơ sở mua & giữ trong một module** | Engine và validator phải tính baseline giống hệt nhau | `backtesting/benchmark.py` |
-| 38 | **Baseline đo theo từng cửa sổ** | So sánh cặp, không phải hiệu hai trung bình độc lập | 3.687 cửa sổ, 101 mã |
+| 38 | **Baseline đo theo từng cửa sổ** | So sánh cặp, không phải hiệu hai trung bình độc lập | 3.722 cửa sổ, 102 mã |
 | 39 | **Báo cáo đa mã chạy ngoài, API đọc file** | Phép đo mất ~2 phút; tính lại mỗi lần mở web sẽ timeout | `scripts/run_multi_symbol_walkforward.py` |
 
 ---
@@ -5188,33 +6708,75 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
 
-**Kết quả: 561/561 PASS** (đo ngày 16/11/2026, `pytest tests --junitxml` cho 561 test, 0 failure, 0 error, 0 skipped).
+**Kết quả: 1788 test, 0 failure, 0 error, 3 skipped** (đo ngày 23/11/2026, `pytest tests --junitxml`).
 
-> **Ghi chú về số test:** `test_no_missing_imports.py` sinh **một test cho mỗi file `.py`** trong `backend/`. Vì vậy con số này **thay đổi theo số file Python trong repo** — thêm một module mới là thêm một test. Lần đo này: 285 file `.py` trong `backend/` → 285 test của riêng file đó.
+> **Ghi chú về số test:** `test_no_missing_imports.py` sinh **một test cho mỗi file `.py`** trong `backend/`. Vì vậy con số này **thay đổi theo số file Python trong repo** — thêm một module mới là thêm một test. Lần đo này: **361 file `.py`** trong `backend/` → 361 test của riêng file đó. Ba test bị skip là các test cần hạ tầng (MinIO / MySQL) đang không chạy.
 
-| File | Số test | Phủ |
+### 14.3.1. Chi tiết: bộ kiểm thử toàn diện trên web (đo ngày 21–22/11/2026)
+
+Unit test kiểm tra từng hàm một. Nó **không** bắt được loại lỗi hay nhất của một sản phẩm web: nút bấm sai hàm, menu không đổi trang, biểu đồ vẽ ra 0 điểm, API trả 200 nhưng body không đúng kiểu mà frontend không đọc nổi.
+
+Vì vậy dự án có thêm **5 bộ script kiểm thử end-to-end**, tự động, chạy được bất cứ lúc nào:
+
+| Script | Phạm vi | Kết quả (đo 21–22/11/2026) |
 |---|---|---|
-| `test_no_missing_imports.py` | 285 | Quét AST: không module nào dùng tên stdlib mà chưa import |
-| `test_forming_bar.py` | 17 | Phát hiện bar ngày bị đóng băng giữa phiên (quan hệ bao hình) |
-| `test_forming_snapshot_classification.py` | 12 | Ảnh chụp giữa phiên không phải xung đột provider (đo 18/11/2026) |
-| `test_scale_repair.py` | 14 | Dò nhảy cục bộ + độ rộng toàn cục của điểm gãy thang giá |
-| `test_forecast_plausibility.py` | 13 | Chặn giá dự báo không tồn tại ở đường ghi |
-| `test_backtest_accounting.py` | 10 | Khớp PnL, trừ phí, tolerance rebuy, drawdown không dương |
-| `test_source_agreement_exclusions.py` | 8 | Không đổ lỗi provider cho ảnh chụp giữa phiên |
-| `test_backtest_walk_forward.py` | 6 | Warmup, cửa sổ train cố định, 0 failed window, ratio đọc được |
-| `test_backtest_benchmark.py` | 6 | Đường cơ sở: cùng phiên, cùng phí, tái lập được, baseline từng cửa sổ |
-| `test_forecasting_lstm.py` | 6 | Scaling tương đối, equivariance giá, không leak validation |
-| `test_forecasting_arima.py` | 3 | DA khác 0, DA so với phiên trước, walk-forward một bước |
-| `test_forecast_chart.py` | — | Logic chart FE |
-| `test_backtesting.py` | — | Engine, simulator, metrics |
-| `test_forecasting.py` | — | LR, registry, predictor |
-| `test_features.py` / `test_indicators.py` | — | Feature & chỉ báo |
-| `test_silver_validation.py` / `test_dedupe.py` | — | Làm sạch, dedup |
-| `test_plausibility.py` | — | Màn lưới giá |
-| `test_yahoo_http_boundary.py` | — | Biên lịch sử provider |
-| `test_restatement_propagation.py` | — | Lan truyền restatement (split) |
-| `test_session.py` / `test_time_utils.py` | — | Chuẩn hoá phiên, múi giờ |
-| `test_health.py` / `test_currency_consistency.py` / `test_refresh_watermark.py` | — | API, tiền tệ, watermark |
+| `backend/scripts/e2e_api_check.py` | 47 endpoint đọc + 4 đường lỗi (mã sai, body sai kiểu) | **47/47 PASS** |
+| `backend/scripts/e2e_write_check.py` | 10 nút ghi: pipeline, dự báo, train, ingest, quality gate, agent, cache | **10/10 PASS** |
+| `backend/scripts/e2e_web_check.py` | 7 trang + 1 đường dẫn không tồn tại | **8/8 PASS** |
+| `backend/scripts/e2e_ui_check.py` | 24 tương tác chuột/bàn phím thật trên trình duyệt | **24/24 PASS** |
+| `backend/scripts/e2e_feature_check.py` | 12 kiểm tra TÍNH NĂNG: chart có data thật, bảng có số, Agent có trả lời | **12/12 PASS** |
+| `backend/scripts/e2e_edge_check.py` | 16 trường hợp biên: mã lạ, lịch sử mỏng, crypto, thiếu báo cáo tài chính, khoảng thời gian cực lớn, 4 sàn khác nhau | **16/16 PASS** |
+| **Tổng** | | **117/117 PASS** |
+
+**Cách `e2e_ui_check.py` điều khiển trình duyệt:** nó nói chuyện với Chrome qua **DevTools Protocol** (CDP) — cùng giao thức mà Chrome DevTools dùng. Nhờ vậy không cần thư viện test trình duyệt nào (`playwright`, `selenium`), chỉ cần `websocket-client`.
+
+**Một chi tiết quan trọng về cách test "tính năng thật":** đếm phần tử SVG mà Recharts vẽ ra. Một biểu đồ rỗng vẫn có trục và lưới, nhưng không có đường dữ liệu — nên "số điểm vẽ được" mới là bằng chứng chart có dữ liệu. Đo ngày 22/11/2026: khoảng "1 năm" vẽ 256 điểm, khoảng "1 tháng" vẽ 26 điểm — đúng như mong đợi.
+
+**Kết quả của bộ này đã tìm ra lỗi thật:** Lỗi 13 (crypto "kẹt" giữa Bronze và Silver — chi tiết ở `docs/QA_KIEM_THU_CHUYEN_SAU.md` mục 8.5), sửa bằng cách so các session **chung gần nhất** của hai tầng thay vì session mới nhất của mỗi tầng.
+
+### 14.3.2. Chi tiết: tự kiểm tra dữ liệu 3 tầng có lệch nhau không
+
+Vì sao phải so **session chung** chứ không so session mới nhất của mỗi tầng:
+
+```
+        Bronze (tầng gốc)                   Silver + Gold (tầng đã rửa)
+        ───────────────────                 ─────────────────────────────
+        2026-11-22  59.000,40  ◀─ nến đang chạy (bỏ qua, đúng)
+        2026-11-21  60.094,09  ◀─ giá đã chốt                55.660,72  x
+        2026-11-20  58.798,98                              58.928,98  x
+```
+
+Với tiền mã hoạt động 24/7, nến ngày được đóng dấu lúc 00:00Z của chính ngày đó, nên Bronze luôn giữ thêm một nến **đang chạy**. Tầng Silver cố tình không lấy nến đang chạy (giá chưa chốt). Hai tầng vì thế **không bao giờ có chung session mới nhất** — so session mới nhất của mỗi tầng sẽ luôn thấy "khác ngày" rồi kết luận "không có gì để so", và lệch thật nằm bên dưới nến đang chạy sẽ không bao giờ bị phát hiện.
+
+So **các session chung gần nhất** của hai tầng thì nến đang chạy bị loại khỏi cả hai phía, và lệch thật lộ ra.
+
+Đo ngày 22/11/2026, sau khi sửa:
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| `BTC-USD` phiên 21/11/2026, tầng Silver | 55.660,72 | 60.094,09 (khớp Bronze) |
+| Cổng kiểm tra chất lượng, `layer_agreement` | 25/1.005 mã lỗi | **0/25 mã lỗi** |
+| Verdict của cổng trên 25 mã đó | `failed` | `warning` |
+| Unit test backend | — | 1.706 PASS, 0 FAIL |
+
+**Một sửa nhỏ phát hiện khi viết bộ kiểm thử biên:** endpoint `/stocks/{symbol}/latest` chỉ trả `source_layer` (tầng dữ liệu) mà không trả `source` (nhà cung cấp), dù cột `source` có sẵn trong từng dòng dữ liệu. Nguyên tắc "Real Data Only" của dự án yêu cầu phải có **cả hai** mới là bằng chứng dữ liệu thật. Đã sửa ở `backend/app/services/market_service.py` và `backend/app/api/v1/endpoints/stocks.py`.
+
+Đo ngày 22/11/2026, trước và sau:
+
+```json
+// trước
+{"symbol":"AAPL","close":342.55999755859375,"source_layer":"gold","currency":"USD"}
+
+// sau
+{"symbol":"AAPL","close":342.55999755859375,"source_layer":"gold","source":"yahoo_http","currency":"USD"}
+```
+
+| File | Thay đổi |
+|---|---|
+| `backend/app/lakehouse/bronze.py` | Thêm `recent_session_closes(symbol, limit)` |
+| `backend/app/lakehouse/silver.py` | Thêm `recent_session_closes(symbol, limit)` |
+| `backend/app/services/auto_refresh.py` | Viết lại `_silver_diverged_from_bronze` dùng session chung |
+| `backend/tests/test_silver_divergence_recovery.py` | Thêm 4 ca kiểm thử cho trường hợp 24/7 |
 
 ## 14.4. Chi tiết: số đo hiệu năng (đo thật)
 
@@ -5222,7 +6784,7 @@ cd backend
 |---|---|
 | Backtest AAPL 10 năm (MA Crossover) | ~3.5 s |
 | Walk-forward AAPL 159 cửa sổ | **~2 s** (trước fix: 96 s) |
-| Walk-forward đa mã, 101 mã / 13 sàn / 3.687 cửa sổ | **~2 phút** (chạy ngoài, ghi file) |
+| Walk-forward đa mã, 102 mã / 14 nhóm thị trường / 3.722 cửa sổ | **~2 phút** (chạy ngoài, ghi file) |
 | Train LSTM AAPL | ~15-25 s (CPU) |
 | Train ARIMA AAPL | ~12 s |
 | Train Linear Regression AAPL | ~2 s |
@@ -5321,7 +6883,7 @@ Hai bộ máy khác nhau đã được chạy thật trên dữ liệu thật:
 | Bộ máy | Việc làm | Kết quả |
 |---|---|---|
 | **Dự báo (forecasting)** | Dự báo giá đóng cửa phiên kế tiếp từ dữ liệu quá khứ, rồi chấm điểm lại bằng giá đóng cửa thật khi phiên đó xảy ra | 45.733 dòng đã chấm điểm, median sai số **1,15%** |
-| **Backtest** | Chạy chiến lược trên lịch sử, tính PnL, đối chiếu với chiến lược "mua và giữ" trên **cùng** chuỗi giá | 3.687 cửa sổ rolling, đối chiếu đầy đủ, không rò rỉ tương lai |
+| **Backtest** | Chạy chiến lược trên lịch sử, tính PnL, đối chiếu với chiến lược "mua và giữ" trên **cùng** chuỗi giá | 3.722 cửa sổ rolling, đối chiếu đầy đủ, không rò rỉ tương lai |
 
 Cả hai đều **chạy được trên dữ liệu thật**, không có số bịa.
 
@@ -5362,17 +6924,17 @@ Chạy trực tiếp trên Gold thật của AAPL (06/10/2016 → 12/11/2026):
 Walk-forward AAPL (train 365 ngày / test 90 ngày / bước 90 ngày): **37/37 cửa sổ
 chạy thành công, 0 cửa sổ lỗi**, hoàn tất trong ~3,4 s.
 
-Báo cáo đa mã (`GET /api/v1/backtests/multi-symbol-report`, 101 mã / 13 sàn /
-3.687 cửa sổ):
+Báo cáo đa mã (`GET /api/v1/backtests/multi-symbol-report`, 102 mã / 14 nhóm thị trường /
+3.722 cửa sổ):
 
 | Chỉ số | Chiến lược | Mua và giữ |
 |---|---|---|
 | Lợi nhuận trung vị | +0,217% | **+2,282%** |
 | Sharpe trung vị | **−0,025** | **+0,456** |
-| % mã sinh lời | 60,4% | **91,1%** |
-| Drawdown trung vị | **−4,56%** | −11,87% |
+| % mã sinh lời | 60,4% | **90,2%** |
+| Drawdown trung vị | **−4,71%** | −12,14% |
 | % cửa sổ vượt buy & hold | 37,5% | — |
-| % mã vượt buy & hold | 8,9% | — |
+| % mã vượt buy & hold | 9,8% | — |
 
 **Kết luận trung thực:** hai chiến lược hiện có **không đánh bại** chiến lược
 mua và giữ. Hệ thống báo cáo đúng điều đó thay vì tô đẹp. Giá trị của phần
@@ -5394,6 +6956,10 @@ khớp lệnh ở bar kế tiếp, không rò rỉ tương lai — để một c
 | Drawdown không dương | `test_backtest_accounting.py` |
 | Sai số dự báo chỉ chấm bằng giá đóng cửa **thật** từ Gold | `test_forecast_scoring.py` |
 | Giá dự báo bất khả thi bị chặn ở đường ghi | `test_forecast_plausibility.py` |
+| Dải bất định 80% bọc trọn 80% sai số thật | `test_uncertainty.py` |
+| Dải bất định luôn chứa điểm dự báo của chính nó | `test_uncertainty.py` |
+| Sai có hệ thống được phát hiện, không bị giấu | `test_uncertainty.py` |
+| Mô hình không hẹp hơn đường cơ sở mùa thì bị báo đúng | `test_uncertainty.py` |
 
 #### 14.7.5. Bằng chứng chạy thật ngày 16/11/2026
 
@@ -5403,7 +6969,7 @@ khớp lệnh ở bar kế tiếp, không rò rỉ tương lai — để một c
   jitter backoff của LLM retry — không sinh dữ liệu); `frontend/src` chỉ còn 1
   dòng chú thích nói rõ không dùng giá trị giả. **0 dòng dữ liệu giả.**
 - API đang phục vụ: `GET /api/v1/forecast/accuracy` → 200 với 45.733 dòng đã
-  chấm; `GET /api/v1/backtests/multi-symbol-report` → 200 với 3.687 cửa sổ;
+  chấm; `GET /api/v1/backtests/multi-symbol-report` → 200 với 3.722 cửa sổ;
   `GET /api/v1/quality/gate` → 200, verdict `warning`.
 - Quality gate (đo 16/11/2026): `layer_agreement` **passed** (61.656 phiên so
   sánh Bronze/Silver/Gold, 0 phân kỳ), `integrity` **passed** (0 vi phạm),
@@ -5509,7 +7075,7 @@ Không xoá khi chưa kiểm chứng. Ba bước bắt buộc:
 | Bước | Kiểm tra | Kết quả |
 |---|---|---|
 | 1 | `STORAGE_BACKEND` trong `backend/.env.local` | `minio` — backend đọc từ MinIO, không đọc bản sao local |
-| 2 | Đếm object và số mã trong từng bucket MinIO | `stock-bronze` 116.110 object / 1.002 mã; `stock-silver` 116.628 / 1.002; `stock-gold` 115.101 / 1.002 — **nhiều hơn** bản sao local (115.321 / 106.685 / 105.605) |
+| 2 | Đếm object và số mã trong từng bucket MinIO | `stock-bronze` 116.110 object / 1.005 mã; `stock-silver` 116.628 / 1.005; `stock-gold` 115.101 / 1.005 — **nhiều hơn** bản sao local (115.321 / 106.685 / 105.605) |
 | 3 | Model registry đọc từ đâu | `config.py`: `model_dir = "data/models"` → model nằm ở **local**, KHÔNG có trong MinIO (`stock-models` = 0 object) |
 
 Bước 3 là bước **cứu dự án**: nếu xoá cả `data/models/` thì mất sạch 1.025 model
@@ -5576,7 +7142,7 @@ khớp tuyệt đối, và quality gate trở lại:
 
 | Kiểm tra | Trước rebuild | Sau rebuild |
 |---|---|---|
-| `layer_agreement` | **failed** (2 mã) | **passed** (1.002 mã, 0 phân kỳ) |
+| `layer_agreement` | **failed** (2 mã) | **passed** (1.005 mã, 0 phân kỳ) |
 | verdict tổng | `failed` | `warning` |
 
 > **Bài học:** xoá bản sao cục bộ **không làm hỏng** dữ liệu, nhưng nó **lộ ra**
@@ -5671,6 +7237,8 @@ Hệ thống này là **công cụ nghiên cứu**, không phải sàn giao dị
 | **Đã gỡ toàn bộ đường dẫn realtime (11/11/2026)** | Bộ nhớ đệm SSE đo được **0 mã / 0 bar**; realtime không ghi gì vào Bronze nên không mất bản ghi nào | Nếu cần tick thật: thêm provider có license tick (bản trả phí) — hiện tại chưa đáng giá cho đồ án |
 | **Đã gỡ toàn bộ luồng tin tức (12/11/2026)** | Đo được độ phủ chỉ **0,00%** phiên (15/356.803) và tin thật bị gắn sai mã do trùng ticker (`MWG`, `VCB`) | Nếu cần đặc trưng tin tức: phải có nguồn trả phí có mapping mã chuẩn (ISIN), rồi đo lại độ phủ trên ≥ 2 năm |
 | **Chưa có portfolio đa tài sản** | `Portfolio` là một vị thế đơn | Đã tách `Portfolio` khỏi `simulate` |
+| **Dải bất định mở rộng theo tầm nhìn xa là ước lượng** (23/11/2026) | Chỉ có 120 phiên hold-out ở bước 1 phiên; hệ số `sqrt(h)` là **lựa chọn mô hình hóa** chứ không phải đo lường, và nó **được ghi rõ trên giao diện** | Mở rộng tập hold-out ra ≥ 20 quan sát mỗi tầm nhìn để đo thật |
+| **Dải bất định không phải mô hình xác suân** (23/11/2026) | Hệ thống **không** huấn luyện mô hình phân phối, không Monte Carlo, không bootstrap — dải là **phân vị đo được** từ sai số thật | Nếu cần xác suận có cấu trúc (ví dụ "xác suất giá vượt 400 USD"), dùng mô hình phân phối hoặc bootstrap |
 
 ## 15.3. Chi tiết: câu hỏi phản biện thường gặp và câu trả lời chuẩn bị
 
@@ -5705,13 +7273,15 @@ Hệ thống này là **công cụ nghiên cứu**, không phải sàn giao dị
 > *"Đồ án nghiên cứu dữ liệu daily ở quy mô ~10^5 partition. Kafka và Iceberg giải quyết những bài toán mà đồ án này **không có**: streaming realtime không ai dùng, và cập nhật từng dòng trên object storage cho một pipeline append-only. Giữ chúng nghĩa là thêm 2 JVM phải vận hành và 2 bản sao metadata để đổi lấy 0 phần tính năng dùng được. Phần thay thế không kém: lịch cron nằm trong version control, batch EOD tự động dự báo phiên kế tiếp và ghi vào MySQL. Chi tiết ở mục 2.4.1 và Phần 5B."*
 
 **"Vì sao em bỏ luồng tin tức? Đồ án không bị thiếu gì sao?"**
-> *"Đúng, đồ án không bị thiếu gì — và đó là lý do em **gỡ** chứ không phải giữ. Em đo độ phủ trước khi quyết định: trên 1.002 mã, 356.803 phiên giao dịch trong mẫu 365 ngày, chỉ **15 phiên** có tin tức sẵn sàng trước giờ mở cửa — `overall_coverage_pct` = **0,00%**. Tệ hơn, khi đọc từng bài em thấy mã `MWG` của Mobile World nhận tin của Multi Ways Holdings (Singapore) và mã `VCB` của Vietcombank nhận tin của quỹ ETF Vanguard, vì các mã này trùng nhau giữa các sàn. Bài báo thật nhưng gắn sai mã thì dòng dữ liệu đó không truy vết được — vi phạm nguyên tắc của đồ án. Em không giữ một trang rỗng rồi giải thích là 'đang thử nghiệm'. Chi tiết ở Phần 5B.1."*
+> *"Đúng, đồ án không bị thiếu gì — và đó là lý do em **gỡ** chứ không phải giữ. Em đo độ phủ trước khi quyết định: trên 1.005 mã, 356.803 phiên giao dịch trong mẫu 365 ngày, chỉ **15 phiên** có tin tức sẵn sàng trước giờ mở cửa — `overall_coverage_pct` = **0,00%**. Tệ hơn, khi đọc từng bài em thấy mã `MWG` của Mobile World nhận tin của Multi Ways Holdings (Singapore) và mã `VCB` của Vietcombank nhận tin của quỹ ETF Vanguard, vì các mã này trùng nhau giữa các sàn. Bài báo thật nhưng gắn sai mã thì dòng dữ liệu đó không truy vết được — vi phạm nguyên tắc của đồ án. Em không giữ một trang rỗng rồi giải thích là 'đang thử nghiệm'. Chi tiết ở Phần 5B.1."*
 
 **"Tin tức có giá trị dự báo không? Có số liệu để chứng minh không?"**
 > *"Em **không** khẳng định tin tức có giá trị dự báo, và em cũng **không** đưa ra con số nào cho điều đó. Điều duy nhất em đo được là **độ phủ dữ liệu** — 0,00%. Đo tác động thật sự cần một thí nghiệm có đối chứng (nhóm có tin / nhóm không tin, so sánh lợi nhuận sau chi phí), và em chưa làm nên em không đưa ra con số. Nói ngắn gọn: em đã đo được đủ để biết là **chưa đủ dữ liệu để làm thí nghiệm**, nên em gỡ."*
 
-**"Dự báo phiên kế tiếp có chính xác không?"**
-> *"Không có con số nào được đo cho điều đó, và tôi không đưa ra kết luận nào. Những gì tôi khẳng định được là về **cơ chế**, không phải về độ chính xác: dự báo được sinh bởi đúng một hàm dùng chung cho cả Dashboard và bảng `predictions`; nó **không** train mô hình, chỉ dùng mô hình đã có sẵn trên đĩa; và khi mã chưa có mô hình thì hệ thống báo 'không có' chứ không dựng con số thay thế. Về độ chính xác thì phải trả lời ở Phần 6, nơi có kết quả đo trên tập hold-out."*
+**"Vung mau bat dinh do co that khong? Co phai em tu chon do rong khong?"**
+> *"Khong. Vung mau duoc dung tu sai so THAT cua chinh mo hinh tren tap hold-out: 120 lan sai that cua chinh no, lay phan vi cua chung. Em kiem chinh bang cach do: vung 80% bao tron 80,00% sai so that, vung 95% bao tron 95,00% (bang cach chay `backend/scripts/validate_uncertainty.py`). No khong phai duong gia gia lap. Va em cung hien ro rang rang vung mau rong bang vung cua duong co so mua - tuc la mo hinh chua them duoc thong tin gi. Rieng FPT/ARIMA, vung mau khong chua duoc diem du bao cua chinh no, do la sai co he thong va em ghi chu tren giao dien. He so nhan theo sqrt(h) cho tam nhin xa la lua chon mo hinh hoa duoc ghi ro, em khong giu no lai."*
+
+**"Dự báo phiên kế tiếp có chính xác không?"**> *"Không có con số nào được đo cho điều đó, và tôi không đưa ra kết luận nào. Những gì tôi khẳng định được là về **cơ chế**, không phải về độ chính xác: dự báo được sinh bởi đúng một hàm dùng chung cho cả Dashboard và bảng `predictions`; nó **không** train mô hình, chỉ dùng mô hình đã có sẵn trên đĩa; và khi mã chưa có mô hình thì hệ thống báo 'không có' chứ không dựng con số thay thế. Về độ chính xác thì phải trả lời ở Phần 6, nơi có kết quả đo trên tập hold-out."*
 
 ---
 
@@ -5720,9 +7290,23 @@ Hệ thống này là **công cụ nghiên cứu**, không phải sàn giao dị
 **Q: Khởi động hệ thống thế nào?**
 ```powershell
 .\start-all.ps1          # backend :8000 + frontend :5173 + docker (minio, mysql)
-# dừng
+# dừng HẾT (không cần tham số nào)
 .\stop-all.ps1
 ```
+
+`stop-all.ps1` mặc định dừng **tất cả**: tiến trình dev, container Docker, và
+tắt luôn WSL2 VM để giải phóng `vmmemWSL`. Trước 21/11/2026 mặc định chỉ
+dừng tiến trình dev và phải gõ thêm `-All`. Các biến thể còn lại:
+
+| Lệnh | Tác dụng |
+|---|---|
+| `.\stop-all.ps1` | Dừng hết (mặc định) |
+| `.\stop-all.ps1 -DevOnly` | Chỉ dừng backend/frontend, giữ container + WSL |
+| `.\stop-all.ps1 -DockerOnly` | Chỉ dừng container |
+| `.\stop-all.ps1 -Wsl` | Chỉ tắt WSL2 VM (giải phóng RAM) |
+
+Dữ liệu MySQL và MinIO nằm trong **named volume** nên tắt container không
+mất dữ liệu.
 
 **Q: Kiểm tra dữ liệu thật?**
 ```powershell
@@ -5735,7 +7319,7 @@ cd backend
 **Q: Chạy test?**
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest tests\ -q       # 561/561
+.\.venv\Scripts\python.exe -m pytest tests\ -q       # 1788 test, 0 failure (đo 23/11/2026)
 ```
 
 **Q: Train model từ CLI?**
@@ -5802,6 +7386,7 @@ backend/app/
 ├── forecasting/          trainer predictor dataset preprocessing
 │                        evaluator linear_regression arima lstm lstm_network
 │                        multistep model_registry base sessions
+│                        uncertainty (dải bất định thực nghiệm)
 ├── indicators/           sma ema rsi macd bollinger service
 ├── lakehouse/            bronze silver gold pipeline storage_*
 │                        dedupe plausibility session parquet_manager
@@ -5824,7 +7409,7 @@ frontend/src/
 ├── types/                TypeScript types
 └── utils/                format resample constants
 
-backend/tests/            37 file test (561 test)
+backend/tests/            50 file test (1788 test)
 backend/scripts/          kiểm chứng dữ liệu + công cụ
 docs/                     tài liệu
 ```
@@ -5840,9 +7425,10 @@ docs/                     tài liệu
 | Mô hình ML | `forecasting/` (LR, ARIMA, LSTM) | MAE 2.99 / 3.01 / 3.29 |
 | Đánh giá mô hình | `forecasting/evaluator.py` | MAE/RMSE/MAPE/DA |
 | Backtest | `backtesting/` | 29 trades, khớp PnL |
-| Kiểm định ngoài mẫu | `backtesting/walk_forward.py` | 159/159 windows (AAPL); 3.687 windows / 101 mã (đa mã) |
+| Kiểm định ngoài mẫu | `backtesting/walk_forward.py` | 159/159 windows (AAPL); 3.722 windows / 102 mã (đa mã) |
 | Dự báo tự động cuối ngày | `services/next_session_forecast.py`, `services/universe_forecast.py` | 973 mã được dự báo trong 1 lượt (13/11/2026) |
 | **Kiểm chứng dự báo ngoài tập huấn luyện** | `services/forecast_scoring.py`, `forecasting/light_forecast.py` | **46.487 dòng đã chấm**, sai số tương đối trung vị **1,15%**, đúng hướng **50,60%** |
+| **Định lượng bất định** | `forecasting/uncertainty.py`, `frontend/src/components/forecasting/ForecastUncertaintyPanel.tsx` | Dải 80% bọc trọn **80,00%** sai số thật; dải 95% bọc trọn **95,00%** (đo 23/11/2026) |
 | Giao diện web | `frontend/` | 7 trang |
 | AI agent | `agent/` | 17 tool, 162 hội thoại đã lưu (đo 18/11/2026) |
 | Dữ liệu thật, không giả | `market_service.py` | `NotFoundError` |

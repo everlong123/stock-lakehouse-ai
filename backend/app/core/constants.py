@@ -1,4 +1,4 @@
-"""Shared constants for the Stock Lakehouse platform."""
+"""Shared constants for the Anchor platform."""
 
 from __future__ import annotations
 

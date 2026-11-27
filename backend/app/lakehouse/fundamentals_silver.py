@@ -16,9 +16,34 @@ logger = get_logger(__name__)
 
 
 class FundamentalsSilverLayer:
-    """Cleaned fundamental financial data zone."""
+    """Cleaned fundamental financial data zone.
+
+    WHAT LIVES HERE
+    ----------------
+    Four kinds of data, each in its own sub-folder so a reader can pull
+    exactly one of them:
+
+    - ``metrics/``    one row per symbol with the valuation, profitability,
+      growth, health and per-share ratios.
+    - ``income/``     the income statement, one row per fiscal period.
+    - ``balance/``    the balance sheet, one row per fiscal period.
+    - ``cashflow/``   the cash flow statement, one row per fiscal period.
+
+    WHY THE SUB-FOLDERS
+    -------------------
+    The statements have completely different columns from the metrics. A
+    single flat folder would either mix the schemas into one wide frame
+    full of nulls, or lose columns on write. Separate prefixes keep each
+    dataset's schema intact, and `read_prefix` stays scoped.
+    """
 
     layer_name = "silver_fundamentals"
+
+    #: The sub-folder each dataset kind is stored under.
+    METRICS_DIR = "metrics"
+    INCOME_DIR = "income"
+    BALANCE_DIR = "balance"
+    CASHFLOW_DIR = "cashflow"
 
     def __init__(self, storage: StorageBackend | None = None) -> None:
         self.storage = storage or get_storage_backend()
@@ -59,10 +84,16 @@ class FundamentalsSilverLayer:
         }
 
         df = pd.DataFrame([record])
-        return self.append(df, lineage)
+        return self.append(df, lineage, dataset=self.METRICS_DIR)
 
-    def append(self, frame: pd.DataFrame, lineage: dict | None = None) -> dict:
-        """Append fundamental data records."""
+    def append(
+        self,
+        frame: pd.DataFrame,
+        lineage: dict | None = None,
+        *,
+        dataset: str = METRICS_DIR,
+    ) -> dict:
+        """Append fundamental data records into one dataset folder."""
         if frame.empty:
             return {"records_written": 0}
 
@@ -83,12 +114,27 @@ class FundamentalsSilverLayer:
             clean["year"] = clean["period"].dt.year
             clean["quarter"] = clean["period"].dt.quarter
 
-        # Write by symbol partition
-        partition_key = f"symbol={clean['symbol'].iloc[0]}"
+        # A float column that mixes numbers and missing values is stored as
+        # float64, and pandas writes the missing cells back as NaN. NaN is
+        # not valid JSON and it also poisons any downstream aggregation, so
+        # the frame is converted to object dtype with real ``None`` values.
+        clean = clean.astype(object).where(clean.notnull(), None)
+
+        # Write by symbol partition.
+        #
+        # WHY THE FILE NAME MATTERS
+        # ------------------------
+        # `read_prefix` only collects keys that end in `.parquet`
+        # (see MinioStorageBackend.read_prefix). The previous code wrote the
+        # object under the bare key ``symbol=AAPL``, so the layer could be
+        # written but never read back - the ingest appeared to succeed and
+        # the data was invisible to every reader.
+        partition_key = f"{dataset}/symbol={clean['symbol'].iloc[0]}/part-001.parquet"
         path = self.storage.write_parquet(self.layer_name, partition_key, clean)
 
         metadata = {
             "layer": self.layer_name,
+            "dataset": dataset,
             "records_written": int(len(clean)),
             "symbols": clean["symbol"].unique().tolist(),
             "path": path,
@@ -96,13 +142,20 @@ class FundamentalsSilverLayer:
             "ingestion_time": datetime.now(timezone.utc).isoformat(),
         }
 
-        logger.info(f"Fundamentals Silver append: {len(clean)} records for {clean['symbol'].iloc[0]}")
+        logger.info(
+            "Fundamentals Silver append: %d records for %s (%s)",
+            len(clean),
+            clean["symbol"].iloc[0],
+            dataset,
+        )
         return metadata
 
-    def read_latest(self, symbol: str) -> pd.DataFrame:
+    def read_latest(self, symbol: str, dataset: str = METRICS_DIR) -> pd.DataFrame:
         """Read latest fundamental data for a symbol."""
         symbol = symbol.upper()
-        frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
+        frame = self.storage.read_prefix(
+            self.layer_name, f"{dataset}/{symbol_prefix(symbol)}"
+        )
 
         if frame.empty:
             return frame
@@ -110,10 +163,12 @@ class FundamentalsSilverLayer:
         # Get most recent
         return frame.sort_values("timestamp", ascending=False).head(1)
 
-    def read_history(self, symbol: str, years: int = 4) -> pd.DataFrame:
+    def read_history(self, symbol: str, years: int = 4, dataset: str = METRICS_DIR) -> pd.DataFrame:
         """Read fundamental history for a symbol."""
         symbol = symbol.upper()
-        frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
+        frame = self.storage.read_prefix(
+            self.layer_name, f"{dataset}/{symbol_prefix(symbol)}"
+        )
 
         if frame.empty:
             return frame

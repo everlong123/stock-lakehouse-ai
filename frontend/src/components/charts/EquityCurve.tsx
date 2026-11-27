@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+﻿import { useMemo } from "react";
 import {
   Area,
   CartesianGrid,
@@ -12,12 +12,13 @@ import {
 } from "recharts";
 import { EquityPoint } from "@/types/backtesting";
 import { shortDate } from "@/utils/format";
+import { useI18n, t } from "@/lib/i18n";
 
 const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 13,
   boxShadow: "var(--shadow-lg)",
 };
 
@@ -55,6 +56,7 @@ export function EquityCurve({
   data: EquityPoint[];
   benchmark?: EquityPoint[] | null;
 }) {
+  const { locale } = useI18n();
   const merged = useMemo(() => mergeCurves(data, benchmark), [data, benchmark]);
   const hasBenchmark = merged.some((point) => point.benchmark_equity != null);
 
@@ -72,14 +74,16 @@ export function EquityCurve({
             </linearGradient>
           </defs>
           <CartesianGrid stroke="hsl(var(--hairline))" strokeDasharray="3 3" />
-          <XAxis dataKey="timestamp" tickFormatter={shortDate} minTickGap={32} stroke="hsl(var(--muted))" fontSize={12} tickLine={false} />
-          <YAxis stroke="hsl(var(--muted))" fontSize={12} tickLine={false} />
+          <XAxis dataKey="timestamp" tickFormatter={shortDate} minTickGap={32} stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
+          <YAxis stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
           {hasBenchmark ? (
             <Legend
               formatter={(value) => (
                 <span style={{ color: "hsl(var(--muted))", fontSize: 12 }}>
-                  {value === "equity" ? "Chiến lược" : "Mua & giữ (baseline)"}
+                  {value === "equity"
+                    ? t("backtest.term_strategy", locale)
+                    : t("backtest.term_bh", locale)}
                 </span>
               )}
             />

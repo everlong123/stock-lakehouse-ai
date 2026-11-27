@@ -261,7 +261,7 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
         "project_name": settings.app_name,
         "purpose": (
             "Nền tảng phân tích thị trường, dự báo chứng khoán và đánh giá chiến lược "
-            "với trợ lý AI. Kết quả mang tính tham khảo, không phải tư vấn đầu tư."
+            "với tính năng AI Agent. Kết quả mang tính tham khảo, không phải tư vấn đầu tư."
         ),
         "layers": {
             "bronze": {

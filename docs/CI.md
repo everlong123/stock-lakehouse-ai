@@ -1,6 +1,6 @@
 # CI / CD
 
-This document explains the GitHub Actions setup for the Stock Lakehouse AI
+This document explains the GitHub Actions setup for the Anchor
 project and the rationale behind the disabled-schedule workflow shipped in
 `.github/workflows/daily-ingest.yml`.
 

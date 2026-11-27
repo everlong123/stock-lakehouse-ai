@@ -9,6 +9,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.backtesting.engine import BacktestEngine  # noqa: F401 - re-exported for callers
+from app.backtesting.strategy_catalog import collect_parameters
+from app.core.exceptions import BacktestError, DataValidationError
 from app.core.heavy_worker import run_in_process
 from app.core.logging_config import get_logger
 from app.database.repositories.backtest_repository import BacktestRepository
@@ -20,13 +22,16 @@ logger = get_logger(__name__)
 
 class BacktestService:
     def run(self, payload: dict[str, Any], db: Session | None = None) -> dict[str, Any]:
-        parameters = {
-            "short_window": payload.get("short_window", 20),
-            "long_window": payload.get("long_window", 50),
-            "rsi_period": payload.get("rsi_period", 14),
-            "lower_threshold": payload.get("lower_threshold", 30),
-            "upper_threshold": payload.get("upper_threshold", 70),
-        }
+        # Only the parameters of the REQUESTED strategy are forwarded.
+        #
+        # WHY: the engine validates through the strategy catalog, and the
+        # catalog applies the rule of the requested strategy only. The
+        # other strategy's fields are not sent at all, so a stale value
+        # left in the form can never make the request invalid.
+        parameters = collect_parameters(
+            payload.get("strategy", "ma_crossover"),
+            payload,
+        )
         result = self._run_engine(payload, parameters)
         LocalStorageBackend().write_json(
             "backtests",
@@ -62,6 +67,17 @@ class BacktestService:
 
         try:
             return run_in_process(run_backtest_job, **kwargs)
+        except (DataValidationError, BacktestError):
+            # A rejected PARAMETER is not a broken child process. The
+            # in-process fallback below would run the same job with the
+            # same invalid parameters and raise the same error, so
+            # retrying only costs time and hides the real message.
+            #
+            # It also matters which status code reaches the reader: the
+            # validation error is a 422 ("this input is wrong"), while an
+            # infrastructure failure is a 500 ("retry"). Swallowing one as
+            # the other sends the reader down the wrong path.
+            raise
         except Exception as exc:  # noqa: BLE001 - fall back to the in-process path
             logger.warning(
                 "Backtest child process failed (%s); falling back to in-process run.",
@@ -171,9 +187,15 @@ class WalkForwardService:
         """Execute the validation, in a child process when possible."""
         from app.backtesting.worker import run_walk_forward_job
 
+        strategy = payload.get("strategy", "ma_crossover")
+        # Only the parameters of the REQUESTED strategy are forwarded.
+        # A stale value left in the form for the other strategy cannot
+        # make the request invalid, and the engine never sees it.
+        parameters = collect_parameters(strategy, payload)
+
         kwargs = {
             "symbol": payload["symbol"],
-            "strategy_name": payload.get("strategy", "ma_crossover"),
+            "strategy_name": strategy,
             "train_period_days": payload.get("train_period_days", 180),
             "test_period_days": payload.get("test_period_days", 30),
             "step_days": payload.get("step_days", 20),
@@ -182,7 +204,7 @@ class WalkForwardService:
             "initial_capital": payload.get("initial_capital", 10000),
             "transaction_fee": payload.get("transaction_fee", 0.001),
             "slippage": payload.get("slippage", 0.0005),
-            "parameters": payload.get("parameters"),
+            "parameters": parameters,
         }
 
         if os.getenv("HEAVY_WORKER_IN_PROCESS", "0").strip() in ("1", "true", "yes"):
@@ -191,6 +213,11 @@ class WalkForwardService:
 
         try:
             return run_in_process(run_walk_forward_job, **kwargs)
+        except (DataValidationError, BacktestError):
+            # A rejected PARAMETER is not a broken child process - see the
+            # note in `BacktestService._run_engine`. Retrying in-process
+            # would fail the same way and cost the reader the message.
+            raise
         except Exception as exc:  # noqa: BLE001 - fall back to the in-process path
             logger.warning(
                 "Walk-forward child process failed (%s); falling back to in-process run.",

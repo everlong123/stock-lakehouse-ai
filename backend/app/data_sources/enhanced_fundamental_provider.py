@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+import math
+
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
@@ -144,7 +146,101 @@ class EnhancedFundamentalProvider:
             return None
 
     def _fetch_yahoo_finance_metrics(self, symbol: str) -> FinancialMetrics | None:
-        """Fetch from Yahoo Finance summary."""
+        """Fetch from Yahoo Finance summary.
+
+        WHY yfinance IS THE PRIMARY PATH (đo ngày 21/11/2026)
+        ------------------------------------------------------
+        This used to call the `quoteSummary` endpoint directly. Yahoo now
+        answers that endpoint with:
+
+            HTTP 401 {"finance":{"error":{"code":"Unauthorized",
+                                         "description":"Invalid Crumb"}}}
+
+        It needs a session cookie + crumb pair, and Yahoo started rejecting
+        plain requests on 21/11/2026. The symptom was silent and bad: every
+        fundamental metric came back `None` and the API answered HTTP 200
+        with a payload full of nulls - a "real-looking" empty result.
+
+        `yfinance` negotiates that cookie/crumb handshake for us, and
+        `Ticker.info` carries every field this dataclass needs. It is
+        therefore tried FIRST. The raw HTTP call is kept as a fallback for
+        the case where yfinance is not installed.
+        """
+        metrics = self._fetch_yfinance_metrics(symbol)
+        if metrics is not None:
+            return metrics
+        return self._fetch_yahoo_http_metrics(symbol)
+
+    def _fetch_yfinance_metrics(self, symbol: str) -> FinancialMetrics | None:
+        """Fetch metrics via the `yfinance` package (cookie/crumb aware)."""
+        try:
+            import yfinance as yf
+
+            ticker = yf.Ticker(self._yfinance_ticker(symbol))
+            info = ticker.info
+            if not info:
+                return None
+
+            def pick(*names: str) -> float | None:
+                for name in names:
+                    value = info.get(name)
+                    if value is not None:
+                        return value
+                return None
+
+            return FinancialMetrics(
+                symbol=symbol,
+                timestamp=datetime.now(timezone.utc),
+                market_cap=pick("marketCap"),
+                pe_ratio=pick("trailingPE"),
+                pb_ratio=pick("priceToBook"),
+                ps_ratio=pick("priceToSalesTrailing12Months"),
+                peg_ratio=pick("pegRatio"),
+                ev_ebitda=pick("enterpriseToEbitda"),
+                dividend_yield=pick("dividendYield"),
+                roe=pick("returnOnEquity"),
+                roa=pick("returnOnAssets"),
+                roic=pick("returnOnCapital"),
+                gross_margin=pick("grossMargins"),
+                operating_margin=pick("operatingMargins"),
+                net_margin=pick("profitMargins"),
+                revenue_growth_yoy=pick("revenueGrowth"),
+                profit_growth_yoy=pick("earningsGrowth"),
+                eps_growth_yoy=pick("earningsQuarterlyGrowth"),
+                debt_equity=pick("debtToEquity"),
+                current_ratio=pick("currentRatio"),
+                quick_ratio=pick("quickRatio"),
+                eps=pick("trailingEps"),
+                bvps=pick("bookValue"),
+                dps=pick("dividendRate"),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug(f"yfinance fundamentals fetch failed for {symbol}: {exc}")
+            return None
+
+    @staticmethod
+    def _yfinance_ticker(symbol: str) -> str:
+        """Map a bare ticker to the symbol Yahoo actually lists.
+
+        Vietnamese tickers have no suffix in this project's universe (the
+        lakehouse keys rows by the bare name, and the price feed comes from
+        SSI iBoard), but Yahoo only lists them as ``VCB.VN``. Without the
+        suffix every Vietnamese company returned an empty result.
+
+        The same rule the price provider uses applies here: a bare ticker is
+        Vietnamese only when it is NOT part of the Yahoo-listed universe.
+        Four tickers (FRT, NET, DBC, HDB) exist in BOTH universes with
+        completely different companies, so the guard is load-bearing.
+        """
+        from app.core.constants import GLOBAL_SYMBOLS, VN_SYMBOLS
+
+        sym = symbol.upper().strip()
+        if sym in VN_SYMBOLS and sym not in GLOBAL_SYMBOLS:
+            return f"{sym}.VN"
+        return sym
+
+    def _fetch_yahoo_http_metrics(self, symbol: str) -> FinancialMetrics | None:
+        """Fetch from the raw Yahoo quoteSummary endpoint (fallback path)."""
         try:
             url = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{symbol}"
             params = {"modules": "summaryDetail,defaultKeyStatistics,financialData,assetProfile"}
@@ -196,124 +292,142 @@ class EnhancedFundamentalProvider:
             return None
 
     def get_income_statement(self, symbol: str, years: int = 4) -> pd.DataFrame:
-        """Get historical income statement data."""
-        records = []
+        """Get historical income statement data.
 
-        try:
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-            params = {"interval": "1mo", "range": f"{years}y"}
+        WHY yfinance INSTEAD OF THE CHART ENDPOINT (đo ngày 21/11/2026)
+        -----------------------------------------------------------------
+        The old implementation read `incomeStatementHistory` out of the
+        `v8/finance/chart` response. That block no longer exists in the
+        chart payload - the endpoint returns prices, not statements - so
+        the result was silently an empty frame.
 
-            response = self.session.get(url, params=params, timeout=15)
-
-            if response.status_code == 200:
-                data = response.json()
-                result = data.get("chart", {}).get("result", [{}])
-
-                if result:
-                    financials = result[0].get("incomeStatementHistory", {}).get("incomeStatementHistory", [])
-
-                    for period in financials[:years]:
-                        for date_str, values in period.items():
-                            records.append({
-                                "symbol": symbol.upper(),
-                                "period": date_str,
-                                "timestamp": datetime.fromisoformat(date_str.replace(" ", "T")).replace(tzinfo=timezone.utc),
-                                "total_revenue": values.get("totalRevenue", {}).get("raw"),
-                                "gross_profit": values.get("grossProfit", {}).get("raw"),
-                                "operating_income": values.get("operatingIncome", {}).get("raw"),
-                                "net_income": values.get("netIncome", {}).get("raw"),
-                                "ebit": values.get("ebit", {}).get("raw"),
-                                "eps": values.get("netIncomeCommonStockholders", {}).get("raw"),
-                            })
-
-        except Exception as exc:
-            logger.warning(f"Income statement fetch failed for {symbol}: {exc}")
-
-        frame = pd.DataFrame(records)
-        if not frame.empty:
-            frame["source"] = self.source_name
-            frame["ingestion_time"] = pd.Timestamp.now(tz="UTC")
-
-        return frame
+        `yfinance` exposes the statements directly and normalises the row
+        labels, which is what this mapping below relies on.
+        """
+        return self._statement_frame(
+            symbol,
+            yf_attribute="quarterly_income_stmt",
+            columns={
+                "total_revenue": "Total Revenue",
+                "gross_profit": "Gross Profit",
+                "operating_income": "Operating Income",
+                "net_income": "Net Income",
+                "ebit": "EBIT",
+                "eps": "Diluted EPS",
+            },
+            years=years,
+            failure_label="Income statement",
+        )
 
     def get_balance_sheet(self, symbol: str, years: int = 4) -> pd.DataFrame:
         """Get historical balance sheet data."""
-        records = []
-
-        try:
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-            params = {"interval": "1mo", "range": f"{years}y"}
-
-            response = self.session.get(url, params=params, timeout=15)
-
-            if response.status_code == 200:
-                data = response.json()
-                result = data.get("chart", {}).get("result", [{}])
-
-                if result:
-                    balance = result[0].get("balanceSheetHistory", {}).get("balanceSheetStatements", [])
-
-                    for period in balance[:years]:
-                        for date_str, values in period.items():
-                            records.append({
-                                "symbol": symbol.upper(),
-                                "period": date_str,
-                                "timestamp": datetime.fromisoformat(date_str.replace(" ", "T")).replace(tzinfo=timezone.utc),
-                                "total_assets": values.get("totalAssets", {}).get("raw"),
-                                "total_liabilities": values.get("totalLiab", {}).get("raw"),
-                                "total_equity": values.get("totalStockholderEquity", {}).get("raw"),
-                                "cash": values.get("cash", {}).get("raw"),
-                                "short_term_debt": values.get("shortLongTermDebt", {}).get("raw"),
-                                "long_term_debt": values.get("longTermDebt", {}).get("raw"),
-                            })
-
-        except Exception as exc:
-            logger.warning(f"Balance sheet fetch failed for {symbol}: {exc}")
-
-        frame = pd.DataFrame(records)
-        if not frame.empty:
-            frame["source"] = self.source_name
-            frame["ingestion_time"] = pd.Timestamp.now(tz="UTC")
-
-        return frame
+        return self._statement_frame(
+            symbol,
+            yf_attribute="quarterly_balance_sheet",
+            columns={
+                "total_assets": "Total Assets",
+                "total_liabilities": "Total Liabilities Net Minority Interest",
+                "total_equity": "Stockholders Equity",
+                "cash": "Cash And Cash Equivalents",
+                "short_term_debt": "Current Debt And Capital Lease Obligation",
+                "long_term_debt": "Long Term Debt And Capital Lease Obligation",
+            },
+            years=years,
+            failure_label="Balance sheet",
+        )
 
     def get_cash_flow(self, symbol: str, years: int = 4) -> pd.DataFrame:
         """Get historical cash flow data."""
-        records = []
+        return self._statement_frame(
+            symbol,
+            yf_attribute="quarterly_cashflow",
+            columns={
+                "operating_cashflow": "Operating Cash Flow",
+                "capital_expenditure": "Capital Expenditure",
+                "free_cashflow": "Free Cash Flow",
+                "dividends_paid": "Cash Dividends Paid",
+                "share_repurchase": "Repurchase Of Capital Stock",
+            },
+            years=years,
+            failure_label="Cash flow",
+        )
+
+    def _statement_frame(
+        self,
+        symbol: str,
+        *,
+        yf_attribute: str,
+        columns: dict[str, str],
+        years: int,
+        failure_label: str,
+    ) -> pd.DataFrame:
+        """Build a statement frame from a `yfinance` statement table.
+
+        The output schema is unchanged from the previous implementation
+        (``symbol``, ``period``, ``timestamp``, the mapped metric columns,
+        ``source`` and ``ingestion_time``), so every consumer of this data
+        keeps working.
+        """
+        records: list[dict[str, Any]] = []
+        symbol = symbol.upper()
 
         try:
-            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-            params = {"interval": "1mo", "range": f"{years}y"}
+            import yfinance as yf
 
-            response = self.session.get(url, params=params, timeout=15)
+            table = getattr(yf.Ticker(self._yfinance_ticker(symbol)), yf_attribute)
+            if table is None or table.empty:
+                raise ValueError("statement table is empty")
 
-            if response.status_code == 200:
-                data = response.json()
-                result = data.get("chart", {}).get("result", [{}])
+            # The table is indexed by metric name, with one column per
+            # period (most recent first). Take the newest ``years``
+            # periods and emit one record per period.
+            periods = list(table.columns)[:years]
+            for column in periods:
+                period_ts = pd.Timestamp(column)
+                if period_ts.tzinfo is None:
+                    period_ts = period_ts.tz_localize("UTC")
+                else:
+                    period_ts = period_ts.tz_convert("UTC")
 
-                if result:
-                    cashflow = result[0].get("cashflowStatementHistory", {}).get("cashflowStatements", [])
+                record: dict[str, Any] = {
+                    "symbol": symbol,
+                    "period": period_ts.strftime("%Y-%m-%d"),
+                    "timestamp": period_ts.to_pydatetime(),
+                }
+                for target, source_row in columns.items():
+                    record[target] = None
+                    if source_row not in table.index:
+                        continue
+                    value = table.at[source_row, column]
+                    try:
+                        number = float(value)
+                    except (TypeError, ValueError):
+                        number = None
+                    # NaN and the infinities are not valid JSON. Leaving them
+                    # in the frame made FastAPI raise
+                    # "ValueError: Out of range float values are not JSON
+                    # compliant" and answer HTTP 500, instead of the honest
+                    # "this metric is unknown for this period" (null).
+                    if number is not None and (math.isnan(number) or math.isinf(number)):
+                        number = None
+                    record[target] = number
+                records.append(record)
 
-                    for period in cashflow[:years]:
-                        for date_str, values in period.items():
-                            records.append({
-                                "symbol": symbol.upper(),
-                                "period": date_str,
-                                "timestamp": datetime.fromisoformat(date_str.replace(" ", "T")).replace(tzinfo=timezone.utc),
-                                "operating_cashflow": values.get("totalCashFromOperatingActivities", {}).get("raw"),
-                                "capital_expenditure": values.get("capitalExpenditures", {}).get("raw"),
-                                "free_cashflow": values.get("freeCashFlow", {}).get("raw"),
-                                "dividends_paid": values.get("dividendsPaid", {}).get("raw"),
-                                "share_repurchase": values.get("commonStockRepurchased", {}).get("raw"),
-                            })
-
-        except Exception as exc:
-            logger.warning(f"Cash flow fetch failed for {symbol}: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s fetch failed for %s: %s", failure_label, symbol, exc)
 
         frame = pd.DataFrame(records)
         if not frame.empty:
             frame["source"] = self.source_name
             frame["ingestion_time"] = pd.Timestamp.now(tz="UTC")
+            # A float column that mixes real numbers and missing values is
+            # stored as float64, and pandas turns the `None` back into NaN.
+            # NaN is not valid JSON: FastAPI answered HTTP 500 with
+            # "Out of range float values are not JSON compliant" whenever a
+            # single metric was missing. Turning the frame into object dtype
+            # and replacing the missing cells with None makes the API answer
+            # "this metric is unknown for this period" instead.
+            frame = frame.astype(object).where(frame.notnull(), None)
 
         return frame
 
@@ -365,6 +479,13 @@ class EnhancedFundamentalProvider:
             "bvps": metrics.bvps,
             "dps": metrics.dps,
         })
+
+        # NaN and the infinities are not valid JSON. A provider that returns
+        # NaN for one metric would otherwise turn the whole response into
+        # HTTP 500, hiding every metric that WAS available.
+        for key, value in result.items():
+            if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+                result[key] = None
 
         return result
 

@@ -210,7 +210,7 @@ stock-lakehouse-ai/
 | `api/dependencies.py` | Dependency dùng chung (lấy DB session...). |
 | `api/v1/router.py` | **File gom tất cả route vào app.** Đọc file này để biết API nào tồn tại. |
 | `schemas/` | Model Pydantic mô tả dữ liệu vào/ra của API. |
-| `data_sources/` | **11 nhà cung cấp dữ liệu thật.** Xem `factory.py` để biết chọn nhà cung cấp nào. |
+| `data_sources/` | **8 nhà cung cấp dữ liệu thật.** Xem `factory.py` để biết chọn nhà cung cấp nào. |
 | `database/models/` | Bảng MySQL (ORM). `prediction.py` = bảng dự báo. |
 | `database/repositories/` | Truy vấn DB theo từng bảng. |
 | `database/session.py` | Tạo kết nối MySQL. |

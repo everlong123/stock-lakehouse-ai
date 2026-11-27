@@ -24,8 +24,33 @@ interface MetricCardProps {
  * chart by a rule. There is no container because there is nothing to
  * contain — the value and its label are already visually a pair.
  *
- * The `border-l` divider is what carries the separation that the card
- * border used to, so the row still reads as one unit.
+ * WHY THE VALUE IS RIGHT-ALIGNED
+ * ------------------------------
+ * A metric row is a comparison: the reader puts the four numbers side by
+ * side and asks which is largest. Right-aligning the digits lines their
+ * decimal points up on one edge, which is what makes that comparison
+ * possible at a glance. Left-aligned numbers float at an arbitrary
+ * distance from each other and the eye has to measure the widths.
+ *
+ * WHY THE DIVIDER IS DRAWN BETWEEN COLUMNS AND NOT BEFORE EACH ITEM
+ * -----------------------------------------------------------------
+ * The previous version put `border-l` on the card and cancelled it with
+ * `first:border-l-0`. That only works for a ONE-row list. Every caller
+ * that lays the metrics out in a grid (two columns on a phone, four on a
+ * desktop) got a stray rule hanging on the left of the first item of
+ * the second row — a divider with nothing to divide.
+ *
+ * So the rule is now drawn BETWEEN the columns of the grid, where it
+ * divides something, and it is drawn between the ROWS as well. The
+ * component owns the rule; the grid owns the placement.
+ *
+ * WHY THE LABEL SITS ABOVE THE NUMBER AND NOT BESIDE IT
+ * -----------------------------------------------------
+ * The labels are long sentences ("Tỷ lệ trên toàn bộ dự báo đã có giá
+ * thực tế") and the values are short. Side by side, the label would
+ * squeeze the number into a narrow ragged column. Stacked, the number
+ * gets the full width of the cell and reads as the headline, which is
+ * what it is.
  */
 export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
   const [flashing, setFlashing] = useState(false);
@@ -56,11 +81,11 @@ export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
   }, [value]);
 
   return (
-    <div className="group min-w-0 border-l border-hairline pl-4 transition-colors first:border-l-0 first:pl-0">
+    <div className="group min-w-0 px-5 py-4">
       <div className="label">{label}</div>
       <div
         className={cn(
-          "mt-1 font-mono text-heading font-semibold tabular-nums text-ink transition-opacity",
+          "mt-1.5 text-right font-mono text-heading font-semibold tabular-nums text-ink transition-opacity",
           flashing ? "opacity-50" : "opacity-100",
         )}
       >
@@ -80,19 +105,19 @@ export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
           So the row only appears when there is something to put in it,
           and the delta is dropped when it would just repeat the value. */}
       {hasDelta || hint ? (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2 text-right">
           {hasDelta ? (
             <span
               className={cn(
-                "inline-flex items-center gap-1 font-mono text-label font-medium tabular-nums",
+                "inline-flex items-center gap-1 font-mono text-label font-semibold tabular-nums",
                 trend === "up" && "text-up",
                 trend === "down" && "text-negative",
                 trend === "neutral" && "text-muted",
               )}
             >
-              {trend === "up" && <ArrowUp size={11} />}
-              {trend === "down" && <ArrowDown size={11} />}
-              {trend === "neutral" && <Minus size={11} />}
+              {trend === "up" && <ArrowUp size={12} />}
+              {trend === "down" && <ArrowDown size={12} />}
+              {trend === "neutral" && <Minus size={12} />}
               {/* A NaN or Infinity delta used to render the literal text
                   "NaN%" here: the old check only null-tested, and `NaN >= 0` is
                   false, so it skipped the "+" and printed the raw value. */}
@@ -100,7 +125,7 @@ export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
             </span>
           ) : null}
           {hint ? (
-            <span className="truncate text-label text-muted">{hint}</span>
+            <span className="text-label leading-snug text-muted">{hint}</span>
           ) : null}
         </div>
       ) : null}

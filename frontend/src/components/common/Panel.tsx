@@ -42,7 +42,7 @@ export function Panel({ children, className, tone = "flat" }: PanelProps) {
   return (
     <div
       className={cn(
-        "rounded border border-hairline bg-surface",
+        "rounded-lg border border-hairline bg-surface",
         tone === "raised" && "shadow-sm",
         className,
       )}

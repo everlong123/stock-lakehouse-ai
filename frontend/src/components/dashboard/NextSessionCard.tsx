@@ -54,16 +54,16 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
   const DirectionIcon = direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : null;
 
   return (
-    <section className="rounded border border-hairline bg-surface p-4 shadow-sm">
+    <section className="rounded-lg border border-hairline bg-surface p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-display text-body font-semibold text-ink">{vi ? "Dự báo phiên kế tiếp" : "Next session forecast"}</h2>
-          <p className="mt-1 font-mono text-label text-muted">
+        <div className="min-w-0">
+          <h2 className="font-display text-heading font-semibold text-ink">{vi ? "Dự báo phiên kế tiếp" : "Next session forecast"}</h2>
+          <p className="mt-1.5 font-mono text-label text-muted">
             {forecast?.target_session?.slice(0, 10) ?? (vi ? "Chưa có phiên dự báo" : "No forecast session")}
           </p>
         </div>
         {forecast ? (
-          <span className="shrink-0 rounded bg-surface-2 px-2 py-1 text-label font-medium text-muted">
+          <span className="shrink-0 rounded-lg bg-surface-2 px-2.5 py-1 text-label font-semibold text-muted">
             {MODELS.find((item) => item.id === forecast.model_name)?.label ?? forecast.model_name}
           </span>
         ) : null}
@@ -75,16 +75,23 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
         </p>
       ) : (
         <>
+          {/*
+            WHY THE PREDICTED PRICE IS RIGHT-ALIGNED: it is the number the
+            reader came for, and it sits under a model badge on the right.
+            Aligning it to the same right edge as the badge makes the
+            claim read as one block, and it lines the digits up with the
+            reference close below it in the details drawer.
+          */}
           <p
             className={cn(
-              "mt-5 font-display text-heading font-semibold tabular-nums",
+              "mt-5 text-right font-display text-display font-semibold tabular-nums",
               direction === "up" ? "text-up" : direction === "down" ? "text-negative" : "text-ink",
             )}
           >
             {formatPrice(forecast.predicted_close, currency)}
           </p>
-          <p className={cn("mt-1 flex items-center gap-1.5 font-mono text-small font-semibold tabular-nums", changeClass(forecast.predicted_return))}>
-            {DirectionIcon ? <DirectionIcon size={14} aria-hidden="true" /> : null}
+          <p className={cn("mt-1.5 flex items-center justify-end gap-1.5 font-mono text-body font-semibold tabular-nums", changeClass(forecast.predicted_return))}>
+            {DirectionIcon ? <DirectionIcon size={15} aria-hidden="true" /> : null}
             {formatPercent(forecast.predicted_return)}{" "}
             <span className="font-sans font-normal text-muted">
               {vi ? "so với giá tham chiếu" : "from reference close"}
@@ -109,23 +116,23 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
             <dl className="animate-fade-in mt-3 grid grid-cols-2 gap-3 text-small">
               <div>
                 <dt className="text-muted">{vi ? "Giá tham chiếu" : "Reference close"}</dt>
-                <dd className="font-mono text-ink">{formatPrice(forecast.reference_close, currency)}</dd>
+                <dd className="mt-0.5 text-right font-mono text-body text-ink">{formatPrice(forecast.reference_close, currency)}</dd>
               </div>
               <div>
                 <dt className="text-muted">{vi ? "Sai số TB lịch sử" : "Historical MAE"}</dt>
-                <dd className="font-mono text-ink">
+                <dd className="mt-0.5 text-right font-mono text-body text-ink">
                   {isUsableNumber(historicalMae) ? Number(historicalMae).toFixed(2) : "—"}
                 </dd>
               </div>
               <div>
                 <dt className="text-muted">{vi ? "Đúng hướng" : "Direction accuracy"}</dt>
-                <dd className="font-mono text-ink">
+                <dd className="mt-0.5 text-right font-mono text-body text-ink">
                   {isUsableNumber(historicalDirectionalAccuracy) ? formatPercent(historicalDirectionalAccuracy) : "—"}
                 </dd>
               </div>
               <div>
                 <dt className="text-muted">{vi ? "Nguồn" : "Source"}</dt>
-                <dd className="break-all text-ink">{forecast.source ?? "—"}</dd>
+                <dd className="mt-0.5 break-all text-right text-body text-ink">{forecast.source ?? "—"}</dd>
               </div>
             </dl>
           ) : null}

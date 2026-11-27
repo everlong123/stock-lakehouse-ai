@@ -1,5 +1,16 @@
+﻿import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { fetchMultiSymbolReport } from "@/api/backtesting";
 import { errorMessage } from "@/api/client";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -8,13 +19,14 @@ import { Explainer } from "@/components/common/Explainer";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { Badge } from "@/components/ui/badge";
 import { useI18n, t } from "@/lib/i18n";
+import { MultiSymbolReport } from "@/types/backtesting";
 import { formatNumber, formatPercent, shortDate } from "@/utils/format";
 
 const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 6,
-  fontSize: 12,
+  fontSize: 13,
 };
 
 /**
@@ -34,6 +46,14 @@ const tooltipStyle = {
  * request, because the run takes about two minutes. When the file is
  * missing the tab says so and shows the exact command to generate it; it
  * never shows a placeholder number.
+ *
+ * WHY THE DISTRIBUTION COMES FIRST
+ * ---------------------------------
+ * The old page led with four median numbers. A median hides the shape of
+ * the result: a strategy can have a positive median and still lose more
+ * often than it wins. The histogram of the per-symbol excess returns
+ * shows that shape, and the medians below it quantify what the shape
+ * already made visible.
  */
 export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   const { locale } = useI18n();
@@ -89,7 +109,7 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
       ) : missing ? (
         <section className="space-y-4">
           <ErrorState message={report.reason ?? t("walkforward.missing", locale)} />
-          <div className="rounded border border-hairline bg-surface p-4">
+          <div className="rounded-lg border border-hairline bg-surface p-4">
             <div className="label mb-2">{t("walkforward.how_to_title", locale)}</div>
             <code className="block font-mono text-small text-ink">
               cd backend
@@ -108,7 +128,8 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
     </div>
   );
 }
-function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSymbolReport>> }) {
+
+function ReportBody({ report }: { report: MultiSymbolReport }) {
   const { locale } = useI18n();
   const strat = report.strategy_distribution;
   const bh = report.buy_and_hold_distribution;
@@ -122,10 +143,51 @@ function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSy
     benchmark: row.buy_hold_median_return ?? 0,
   }));
 
+  /**
+   * THE DISTRIBUTION OF THE PER-SYMBOL EXCESS RETURNS.
+   *
+   * WHY THIS IS BUILT HERE AND NOT SENT BY THE SERVER
+   * --------------------------------------------------
+   * The report already carries the per-symbol rows, so the histogram is
+   * a VIEW of the data the server sent - not a second measurement. That
+   * matters: a histogram computed from a summary would be a picture of
+   * an average, which is exactly the thing the page is trying to stop
+   * hiding.
+   */
+  const histogram = useMemo(() => {
+    const excesses = rows
+      .map((row) => row.paired_excess_median)
+      .filter((value): value is number => value != null && Number.isFinite(value));
+    if (!excesses.length) return [];
+
+    const min = Math.min(...excesses);
+    const max = Math.max(...excesses);
+    const binCount = Math.min(14, Math.max(5, Math.ceil(Math.sqrt(excesses.length))));
+    const width = (max - min) / binCount || 1;
+    const bins = Array.from({ length: binCount }, () => ({ count: 0 }));
+    for (const value of excesses) {
+      const index = Math.min(binCount - 1, Math.max(0, Math.floor((value - min) / width)));
+      bins[index].count += 1;
+    }
+    return bins.map((bin, index) => {
+      const low = min + index * width;
+      return {
+        label: `${(low * 100).toFixed(0)}%`,
+        midpoint: ((low + low + width) / 2) * 100,
+        count: bin.count,
+      };
+    });
+  }, [rows]);
+
+  const symbolsBeating = head?.pct_symbols_beating_buy_hold ?? 0;
+  const medianExcess = head?.median_paired_excess_return ?? 0;
+
   return (
     <>
-      {/* The headline comparison. */}
-      <section>
+      {/*
+        THE HEADLINE. One sentence, first, because it is the answer.
+      */}
+      <section className="rounded-lg border border-hairline bg-surface p-4">
         <div className="section-head">
           <h2 className="section-title">
             {`${t("walkforward.headline", locale)} ${report.config?.symbols_tested ?? 0} ${t("walkforward.symbols_on", locale)} ${report.config?.universe_size ?? 0}`}
@@ -141,7 +203,92 @@ function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSy
             </span>
           ) : null}
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 md:grid-cols-4">
+        <p className="mt-3 max-w-4xl text-body text-ink">
+          {(medianExcess ?? 0) < 0
+            ? t("walkforward.verdict_negative", locale)
+                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
+                .replace("{pct}", symbolsBeating.toFixed(1))
+            : t("walkforward.verdict_positive", locale)
+                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
+                .replace("{pct}", symbolsBeating.toFixed(1))}
+        </p>
+        {report.note ? (
+          <p className="mt-3 max-w-4xl text-small text-muted">
+            {(() => {
+              // The caveat is stated in the reader's language. The server
+              // may name the caveat with a key (a report produced after
+              // the key was introduced carries one); an older report
+              // does not, so the page falls back to the key it knows.
+              const key = report.note_key ?? "walkforward.note_caveat";
+              const translated = t(key, locale);
+              return translated === key ? report.note : translated;
+            })()}
+          </p>
+        ) : null}
+      </section>
+
+      {/* The distribution. */}
+      {histogram.length ? (
+        <section>
+          <div className="section-head">
+            <h2 className="section-title">{t("walkforward.dist_title", locale)}</h2>
+            <span className="font-mono text-label uppercase text-muted">
+              {t("walkforward.count_symbols", locale).replace("{count}", String(rows.length))}
+            </span>
+          </div>
+          <p className="mt-2 max-w-3xl text-small text-muted">
+            {t("walkforward.dist_note", locale)}
+          </p>
+          <div className="mt-4 h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={histogram}>
+                <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{
+                    fontSize: 13,
+                    fill: "hsl(var(--muted))",
+                    fontFamily: '"IBM Plex Mono", monospace',
+                  }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{
+                    fontSize: 13,
+                    fill: "hsl(var(--muted))",
+                    fontFamily: '"IBM Plex Mono", monospace',
+                  }}
+                  allowDecimals={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: number) => [
+                    t("walkforward.tooltip_tickers", locale).replace("{count}", String(value)),
+                    t("walkforward.tooltip_ticker_count", locale),
+                  ]}
+                  labelFormatter={(value) => `Chênh lệch ${value}`}
+                />
+                <ReferenceLine x={0} stroke="hsl(var(--muted))" strokeDasharray="4 4" />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                  {histogram.map((entry) => (
+                    <Cell
+                      key={entry.label}
+                      fill={entry.midpoint >= 0 ? "hsl(var(--up))" : "hsl(var(--negative))"}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      ) : null}
+
+      <section>
+        <div className="section-head">
+          <h2 className="section-title">{t("walkforward.median_compare_title", locale)}</h2>
+        </div>
+        <div className="metric-grid grid-cols-2 md:grid-cols-4">
           <MetricCard
             label={t("walkforward.median_strategy", locale)}
             value={formatPercent(strat?.median_avg_test_return ?? 0)}
@@ -162,7 +309,7 @@ function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSy
       </section>
 
       <section>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 md:grid-cols-4">
+        <div className="metric-grid grid-cols-2 md:grid-cols-4">
           <MetricCard
             label={t("walkforward.pct_profitable_strategy", locale)}
             value={`${(strat?.pct_symbols_profitable ?? 0).toFixed(1)}%`}
@@ -188,23 +335,6 @@ function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSy
         </p>
       </section>
 
-      {/* The finding, stated plainly. */}
-      <section className="rounded border border-hairline bg-surface p-4">
-        <div className="label mb-2">{t("walkforward.verdict_label", locale)}</div>
-        <p className="max-w-3xl text-small text-ink">
-          {(head?.median_paired_excess_return ?? 0) < 0
-            ? t("walkforward.verdict_negative", locale)
-                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
-                .replace("{pct}", (head?.pct_symbols_beating_buy_hold ?? 0).toFixed(1))
-            : t("walkforward.verdict_positive", locale)
-                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
-                .replace("{pct}", (head?.pct_symbols_beating_buy_hold ?? 0).toFixed(1))}
-        </p>
-        {report.note ? (
-          <p className="mt-3 max-w-3xl text-small text-muted">{report.note}</p>
-        ) : null}
-      </section>
-
       {/* By exchange. */}
       {chartData.length ? (
         <section>
@@ -222,14 +352,22 @@ function ReportBody({ report }: { report: Awaited<ReturnType<typeof fetchMultiSy
                     than in every other chart. */}
                 <XAxis
                   dataKey="exchange"
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted))", fontFamily: '"IBM Plex Mono", monospace' }}
+                  tick={{
+                    fontSize: 13,
+                    fill: "hsl(var(--muted))",
+                    fontFamily: '"IBM Plex Mono", monospace',
+                  }}
                   angle={-30}
                   textAnchor="end"
                   height={70}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted))", fontFamily: '"IBM Plex Mono", monospace' }}
+                  tick={{
+                    fontSize: 13,
+                    fill: "hsl(var(--muted))",
+                    fontFamily: '"IBM Plex Mono", monospace',
+                  }}
                   tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
                   tickLine={false}
                 />

@@ -11,6 +11,7 @@ from app.core.exceptions import DataValidationError, StorageError
 from app.core.logging_config import get_logger
 from app.lakehouse.dedupe import dedupe_same_bars
 from app.lakehouse.parquet_manager import split_by_partition
+from app.lakehouse.exchange_timezone import session_day_of
 from app.lakehouse.session import newest_bar_session_close, slice_window
 from app.lakehouse.plausibility import (
     PRICE_REFERENCE_SAMPLE,
@@ -345,6 +346,65 @@ class BronzeLayer:
         if frame.empty:
             return frame
         return self.validate_schema(frame).sort_values("timestamp").reset_index(drop=True)
+
+    def recent_session_closes(self, symbol: str, limit: int = 5) -> dict[object, float]:
+        """Return the newest ``limit`` Bronze sessions as ``{session_date: close}``.
+
+        WHY THIS EXISTS
+        ---------------
+        ``newest_session_close`` answers "what is the latest bar", but the
+        auto-refresh's divergence probe needs a different question: "do
+        Bronze and Silver agree on the sessions they BOTH hold".
+
+        Comparing only the newest bar is not enough, and for a 24/7
+        instrument it is not even possible. Bronze holds today's FORMING
+        bar (crypto's daily bar is stamped at 00:00Z of the day it
+        covers), while Silver deliberately skips it - so the two layers
+        never share a newest session, and a probe that compares "the
+        newest of each" sees a different day every time and concludes
+        there is nothing to compare.
+
+        That is exactly how BTC-USD ended up serving a stale close for
+        2026-11-21 while Bronze held the settled one. The newest sessions
+        are compared instead, so the forming bar is excluded on both
+        sides and the real disagreement underneath it becomes visible.
+        """
+        keys = self.storage.list_objects(self.layer_name, symbol_prefix(symbol))
+        data_keys = [k for k in keys if k.endswith(".parquet")]
+        if not data_keys:
+            return {}
+        frames: list[pd.DataFrame] = []
+        for key in sorted(data_keys, reverse=True)[:2]:
+            try:
+                frame = self.storage.read_parquet(self.layer_name, key)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Bronze recent_session_closes read failed for %s: %s", symbol, exc)
+                continue
+            if frame is None or frame.empty:
+                continue
+            frames.append(frame)
+            if sum(len(f) for f in frames) >= limit * 3:
+                break
+        if not frames:
+            return {}
+        combined = pd.concat(frames, ignore_index=True)
+        if "timestamp" not in combined.columns or "close" not in combined.columns:
+            return {}
+        combined = combined.dropna(subset=["timestamp", "close"])
+        if combined.empty:
+            return {}
+        combined["timestamp"] = pd.to_datetime(combined["timestamp"], utc=True, errors="coerce")
+        combined = combined.dropna(subset=["timestamp"])
+        combined = combined.sort_values("timestamp")
+        closes: dict[object, float] = {}
+        for day, group in combined.groupby(
+            combined["timestamp"].map(lambda stamp: session_day_of(stamp, symbol)),
+            sort=False,
+        ):
+            row = group.iloc[-1]
+            closes[day] = float(row["close"])
+        # Newest first, so the caller can slice.
+        return dict(sorted(closes.items(), key=lambda item: str(item[0]), reverse=True)[:limit])
 
     def newest_session_close(self, symbol: str) -> tuple[object, float | None]:
         """Return ``(session_date, close)`` of the newest Bronze bar.

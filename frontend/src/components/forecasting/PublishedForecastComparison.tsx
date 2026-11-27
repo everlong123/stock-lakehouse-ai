@@ -114,8 +114,7 @@ export function PublishedForecastComparison({
               <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">
                 MAE lịch sử
               </th>
-              <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">
-                Đúng hướng
+              <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">                Đúng hướng
               </th>
             </tr>
           </thead>
@@ -132,29 +131,29 @@ export function PublishedForecastComparison({
                   className="border-b border-hairline last:border-b-0"
                 >
                   <td className="px-4 py-3">
-                    <div className="font-medium text-ink">{MODELS.find((item) => item.id === forecast.model_name)?.label ?? forecast.model_name}</div>
+                    <div className="font-semibold text-ink">{MODELS.find((item) => item.id === forecast.model_name)?.label ?? forecast.model_name}</div>
                     {scored ? (
-                      <div className="mt-1 font-mono text-label text-muted">
+                      <div className="mt-1 font-mono text-small text-muted">
                         Thực tế {formatPrice(forecast.actual_close, quoteCurrency)}
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-ink">
+                  <td className="px-4 py-3 text-right font-mono text-body tabular-nums text-ink">
                     {formatPrice(forecast.predicted_close, quoteCurrency)}
                   </td>
                   <td
-                    className={`px-4 py-3 text-right font-mono tabular-nums ${
+                    className={`px-4 py-3 text-right font-mono text-body tabular-nums ${
                       isUsableNumber(change) ? changeClass(change) : "text-muted"
                     }`}
                   >
                     {formatPercent(change)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-muted">
+                  <td className="px-4 py-3 text-right font-mono text-body tabular-nums text-muted">
                     {metric && isUsableNumber(metric.mae)
                       ? Number(metric.mae).toFixed(2)
                       : "—"}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-muted">
+                  <td className="px-4 py-3 text-right font-mono text-body tabular-nums text-muted">
                     {metric && isUsableNumber(metric.directional_accuracy)
                       ? formatPercent(metric.directional_accuracy)
                       : "—"}
@@ -167,7 +166,7 @@ export function PublishedForecastComparison({
       </div>
 
       {silentModels.length > 0 ? (
-        <p className="mt-3 text-label text-muted">
+        <p className="mt-3 text-small text-muted">
           Đã huấn luyện nhưng không có dự báo cho phiên này:{" "}
           {silentModels.map((m) => m.model_name).join(", ")}
         </p>

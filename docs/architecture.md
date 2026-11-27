@@ -1,4 +1,4 @@
-﻿# Architecture – Stock Lakehouse AI
+﻿# Architecture – Anchor
 
 > **Đính chính 19/11/2026:** xem [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md) về mô hình đánh giá độc lập, cutoff nhãn, dự báo không hợp lệ, cập nhật dữ liệu và phạm vi lakehouse. Số đo ghi trước thời điểm này là snapshot lịch sử, không thay cho kết quả kiểm tra lại.
 
@@ -338,11 +338,12 @@ gold = build_gold_features(silver_frame)
 | `lstm.py` | 219 | LSTM (PyTorch, CPU) |
 | `lstm_network.py` | 28 | `nn.Module` definition |
 | `trainer.py` | 137 | Training loop chung |
-| `predictor.py` | 127 | Prediction wrapper |
+| `predictor.py` | 585 | Prediction wrapper + dải bất định thực nghiệm |
 | `preprocessing.py` | 40 | MinMaxScaler, train/test split theo thời gian |
 | `evaluator.py` | 42 | MAE, RMSE, MAPE, Directional Accuracy |
 | `dataset.py` | 21 | SequenceDataset cho LSTM |
 | `model_registry.py` | 61 | Registry đăng ký model |
+| `uncertainty.py` | 303 | Dải bất định thực nghiệm — khoảng dự báo p50/p80/p95 dựng từ sai số hold-out thật |
 
 ---
 

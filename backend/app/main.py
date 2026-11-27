@@ -142,7 +142,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     description=(
-        "StockVision AI — nền tảng phân tích thị trường và dự báo chứng khoán. "
+        "Anchor — nền tảng phân tích thị trường và dự báo chứng khoán. "
         "Kết quả không phải khuyến nghị đầu tư và không cam kết lợi nhuận."
     ),
     version="1.0.0",

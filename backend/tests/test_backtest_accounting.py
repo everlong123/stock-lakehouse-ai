@@ -21,6 +21,7 @@ trades must reconcile with the equity curve.
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from app.backtesting.engine import BacktestEngine
 from app.backtesting.portfolio import Portfolio
@@ -38,6 +39,21 @@ def _run(frame: pd.DataFrame, **kwargs) -> dict:
     }
     params.update(kwargs)
     return engine.run("TEST", "ma_crossover", **params)
+
+
+def test_single_winning_trade_matches_next_open_and_has_no_finite_profit_factor() -> None:
+    frame = pd.DataFrame({
+        "timestamp": pd.date_range("2024-01-01", periods=62, tz="UTC"),
+        "open": [100.0] * 60 + [112.0, 116.0],
+        "close": [100.0] * 59 + [110.0, 115.0, 120.0],
+    })
+    result = _run(frame, parameters={"short_window": 2, "long_window": 3})
+    trade, = result["trades"]
+    assert trade["entry_time"] == str(frame["timestamp"].iloc[60])
+    assert trade["entry_price"] == pytest.approx(112 * 1.0005)
+    quantity = 10_000 / (112 * 1.0005 * 1.001)
+    assert result["final_capital"] == pytest.approx(quantity * 120 * 0.9995 * 0.999)
+    assert result["profit_factor"] is None
 
 
 def test_trade_pnl_reconciles_with_final_capital() -> None:

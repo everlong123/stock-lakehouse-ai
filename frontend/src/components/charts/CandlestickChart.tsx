@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OHLCVPoint } from "@/types/stock";
 import { isUsableNumber, formatPrice, formatVolume, tradingDay } from "@/utils/format";
 import { barPeriodLabel, type BarInterval } from "@/utils/resample";
@@ -195,7 +195,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
             <text
               x={4}
               y={yPos + 4}
-              fontSize={12}
+              fontSize={13}
               fill="hsl(var(--muted))"
               fontFamily='"IBM Plex Mono", monospace'
             >
@@ -249,7 +249,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
             x={40 + (index * tickStep + 0.5) * slot}
             y={height - 12}
             textAnchor="middle"
-            fontSize={12}
+            fontSize={13}
             fill="hsl(var(--muted))"
             fontFamily='"IBM Plex Mono", monospace'
           >

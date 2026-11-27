@@ -1,6 +1,6 @@
 # Free Data Sources
 
-This document lists the **free** data sources configured for the Stock Lakehouse AI
+This document lists the **free** data sources configured for the Anchor
 project, their limits, and how to switch between them. All providers return
 **real OHLCV market data** - there is no offline / synthetic fallback in the
 ingestion pipeline (UI có synthetic fallback chỉ khi Lakehouse trống, xem `docs/lakehouse.md`).

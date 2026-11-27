@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { PublishedForecastComparison } from "@/components/forecasting/PublishedForecastComparison";
 import { ForecastVerification } from "@/components/forecasting/ForecastVerification";
+import { ForecastBaselinePanel } from "@/components/forecasting/ForecastBaselinePanel";
+import { ForecastUncertaintyPanel } from "@/components/forecasting/ForecastUncertaintyPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -81,9 +83,13 @@ export function ForecastingPage() {
 
   const predictions =
     ((predict.data?.predictions || train.data?.predictions) as Array<{
-      timestamp: string; actual: number | null; predicted: number;
+      timestamp: string; actual: number | null; predicted: number; reference_close?: number | null;
     }> | undefined) ?? [];
   const metrics = (predict.data?.metrics || train.data) as Record<string, number> | undefined;
+  const baseline = predict.data?.baseline ?? null;
+  // The empirical uncertainty band. It is the answer to "the forecast is
+  // a straight line - so how wrong can it be?".
+  const uncertainty = predict.data?.uncertainty ?? null;
   // `chart_holdout` means the numbers describe the curve below them;
   // `training_split` means they are the values recorded at training time.
   const metricsSource = predict.data?.metrics_source;
@@ -335,7 +341,7 @@ export function ForecastingPage() {
 
       {/* Metrics: four numbers in a hairline-divided row, no boxes. */}
       {metrics ? <section>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 xl:grid-cols-4">
+        <div className="metric-grid grid-cols-2 xl:grid-cols-4">
           <MetricCard label={t("forecast.metric_mae", locale)} value={formatNumber(metrics?.mae)} hint={t("forecast.hint_mae", locale)} />
           <MetricCard label={t("forecast.metric_rmse", locale)} value={formatNumber(metrics?.rmse)} hint={t("forecast.hint_rmse", locale)} />
           <MetricCard label={t("forecast.metric_mape", locale)} value={formatPercent(metrics?.mape != null ? metrics.mape / 100 : null)} hint={t("forecast.hint_mape", locale)} />
@@ -350,6 +356,11 @@ export function ForecastingPage() {
             {t("forecast.metrics_note", locale)}
           </p>
         ) : null}
+        {/* The baseline comparison sits right under the metrics, because it
+            is what turns those four numbers into a judgement. */}
+        <div className="mt-4">
+          <ForecastBaselinePanel metrics={metrics} baseline={baseline} />
+        </div>
       </section> : null}
 
       <section>
@@ -358,7 +369,9 @@ export function ForecastingPage() {
             <h2 className="section-title">{t("forecast.chart_title", locale)}</h2>
             <p className="section-sub">
               {modelNameLabel}: đường liền là giá thật, đường đứt là ước lượng trên tập
-              hold-out. Phần bên phải vạch phân cách là dự báo {horizon} phiên tới.
+              hold-out, đường đậm nét là dự báo, đường xám là baseline mùa. Vùng tô bóng
+              là dải bất định thực nghiệm - sai số đo được của chính mô hình. Phần bên phải
+              vạch phân cách là dự báo {horizon} phiên tới.
             </p>
           </div>
         </div>
@@ -369,7 +382,7 @@ export function ForecastingPage() {
             </p>
           ) : null}
           {predictions.length ? (
-            <ForecastChart data={predictions} />
+            <ForecastChart data={predictions} uncertainty={uncertainty} />
           ) : (
             <EmptyState
               message={t("forecast.empty_chart", locale)}
@@ -377,6 +390,13 @@ export function ForecastingPage() {
             />
           )}
         </div>
+        {/* The uncertainty panel sits under the chart because it explains
+            the shaded band the reader is looking at. */}
+        {uncertainty ? (
+          <div className="mt-4">
+            <ForecastUncertaintyPanel uncertainty={uncertainty} />
+          </div>
+        ) : null}
       </section>
 
       <section>

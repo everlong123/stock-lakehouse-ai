@@ -111,7 +111,7 @@ export function ForecastVerification({ symbol, currency }: ForecastVerificationP
         qualifies the others: a 0.5% mean error over three forecasts is a
         very different claim from a 0.5% mean error over three hundred.
       */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-hairline py-6 xl:grid-cols-4">
+      <div className="metric-grid grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Đã kiểm chứng"
           value={formatNumber(summary?.verified ?? series.length)}
@@ -156,7 +156,7 @@ export function ForecastVerification({ symbol, currency }: ForecastVerificationP
         reader cannot account for.
       */}
       {(summary?.wape != null || (summary?.excluded_impossible ?? 0) > 0) && (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-hairline pb-6 xl:grid-cols-2">
+        <div className="metric-grid grid-cols-2 xl:grid-cols-2">
           <MetricCard
             label="Sai số có trọng số"
             value={summary?.wape != null ? `${summary.wape.toFixed(2)}%` : "—"}

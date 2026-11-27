@@ -1,20 +1,52 @@
-# StockVision AI
+# Anchor
+
+Nền tảng phân tích thị trường, dự báo chứng khoán và đánh giá chiến lược với
+trợ lý AI.
+
+## Về tên và logo
+
+Tên sản phẩm là **Anchor** — điểm neo mà mọi tính toán bám vào: bar đóng cửa
+gần nhất là mốc, và mọi cửa sổ dự báo, chỉ báo hay backtest đều đo lùi từ đó.
+Logo là hình **vẽ riêng cho dự án này**: một đường giá kết thúc ở chấm bar
+đóng cửa, đặt trên một chiếc neo. Nó không dùng lại icon neo hàng hải của
+thư viện icon, vì đó đúng là hình mà nhiều sản phẩm tên "Anchor" khác đang
+dùng. Mọi nơi tên hiện ra một mình đều kèm mô tả ngành nghề.
+
+Kiểm tra logo không bị lệch giữa favicon và header:
+`.\backend\.venv\Scripts\python.exe backend\scripts\check_brand_mark.py`
+
+Chi tiết đầy đủ về rủi ro nhãn hiệu: mục 10.17 của
+`docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 
 ## Khởi động nhanh trên máy Windows này
 
 Cần WSL2 `Ubuntu-24.04` có Docker Engine, Python virtualenv tại
 `backend/.venv` và Node dependencies tại `frontend/node_modules`.
-Từ thư mục gốc, chạy `powershell -ExecutionPolicy Bypass -File .\start-all.ps1`,
-sau đó mở http://127.0.0.1:5173. Script chỉ báo thành công khi API, MySQL,
-MinIO và frontend đã sẵn sàng; khi lỗi, xem cửa sổ backend/frontend và mã thoát.
-Launcher tự lấy IP WSL hiện tại khi khởi động backend.
-Dừng bằng `powershell -ExecutionPolicy Bypass -File .\stop-all.ps1`.
+Từ thư mục gốc, chạy `start-all.bat` trong CMD hoặc `.\start-all.ps1` trong
+PowerShell. Launcher bật MySQL + MinIO trong WSL, backend + frontend và tác vụ
+cập nhật, rồi tự mở http://127.0.0.1:5173. Chỉ báo thành công khi API, MySQL,
+storage thực tế là MinIO và web/proxy đều sẵn sàng. Log dịch vụ nằm tại
+`backend/logs/dev-backend.log` và `backend/logs/dev-frontend.log`.
+Launcher tự lấy IP WSL và dùng cổng Compose 3307/9000, kể cả khi `.env.local`
+còn cấu hình storage local hay cổng relay cũ. Lịch cập nhật chạy trong backend;
+container scheduler được tắt để tránh chạy trùng.
+Dừng bằng `stop-all.bat` hoặc `.\stop-all.ps1`: mặc định tắt backend, frontend,
+workers, tác vụ cập nhật, containers và WSL để giải phóng RAM, giữ nguyên dữ liệu.
+Không cần `-All`; dùng `-DevOnly` nếu muốn giữ Docker/WSL chạy.
 
 Kiểm tra luồng dữ liệu một mã: `POST /api/v1/pipeline/run` với
 `{"symbols":["AAPL"],"interval":"1d","lookback_days":120}`. Kết quả
 phải có `status=success` và số bản ghi Bronze/Silver/Gold lớn hơn 0.
 Dự báo có thể xem qua `POST /api/v1/forecast/predict` và web `/forecast`.
 Trang `/system` cho biết cảnh báo chất lượng dữ liệu và nguồn cập nhật.
+
+> **Máy này cần pagefile lớn hơn.** Pagefile gốc chỉ 2 GB và
+> `AutomaticManagedPagefile = False`, nên khi chạy tác vụ nặng (backtest,
+> rebuild Silver/Gold) Windows hết bộ nhớ ảo và **giết thẳng process**
+> — app biến mất không dấu vết, không có traceback. Chạy `.\fix-pagefile.bat`
+> một lần (cần Administrator, rồi khởi động lại máy) để đặt pagefile
+> system-managed trên ổ `D:`. Chi tiết: [`LOCAL_DEV.md`](LOCAL_DEV.md) →
+> mục "App tự tắt giữa chừng".
 
 Nền tảng phân tích thị trường, dự báo chứng khoán và đánh giá chiến lược với trợ lý AI, được phát triển trong khuôn khổ khóa luận tốt nghiệp:
 

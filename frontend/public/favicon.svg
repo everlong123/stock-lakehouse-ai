@@ -1,4 +1,28 @@
+<!--
+  Anchor favicon.
+
+  The mark is the same drawing as `frontend/src/components/common/BrandMark.tsx`:
+  a price line ending in the anchor point, held down by an anchor. It is
+  redrawn here in plain SVG because a favicon cannot import a React
+  component, and because the two have to stay identical - a favicon that
+  does not match the header mark is the classic "is this the same site?"
+  moment.
+
+  The 24-unit viewBox of the React mark is scaled by 32/24 = 1.3333 here.
+  The colour is the light-theme accent (#2B4BC4) with a white mark, so the
+  tab reads as the same navy square the header shows.
+
+  WHY NOT THE NAUTICAL ANCHOR ICON: that shape is used by many unrelated
+  products. This drawing is original to this project and reads as a
+  price series anchored to its last close.
+-->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#0f766e"/>
-  <path d="M6 23 13 14l5 5 8-12" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="32" height="32" rx="7" fill="#2B4BC4"/>
+  <g fill="none" stroke="#ffffff" stroke-width="2.5333"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20 L10.667 14.667 L15.333 17.067 L18.933 11.733"/>
+    <path d="M21.333 12.667 L21.333 22.933"/>
+    <path d="M14.4 26.667 Q21.333 19.733 28.267 26.667"/>
+  </g>
+  <circle cx="21.333" cy="9.6" r="3.0667" fill="#ffffff"/>
 </svg>

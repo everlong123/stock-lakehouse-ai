@@ -1,40 +1,88 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Explainer } from "@/components/common/Explainer";
 import { PageHeader } from "@/components/common/PageHeader";
 import { MultiSymbolWalkForward } from "@/components/backtesting/MultiSymbolWalkForward";
 import { SingleSymbolBacktest } from "@/components/backtesting/SingleSymbolBacktest";
-import { STRATEGIES } from "@/utils/constants";
+import { SingleSymbolWalkForward } from "@/components/backtesting/SingleSymbolWalkForward";
+import { fetchBacktestLimits } from "@/api/backtesting";
 import { useI18n, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { strategySummary } from "@/utils/backtestLabels";
 
-type TabId = "single" | "population";
+type TabId = "single" | "windows" | "population";
 
 /**
- * Strategy evaluation — one page, two scales.
+ * Strategy evaluation — one page, three scales.
  *
- * WHY TWO TABS INSTEAD OF TWO PAGES
- * ---------------------------------
- * A single-stock backtest and a multi-symbol walk-forward report are the
- * same question asked at two scales: does this trading rule actually make
- * money, or is the number just the stock going up? The reader almost
- * always wants both — the single run for intuition, the population run for
- * evidence — and the baseline comparison lived on only one of them, so the
- * reader had to know which page carried the honest half.
+ * WHY THREE TABS AND NOT TWO
+ * --------------------------
+ * The reader has two questions, and they need different amounts of
+ * evidence:
  *
- * Keeping them on one page also lets the page OWN the strategy choice: the
- * same rule is measured on one stock and on a hundred, so the two numbers
- * are comparable. Splitting them let each page carry its own selector, and
- * a reader could compare a MA run against an RSI report without noticing.
+ * 1. "What happened on this stock?"  → the single-symbol backtest.
+ * 2. "Does it hold up on data it never saw, and does it beat simply
+ *    holding?" → the walk-forward.
+ * 3. "Does it hold up ACROSS many stocks?" → the multi-symbol report.
  *
- * WHY THE TABS SIT UNDER THE TITLE, NOT IN THE NAV BAR: they are two
- * readings of one section, not two sections of the product. The nav bar
- * holds the sections; this strip holds the views inside one section.
+ * The walk-forward used to be invisible on the page: only the agent
+ * could run it, and only its AGGREGATE over many symbols was published.
+ * So the reader could read the population median and never see a single
+ * out-of-sample window - which is the measurement the median is made of.
+ *
+ * WHY THE SCALES ARE ORDERED SMALLEST TO LARGEST
+ * ----------------------------------------------
+ * A reader should meet the concrete measurement before the aggregate:
+ * one symbol, then one symbol over many windows, then the population.
+ * Each step widens the sample and the claim gets weaker, so the order
+ * walks the reader from "I can check this by hand" to "this is what
+ * happens across the universe".
+ *
+ * WHY THE STRATEGY IS PAGE-LEVEL STATE
+ * ------------------------------------
+ * The page owns the strategy so that all three tabs measure the SAME
+ * rule. Splitting the choice across the tabs would let a reader compare
+ * a MA run against an RSI report without noticing.
  */
 export function BacktestingPage() {
   const { locale } = useI18n();
   const [tab, setTab] = useState<TabId>("single");
   // The strategy is page-level state so BOTH tabs measure the same rule.
   const [strategy, setStrategy] = useState("ma_crossover");
+
+  /**
+   * The catalog the form reads.
+   *
+   * WHY IT IS FETCHED AND NOT HARD-CODED
+   * ------------------------------------
+   * The bounds and the cross-field rule used to be written twice - once
+   * in the backend schema, once in the form - and the two drifted apart.
+   * That is how the reader ended up with a bare HTTP 422 when changing
+   * a parameter. The catalog is served by the backend, so the form can
+   * refuse an invalid value BEFORE the request, using the same rule.
+   */
+  const limitsQuery = useQuery({
+    queryKey: ["backtest-limits"],
+    queryFn: fetchBacktestLimits,
+    staleTime: 30 * 60 * 1000,
+    retry: 0,
+  });
+  const limits = limitsQuery.data ?? null;
+  const strategySpec = limits?.strategies.find((item) => item.id === strategy);
+
+  const tabs: Array<{ id: TabId; label: string; hint: string }> = [
+    { id: "single", label: t("backtest.tab_single", locale), hint: t("backtest.tab_single_hint", locale) },
+    {
+      id: "windows",
+      label: t("backtest.tab_windows", locale),
+      hint: t("backtest.tab_windows_hint", locale),
+    },
+    {
+      id: "population",
+      label: t("backtest.tab_population", locale),
+      hint: t("backtest.tab_population_hint", locale),
+    },
+  ];
 
   return (
     <div className="space-y-10">
@@ -51,26 +99,19 @@ export function BacktestingPage() {
 
       {/*
         ── The tab strip ────────────────────────────────────────────
-        Two readings of the same evaluation, so they read as a switch
-        inside one section rather than two links in the sitemap.
+        Three readings of the same evaluation, so they read as a switch
+        inside one section rather than three links in the sitemap.
 
         WHY THE STRIP IS ITS OWN ROW ABOVE THE STRATEGY PICKER: the
-        strategy picker is a page-level control that BOTH tabs share, so
+        strategy picker is a page-level control that ALL tabs share, so
         it sits BELOW the switch that decides which reading is on screen.
-        Putting the picker above the tabs would make it look like it
-        belonged to the tab above it.
       */}
       <div
         role="tablist"
         aria-label={t("backtest.scope_label", locale)}
         className="flex items-center gap-1 border-b border-hairline"
       >
-        {(
-          [
-            { id: "single" as TabId, label: t("backtest.tab_single", locale) },
-            { id: "population" as TabId, label: t("backtest.tab_population", locale) },
-          ]
-        ).map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             role="tab"
@@ -86,33 +127,37 @@ export function BacktestingPage() {
             <span className={cn("text-small", tab === item.id && "font-semibold")}>
               {item.label}
             </span>
+            <span className="font-mono text-label uppercase text-muted">{item.hint}</span>
           </button>
         ))}
       </div>
 
       {/*
         ── The shared strategy picker ───────────────────────────────
-        ONE strategy for the whole page. The single-symbol run and the
-        population report must describe the same rule, otherwise the two
-        tabs answer different questions.
+        ONE strategy for the whole page. Every tab must describe the
+        same rule, otherwise they answer different questions.
       */}
       <section>
         <div className="section-head">
           <h2 className="section-title">{t("backtest.strategy_title", locale)}</h2>
           <span className="font-mono text-label uppercase text-muted">
-            {STRATEGIES.find((s) => s.id === strategy)?.label}
+            {strategySpec?.label ?? strategy}
           </span>
         </div>
         <div className="pt-4">
-          <div role="radiogroup" aria-label={t("backtest.strategy_label", locale)} className="flex flex-wrap gap-x-8 gap-y-4">
-            {STRATEGIES.map((s) => {
-              const active = strategy === s.id;
+          <div
+            role="radiogroup"
+            aria-label={t("backtest.strategy_label", locale)}
+            className="flex flex-wrap gap-x-8 gap-y-4"
+          >
+            {(limits?.strategies ?? []).map((spec) => {
+              const active = strategy === spec.id;
               return (
                 <button
-                  key={s.id}
+                  key={spec.id}
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setStrategy(s.id)}
+                  onClick={() => setStrategy(spec.id)}
                   className="group flex min-h-11 items-center gap-3 text-left"
                 >
                   <span
@@ -130,10 +175,10 @@ export function BacktestingPage() {
                         active ? "text-ink" : "text-muted",
                       )}
                     >
-                      {s.label}
+                      {spec.label}
                     </span>
-                    <span className="block font-mono text-label uppercase text-muted">
-                      {s.hint}
+                    <span className="block max-w-md text-label leading-snug text-muted">
+                      {strategySummary(spec.id, spec.summary, locale)}
                     </span>
                   </span>
                 </button>
@@ -198,8 +243,10 @@ export function BacktestingPage() {
               t("backtest.step_5", locale),
             ]}
           />
-          <SingleSymbolBacktest strategy={strategy} />
+          <SingleSymbolBacktest strategy={strategy} limits={limits} />
         </>
+      ) : tab === "windows" ? (
+        <SingleSymbolWalkForward strategy={strategy} limits={limits} />
       ) : (
         <MultiSymbolWalkForward strategy={strategy} />
       )}

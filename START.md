@@ -10,11 +10,15 @@
 .\start-all.bat
 ```
 
-2 cửa sổ cmd bật lên (backend :8000 + frontend :5173).
+MySQL + MinIO trong WSL, backend :8000, frontend :5173 và tác vụ cập nhật
+được khởi động. Backend dùng MinIO kể cả khi `.env.local` đang chọn local.
 
-Mở: **http://127.0.0.1:5173**
+Web tự mở khi sẵn sàng: **http://127.0.0.1:5173**.
+Log: `backend/logs/dev-backend.log` và `backend/logs/dev-frontend.log`.
 
-Tắt: `.\stop-all.bat`
+Tắt: `.\stop-all.bat` — mặc định dừng cả backend, frontend, workers,
+tasks, containers và WSL; không cần `-All`. Dữ liệu được giữ nguyên.
+Muốn chỉ dừng ứng dụng và giữ hạ tầng: `.\stop-all.bat -DevOnly`.
 
 ## Khi nào dùng Docker
 

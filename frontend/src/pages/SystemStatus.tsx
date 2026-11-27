@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  AlertTriangle,
   Database,
   HardDrive,
   Server,
@@ -19,7 +20,21 @@ import { relativeTime } from "@/utils/format";
 
 const HEALTHY_STATUSES = new Set([
   "online", "connected", "enabled", "llm_ready", "local_tool_router",
-  "sample", "yfinance", "local_storage_mode", "ready",
+  "sample", "yfinance", "ready",
+  // WHY "local_storage_mode" IS NOT IN THIS SET
+  // -------------------------------------------
+  // It used to be here, which made the MinIO row render a GREEN dot while
+  // the lakehouse was being served from the local filesystem copy.
+  //
+  // That copy is a SNAPSHOT frozen at the last successful ingest. On
+  // 22/11/2026 it held 42,665 bronze / 33,472 silver / 32,984 gold files,
+  // all last written on 20/11/2026 - two days behind MinIO. A green dot
+  // next to two-day-old prices says "everything is fine" about data that
+  // is not fine, and nothing on the page said otherwise.
+  //
+  // The row is now deliberately NOT healthy in this mode, and the page
+  // shows an explicit banner above the checklist.
+  //
   // The quality gate's verdict. "passed" means every check ran and the data
   // was verified. "warning" and "failed" are deliberately NOT in this set:
   // a warning is not healthy, and a failed check is not healthy, and the
@@ -102,6 +117,11 @@ export function SystemStatusPage() {
 
   const data = query.data || {};
   const counts = (data.counts as Record<string, number>) || {};
+  // The backend states, in words, that the lakehouse is a stale snapshot
+  // because MinIO could not be reached. The banner renders it verbatim:
+  // this project never invents a reason, so it must not paraphrase one
+  // either - the backend's wording is the single source of truth.
+  const freshnessWarning = data.data_freshness_warning as string | undefined;
   const lastRun = data.last_pipeline_run as Record<string, unknown> | undefined;
 
   const services = [
@@ -173,12 +193,12 @@ export function SystemStatusPage() {
         whether the numbers they are looking at are stale.
       */}
       <PageHeader
-        section="Hệ thống"
+        section={t("nav.system", locale)}
         title={t("system.title", locale)}
         subtitle={
           locale === "vi"
-            ? "Trạng thái các service trong hệ thống Lakehouse. Tự làm mới mỗi 15 giây."
-            : "Status of all services in the Lakehouse. Auto-refresh every 15s."
+            ? "Trạng thái các dịch vụ của Anchor. Tự làm mới mỗi 15 giây."
+            : "Status of all Anchor services. Auto-refresh every 15s."
         }
         aside={
           <span className="inline-flex items-center gap-2 font-mono text-label uppercase text-muted">
@@ -189,6 +209,37 @@ export function SystemStatusPage() {
           </span>
         }
       />
+
+      {/* ── The stale-data banner ─────────────────────────────────────
+          This is the one banner on the page, and it only appears when
+          the lakehouse is NOT the live one.
+
+          WHY IT MATTERS: every other row on this page says a service is
+          up. If MinIO is unreachable the backend silently falls back to
+          the local filesystem copy - a snapshot frozen at the last
+          successful ingest. On 22/11/2026 that copy was two days behind.
+          The service rows would all read "connected" while the prices
+          on the rest of the site were days old, and nothing would say
+          so.
+
+          A reader must never have to guess whether the numbers they see
+          are current. The backend's warning text is shown word for word
+          - this project does not invent reasons, so it does not
+          paraphrase them either. */}
+      {freshnessWarning && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-sm border border-negative/40 bg-negative/10 px-4 py-3"
+        >
+          <AlertTriangle size={17} className="mt-0.5 shrink-0 text-negative" />
+          <div className="min-w-0">
+            <div className="text-body font-semibold text-negative">
+              {locale === "vi" ? "Dữ liệu có thể đã cũ" : "The data may be out of date"}
+            </div>
+            <p className="mt-1 text-body leading-relaxed text-ink">{freshnessWarning}</p>
+          </div>
+        </div>
+      )}
 
       {/* ── The layer counts ─────────────────────────────────────────
           Three numbers that answer "how much data does this system

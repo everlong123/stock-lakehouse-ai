@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CartesianGrid,
@@ -70,7 +70,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 6,
-  fontSize: 12,
+  fontSize: 13,
   fontFamily: '"IBM Plex Mono", monospace',
 } as React.CSSProperties;
 
@@ -624,11 +624,11 @@ export function MarketDataPage() {
                     tickFormatter={(v: string) => v.slice(5)}
                     minTickGap={32}
                     stroke="hsl(var(--muted))"
-                    fontSize={12}
+                    fontSize={13}
                   />
                   <YAxis
                     stroke="hsl(var(--muted))"
-                    fontSize={12}
+                    fontSize={13}
                     fontFamily='"IBM Plex Mono", monospace'
                     domain={["auto", "auto"]}
                     width={56}
@@ -792,11 +792,11 @@ function AreaLineChart({
         tickFormatter={(v: string) => v.slice(5)}
         minTickGap={32}
         stroke="hsl(var(--muted))"
-        fontSize={12}
+        fontSize={13}
       />
       <YAxis
         stroke="hsl(var(--muted))"
-        fontSize={12}
+        fontSize={13}
         fontFamily='"IBM Plex Mono", monospace'
         domain={["auto", "auto"]}
         width={64}

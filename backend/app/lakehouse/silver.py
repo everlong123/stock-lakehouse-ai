@@ -15,7 +15,7 @@ from app.lakehouse.session import slice_window
 from app.lakehouse.parquet_manager import partitions_from, split_by_partition
 from app.lakehouse.parallel_write import write_partitions_concurrently as _write_partitions_concurrently
 from app.lakehouse.session import canonicalize_daily_sessions, newest_bar_session_close
-from app.lakehouse.exchange_timezone import session_days
+from app.lakehouse.exchange_timezone import session_day_of, session_days
 from app.lakehouse.spark_session import get_spark_session, spark_enabled
 from app.lakehouse.storage_base import StorageBackend
 from app.lakehouse.storage_factory import get_storage_backend
@@ -198,6 +198,61 @@ class SilverLayer:
             if result[0] is not None:
                 return result
         return None, None
+
+    def recent_session_closes(self, symbol: str, limit: int = 5) -> dict[object, float]:
+        """Return the newest ``limit`` Silver sessions as ``{session_date: close}``.
+
+        WHY THIS EXISTS
+        ---------------
+        The auto-refresh's divergence probe compares Bronze and Silver on the
+        sessions they BOTH hold. Comparing only the newest of each cannot
+        work for a 24/7 instrument: Bronze holds today's FORMING bar while
+        Silver deliberately skips it, so the two layers never share a newest
+        session and the probe concludes there is nothing to compare.
+
+        This is how BTC-USD served a stale close for 2026-11-21 while
+        Bronze held the settled one, and the quality gate reported
+        ``layer_agreement: failed`` for the symbol on every pass.
+
+        Reading the newest few sessions on BOTH sides and comparing the
+        intersection excludes the forming bar and exposes the real
+        disagreement underneath it.
+        """
+        keys = self.storage.list_objects(self.layer_name, symbol_prefix(symbol))
+        data_keys = [k for k in keys if k.endswith(".parquet")]
+        if not data_keys:
+            return {}
+        frames: list[pd.DataFrame] = []
+        for key in sorted(data_keys, reverse=True)[:2]:
+            try:
+                frame = self.storage.read_parquet(self.layer_name, key)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Silver recent_session_closes read failed for %s: %s", symbol, exc)
+                continue
+            if frame is None or frame.empty:
+                continue
+            frames.append(frame)
+            if sum(len(f) for f in frames) >= limit * 3:
+                break
+        if not frames:
+            return {}
+        combined = pd.concat(frames, ignore_index=True)
+        if "timestamp" not in combined.columns or "close" not in combined.columns:
+            return {}
+        combined = combined.dropna(subset=["timestamp", "close"])
+        if combined.empty:
+            return {}
+        combined["timestamp"] = pd.to_datetime(combined["timestamp"], utc=True, errors="coerce")
+        combined = combined.dropna(subset=["timestamp"])
+        combined = combined.sort_values("timestamp")
+        closes: dict[object, float] = {}
+        for day, group in combined.groupby(
+            combined["timestamp"].map(lambda stamp: session_day_of(stamp, symbol)),
+            sort=False,
+        ):
+            row = group.iloc[-1]
+            closes[day] = float(row["close"])
+        return dict(sorted(closes.items(), key=lambda item: str(item[0]), reverse=True)[:limit])
 
     def record_count(self, symbol: str | None = None) -> int:
         """Count stored objects without downloading/parsing parquet payloads."""

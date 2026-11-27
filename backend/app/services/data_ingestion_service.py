@@ -15,6 +15,7 @@ from app.data_sources import (
     get_data_provider,
 )
 from app.lakehouse.bronze import BronzeLayer
+from app.lakehouse.fundamentals_silver import FundamentalsSilverLayer
 
 logger = get_logger(__name__)
 
@@ -27,6 +28,7 @@ class DataIngestionService:
         self.fundamental_provider = FundamentalDataProvider()
         self.macro_provider = MacroDataProvider()
         self.bronze = BronzeLayer()
+        self.fundamentals_silver = FundamentalsSilverLayer()
 
     # =====================
     # US Stock Data (OHLCV)
@@ -66,30 +68,87 @@ class DataIngestionService:
     # =====================
     
     def ingest_fundamental(self, symbols: list[str]) -> dict[str, Any]:
-        """Ingest fundamental data for symbols."""
-        results = {}
-        
+        """Ingest fundamental data for symbols.
+
+        WHY THIS USES THE SILVER LAYER, NOT BRONZE (đo ngày 21/11/2026)
+        -------------------------------------------------------------------
+        The original implementation called
+        ``fundamental_provider.get_financial_summary(symbol)`` - a method
+        that does not exist on the provider - so every symbol ended up as
+        ``{"status": "error"}`` and the ``silver_fundamentals`` layer stayed
+        permanently empty (0 objects in MinIO, 0 files locally). It also
+        wrote the rows into Bronze, which is the wrong layer: Bronze holds
+        raw OHLCV bars, and fundamentals are already-normalised metrics.
+
+        The metrics now go through the dedicated
+        :class:`FundamentalsSilverLayer`, which is exactly what that layer
+        exists for, and the provider call is the real one:
+        ``get_comprehensive_metrics``.
+        """
+        results: dict[str, Any] = {}
+
+        # The three statements are fetched through the same provider, and
+        # each one is stored in its own dataset folder of the Silver layer.
+        statements = (
+            ("income", self.fundamental_provider.get_income_statement),
+            ("balance", self.fundamental_provider.get_balance_sheet),
+            ("cashflow", self.fundamental_provider.get_cash_flow),
+        )
+
         for symbol in symbols:
             try:
-                data = self.fundamental_provider.get_financial_summary(symbol)
-                
-                if data:
-                    # Store fundamental data
-                    frame = pd.DataFrame([data])
-                    self.bronze.append(frame, lineage={
-                        "source": "fundamental",
-                        "symbol": symbol,
-                        "type": "financial_summary"
-                    })
-                    results[symbol] = "success"
-                    logger.info(f"Ingested fundamental data for {symbol}")
-                else:
-                    results[symbol] = "no_data"
-                    
-            except Exception as e:
-                logger.error(f"Failed fundamental for {symbol}: {e}")
-                results[symbol] = "error"
-        
+                metrics = self.fundamental_provider.get_comprehensive_metrics(symbol.upper())
+                if metrics is None:
+                    results[symbol] = {"status": "no_data"}
+                    continue
+
+                payload = self.fundamental_provider.metrics_to_dict(metrics)
+                metadata = self.fundamentals_silver.append_metrics(
+                    payload,
+                    lineage={
+                        "source": "fundamental_enhanced",
+                        "symbol": symbol.upper(),
+                        "type": "financial_summary",
+                    },
+                )
+                written = {"metrics": metadata.get("records_written", 0)}
+
+                for dataset, fetch in statements:
+                    try:
+                        frame = fetch(symbol.upper())
+                    except Exception as exc:  # noqa: BLE001
+                        # A missing statement must not lose the metrics that
+                        # were already stored.
+                        logger.warning(
+                            "Fundamental %s fetch failed for %s: %s", dataset, symbol, exc
+                        )
+                        written[dataset] = 0
+                        continue
+                    if frame is None or frame.empty:
+                        written[dataset] = 0
+                        continue
+                    statement_metadata = self.fundamentals_silver.append(
+                        frame,
+                        lineage={
+                            "source": "fundamental_enhanced",
+                            "symbol": symbol.upper(),
+                            "type": dataset,
+                        },
+                        dataset=dataset,
+                    )
+                    written[dataset] = statement_metadata.get("records_written", 0)
+
+                results[symbol] = {
+                    "status": "success",
+                    "records_written": metadata.get("records_written", 0),
+                    "written": written,
+                }
+                logger.info("Ingested fundamental data for %s", symbol)
+
+            except Exception as exc:  # noqa: BLE001
+                logger.error("Failed fundamental for %s: %s", symbol, exc)
+                results[symbol] = {"status": "error", "error": str(exc)}
+
         return results
     
     # =====================

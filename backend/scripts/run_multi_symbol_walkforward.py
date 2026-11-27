@@ -50,10 +50,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.core.logging_config import get_logger, setup_logging  # noqa: E402
 from app.services.walk_forward_report_service import (  # noqa: E402
     LOCAL_REPORT_FILES,
+    classify_exchange,
     format_summary,
     persist_report,
     run_report,
 )
+
+# `classify_exchange` lives in the report service, but this script is the
+# public entry point for the multi-symbol walk-forward, and the audit test
+# imports it from here. Re-exported so both import paths work.
+__all__ = ["classify_exchange", "main"]
 
 logger = get_logger(__name__)
 

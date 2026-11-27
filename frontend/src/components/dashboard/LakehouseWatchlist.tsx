@@ -110,10 +110,10 @@ export function LakehouseWatchlist() {
   const visible = expanded ? rows : rows.slice(0, 6);
 
   return (
-    <section className="rounded border border-hairline bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-body font-semibold text-ink">
+    <section className="rounded-lg border border-hairline bg-surface shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <h2 className="font-display text-heading font-semibold text-ink">
             {locale === "vi" ? "Danh sách theo dõi" : "Watchlist"}
           </h2>
           <span className="font-mono text-label text-muted">{rows.length}</span>
@@ -132,7 +132,7 @@ export function LakehouseWatchlist() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="px-4 py-5 text-small text-muted">
+        <p className="px-5 py-5 text-small text-muted">
           {query.isError
             ? (locale === "vi"
                 ? "Không đọc được dữ liệu từ lakehouse."
@@ -154,14 +154,14 @@ export function LakehouseWatchlist() {
                   type="button"
                   onClick={() => setSymbol(row.symbol)}
                   className={cn(
-                    "pressable flex min-h-14 w-full items-center gap-3 border-b border-hairline px-4 py-2 text-left last:border-b-0",
+                    "pressable flex min-h-16 w-full items-center gap-3 border-b border-hairline px-5 py-2.5 text-left last:border-b-0",
                     active ? "bg-primary/10" : "hover:bg-surface-2",
                   )}
                 >
                   <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "block truncate font-mono text-small font-semibold",
+                        "block truncate font-mono text-body font-semibold",
                         active ? "text-primary" : "text-ink",
                       )}
                     >
@@ -169,7 +169,7 @@ export function LakehouseWatchlist() {
                     </span>
                     <span
                       className={cn(
-                        "block font-mono text-label font-medium tabular-nums",
+                        "block font-mono text-small font-medium tabular-nums",
                         up ? "text-up" : "text-negative",
                       )}
                     >
@@ -188,7 +188,7 @@ export function LakehouseWatchlist() {
                   />
 
                   <span className="shrink-0 text-right">
-                    <span className="block font-mono text-small font-semibold tabular-nums text-ink">
+                    <span className="block font-mono text-body font-semibold tabular-nums text-ink">
                       {formatPrice(row.close, currency)}
                     </span>
                     <span className="block font-mono text-label text-muted">
@@ -205,7 +205,7 @@ export function LakehouseWatchlist() {
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="min-h-11 w-full px-4 text-left text-small font-semibold text-primary transition-colors hover:bg-surface-2"
+          className="min-h-12 w-full px-5 text-left text-small font-semibold text-primary transition-colors hover:bg-surface-2"
         >
           {expanded
             ? (locale === "vi" ? "Thu gọn" : "Show less")

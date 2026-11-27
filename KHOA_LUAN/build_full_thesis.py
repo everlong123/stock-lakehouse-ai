@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+"""Ghep toan bo khoa luan tot nghiep HCMUTE - He thong Stock Lakehouse AI.
+
+Chay:  python build_full_thesis.py
+"""
+import os
+import sys
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BASE)
+
+from shared import T, doc, center, left, right, blank, field, FIG
+from build_thesis import (build_cover, build_cover_sub, build_review_form,
+                          build_acknowledgement)
+from part2_frontmatter import (build_outline, build_toc, build_list_of_figures,
+                               build_abbreviations)
+from part2b_abstract import build_abstract
+from part3_intro_ch1 import build_introduction, build_chapter1
+from part4_ch2_ch3 import build_chapter2, build_chapter3
+from part5_ch4_ch5 import build_chapter4, build_chapter5
+from part6_ch6_conclusion import (build_chapter6, build_conclusion,
+                                  build_references, build_appendix)
+
+
+def _insert_placeholder():
+    """Tao mot doan danh dau de danh muc hinh/bang chen vao sau."""
+    p = doc.add_paragraph()
+    p.add_run("[[DANH_MUC_HINH_BANG]]")
+    return p
+
+
+def _move_list_block(doc, marker_text, anchor_el, start_index):
+    """Di chuyen khoi danh muc (sinh o cuoi tai lieu) den truoc marker.
+
+    marker_text     : chuoi danh dau placeholder "[[DANH_MUC_HINH_BANG]]"
+    anchor_el       : doan placeholder (se bi xoa sau khi chen)
+    start_index     : chi so phan tu body ngay truoc khoi danh muc duoc sinh
+
+    Tra ve True neu tim thay marker va chuyen thanh cong.
+    """
+    body = doc.element.body
+    children = list(body)
+    anchor = getattr(anchor_el, "_p", anchor_el)
+    marker_idx = None
+    for i, el in enumerate(children):
+        if el.tag.endswith('}p') and marker_text in "".join(el.itertext()):
+            marker_idx = i
+            break
+    if marker_idx is None:
+        return False
+
+    # Khoi danh muc: cac phan tu tu start_index den truoc <sectPr>
+    tail = [el for el in children[start_index:]
+            if not el.tag.endswith('}sectPr')]
+    for el in tail:
+        body.remove(el)
+    for el in tail:
+        anchor.addprevious(el)
+
+    # Xoa marker
+    body.remove(anchor)
+    return True
+
+
+def build_all():
+    # --- Front matter (phan danh muc se duoc chen lai sau)
+    build_cover()
+    build_cover_sub()
+    build_review_form("Giáo viên hướng dẫn")
+    build_review_form("Giáo viên phản biện")
+    build_acknowledgement()
+    build_abstract()
+    build_outline()
+    build_toc()
+
+    # --- Muc vi tri danh muc hinh/bang (placeholder)
+    anchor = _insert_placeholder()
+
+    # --- Danh muc tu viet tat (nam sau danh muc hinh/bang)
+    build_abbreviations()
+
+    # --- Main content
+    build_introduction()
+    build_chapter1()
+    build_chapter2()
+    build_chapter3()
+    build_chapter4()
+    build_chapter5()
+    build_chapter6()
+    build_conclusion()
+    build_references()
+    build_appendix()
+
+    # --- Sinh danh muc hinh/bang tu noi dung that (dat them vao cuoi)
+    list_start = len(list(doc.element.body))
+    build_list_of_figures()
+    _move_list_block(doc, "[[DANH_MUC_HINH_BANG]]", anchor, list_start)
+
+    T.add_page_numbers()
+
+    out = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.docx")
+    T.save(out)
+    return out
+
+
+if __name__ == "__main__":
+    path = build_all()
+    size = os.path.getsize(path) / 1024.0
+    print(f"[OK] Da tao: {path}  ({size:.0f} KB)")
+    print(f"     So hinh: {T.fig_no}   So bang: {T.tab_no}")

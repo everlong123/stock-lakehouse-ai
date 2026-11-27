@@ -1,0 +1,50 @@
+﻿tests/test_accuracy_report.py: 4
+tests/test_agent_universe.py: 999
+tests/test_audit_regressions.py: 31
+tests/test_backtest_accounting.py: 10
+tests/test_backtest_benchmark.py: 6
+tests/test_backtest_validation.py: 29
+tests/test_backtest_walk_forward.py: 6
+tests/test_backtesting.py: 2
+tests/test_chart_history.py: 4
+tests/test_dedupe.py: 17
+tests/test_exchange_timezone.py: 12
+tests/test_features.py: 3
+tests/test_forecast_plausibility.py: 13
+tests/test_forecast_scoring.py: 9
+tests/test_forecast_session_calendar.py: 18
+tests/test_forecast_staleness.py: 8
+tests/test_forecasting.py: 2
+tests/test_forecasting_arima.py: 3
+tests/test_forecasting_lstm.py: 8
+tests/test_forming_bar.py: 17
+tests/test_forming_snapshot_classification.py: 11
+tests/test_frame_cache.py: 16
+tests/test_fundamentals_pipeline.py: 8
+tests/test_health.py: 2
+tests/test_indicators.py: 5
+tests/test_lakehouse_read_write_performance.py: 15
+tests/test_launcher_config.py: 4
+tests/test_light_path_matches_full_path.py: 15
+tests/test_local_storage_prefix.py: 7
+tests/test_no_fake_data.py: 7
+tests/test_no_missing_imports.py: 355
+tests/test_pipeline_run_status.py: 4
+tests/test_publication_integrity.py: 27
+tests/test_quality_gate.py: 15
+tests/test_scale_contaminated_training.py: 5
+tests/test_scale_repair.py: 14
+tests/test_session.py: 11
+tests/test_silver_validation.py: 23
+tests/test_source_agreement_exclusions.py: 8
+tests/test_time_utils.py: 8
+tests/test_uncertainty.py: 13
+tests/test_validation.py: 4
+tests/test_yahoo_http_boundary.py: 4
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:40
+  D:\School\kltn\stock-lakehouse-ai\backend\.venv\Lib\site-packages\starlette\testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html

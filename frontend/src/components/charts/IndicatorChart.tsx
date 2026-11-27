@@ -1,4 +1,4 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
+﻿import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
 import { shortDate } from "@/utils/format";
 
 interface IndicatorChartProps {
@@ -12,7 +12,7 @@ const tooltipStyle = {
   background: "hsl(var(--surface))",
   border: "1px solid hsl(var(--hairline))",
   borderRadius: 8,
-  fontSize: 12,
+  fontSize: 13,
   boxShadow: "var(--shadow-lg)",
 };
 
@@ -27,10 +27,10 @@ export function IndicatorChart({ data, lines, referenceLines, height = 220 }: In
             tickFormatter={shortDate}
             minTickGap={32}
             stroke="hsl(var(--muted))"
-            fontSize={12}
+            fontSize={13}
             tickLine={false}
           />
-          <YAxis stroke="hsl(var(--muted))" fontSize={12} tickLine={false} />
+          <YAxis stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
           <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
           {referenceLines?.map((ref) => (
             <ReferenceLine
@@ -38,7 +38,7 @@ export function IndicatorChart({ data, lines, referenceLines, height = 220 }: In
               y={ref.y}
               stroke={ref.color}
               strokeDasharray="3 3"
-              label={{ value: ref.label, fill: ref.color, fontSize: 12, position: "insideTopRight" }}
+              label={{ value: ref.label, fill: ref.color, fontSize: 13, position: "insideTopRight" }}
             />
           ))}
           {lines.map((line) => (

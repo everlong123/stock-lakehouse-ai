@@ -1,10 +1,10 @@
-# Stock Lakehouse AI — Local Development Guide
+# Anchor — Local Development Guide
 
-> **Source of truth: chạy LOCAL. Docker Compose là bước SAU, khi code đã ổn.**
+> **Launcher Windows: backend/frontend local, MySQL/MinIO trong Docker của WSL.**
 
-Project này được thiết kế để dev nhanh trên local (no Docker). Mọi sửa code
-đều thấy ngay mà không cần rebuild image. Khi sẵn sàng demo, dùng
-`docker compose` để có 1 lệnh spin up toàn bộ stack.
+`start-all` chạy backend/frontend trên Windows và MySQL/MinIO trong Docker
+Engine của WSL. Mọi sửa code ứng dụng không cần rebuild image. Chạy thủ công
+với storage local vẫn được hỗ trợ; cấu hình đó không áp dụng cho `start-all`.
 
 ---
 
@@ -15,12 +15,30 @@ Project này được thiết kế để dev nhanh trên local (no Docker). Mọ
 powershell -ExecutionPolicy Bypass -File .\start-all.ps1
 ```
 
-Mở browser: **http://127.0.0.1:5173**
+Web tự mở khi API, MySQL, MinIO và frontend/proxy sẵn sàng:
+**http://127.0.0.1:5173**. Log dịch vụ: `backend/logs/dev-*.log`.
+Launcher tự lấy IP WSL, dùng MySQL :3307 và MinIO :9000, thay các cổng relay cũ
+và `STORAGE_BACKEND=local` trong `.env.local` khi chạy toàn bộ stack.
+
+> **Launcher LUÔN chạy MinIO, không bao giờ chạy local.** Nó truyền biến
+> `STOCK_LH_WSL_IP`, và `app/core/config.py` khi thấy biến đó sẽ ép
+> `storage_backend=minio` rồi trỏ thẳng vào `${WSL_IP}:9000`. Launcher còn
+> kiểm tra `GET /api/v1/pipeline/storage/status` và **dừng ngay** nếu backend
+> rơi về local — để không bao giờ âm thầm hiển thị bản dữ liệu cũ hơn.
+>
+> Lý do phải cảnh báo (đo ngày 21/11/2026): tầng `local` và tầng MinIO **không
+> cùng dữ liệu**. MinIO có 1.005 mã ở `gold` với giá đã chốt; local có 368 mã
+> với giá *tạm* của phiên (AAPL 350.53 so với 342.56 ngày 20/11/2026).
+> Cả hai đều là dữ liệu thật, nhưng chỉ MinIO là con số cuối cùng.
 
 Dừng:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\stop-all.ps1
 ```
+
+Không cần `-All`: mặc định dừng backend, frontend, workers, tác vụ cập nhật,
+Docker containers và WSL, giữ nguyên dữ liệu. `-DevOnly` chỉ dừng ứng dụng/tác vụ
+và giữ Docker/WSL. `start-all` bật lại các tác vụ đã tắt ở lần dừng trước.
 
 ---
 
@@ -66,6 +84,11 @@ Mặc định `.env.local.example` đã chuẩn cho local dev:
 - Storage: `local` (không cần MinIO)
 - Pollers (EOD/crawler/WS): **tắt** cho đỡ tốn CPU
 
+> **Trên máy này, `.env.local` đang đặt `STORAGE_BACKEND=minio`** (đo ngày
+> 21/11/2026) vì đường relay đã ổn định và — quan trọng hơn — vì tầng local
+> còn đang giữ giá *tạm* của phiên giao dịch, không phải giá đã chốt. Xem
+> mục 10.15.4 của `docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
+
 > **Không còn Kafka.** Apache Kafka bị gỡ khỏi dự án ngày 10/11/2026:
 > batch pipeline đọc thẳng từ provider, không cần message broker. Biến
 > `USE_KAFKA` / `KAFKA_BOOTSTRAP_SERVERS` đã bị xoá khỏi `app/core/config.py`.
@@ -107,6 +130,32 @@ docker run -d --name local-minio -p 9000:9000 -p 9001:9001 `
 > 11/11/2026. Dữ liệu duy nhất là **bar NGÀY** do cron nạp vào Bronze.
 > Mọi giá hiển thị trên web đều là giá đóng cửa đã lưu trong lakehouse.
 
+### Dữ liệu cơ bản (fundamentals) — nạp thủ công
+
+Tầng `silver_fundamentals` (bucket MinIO `stock-silver-fundamentals`) chứa
+chỉ số tài chính và ba báo cáo tài chính. Nó **không** được nạp tự động —
+phải nạp thủ công vì mỗi mã cần một lượt gọi riêng tới nhà cung cấp:
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/data/fundamental/ingest" `
+  -H "Content-Type: application/json" `
+  -d "[\"AAPL\",\"VCB\",\"FPT\"]"
+```
+
+Kiểm tra kết quả (đọc từ lakehouse, có `source` + `ingestion_time`):
+
+```powershell
+curl.exe "http://127.0.0.1:8000/api/v1/market/fundamental/AAPL/stored"
+```
+
+Mã Việt Nam dùng hậu tố `.VN` khi tra Yahoo, nên `VCB` sẽ trả về dữ liệu
+thật. Tầng rỗng thì endpoint trả `available: false` kèm lý do — không trả số 0.
+
+> **Lưu ý (đo ngày 21/11/2026):** provider fundamentals dùng `yfinance`
+> làm đường chính vì endpoint `quoteSummary` của Yahoo đã trả HTTP 401
+> ("Invalid Crumb"). Chi tiết đầy đủ ở mục 10.16 của
+> `docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
+
 ---
 
 ## Chạy hàng ngày
@@ -118,11 +167,9 @@ docker run -d --name local-minio -p 9000:9000 -p 9001:9001 `
 .\start-all.bat
 ```
 
-Hai cửa sổ cmd sẽ bật lên:
-- `Stock-LH-Backend` (FastAPI :8000)
-- `Stock-LH-Frontend` (Vite :5173)
-
-Đóng 2 cửa sổ đó = tắt stack. Hoặc chạy `.\stop-all.bat` để kill từ launcher.
+Backend (FastAPI :8000) và frontend (Vite :5173) chạy nền; web tự mở khi sẵn sàng.
+Xem log tại `backend/logs/dev-backend.log` và `backend/logs/dev-frontend.log`.
+Chạy `.\stop-all.bat` để dừng toàn bộ stack, gồm Docker và WSL.
 
 ### Chạy thủ công (2 PowerShell riêng)
 
@@ -173,6 +220,53 @@ Xem `docker-cheatsheet.md` để biết thêm lệnh Docker hữu ích.
 ---
 
 ## Troubleshooting
+
+### App "tự tắt" giữa chừng — trang trắng, không có lỗi (đo 24/11/2026)
+
+**Triệu chứng:** bấm "Chạy backtest" (hoặc bất kỳ tác vụ nặng) xong backend và
+frontend **biến mất không dấu vết** — không traceback, không lỗi trong log, trình
+duyệt chuyển sang `chrome-error://chromewebdata/`. Người dùng tưởng app hỏng.
+
+**Đây KHÔNG phải bug code.** Windows giết process vì hết bộ nhớ ảo. Kiểm chứng:
+
+```powershell
+# Sự kiện 2004 = "low virtual memory condition" -> Windows kill process
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=2004} -MaxEvents 5 |
+    Select-Object TimeCreated, Message | Format-List
+
+# Commit limit hiện tại (không có chỗ dự phòng -> không swap được)
+Get-CimInstance Win32_OperatingSystem |
+    Select-Object @{n='CommitLimitGB';e={[math]::Round($_.TotalVirtualMemorySize/1MB,1)}}
+Get-CimInstance Win32_PageFileSetting | Select-Object Name, InitialSize, MaximumSize
+```
+
+**Nguyên nhân trên máy này (đo 24/11/2026):** pagefile chỉ 2 GB và
+`AutomaticManagedPagefile = False` ⇒ commit limit 33.8 GB, gần bằng RAM thật
+31.8 GB. `AUTO_REFRESH_ENABLED=true` quét ~1000 mã và rebuild Silver/Gold trong
+worker process (~1.5 GB mỗi worker) **song song** với uvicorn (~1.5 GB), cộng
+WSL (Docker + MySQL + MinIO) 8.6 GB và Cursor ⇒ vượt trần ⇒ Windows kill thẳng.
+
+**Đã fix trong `backend/.env.local`:**
+
+| Biến | Giá trị | Vì sao |
+|---|---|---|
+| `AUTO_REFRESH_ENABLED` | `false` | Refresh vẫn chạy đúng lịch qua cron 06:00 và `backend/daily_refresh.py`; tắt ở đây chỉ để không tranh RAM khi người dùng đang bấm nút |
+| `HEAVY_BACKGROUND_POOL_SIZE` | `2` | Mỗi worker giữ ~700 MB |
+
+**Fix bổ sung (cần Administrator, một lần):**
+
+```powershell
+.\fix-pagefile.bat        # đặt pagefile system-managed trên D:
+```
+
+Cần **khởi động lại máy** để commit limit mới có hiệu lực. Ổ `C:` chỉ còn ~20 GB
+nên pagefile đặt trên `D:` (còn ~72 GB).
+
+**Kiểm tra sau khi sửa:**
+
+```powershell
+Select-String -Path backend\logs\dev-backend.log -Pattern "AutoRefreshService disabled"
+```
 
 ### Backend không start, lỗi "Can't connect to MySQL"
 - Kiểm tra MySQL đang chạy: `netstat -ano | findstr :3306`

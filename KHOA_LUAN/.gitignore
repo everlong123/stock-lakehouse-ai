@@ -1,0 +1,26 @@
+# ============================================================
+#  KHOA LUẬN TỐT NGHIỆP — HCMUTE
+#  Thư mục sinh tài liệu luận văn và công cụ kiểm tra.
+# ============================================================
+
+# File khoá tạm của Word (~$...docx) — không bao giờ commit
+~$*.docx
+
+# Cache Python
+__pycache__/
+*.py[cod]
+
+# Thư mục xem trước / render trang PDF (sinh tạm, có thể dựng lại)
+_preview/
+preview/
+
+# Log xuất PDF
+export_log.txt
+
+# ------------------------------------------------------------
+#  Ghi chú: file .docx và .pdf ở thư mục gốc là BẢN BÀI GIAO
+#  (đã cập nhật trường TOC/PAGEREF, sẵn sàng nộp). Giữ chúng
+#  trong version control để lưu vết bản nộp cuối cùng.
+#  Muốn bỏ qua thì thêm 2 dòng sau:
+#  /KHOA_LUAN/*.docx
+#  /KHOA_LUAN/*.pdf

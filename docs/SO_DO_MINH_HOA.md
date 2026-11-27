@@ -1,4 +1,4 @@
-﻿# SƠ ĐỒ MINH HOẠ HỆ THỐNG STOCK LAKEHOUSE AI
+﻿# SƠ ĐỒ MINH HOẠ HỆ THỐNG ANCHOR
 
 > **Tài liệu này toàn hình ảnh / ký hiệu.**
 > Mục đích: bạn nhìn là hiểu ngay, không phải đọc 5 trang chữ.
@@ -1298,8 +1298,8 @@ Hỏi: "Nếu em chạy lại hôm mai, kết quả có giống hôm nay không?
 │ Kiểm định ngoài mẫu │ backtesting/walk_        │ 159/159 cửa sổ            │
 │                      │ forward.py               │ ratio 4.0, 0 failed      │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
-│ Đo đa mã + baseline  │ backtesting/benchmark.py │ 3.687 cửa sổ / 101 mã    │
-│                      │ scripts/run_multi_       │ 13 sàn, 0 lỗi đọc        │
+│ Đo đa mã + baseline  │ backtesting/benchmark.py │ 3.722 cửa sổ / 102 mã    │
+│                      │ scripts/run_multi_       │ 14 nhóm thị trường, 0 lỗi│
 │                      │ symbol_walkforward.py    │ baseline đo cùng phiên   │
 ├──────────────────────┼──────────────────────────┼──────────────────────────┤
 │ Giao diện web        │ frontend/src/ (7 trang)  │ Dashboard, Forecast,     │
@@ -1336,7 +1336,7 @@ Xem [`HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md` — Phụ lục B](./HE_THO
 
 > **Ghi chú:** sơ đồ này **trước đây** mô tả "Luồng tin tức 2 tầng — chống rò rỉ
 > tương lai". Ngày 12/11/2026 toàn bộ hệ thống tin tức bị gỡ khỏi dự án, vì đo
-> được độ phủ chỉ **0.00%** (10 mã / 1.002 mã, 89 bài) và một số bài báo thật
+> được độ phủ chỉ **0.00%** (10 mã / 1.005 mã, 89 bài) và một số bài báo thật
 > bị **gắn sai mã** do trùng mã giữa các sàn. Chi tiết ở mục 5B.1 của
 > `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 
@@ -1851,17 +1851,17 @@ flowchart TB
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  TẦNG BRONZE — 1.002 mã có dữ liệu thật                                  │
-│  NYSE 697 · HOSE 81 · TSE 39 · Euronext 31 · XETRA 29 · HKEX 20 ·        │
-│  KRX 20 · TWSE 20 · Nasdaq Nordic 19 · TSX 17 · LSE 15 · SIX 5 · BME 4   │
+│  TẦNG BRONZE — 1.005 mã có dữ liệu thật                                  │
+│  NYSE/NASDAQ 697 · Vietnam 81 · TSE 39 · Euronext 31 · XETRA 29 ·        │
+│  HKEX 20 · KRX 20 · TWSE 20 · Nordic 19 · TSX 17 · LSE 15 · SIX 5 · BME 4│
 └──────────────────────────────┬───────────────────────────────────────────┘
-                               ▼  lấy mẫu 8 mã/sàn (có tầng)
+                               ▼  lấy mẫu phân tầng theo nhóm thị trường
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  101 MÃ · 13 SÀN                                                         │
+│  102 MÃ · 14 NHÓM THỊ TRƯỜNG                                             │
 └──────────────────────────────┬───────────────────────────────────────────┘
                                ▼  walk-forward 365/90/90
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  MỖI CỬA SỔ TEST (3.687 cửa sổ) — CÙNG BỘ PHIÊN                          │
+│  MỖI CỬA SỔ TEST (3.722 cửa sổ) — CÙNG BỘ PHIÊN                          │
 ├──────────────────────────────────────────────────────────────────────────┤
 │                                                                          │
 │    ┌────────────────────────────┐      ┌────────────────────────────┐    │
@@ -1879,12 +1879,12 @@ flowchart TB
 │                    └───────────┬────────────┘                            │
 │                                ▼                                         │
 │    ┌──────────────────────────────────────────────────────────────┐      │
-│    │  KẾT QUẢ (Đo ngày 11/11/2026)                                │      │
-│    │  Median RR:  MA 0,22% · RSI 0,42% · MUA&GIỮ 2,28%            │      │
-│    │  % mã lãi:   MA 60,4% · RSI 70,3% · MUA&GIỮ 91,1%            │      │
-│    │  % mã thắng baseline: MA 8,9% · RSI 13,9%                      │    │
-│    │  MaxDD median: MA −4,56% · RSI −2,00% · MUA&GIỮ −11,87%       │     │
-│    │  → Chiến lược THUA ở cả 13 sàn. Cái được: GIẢM RỦI RO.       │      │
+│    │  KẾT QUẢ (Đo ngày 20/11/2026)                                 │     │
+│    │  Median RR:  MA 0,25% · RSI 0,38% · MUA&GIỮ 2,28%            │      │
+│    │  % mã lãi:   MA 60,8% · RSI 67,6% · MUA&GIỮ 88,2%            │      │
+│    │  % mã thắng baseline: MA 9,8% · RSI 14,7%                     │     │
+│    │  MaxDD median: MA −4,71% · RSI −2,12% · MUA&GIỮ −12,14%       │     │
+│    │  → THUA ở cả 14 nhóm. Được: GIẢM RỦI RO.                     │      │
 │    └──────────────────────────────────────────────────────────────┘      │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -1893,13 +1893,13 @@ flowchart TB
 
 Hình này kể một câu chuyện có ba đoạn.
 
-**Đoạn 1:** Từ 1.002 mã thực sự có trong kho dữ liệu, ta lấy 101 mã, mỗi sàn lấy 8 mã. Việc chia đều theo sàn là cần thiết: 697 mã là của Mỹ, nếu lấy bừa thì phần "so sánh 13 sàn" sẽ chỉ nói về Mỹ.
+**Đoạn 1:** Từ 1.005 mã thực sự có trong kho dữ liệu, ta lấy 102 mã, chia đều theo 14 nhóm thị trường. Việc chia đều như vậy là cần thiết: 697 mã là của Mỹ, nếu lấy bừa thì phần "so sánh 14 nhóm thị trường" sẽ chỉ nói về Mỹ.
 
 **Đoạn 2:** Mỗi mã được chia thành các cửa sổ học 1 năm rồi thi 3 tháng, lặp lại 37 lần. Trong **mỗi** cửa sổ thi, ta chạy **hai** thứ trên **cùng một bộ phiên**: chiến lược, và hành động đơn giản "mua một lần rồi giữ". Hai bên trả cùng mức phí, cùng độ trượt, cùng cách khớp lệnh ở giá mở cửa phiên kế tiếp.
 
 **Đoạn 3:** Lấy hiệu của hai bên theo từng cửa sổ. Đó là con số trung tâm: chiến lược thắng hay thua việc cứ nắm giữ, trên đúng những phiên mà nó được đo.
 
-Kết quả không đẹp: đường cơ sở thắng ở 91,1% số mã, và kết luận **không đổi ở cả 13 sàn**. Nhưng có một điều chiến lược làm được: nó giảm mức lỗ tệ nhất từ −11,87% xuống −2,00% (RSI). Đó là một đánh đổi thật, không phải lỗi kỹ thuật.
+Kết quả không đẹp: đường cơ sở thắng ở 90,2% số mã (MA) và 85,3% số mã (RSI), và kết luận **không đổi ở cả 14 nhóm thị trường**. Nhưng có một điều chiến lược làm được: nó giảm mức lỗ tệ nhất từ −12,14% xuống −2,12% (RSI). Đó là một đánh đổi thật, không phải lỗi kỹ thuật.
 
 ### ③ Chi tiết kỹ thuật
 
@@ -1911,7 +1911,7 @@ Kết quả không đẹp: đường cơ sở thắng ở 91,1% số mã, và k�
 - Test bất biến: `backend/tests/test_backtest_benchmark.py` (6 test)
 - Tài liệu chi tiết: `docs/NGHIEN_CUU_DA_MA_WALK_FORWARD.md`
 
-**Kết quả đo ngày 11/11/2026** — 101 mã, 3.687 cửa sổ kiểm tra, 0 mã lỗi đọc, thời gian 112 s (MA) và 118 s (RSI).
+**Kết quả đo ngày 20/11/2026** — 102 mã, 3.722 cửa sổ kiểm tra, 0 mã lỗi đọc.
 
 ---
 
@@ -1928,4 +1928,4 @@ Kết quả không đẹp: đường cơ sở thắng ở 91,1% số mã, và k�
 | "Mô hình nào tốt nhất?" | [Sơ đồ 8](#8) | "LR có MAE thấp nhất, nhưng cả 3 đều DA ≈ 50%. Tôi báo cả 3." |
 | "Vì sao hệ thống không bị lag?" | [Sơ đồ 9](#9) + [10](#10) | "Process pool để bypass GIL + request gate để refresh nhường người dùng." |
 | "AI lấy số ở đâu ra?" | [Sơ đồ 12](#12) | "Số đến từ tool gọi vào backend, LLM chỉ diễn giải." |
-| "Chiến lược có ăn không?" | [Sơ đồ 18](#18) | "Không — 101 mã / 13 sàn: đường cơ sở mua & giữ thắng 91,1% số mã. Em báo cáo nguyên vẹn." |
+| "Chiến lược có ăn không?" | [Sơ đồ 18](#18) | "Không — 102 mã / 14 nhóm thị trường: đường cơ sở mua & giữ thắng 90,2% số mã (MA) và 85,3% số mã (RSI). Em báo cáo nguyên vẹn." |

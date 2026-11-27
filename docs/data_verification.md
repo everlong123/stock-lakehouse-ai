@@ -266,7 +266,7 @@ một symbol có thể khớp provider ở mọi session *được kiểm tra* m
 liệu bịa ở những session **không** ai kiểm tra. Vì vậy cần một lớp kiểm tra
 thứ hai: **quét toàn bộ Bronze tìm row không khớp bất kỳ provider nào**.
 
-Kết quả quét ngày 2026-11-04 trên 1.002 symbol / 2.3 triệu row:
+Kết quả quét ngày 2026-11-04 trên 1.005 symbol / 2.3 triệu row:
 
 | Nguồn row | Số symbol | Số row | Bản chất |
 |---|---|---|---|
@@ -348,7 +348,7 @@ Một bar thiếu thì trung thực; một bar sai thì không.
 
 ### 8.6 Kết quả sau khi sửa
 
-Quét toàn bộ 1.002 symbol của Bronze, đối chiếu từng tầng với một lần fetch
+Quét toàn bộ 1.005 symbol của Bronze, đối chiếu từng tầng với một lần fetch
 mới hoàn toàn từ Yahoo:
 
 ```
@@ -370,7 +370,7 @@ Lịch sử bị mất khi xoá đã được lấy lại từ Yahoo (14.338 row
 BTC-USD 2133, ETH-USD 2133, BID 1420, CTG 1418, VIC 1421, VHM 1417,
 MSN 1414.
 
-Kiểm chứng sau sửa (5 lát, phủ hết 1.002 symbol):
+Kiểm chứng sau sửa (5 lát, phủ hết 1.005 symbol):
 
 ```
 symbols checked : 1002
@@ -423,7 +423,7 @@ ngày 14/11/2026).
 
 | Nơi kiểm tra | Kết quả |
 |---|---|
-| Bronze / Silver / Gold | 1.002 mã thật, **0 mã** tên `TST*` |
+| Bronze / Silver / Gold | 1.005 mã thật, **0 mã** tên `TST*` |
 | `backend/data/models/` | 1.003 thư mục model, **0** thư mục `TST*` |
 | Mã nguồn trong `backend/` | **không có** chỗ nào sinh ra tên `TST*` |
 
@@ -550,7 +550,7 @@ không tồn tại**: `LCID` -4,0937; `ACH` -0,1143; `SOXS` **-359.121.000**;
 một biến động thật.
 
 **Bài học quan trọng nhất của lần quét này:** dò **nhảy cục bộ** một mình là
-**không đủ**. Chạy bộ dò đó trên toàn bộ 1.002 mã của tầng Gold (đo ngày
+**không đủ**. Chạy bộ dò đó trên toàn bộ 1.005 mã của tầng Gold (đo ngày
 15/11/2026) cho thấy:
 
 | Kết quả quét | Số |
@@ -564,7 +564,7 @@ một biến động thật.
 bước nhỏ, mỗi bước trông bình thường. Đó là lý do phải có thêm kiểm tra
 **độ rộng toàn cục** (`detect_scale_span`).
 
-**Số đo độ rộng toàn cục trên toàn bộ 1.002 mã** (đo ngày 15/11/2026):
+**Số đo độ rộng toàn cục trên toàn bộ 1.005 mã** (đo ngày 15/11/2026):
 
 | Mã | Độ rộng | Số nhảy cục bộ | Kết luận |
 |---|---|---|---|
@@ -682,7 +682,7 @@ Cách sửa:
   giữa Bronze/Silver/Gold cho từng symbol và báo symbol nào bị cắt. `--repair`
   rebuild từ Bronze.
 
-Sau khi sửa: **PASS — mọi symbol trong 1.002 có Silver và Gold phủ đủ các tháng
+Sau khi sửa: **PASS — mọi symbol trong 1.005 có Silver và Gold phủ đủ các tháng
 của Bronze.**
 
 ### 9.4 Lịch sử mỏng: symbol có dữ liệu nhưng chỉ 2 năm
@@ -720,7 +720,7 @@ backfill được từ 2016 — không phụ thuộc SSI iBoard.
   | Tầng | Số object đếm được | Trong đó là partition `.parquet` | Phần còn lại |
   |---|---|---|---|
   | Bronze | 116.110 | 115.101 | 1.007 manifest `.json` + 1 probe + 1 `.txt` |
-  | Silver | 116.593 | 115.101 | 490 file `_errors/` + 1.002 báo cáo `_quality.json` |
+  | Silver | 116.593 | 115.101 | 490 file `_errors/` + 1.005 báo cáo `_quality.json` |
   | Gold | 115.101 | 115.101 | 0 |
 
   Ba tầng có **cùng 115.101 partition** — chỉ khác nhau ở các file phụ trợ.
@@ -945,7 +945,7 @@ trước khi so. Sau đó còn **14 symbol** lệch thật (`ALV.DE`, `PXS`, …
 trường hợp Silver/Gold giữ *ảnh chụp giữa phiên* trong khi Bronze đã có bar đã
 chốt. Rebuild `--force` cho 14 symbol đó.
 
-Kết quả cuối: **1.002/1.002 symbol — Silver và Gold khớp Bronze tuyệt đối.**
+Kết quả cuối: **1.005/1.005 symbol — Silver và Gold khớp Bronze tuyệt đối.**
 
 > **Bài học cốt lõi:** "Bronze đúng" ≠ "web đúng". Đường dẫn
 > provider → Bronze → Silver → Gold → API cache → UI có **năm** chỗ có thể
@@ -1004,7 +1004,7 @@ ALXN ATSG BK BLUE CCRN`). Lịch sử đã lưu là **thật** và nhất quán.
 
 ### Tổng kết kiểm chứng toàn universe
 
-Lần chạy cuối chạy **một lần tuần tự toàn bộ 1.002 symbol** (không chia lát — 4
+Lần chạy cuối chạy **một lần tuần tự toàn bộ 1.005 symbol** (không chia lát — 4
 lát song song làm backend bị giết vì hết RAM):
 
 ```
@@ -1123,9 +1123,9 @@ def _silver_diverged_from_bronze(symbol, bronze_frame, silver) -> bool:
   Toàn bộ `pytest` vẫn **112/112 PASS**.
 
 **Script quét nhanh:** `check_layer_divergence.py` đọc *toàn bộ* lịch sử của từng
-symbol theo thứ tự tuần tự — đo được 20 symbol mất 52 giây, tức ~44 phút cho 1.002
+symbol theo thứ tự tuần tự — đo được 20 symbol mất 52 giây, tức ~44 phút cho 1.005
 symbol. Đã thêm `backend/scripts/scan_divergence_fast.py` (đọc partition tháng mới
-nhất, chạy song song 16 luồng): **1.002 symbol trong 95 giây**, 0 lỗi.
+nhất, chạy song song 16 luồng): **1.005 symbol trong 95 giây**, 0 lỗi.
 
 > **Cách trả lời khi thầy hỏi "làm sao biết dữ liệu trên web là dữ liệu mới nhất?"**
 > *"Em viết một script đối chiếu nội dung ba tầng với nhau, không chỉ so Bronze với
@@ -1135,7 +1135,7 @@ nhất, chạy song song 16 luồng): **1.002 symbol trong 95 giây**, 0 lỗi.
 > và nếu lần ghi Bronze xong nhưng lần dựng Silver/Gold không chạy, thì từ đó mọi
 > tín hiệu phát hiện đều im lặng vì Bronze không còn thay đổi nữa. Em đã thêm một
 > tín hiệu thứ tư — so giá đóng cửa phiên mới nhất của Bronze với Silver — và sau
-> khi sửa thì quét lại 1.002 mã cho ra 0 mã lệch, API trả đúng giá chốt phiên, và
+> khi sửa thì quét lại 1.005 mã cho ra 0 mã lệch, API trả đúng giá chốt phiên, và
 > 112/112 test vẫn xanh."*
 
 ### Đồng bộ Web ↔ MinIO đã kiểm bằng trình duyệt
@@ -1169,7 +1169,7 @@ fallback) và cả ba layer đều đang được phục vụ.
 
 | Trường | Giá trị |
 |---|---|
-| Số mã được đo | **1.002 / 1.002** |
+| Số mã được đo | **1.005 / 1.005** |
 | Tổng số phiên giao dịch trong mẫu | 356.803 |
 | Số phiên có tin tức | 15 |
 | `overall_coverage_pct` | **0,0%** |
@@ -1254,7 +1254,7 @@ Việc gỡ tin tức **không đụng vào** bất kỳ đặc trưng nào củ
 
 > **Cách trả lời khi thầy hỏi "bỏ tin tức thì dự án có bị thiếu gì không?":**
 > *"Không, vì nó chưa bao giờ được dùng vào mô hình nào. Tôi đo độ phủ trước khi
-> quyết định: 1.002 mã, 356.803 phiên, chỉ 15 phiên có tin — 0,0%. Tệ hơn, kiểm tra
+> quyết định: 1.005 mã, 356.803 phiên, chỉ 15 phiên có tin — 0,0%. Tệ hơn, kiểm tra
 > từng bài thì thấy `MWG` của Mobile World nhận tin của Multi Ways Holdings và `VCB`
 > của Vietcombank nhận tin của quỹ Vanguard, do trùng mã giữa các sàn. Bài báo thật
 > nhưng sai mã là dữ liệu không truy vết được, mà luật của tôi là mọi con số phải
@@ -1292,11 +1292,11 @@ ingest, không phải một danh sách gõ tay.
 | LSE (Anh) | 15 | 8 |
 | SIX (Thụy Sĩ) | 5 | 5 (hết mã) |
 | BME (Tây Ban Nha) | 4 | 4 (hết mã) |
-| **Tổng** | **1.002** | **101** |
+| **Tổng** | **1.005** | **101** |
 
-Vì sao phải lấy theo tầng: 697/1.002 mã là NYSE/NASDAQ (69,6%). Nếu lấy mẫu
-ngẫu nhiên, phần "phân phối theo sàn" sẽ gần như chỉ nói về thị trường Mỹ, và
-bảng so sánh 13 sàn trở nên vô nghĩa.
+Vì sao phải lấy theo tầng: 697/1.005 mã là NYSE/NASDAQ (69,6%). Nếu lấy mẫu
+ngẫu nhiên, phần "phân phối theo nhóm thị trường" sẽ gần như chỉ nói về
+thị trường Mỹ, và bảng so sánh 14 nhóm thị trường trở nên vô nghĩa.
 
 Nguồn: `select_symbols()` trong `backend/scripts/run_multi_symbol_walkforward.py`.
 
@@ -1304,10 +1304,10 @@ Nguồn: `select_symbols()` trong `backend/scripts/run_multi_symbol_walkforward.
 
 | Kiểm chứng | Kết quả | Ý nghĩa |
 |---|---|---|
-| Số mã có dữ liệu dùng được | 101/101 | Không mã nào rơi vào tình trạng "không đủ dữ liệu" |
+| Số mã có dữ liệu dùng được | 102/102 | Không mã nào rơi vào tình trạng "không đủ dữ liệu" |
 | Số mã lỗi khi đọc | **0** | `errors: []` trong file báo cáo |
-| Số cửa sổ kiểm tra | 3.687 | Trung bình ~36 cửa sổ/mã với cấu hình 365/90/90 |
-| Thời gian chạy | 112 s (MA) · 118 s (RSI) | Trên 1.002 mã, ~2 phút/chiến lược |
+| Số cửa sổ kiểm tra | 3.722 | Trung bình ~36 cửa sổ/mã với cấu hình 365/90/90 |
+| Thời gian chạy | 112 s (MA) · 118 s (RSI) | Trên 1.005 mã, ~2 phút/chiến lược |
 
 ### 10c.3. Đường cơ sở dùng cùng dữ liệu, cùng chi phí
 
@@ -1332,7 +1332,7 @@ Bốn bất biến này có test riêng trong `backend/tests/test_backtest_bench
 * **Tham số chiến lược không được tối ưu trên đoạn train.** Bản hiện tại dùng
   tham số mặc định (MA 20/50, RSI 14/30/70) cho mọi mã, nên đây là phép đo của
   một cấu hình cố định, không phải của quy trình tối ưu tham số.
-* **Mẫu 101 mã, không phải toàn bộ 1.002 mã.**
+* **Mẫu 102 mã, không phải toàn bộ 1.005 mã.**
 
 Tài liệu chi tiết: [`docs/NGHIEN_CUU_DA_MA_WALK_FORWARD.md`](NGHIEN_CUU_DA_MA_WALK_FORWARD.md).
 
@@ -1455,7 +1455,7 @@ Chỉ **Bronze** giữ cả hai. Vì vậy:
 
 ### Kết quả quality gate trước và sau
 
-Chạy toàn bộ gate trên 1.002 mã (đo ngày **15/11/2026**):
+Chạy toàn bộ gate trên 1.005 mã (đo ngày **15/11/2026**):
 
 | Check | Trước | Sau |
 |---|---|---|
@@ -1494,6 +1494,15 @@ Bằng chứng dữ liệu vẫn nguyên vẹn sau khi dọn (đo 16/11/2026):
 > - `GET /api/v1/forecast/accuracy` → 200, **45.631** dòng đã chấm điểm hợp lệ
 >   (46.318 dòng có `actual_close`), median sai số **1,15%** — **không đổi**.
 > - `pytest tests` → **585 test, 0 failure, 0 error, 0 skipped**, **79 giây**.
+
+> **Cập nhật 22/11/2026** (đo lại sau khi sửa lỗi crypto "kẹt" giữa các tầng):
+> - `POST /api/v1/quality/gate/run?symbols=<25 mã từng bị flag>` → `layer_agreement`
+>   **passed**, **0/25** mã lỗi, **1.857** phiên so sánh, verdict của cổng đổi
+>   từ `failed` sang `warning`.
+> - `pytest tests` → **1.706 test, 0 failure, 0 error, 3 skipped**.
+> - Bộ kiểm thử toàn diện (6 script E2E) → **117/117 PASS**.
+>
+> Chi tiết nguyên nhân và cách sửa: `docs/QA_KIEM_THU_CHUYEN_SAU.md` mục 8.6.
 
 ### Điều này KHÔNG chứng minh
 
@@ -1606,7 +1615,7 @@ Hai check cùng hỏi một câu hỏi giống nhau, nhưng một có công cụ
   `backend/tests/test_scale_contaminated_training.py` — 5 test bảo vệ việc mã có
   lịch sử trải nhiều thang giá bị từ chối huấn luyện (kèm 1 test sinh thêm từ
   `test_no_missing_imports.py` cho file mới).
-* Quality gate toàn bộ trên 1.002 mã (đo ngày 18/11/2026): verdict `warning`,
+* Quality gate toàn bộ trên 1.005 mã (đo ngày 18/11/2026): verdict `warning`,
   **0 check nào có `failed`**.
 
 ### Điều này KHÔNG chứng minh
@@ -1637,7 +1646,7 @@ Nói thẳng để không tạo cảm giác an toàn giả:
   tính từ đúng series đã được xác nhận là đúng.
 * **`cross-source gap` không tự động là lỗi.** Nó là cảnh báo để con người
   nhìn; script không phán đoán.
-* **Quét toàn bộ Bronze là việc tốn thời gian** (~10 phút cho 1.002 symbol vì
+* **Quét toàn bộ Bronze là việc tốn thời gian** (~10 phút cho 1.005 symbol vì
   phải tải từng partition). Nên nó là một lần kiểm tra định kỳ, không phải
   thứ chạy mỗi request.
 

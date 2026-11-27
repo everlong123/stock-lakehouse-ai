@@ -777,20 +777,22 @@ Mua và giữ **chính cổ phiếu đó** trên **chính những phiên đó** 
 
 ### 7.3 Kết quả đo đa mã — phần trung thực nhất của đồ án
 
-Đo ngày 11/11/2026: **101 mã, 13 sàn, 3.687 cửa sổ kiểm tra, 0 mã lỗi đọc.**
+Đo ngày 20/11/2026: **102 mã, 14 nhóm thị trường, 3.722 cửa sổ kiểm tra, 0 mã lỗi đọc** (mẫu lấy từ 1.005 mã trong lakehouse).
 
 | Chỉ số | MA Crossover | RSI Strategy | Mua và giữ |
 |---|---|---|---|
-| Lợi nhuận ngoài mẫu (median) | 0,22% | 0,42% | **2,28%** |
-| % mã có lãi | 60,4% | 70,3% | **91,1%** |
-| % mã chiến lược thắng baseline | 8,9% | 13,9% | — |
-| Mức lỗ tệ nhất (median max drawdown) | −4,56% | **−2,00%** | −11,87% |
+| Lợi nhuận ngoài mẫu (median) | 0,25% | 0,38% | **2,28%** |
+| Sharpe (median) | −0,032 | 0,133 | **0,428** |
+| % mã có lãi | 60,8% | 67,6% | **88,2%** |
+| % mã chiến lược thắng baseline | 9,8% | 14,7% | — |
+| Mức lỗ tệ nhất (median max drawdown) | −4,71% | **−2,12%** | −12,14% |
+| Chênh lệch cặp (median, theo mã) | −1,93% | −2,04% | — |
 
 **Kết luận không dễ chịu nhưng rất đáng giá:**
 
-> Chiến lược **thua** đường cơ sở ở **cả 13 sàn**. Ở 91,1% số mã, hành động "mua một lần rồi giữ" tốt hơn chiến lược phức tạp.
+> Chiến lược **thua** đường cơ sở ở **cả 14 nhóm thị trường**. ở 88,2% số mã, hành động "mua một lần rồi giữ" tốt hơn chiến lược phức tạp.
 
-**Nhưng có một điều chiến lược làm được:** nó **giảm rủi ro**. Mức lỗ tệ nhất giảm từ −11,87% (mua và giữ) xuống −2,00% (RSI). Đó là một đánh đổi có thật: **ít lợi nhuận hơn, nhưng ít đau hơn nhiều.**
+**Nhưng có một điều chiến lược làm được:** nó **giảm rủi ro**. Mức lỗ tệ nhất giảm từ −12,14% (mua và giữ) xuống −2,12% (RSI). Đó là một đánh đổi có thật: **ít lợi nhuận hơn, nhưng ít đau hơn nhiều.**
 
 ### 7.4 Vì sao đây là kết quả tốt cho đồ án
 
@@ -799,7 +801,7 @@ Nghe có vẻ ngược, nhưng hãy nghĩ từ góc nhìn của người chấm:
 | Nếu đồ án báo | Thầy nghĩ gì |
 |---|---|
 | "Chiến lược MA Crossover sinh lời 320%, vượt trội benchmark" | "Con số này nghe giống backtest sai. Thầy sẽ hỏi kỹ." |
-| "Chiến lược thua mua và giữ ở 91% số mã, nhưng giảm max drawdown từ −11,87% xuống −2,00%" | "Em đo được sự thật và dám báo cáo. Đồ án đáng tin." |
+| "Chiến lược thua mua và giữ ở 88% số mã, nhưng giảm max drawdown từ −12,14% xuống −2,12%" | "Em đo được sự thật và dám báo cáo. Đồ án đáng tin." |
 
 Một đồ án báo cáo kết quả xấu kèm phương pháp đo chặt chẽ **chứng minh** phương pháp của em đúng. Một đồ án báo cáo kết quả tốt nhưng không bước vào chiến lược thua baseline thì chỉ chứng minh em chưa kiểm tra.
 
@@ -861,15 +863,15 @@ Bước 3: Đọc bảng so sánh 3 mô hình trên cùng tập test
 Bước 4: Kết luận
 ```
 
-Kết quả (đo ngày 06/11/2026, AAPL, tập hold-out 375 phiên):
+Kết quả (đo ngày 19/11/2026, AAPL, tập hold-out độc lập theo thời gian):
 
-| Mô hình | MAE | RMSE | MAPE | Đúng hướng |
-|---|---|---|---|---|
-| Linear Regression | 2,994 | 4,251 | 1,096% | 53,48% |
-| ARIMA (5,1,0) | 3,006 | 4,293 | 1,108% | 50,79% |
-| LSTM | 3,294 | 4,628 | 1,161% | 46,86% |
+| Mô hình | MAE | RMSE | MAPE | Đúng hướng | Số phiên test |
+|---|---|---|---|---|---|
+| Linear Regression | 3,018 | 4,282 | 1,088% | 52,53% | 375 |
+| ARIMA (5,1,0) | 2,994 | 4,265 | 1,091% | 51,17% | 383 |
+| LSTM | 3,277 | 4,607 | 1,139% | 44,69% | 320 |
 
-**Cách đọc đúng:** LR có MAE thấp nhất, nhưng cả 3 đều có độ đúng hướng quanh 50%, tức gần như không có kỹ năng dự báo hướng. LSTM thậm chí tệ hơn ngẫu nhiên.
+**Cách đọc đúng:** ARIMA có MAE thấp nhất, nhưng cả 3 đều có độ đúng hướng quanh 50%, tức gần như không có kỹ năng dự báo hướng. LSTM thậm chí tệ hơn ngẫu nhiên.
 
 **Cách đọc sai:** "LSTM tệ nhất, vậy bỏ LSTM đi."
 
@@ -879,7 +881,7 @@ Cách đọc sai thứ 2 là cherry-picking. Cách đọc đúng là báo cả 3
 
 ```
 Bước 1: Trang "Backtest" → tab "Walk-forward đa mã"
-Bước 2: Xem phân phối theo 13 sàn
+Bước 2: Xem phân phối theo 14 nhóm thị trường
 Bước 3: So sánh với đường cơ sở mua và giữ
 ```
 

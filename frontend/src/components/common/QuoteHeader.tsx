@@ -264,12 +264,24 @@ export function QuoteHeader({
 /**
  * One session fact.
  *
- * WHY THE VALUE IS ALIGNED RIGHT ON A NARROW SCREEN: the facts form a
- * row of small numbers, and the reader compares them against each other
- * (open against high against close). Right-aligning the digits lines the
- * decimal points up, which is what makes the comparison possible at
- * 14px. On a wide screen the row is wide enough for the label to sit on
- * its own line above the number.
+ * WHY THE VALUE IS RIGHT-ALIGNED
+ * ------------------------------
+ * The five facts form one row of numbers, and the reader compares them
+ * against each other (open against high against close). Left-aligned
+ * digits sit at an arbitrary distance from each other — the eye has to
+ * measure the string widths to compare two prices, which is exactly the
+ * work the alignment is supposed to do for it.
+ *
+ * Right-aligning the digits puts every decimal point on the same edge,
+ * so the comparison is a scan down a line rather than a measurement.
+ *
+ * WHY THE LABEL IS STILL ON THE LEFT
+ * ---------------------------------
+ * The labels are words of different lengths ("Mở cửa" vs "Đóng cửa
+ * trước"), so they cannot be aligned against each other without a
+ * ragged right edge. They are left-anchored and the numbers are
+ * right-anchored: the two ends of the row are each flush, and the space
+ * between them is where the comparison happens.
  */
 function Fact({
   label,
@@ -281,11 +293,11 @@ function Fact({
   tone?: "up" | "down";
 }) {
   return (
-    <div className="min-w-0 border-l border-hairline pl-3 first:border-l-0 first:pl-0 sm:pl-4">
+    <div className="min-w-0 border-l border-hairline pl-4 first:border-l-0 first:pl-0">
       <dt className="label">{label}</dt>
       <dd
         className={cn(
-          "mt-1 font-mono text-small font-semibold tabular-nums",
+          "mt-1.5 text-right font-mono text-body font-semibold tabular-nums",
           tone === "up" && "text-up",
           tone === "down" && "text-negative",
           !tone && "text-ink",

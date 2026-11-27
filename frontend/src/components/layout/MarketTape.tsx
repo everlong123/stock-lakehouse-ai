@@ -75,7 +75,7 @@ export function MarketTape() {
 
   return (
     <div className="border-b border-hairline bg-surface/50">
-      <div className="mx-auto flex h-9 max-w-[1600px] items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-11 max-w-[1600px] items-center gap-3 px-4 sm:px-6">
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <span className="dot dot-live" />
           <span className="label">{locale === "vi" ? "Băng giá" : "Tape"}</span>
@@ -157,7 +157,7 @@ function TapeRow({
       aria-hidden={duplicated}
       tabIndex={duplicated ? -1 : 0}
       className={cn(
-        "pressable flex shrink-0 items-baseline gap-2 rounded px-2 py-1",
+        "pressable flex shrink-0 items-baseline gap-2 rounded-lg px-2.5 py-1.5",
         "hover:bg-surface-3 focus-visible:outline-none",
         active && "bg-primary/10",
       )}
@@ -165,7 +165,7 @@ function TapeRow({
     >
       <span
         className={cn(
-          "font-mono text-label font-medium uppercase tracking-normal",
+          "font-mono text-small font-semibold uppercase tracking-normal",
           active ? "text-primary" : "text-ink",
         )}
       >
@@ -173,7 +173,7 @@ function TapeRow({
       </span>
       <span
         className={cn(
-          "rounded px-1 font-mono text-label tabular-nums",
+          "rounded px-1 font-mono text-small tabular-nums",
           flash === "up"
             ? "flash-up"
             : flash === "down"
@@ -185,7 +185,7 @@ function TapeRow({
       </span>
       <span
         className={cn(
-          "font-mono text-label font-medium tabular-nums",
+          "font-mono text-small font-medium tabular-nums",
           changeClass(quote.change_pct),
         )}
       >

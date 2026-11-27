@@ -370,7 +370,7 @@ class StockAnalysisAgent:
         # 2. Respond to simple greetings without finance context
         if _is_greeting(text):
             greeting = (
-                f"Xin chào! Mình là trợ lý phân tích chứng khoán. "
+                f"Xin chào! Mình là AI Agent của Anchor, hỗ trợ phân tích chứng khoán. "
                 f"Mã hiện tại: **{symbol}**. Bạn cần mình giúp gì?\n\n"
                 "Ví dụ: \"phân tích AAPL\", \"backtest MSFT\", \"RSI VCB\", "
                 "\"dự báo NVDA\", \"so sánh models GOOGL\"."
@@ -961,7 +961,7 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
 
     elif tool_name == "get_system_architecture":
         runtime = result.get("runtime", {})
-        lines.append(f"**{result.get('project_name', 'StockVision AI')}** — {result.get('purpose', '')}")
+        lines.append(f"**{result.get('project_name', 'Anchor')}** — {result.get('purpose', '')}")
         layers = result.get("layers", {})
         for name, info in layers.items():
             lines.append(f"- **{name.upper()}**: {info.get('description', '')}")

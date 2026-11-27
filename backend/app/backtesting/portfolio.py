@@ -32,7 +32,24 @@ class Portfolio:
 
     def mark_to_market(self, timestamp, price: float) -> float:
         equity = self.cash + self.position_qty * price
-        self.equity_curve.append({"timestamp": timestamp, "equity": equity, "price": price})
+        # Whether the book was holding the stock at this point.
+        #
+        # WHY IT IS RECORDED PER BAR: the exposure of the strategy - the
+        # share of sessions it actually held the stock - is a fact about
+        # the run, and a reader comparing it with buy-and-hold needs it.
+        # A strategy that beats the baseline by being flat 80% of the
+        # time is a claim about TIMING; one that beats it while fully
+        # invested is a claim about ENTRIES. The two must not be read the
+        # same way, so the number is computed from the run itself rather
+        # than guessed.
+        self.equity_curve.append(
+            {
+                "timestamp": timestamp,
+                "equity": equity,
+                "price": price,
+                "in_market": self.is_long,
+            }
+        )
         return equity
 
     def buy(self, timestamp, price: float, fee_pct: float, slippage_pct: float) -> None:

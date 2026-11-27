@@ -40,32 +40,32 @@ export function Explainer({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className={cn("rounded border border-hairline bg-surface-2/70", className)}>
+    <div className={cn("rounded-lg border border-hairline bg-surface-2/70", className)}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full min-h-11 items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2"
+        className="flex w-full min-h-12 items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2"
         aria-expanded={open}
       >
-        <span className="flex items-center gap-2 text-small font-semibold text-ink">
-          <Lightbulb size={15} className="text-primary" />
+        <span className="flex items-center gap-2.5 text-body font-semibold text-ink">
+          <Lightbulb size={17} className="shrink-0 text-primary" />
           {title}
         </span>
         <ChevronDown
-          size={15}
+          size={17}
           className={cn("shrink-0 text-muted transition-transform duration-200", open && "rotate-180")}
         />
       </button>
 
       {open ? (
-        <div className="animate-fade-in space-y-6 border-t border-hairline px-4 py-4 text-small">
+        <div className="animate-fade-in space-y-6 border-t border-hairline px-4 py-5 text-small">
           <p className="max-w-3xl text-muted">{intro}</p>
 
-          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             {items.map((item) => (
               <div key={item.term} className="min-w-0">
                 <dt className="font-semibold text-ink">{item.term}</dt>
-                <dd className="mt-1 text-muted">{item.meaning}</dd>
+                <dd className="mt-1 leading-relaxed text-muted">{item.meaning}</dd>
               </div>
             ))}
           </dl>
@@ -73,7 +73,7 @@ export function Explainer({
           {steps?.length ? (
             <div>
               <div className="label mb-2">Cách dùng</div>
-              <ol className="list-inside list-decimal space-y-1 text-muted">
+              <ol className="list-inside list-decimal space-y-1.5 text-muted">
                 {steps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}

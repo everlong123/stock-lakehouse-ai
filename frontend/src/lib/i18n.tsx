@@ -17,7 +17,7 @@ export type Locale = "vi" | "en";
 const DICT: Record<Locale, Record<string, string>> = {
   vi: {
     // App
-    "app.title": "StockVision AI",
+    "app.title": "Anchor",
     "app.subtitle": "Phân tích & Dự báo chứng khoán",
     "app.footer_disclaimer": "Thông tin tham khảo · Không phải khuyến nghị đầu tư",
 
@@ -32,7 +32,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.analysis": "Phân tích",
     "nav.forecast": "Dự báo",
     "nav.backtesting": "Chiến lược",
-    "nav.agent_full": "Trợ lý AI",
+    "nav.agent_full": "AI Agent",
     "nav.system": "Hệ thống",
     "nav.tools": "Công cụ",
 
@@ -220,6 +220,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       "Chạy một quy tắc mua/bán trên lịch sử thật, rồi so với đường cơ sở mua và giữ trên cùng các phiên.",
     "backtest.scope_label": "Phạm vi đánh giá",
     "backtest.tab_single": "Một mã cổ phiếu",
+    "backtest.tab_windows": "Walk-forward một mã",
     "backtest.tab_population": "Walk-forward đa mã",
     "backtest.strategy_title": "Chiến lược",
     "backtest.strategy_label": "Chiến lược",
@@ -253,6 +254,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "backtest.term_fees_meaning":
       "Chi phí mỗi lệnh và độ trượt giá so với giá mở cửa. Cả hai đều làm lợi nhuận thực tế thấp hơn.",
     "backtest.term_bh": "Mua & giữ (baseline)",
+    "backtest.term_strategy": "Chiến lược",
     "backtest.term_bh_meaning":
       "Kịch bản đối chứng: mua đầu kỳ và giữ đến cuối, trên cùng các phiên, cùng phí và cùng độ trượt. Nếu chiến lược không vượt được nó, thì việc chọn thời điểm vào lệnh không tạo thêm giá trị nào.",
     "backtest.steps_label": "Cách dùng",
@@ -289,8 +291,118 @@ const DICT: Record<Locale, Record<string, string>> = {
       "Baseline \"mua & giữ\" được mô phỏng trên cùng các phiên, cùng phí giao dịch và cùng độ trượt giá với chiến lược. Nếu chiến lược không vượt được đường này thì đó là bằng chứng rằng việc chọn điểm vào lệnh chưa tạo ra giá trị. Xem tab \"Walk-forward đa mã\" để biết kết quả này có đúng trên nhiều mã hay chỉ đúng với mã này.",
     "backtest.equity_title": "Equity curve",
     "backtest.drawdown_title": "Drawdown",
+    "backtest.metrics_title": "Chi tiết các chỉ số",
     "backtest.trades_title": "Lịch sử lệnh ·",
     "backtest.trades_suffix": "lệnh",
+    "backtest.col_entry_date": "Vào lệnh",
+    "backtest.col_exit_date": "Ra lệnh",
+    "backtest.col_entry_price": "Giá vào",
+    "backtest.col_exit_price": "Giá ra",
+    "backtest.col_quantity": "KL",
+    "backtest.col_fees": "Phí",
+    "backtest.col_pnl": "Lãi/Lỗ",
+    "backtest.col_return": "Tỉ lệ",
+    "backtest.col_hold_days": "Số phiên",
+    "backtest.col_trades": "Số lệnh",
+    "backtest.verdict_label_bt": "Kết luận của phép so sánh",
+    "backtest.verdict_label_wf": "Kết luận của walk-forward",
+    "backtest.col_metric": "Chỉ số",
+    "backtest.col_strategy": "Chiến lược",
+    "backtest.col_benchmark": "Mua & giữ",
+    "backtest.col_difference": "Chênh lệch",
+    "backtest.col_assessment": "Đánh giá",
+    "backtest.verdict_better": "Tốt hơn",
+    "backtest.verdict_worse": "Kém hơn",
+    "backtest.verdict_wf_summary":
+      "Thắng {won} trên {compared} cửa sổ kiểm tra ngoài mẫu.",
+    "backtest.verdict_wf_ratio":
+      "Tỉ số huấn luyện/kiểm tra (chuẩn hoá năm) là {ratio}: gần 1 nghĩa là chiến lược giữ được hiệu quả ngoài mẫu, số lớn nghĩa là nó chỉ chạy được trên đúng đoạn đã dùng để chọn tham số.",
+    "backtest.verdict_bt_summary":
+      "Chiến lược nắm giữ cổ phiếu trong {exposure}% số phiên, với {trades} lệnh trong {sessions} phiên.",
+    "backtest.verdict_exposure_low":
+      "Mức nắm giữ thấp nghĩa là phần lớn lợi nhuận đến từ việc TRÁNH thị trường, không phải từ việc chọn điểm vào lệnh.",
+    "backtest.verdict_exposure_high":
+      "Mức nắm giữ cao nghĩa là so sánh này chủ yếu đo chất lượng điểm vào lệnh, chứ không phải thời gian ở ngoài thị trường.",
+    "backtest.err_param_range": "{label} phải nằm trong khoảng {min}–{max}.",
+    "backtest.err_param_missing": "{label} chưa có giá trị.",
+    "backtest.err_param_integer": "{label} phải là số phiên nguyên.",
+    "backtest.err_ma_order":
+      "MA ngắn ({short}) phải nhỏ hơn MA dài ({long}). Một đường cắt chéo cần một đường nhanh và một đường chậm.",
+    "backtest.err_threshold_order": "Ngưỡng dưới ({lower}) phải nhỏ hơn ngưỡng trên ({upper}).",
+    "backtest.metric_total_return": "Tổng lợi nhuận",
+    "backtest.metric_sharpe_ratio": "Sharpe",
+    "backtest.metric_maximum_drawdown": "Sụt giảm tối đa",
+    "backtest.metric_avg_test_return": "Lợi nhuận kiểm tra",
+    "backtest.metric_avg_test_sharpe": "Sharpe kiểm tra",
+    "backtest.metric_avg_test_max_drawdown": "Sụt giảm tối đa",
+    "backtest.strategy_ma_crossover_summary":
+      "Mua khi đường trung bình ngắn cắt lên đường trung bình dài, bán khi cắt xuống.",
+    "backtest.strategy_rsi_strategy_summary":
+      "Mua khi RSI xuống dưới ngưỡng dưới, bán khi RSI vượt ngưỡng trên.",
+    "backtest.param_short_window": "MA ngắn",
+    "backtest.param_long_window": "MA dài",
+    "backtest.param_rsi_period": "Kỳ RSI",
+    "backtest.param_lower_threshold": "Ngưỡng dưới",
+    "backtest.param_upper_threshold": "Ngưỡng trên",
+    "backtest.param_short_window_help": "Số phiên của đường trung bình nhanh.",
+    "backtest.param_long_window_help": "Số phiên của đường trung bình chậm.",
+    "backtest.param_rsi_period_help": "Số phiên dùng để tính RSI.",
+    "backtest.param_lower_threshold_help": "RSI xuống dưới mức này thì mua.",
+    "backtest.param_upper_threshold_help": "RSI vượt mức này thì bán.",
+    "backtest.tab_single_hint": "Toàn bộ lịch sử",
+    "backtest.tab_windows_hint": "Kiểm tra ngoài mẫu",
+    "backtest.tab_population_hint": "Nhiều mã",
+    "backtest.headline_no_data": "Không đủ dữ liệu để so sánh với đường cơ sở mua và giữ.",
+    "backtest.headline_beats":
+      "Chiến lược vượt mua và giữ {gap} trên toàn khoảng {sessions} phiên, với mức nắm giữ {exposure} thời gian.",
+    "backtest.headline_lags":
+      "Chiến lược KHÔNG vượt mua và giữ: thấp hơn {gap} trên toàn khoảng {sessions} phiên, và chỉ nắm giữ {exposure} thời gian.",
+    "backtest.headline_gap_tied": "gần như ngang bằng (chênh lệch dưới 1 điểm phần trăm)",
+    "backtest.headline_gap_points": "{gap} điểm phần trăm",
+    "walkforward.headline_no_data":
+      "Không có cửa sổ nào đủ dữ liệu để so sánh với đường cơ sở mua và giữ.",
+    "walkforward.headline_beats":
+      "Trên {windows} cửa sổ kiểm tra ngoài mẫu, chiến lược vượt mua và giữ trung bình {excess} mỗi cửa sổ, và thắng ở {wins} số cửa sổ.",
+    "walkforward.headline_lags":
+      "Trên {windows} cửa sổ kiểm tra ngoài mẫu, chiến lược KHÔNG vượt mua và giữ: chênh lệch trung bình là {excess} mỗi cửa sổ, và chỉ {wins} số cửa sổ thắng được đường cơ sở.",
+    "walkforward.dist_title": "Phân phối chênh lệch theo mã",
+    "walkforward.dist_note":
+      "Mỗi cột đếm số mã có chênh lệch trung vị nằm trong khoảng đó. Mã nằm bên phải đường 0% là mã mà chiến lược vượt mua và giữ; bên trái là mã mà chiến lược thua. Một chiến lược chỉ đáng tin khi phần lớn cột nằm bên phải.",
+    "walkforward.median_compare_title": "So sánh trung vị",
+    "walkforward.count_symbols": "{count} mã",
+    "walkforward.window_title": "Hình học cửa sổ",
+    "walkforward.window_note":
+      "Mỗi cửa sổ huấn luyện trong một đoạn dài rồi kiểm tra trên đoạn ngay sau đó, rồi cửa sổ trượt tiếp. Tham số chiến lược giữ nguyên qua mọi cửa sổ, nên mọi cửa sổ đều là một phép kiểm tra ngoài mẫu thật.",
+    "walkforward.window_train_days": "Đoạn huấn luyện (ngày)",
+    "walkforward.window_test_days": "Đoạn kiểm tra (ngày)",
+    "walkforward.window_step_days": "Bước trượt (ngày)",
+    "walkforward.single_empty":
+      "Chạy walk-forward để xem từng cửa sổ kiểm tra ngoài mẫu của riêng mã này.",
+    "walkforward.single_empty_hint":
+      "Kết quả cho biết chiến lược có vượt được mua và giữ trên từng lát cắt lịch sử, hay chỉ thắng nhờ cổ phiếu đang đi lên.",
+    "walkforward.window_dist_title": "Phân phối chênh lệch theo cửa sổ",
+    "walkforward.window_dist_count": "{count} cửa sổ có so sánh",
+    "walkforward.window_dist_note":
+      "Mỗi cột đếm số cửa sổ mà chiến lược vượt (và thua) mua và giữ trong khoảng chênh lệch đó. Toàn bộ cột nằm bên trái đường 0% nghĩa là chiến lược thua ở mọi cửa sổ.",
+    "walkforward.run": "Chạy walk-forward",
+    "walkforward.running": "Đang chạy walk-forward",
+    "walkforward.tooltip_windows": "{count} cửa sổ",
+    "walkforward.tooltip_window_count": "Số cửa sổ",
+    "walkforward.tooltip_difference": "Chênh lệch {value}",
+    "walkforward.metric_test_return_strategy": "Lợi nhuận kiểm tra · chiến lược",
+    "walkforward.metric_test_return_bh": "Lợi nhuận kiểm tra · mua & giữ",
+    "walkforward.metric_avg_difference": "Chênh lệch trung bình",
+    "walkforward.metric_windows_won": "Cửa sổ thắng baseline",
+    "walkforward.windows_title": "Từng cửa sổ kiểm tra ·",
+    "walkforward.col_test_period": "Đoạn kiểm tra",
+    "walkforward.col_beat_question": "Thắng?",
+    "walkforward.badge_win": "Thắng",
+    "walkforward.badge_loss": "Thua",
+    "walkforward.overfitting_note":
+      "Tỉ số huấn luyện/kiểm tra (chuẩn hoá năm): {ratio}. Gần 1 nghĩa là chiến lược giữ được hiệu quả ngoài mẫu; số lớn nghĩa là nó chỉ chạy được trên đúng đoạn đã dùng để chọn tham số.",
+    "walkforward.no_comparable_windows": "Không có cửa sổ nào đủ dữ liệu để so sánh.",
+    "walkforward.tooltip_tickers": "{count} mã",
+    "walkforward.tooltip_ticker_count": "Số mã",
 
     // Multi-symbol walk-forward
     "walkforward.explainer_title": "Tab này dùng để làm gì?",
@@ -323,6 +435,8 @@ const DICT: Record<Locale, Record<string, string>> = {
       "Lệnh này mất khoảng 2 phút và ghi kết quả vào tầng backtests của lakehouse. Hệ thống cũng chạy lệnh này tự động mỗi tối qua cron job 'walk-forward'.",
     "walkforward.headline": "Chiến lược vs mua & giữ ·",
     "walkforward.generated_at": "Đo lúc",
+    "walkforward.note_caveat":
+      "Chỉ là phép đo lịch sử. Backtest đo điều đã xảy ra, không đo điều sẽ xảy ra. Đường cơ sở mua và giữ được mô phỏng trên CHÍNH các cửa sổ kiểm tra đó, với CHÍNH phí và độ trượt giá đó, và các con số đối đầu là CẶP: mỗi cửa sổ đóng góp một chênh lệch, nên cả hai vế được đo trên đúng những bar giống nhau.",
     "walkforward.symbols_on": "mã trên",
     "walkforward.median_strategy": "Median lợi nhuận · chiến lược",
     "walkforward.median_bh": "Median lợi nhuận · mua & giữ",
@@ -365,7 +479,7 @@ const DICT: Record<Locale, Record<string, string>> = {
 
     // AI Agent
     "agent.title": "AI Agent",
-    "agent.subtitle": "Phân tích thị trường, tra cứu dữ liệu và khám phá chiến lược cùng StockVision AI.",
+    "agent.subtitle": "Phân tích thị trường, tra cứu dữ liệu và khám phá chiến lược cùng Anchor.",
     "agent.symbol_badge": "Symbol",
     "agent.clear": "Xoá",
     "agent.new_chat": "Chat mới",
@@ -374,7 +488,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "agent.history_empty": "Chưa có cuộc trò chuyện nào.",
     "agent.untitled": "Cuộc trò chuyện không tiêu đề",
     "agent.delete_chat": "Xoá cuộc trò chuyện này",
-    "agent.welcome_title": "Chào mừng đến với StockVision AI",
+    "agent.welcome_title": "Chào mừng đến với Anchor",
     "agent.welcome_body": "Tôi có thể giúp bạn phân tích kỹ thuật, so sánh mô hình dự báo, đánh giá chiến lược và giải thích các chỉ số dựa trên dữ liệu thị trường của hệ thống.",
     "agent.welcome_warn": "Phân tích và dự báo mang tính tham khảo, không phải khuyến nghị đầu tư.",
     "agent.placeholder": "Phân tích kỹ thuật AAPL 3 tháng gần nhất...",
@@ -404,7 +518,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "interval.loading": "đang tải…",
   },
   en: {
-    "app.title": "StockVision AI",
+    "app.title": "Anchor",
     "app.subtitle": "Stock Analytics & Forecasting",
     "app.footer_disclaimer": "For information only · Not investment advice",
 
@@ -418,7 +532,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.analysis": "Analysis",
     "nav.forecast": "Forecasts",
     "nav.backtesting": "Strategies",
-    "nav.agent_full": "AI Assistant",
+    "nav.agent_full": "AI Agent",
     "nav.system": "System",
     "nav.tools": "Tools",
 
@@ -601,6 +715,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       "Run a buy/sell rule against real history, then compare it with buying and holding over the same sessions.",
     "backtest.scope_label": "Evaluation scope",
     "backtest.tab_single": "Single ticker",
+    "backtest.tab_windows": "Single-ticker walk-forward",
     "backtest.tab_population": "Multi-symbol walk-forward",
     "backtest.strategy_title": "Strategy",
     "backtest.strategy_label": "Strategy",
@@ -633,6 +748,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "backtest.term_fees_meaning":
       "The cost of each trade and the price slippage against the open. Both make the realised return lower.",
     "backtest.term_bh": "Buy & hold (baseline)",
+    "backtest.term_strategy": "Strategy",
     "backtest.term_bh_meaning":
       "The reference scenario: buy at the start, hold to the end, over the same sessions with the same costs. If the strategy cannot beat it, then timing the entries created no extra value.",
     "backtest.steps_label": "How to use it",
@@ -669,8 +785,117 @@ const DICT: Record<Locale, Record<string, string>> = {
       "The \"buy & hold\" baseline is simulated over the same sessions, with the same transaction fee and the same slippage as the strategy. If the strategy cannot beat this line, that is evidence that choosing the entry point created no extra value. See the \"Multi-symbol walk-forward\" tab to find out whether the result holds across many tickers or only for this one.",
     "backtest.equity_title": "Equity curve",
     "backtest.drawdown_title": "Drawdown",
+    "backtest.metrics_title": "Metric detail",
     "backtest.trades_title": "Trade history ·",
     "backtest.trades_suffix": "trades",
+    "backtest.col_entry_date": "Entry",
+    "backtest.col_exit_date": "Exit",
+    "backtest.col_entry_price": "Entry price",
+    "backtest.col_exit_price": "Exit price",
+    "backtest.col_quantity": "Qty",
+    "backtest.col_fees": "Fees",
+    "backtest.col_pnl": "PnL",
+    "backtest.col_return": "Return",
+    "backtest.col_hold_days": "Sessions",
+    "backtest.col_trades": "Trades",
+    "backtest.verdict_label_bt": "Verdict of the comparison",
+    "backtest.verdict_label_wf": "Walk-forward verdict",
+    "backtest.col_metric": "Metric",
+    "backtest.col_strategy": "Strategy",
+    "backtest.col_benchmark": "Buy & hold",
+    "backtest.col_difference": "Difference",
+    "backtest.col_assessment": "Assessment",
+    "backtest.verdict_better": "Better",
+    "backtest.verdict_worse": "Worse",
+    "backtest.verdict_wf_summary": "Won {won} of {compared} out-of-sample test windows.",
+    "backtest.verdict_wf_ratio":
+      "The train/test ratio (normalised by year) is {ratio}: close to 1 means the strategy keeps its out-of-sample performance, a large number means it only worked on the exact slice used to pick its parameters.",
+    "backtest.verdict_bt_summary":
+      "The strategy held the stock for {exposure}% of sessions, with {trades} trades over {sessions} sessions.",
+    "backtest.verdict_exposure_low":
+      "A low exposure means most of the profit comes from AVOIDING the market, not from picking entry points.",
+    "backtest.verdict_exposure_high":
+      "A high exposure means this comparison mostly measures the quality of the entry points, not the time spent out of the market.",
+    "backtest.err_param_range": "{label} must be between {min} and {max}.",
+    "backtest.err_param_missing": "{label} has no value yet.",
+    "backtest.err_param_integer": "{label} must be a whole number of sessions.",
+    "backtest.err_ma_order":
+      "The short MA ({short}) must be smaller than the long MA ({long}). A crossover needs one fast line and one slow line.",
+    "backtest.err_threshold_order": "The lower threshold ({lower}) must be smaller than the upper threshold ({upper}).",
+    "backtest.metric_total_return": "Total return",
+    "backtest.metric_sharpe_ratio": "Sharpe",
+    "backtest.metric_maximum_drawdown": "Maximum drawdown",
+    "backtest.metric_avg_test_return": "Test-window return",
+    "backtest.metric_avg_test_sharpe": "Test-window Sharpe",
+    "backtest.metric_avg_test_max_drawdown": "Maximum drawdown",
+    "backtest.strategy_ma_crossover_summary":
+      "Buy when the short moving average crosses above the long one, sell when it crosses back down.",
+    "backtest.strategy_rsi_strategy_summary":
+      "Buy when RSI falls below the lower threshold, sell when RSI rises above the upper threshold.",
+    "backtest.param_short_window": "Short MA",
+    "backtest.param_long_window": "Long MA",
+    "backtest.param_rsi_period": "RSI period",
+    "backtest.param_lower_threshold": "Lower threshold",
+    "backtest.param_upper_threshold": "Upper threshold",
+    "backtest.param_short_window_help": "The number of sessions in the fast moving average.",
+    "backtest.param_long_window_help": "The number of sessions in the slow moving average.",
+    "backtest.param_rsi_period_help": "The number of sessions used to compute RSI.",
+    "backtest.param_lower_threshold_help": "Buy when RSI falls below this level.",
+    "backtest.param_upper_threshold_help": "Sell when RSI rises above this level.",
+    "backtest.tab_single_hint": "Full history",
+    "backtest.tab_windows_hint": "Out-of-sample check",
+    "backtest.tab_population_hint": "Many tickers",
+    "backtest.headline_no_data": "Not enough data to compare against the buy-and-hold baseline.",
+    "backtest.headline_beats":
+      "The strategy beats buy-and-hold by {gap} over the whole {sessions}-session span, with an exposure of {exposure} of the time.",
+    "backtest.headline_lags":
+      "The strategy does NOT beat buy-and-hold: it is {gap} lower over the whole {sessions}-session span, and holds the stock for only {exposure} of the time.",
+    "backtest.headline_gap_tied": "practically level (a difference under 1 percentage point)",
+    "backtest.headline_gap_points": "{gap} percentage points",
+    "walkforward.headline_no_data":
+      "No window has enough data to compare against the buy-and-hold baseline.",
+    "walkforward.headline_beats":
+      "Across {windows} out-of-sample test windows, the strategy beats buy-and-hold by {excess} per window on average, and wins in {wins} of them.",
+    "walkforward.headline_lags":
+      "Across {windows} out-of-sample test windows, the strategy does NOT beat buy-and-hold: the average difference is {excess} per window, and only {wins} of the windows beat the baseline.",
+    "walkforward.dist_title": "Distribution of the difference across tickers",
+    "walkforward.dist_note":
+      "Each bar counts the tickers whose median difference falls in that band. Tickers to the right of the 0% line are the ones where the strategy beat buy-and-hold; those to the left are the ones where it lost. A strategy is only trustworthy when most of the bars sit on the right.",
+    "walkforward.median_compare_title": "Median comparison",
+    "walkforward.count_symbols": "{count} tickers",
+    "walkforward.window_title": "Window geometry",
+    "walkforward.window_note":
+      "Each window trains on a long stretch and then tests on the stretch right after it, and then slides forward. The strategy parameters stay fixed across every window, so every window is a genuine out-of-sample test.",
+    "walkforward.window_train_days": "Train span (days)",
+    "walkforward.window_test_days": "Test span (days)",
+    "walkforward.window_step_days": "Step (days)",
+    "walkforward.single_empty":
+      "Run walk-forward to see the out-of-sample test windows of this ticker on its own.",
+    "walkforward.single_empty_hint":
+      "The result tells you whether the strategy beats buy-and-hold on each slice of history, or whether it only won because the stock happened to be rising.",
+    "walkforward.window_dist_title": "Distribution of the difference across windows",
+    "walkforward.window_dist_count": "{count} comparable windows",
+    "walkforward.window_dist_note":
+      "Each bar counts the windows where the strategy beat (and lost to) buy-and-hold within that difference band. Bars entirely to the left of the 0% line mean the strategy lost in every window.",
+    "walkforward.run": "Run walk-forward",
+    "walkforward.running": "Running walk-forward",
+    "walkforward.tooltip_windows": "{count} windows",
+    "walkforward.tooltip_window_count": "Number of windows",
+    "walkforward.tooltip_difference": "Difference {value}",
+    "walkforward.metric_test_return_strategy": "Test-window return · strategy",
+    "walkforward.metric_test_return_bh": "Test-window return · buy & hold",
+    "walkforward.metric_avg_difference": "Average difference",
+    "walkforward.metric_windows_won": "Windows beating the baseline",
+    "walkforward.windows_title": "Each test window ·",
+    "walkforward.col_test_period": "Test period",
+    "walkforward.col_beat_question": "Won?",
+    "walkforward.badge_win": "Won",
+    "walkforward.badge_loss": "Lost",
+    "walkforward.overfitting_note":
+      "The train/test ratio (normalised by year): {ratio}. Close to 1 means the strategy keeps its out-of-sample performance; a large number means it only worked on the exact slice used to pick its parameters.",
+    "walkforward.no_comparable_windows": "No window has enough data to compare.",
+    "walkforward.tooltip_tickers": "{count} tickers",
+    "walkforward.tooltip_ticker_count": "Number of tickers",
 
     // Multi-symbol walk-forward
     "walkforward.explainer_title": "What this tab is for",
@@ -703,6 +928,8 @@ const DICT: Record<Locale, Record<string, string>> = {
       "This command takes about two minutes and writes the result into the lakehouse's backtests layer. The system also runs it automatically every night, via the 'walk-forward' cron job.",
     "walkforward.headline": "Strategy vs buy & hold ·",
     "walkforward.generated_at": "Measured at",
+    "walkforward.note_caveat":
+      "Historical measurement only. A backtest measures what happened, not what will happen. The buy-and-hold baseline is simulated on the SAME test windows with the SAME fees and slippage, and the head-to-head numbers are PAIRED: each window contributes one difference, so both sides were measured over identical bars.",
     "walkforward.symbols_on": "tickers out of",
     "walkforward.median_strategy": "Median return · strategy",
     "walkforward.median_bh": "Median return · buy & hold",
@@ -744,7 +971,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.series_bh": "Buy & hold",
 
     "agent.title": "AI Agent",
-    "agent.subtitle": "Analyze markets, explore data, and evaluate strategies with StockVision AI.",
+    "agent.subtitle": "Analyze markets, explore data, and evaluate strategies with Anchor.",
     "agent.symbol_badge": "Symbol",
     "agent.clear": "Clear",
     "agent.new_chat": "New chat",
@@ -753,7 +980,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "agent.history_empty": "No conversations yet.",
     "agent.untitled": "Untitled conversation",
     "agent.delete_chat": "Delete this conversation",
-    "agent.welcome_title": "Welcome to StockVision AI",
+    "agent.welcome_title": "Welcome to Anchor",
     "agent.welcome_body": "I can help you analyze technical indicators, compare forecast models, evaluate strategies, and understand metrics using the platform's market data.",
     "agent.welcome_warn": "Analysis and forecasts are for information only, not investment advice.",
     "agent.placeholder": "Technical analysis of AAPL for the past 3 months...",

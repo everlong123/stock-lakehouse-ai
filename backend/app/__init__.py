@@ -1,3 +1,3 @@
-"""Stock Lakehouse AI backend application package."""
+"""Anchor backend application package."""
 
 __version__ = "1.0.0"

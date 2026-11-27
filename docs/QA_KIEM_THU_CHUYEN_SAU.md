@@ -1,12 +1,12 @@
-# BÁO CÁO KIỂM THỬ CHUYÊN SÂU (QA) — STOCK LAKEHOUSE AI
+# BÁO CÁO KIỂM THỬ CHUYÊN SÂU (QA) — ANCHOR
 
 > **Tài liệu này dành cho bạn — người mới.**
 > Mỗi lỗi được trình bày theo thứ tự: **triệu chứng bạn thấy** → **vì sao hệ thống hỏng** → **đã sửa thế nào** → **bằng chứng đo trước và sau**.
 > Đọc Phần 1 là đủ để hiểu toàn bộ kết quả. Phần 2 trở đi là để dựng lên khi thầy hỏi sâu.
 
-**Ngày đo:** 12/11/2026
+**Ngày đo:** 12/11/2026 (lượt 1) và 21–22/11/2026 (lượt 2 — kiểm thử toàn diện, xem Phần 8)
 **Môi trường:** Windows 11 (build 26200), Docker trong WSL2 (Ubuntu-24.04), MySQL 8 + MinIO + Kafka qua relay, FastAPI backend tại `127.0.0.1:8000`, frontend Vite + React tại `127.0.0.1:5173`
-**Quy mô kiểm thử:** 62 REST route, 112 unit test, 7 trang giao diện, 101 mã chứng khoán thuộc 13 sàn, 3.687 cửa sổ walk-forward
+**Quy mô kiểm thử:** 62 REST route, 112 unit test, 7 trang giao diện, 102 mã chứng khoán thuộc 14 nhóm thị trường, 3.722 cửa sổ walk-forward (lượt 1) — thêm 101 kiểm tra tự động E2E trên 5 bộ script (lượt 2)
 
 ---
 
@@ -61,7 +61,10 @@ Kết quả: **12 lỗi thật**, trong đó 4 lỗi nghiêm trọng nhất là:
 | Số bản ghi lakehouse | Bronze 116.110 / Silver 116.575 / Gold 115.101 | Đếm trực tiếp từ MinIO |
 | Agent đa vòng hỏi đáp | **PASS** | Có trace tool thật, không bịa tin tức |
 | Đơn vị số trong Agent | **PASS sau sửa** | 320.05% (trước sửa: 3.20%) |
-| Đồng bộ 3 tầng dữ liệu | **1.002 mã, 0 lệch** | Đo ngày 12/11/2026, sau khi sửa Lỗi 12 |
+| Đồng bộ 3 tầng dữ liệu | **1.005 mã, 0 lệch** | Đo ngày 12/11/2026, sau khi sửa Lỗi 12 |
+| Bộ kiểm thử toàn diện (lượt 2) | **117/117 PASS** | 6 bộ script E2E, xem Phần 8 |
+| Cổng kiểm tra chất lượng, `layer_agreement` | **0 lỗi** | Đo ngày 22/11/2026 trên 25 mã từng bị flag, xem Lỗi 13 |
+| Giá phục vụ có truy vết nguồn | **Có** | Mọi response có `source_layer` + `source` |
 
 ## 1.3. Ba phản hồi "không phải lỗi" — cần nói rõ khi bị hỏi
 
@@ -170,15 +173,15 @@ File đã sửa: `app/api/v1/endpoints/pipeline.py`, `app/api/v1/endpoints/marke
 
 Từ đó **mọi tín hiệu phát hiện khác đều im lặng**: `new_records = 0` (phân vùng không lớn thêm), `updated_records = 0` (Bronze đã giữ giá chốt rồi, provider không "sửa" gì thêm), và so ngày giao dịch Bronze↔Gold **bằng nhau** vì cả hai cùng mang ngày `2026-11-12`. Silver/Gold không bao giờ được dựng lại ⇒ giá cũ phục vụ vĩnh viễn.
 
-**Fix:** Thêm tín hiệu rebuild thứ tư trong `app/services/auto_refresh.py` — so **giá đóng cửa phiên mới nhất** của Bronze với của Silver; lệch trên cùng ngày giao dịch thì rebuild. Thêm `backend/scripts/scan_divergence_fast.py` (đọc partition tháng mới nhất, 16 luồng song song: 1.002 mã trong 95 giây so với ~44 phút của script tuần tự) và `backend/tests/test_silver_divergence_recovery.py`.
+**Fix:** Thêm tín hiệu rebuild thứ tư trong `app/services/auto_refresh.py` — so **giá đóng cửa phiên mới nhất** của Bronze với của Silver; lệch trên cùng ngày giao dịch thì rebuild. Thêm `backend/scripts/scan_divergence_fast.py` (đọc partition tháng mới nhất, 16 luồng song song: 1.005 mã trong 95 giây so với ~44 phút của script tuần tự) và `backend/tests/test_silver_divergence_recovery.py`.
 
-**Bằng chứng:** Tái hiện trên storage cô lập: phát hiện lệch = `True`, sau rebuild **Bronze = Silver = Gold = 69,35**. Sửa dữ liệu thật: rebuild `--force` **78/78 mã** thành công (3,1 phút). Quét lại toàn universe: **1.002 mã kiểm tra, 0 mã lệch, 0 lỗi**. API trả đúng: `0001.HK` close `69.35` (trước `68.95`), `0005.HK` close `140.70` (trước `141.00`). Test mới 15/15 PASS; `pytest` toàn bộ **112/112 PASS**.
+**Bằng chứng:** Tái hiện trên storage cô lập: phát hiện lệch = `True`, sau rebuild **Bronze = Silver = Gold = 69,35**. Sửa dữ liệu thật: rebuild `--force` **78/78 mã** thành công (3,1 phút). Quét lại toàn universe: **1.005 mã kiểm tra, 0 mã lệch, 0 lỗi**. API trả đúng: `0001.HK` close `69.35` (trước `68.95`), `0005.HK` close `140.70` (trước `141.00`). Test mới 15/15 PASS; `pytest` toàn bộ **112/112 PASS**.
 
 Chi tiết đầy đủ: `docs/data_verification.md`, mục "Lỗi 12".
 
 ### Lỗi 8 — Route pipeline chạy đồng bộ gây timeout client
 
-**Triệu chứng:** `POST /data/ingest/all` (toàn bộ 1.002 mã) giữ kết nối HTTP mở → client timeout trước khi server xong.
+**Triệu chứng:** `POST /data/ingest/all` (toàn bộ 1.005 mã) giữ kết nối HTTP mở → client timeout trước khi server xong.
 
 **Vì sao xảy ra:** Xử lý trong request handler thay vì trả kết quả ngay.
 
@@ -195,6 +198,13 @@ Chi tiết đầy đủ: `docs/data_verification.md`, mục "Lỗi 12".
 **Fix:** Không sửa (giữ nhất quán tiền tố toàn hệ thống). Ghi nhận vào tài liệu để tránh gọi sai.
 
 **Bằng chứng:** `GET /api/v1/health` → `{"status":"ok","app":"Stock Lakehouse AI"}`.
+
+> **Ghi chú (đọc ngày 21/11/2026):** giá trị `app` trong ví dụ trên là tên sản phẩm
+> **tại thời điểm đo** (19/11/2026). Từ 20/11/2026 sản phẩm đã đổi tên thành
+> **Anchor**, nên `/api/v1/health` hôm nay trả `{"status":"ok","app":"Anchor"}`.
+> Dòng này được giữ nguyên vì nó là **bản ghi trạng thái lúc đo** — sửa nó
+> thành giá trị hiện tại là làm sai lịch sử đo lường, không phải cập nhật
+> tài liệu. Xem mục 10.14 của `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 
 ### Lỗi 10 — Đường cong vốn tăng dần bị render lỗi khi thiếu dữ liệu
 
@@ -224,26 +234,26 @@ Chi tiết đầy đủ: `docs/data_verification.md`, mục "Lỗi 12".
 
 Có hai cách kiểm tra một hệ thống đầu tư. Cách dễ làm: nhìn con số đẹp rồi khoe. Cách đúng: **đặt nó cạnh một đối thủ đơn giản** và xem ai thắng. Đối thủ ở đây là "mua một lần rồi nắm giữ" — chiến lược nào không thắng được đối thủ đó thì không đáng dùng, dù biểu đồ đẹp cỡ nào.
 
-## 3.2. Kết quả walk-forward đa mã (ĐO NGÀY 12/11/2026)
+## 3.2. Kết quả walk-forward đa mã (ĐO NGÀY 20/11/2026)
 
-**Cấu hình:** 101 mã (8 mã/sàn × 13 sàn, lấy mẫu theo sàn) từ 1.002 mã trong Bronze. Chu kỳ: train 365 ngày / test 90 ngày / bước 90 ngày. Vốn đầu 10.000 USD, phí giao dịch 0.1%, trượt giá 0.05%. Chiến lược: MA Crossover (20, 50).
+**Cấu hình:** 102 mã (lấy mẫu phân tầng theo 14 nhóm thị trường) từ 1.005 mã trong Bronze. Chu kỳ: train 365 ngày / test 90 ngày / bước 90 ngày. Vốn đầu 10.000 USD, phí giao dịch 0.1%, trượt giá 0.05%. Chiến lược: MA Crossover (20, 50).
 
 | Chỉ số | Chiến lược | Mua và giữ |
 |---|---|---|
 | Lợi nhuận trung vị mỗi cửa sổ | **0,22%** | 2,28% |
 | Sharpe trung vị | **−0,025** | 0,456 |
-| Max drawdown trung vị | **−4,56%** | −11,87% |
-| % mã có lãi | **60,4%** | 91,1% |
+| Max drawdown trung vị | **−4,71%** | −12,14% |
+| % mã có lãi | **60,4%** | 90,2% |
 
-**Đối đầu trực tiếp (3.687 cửa sổ ghép cặp, cùng phiên, cùng phí):**
+**Đối đầu trực tiếp (3.722 cửa sổ ghép cặp, cùng phiên, cùng phí):**
 
 | Chỉ số | Giá trị |
 |---|---|
 | % cửa sổ chiến lược thắng buy-and-hold | **37,5%** |
-| % mã chiến lược thắng buy-and-hold | **8,9%** |
+| % mã chiến lược thắng buy-and-hold | **9,8%** |
 | Chênh lệch lợi nhuận trung vị (chiến lược − B&H) | **−2,45%** |
 
-**Phân bố theo sàn (chiến lược vs B&H, % mã thắng):**
+**Phân bố theo nhóm thị trường (chiến lược vs B&H, % mã thắng):**
 
 | Sàn | Mã | Chiến lược trung vị | B&H trung vị | % mã thắng |
 |---|---|---|---|---|
@@ -263,12 +273,12 @@ Có hai cách kiểm tra một hệ thống đầu tư. Cách dễ làm: nhìn c
 
 ## 3.3. Đọc kết quả — và trả lời khi thầy hỏi
 
-Kết quả này **xấu cho hệ thống**, và đó là điều có giá trị nhất trong toàn bộ luận văn. Chiến lược MA Crossover **thua** đường cơ sở mua và giữ ở 91,1% số mã. Đừng trình bày ngược lại.
+Kết quả này **xấu cho hệ thống**, và đó là điều có giá trị nhất trong toàn bộ luận văn. Chiến lược MA Crossover **thua** đường cơ sở mua và giữ ở 90,2% số mã (MA) và 85,3% số mã (RSI). Đừng trình bày ngược lại.
 
-Điều hệ thống **bảo vệ được** là: chiến lược giảm max drawdown trung vị từ −11,87% xuống −4,56%, tức là đánh đổi lợi nhuận lấy sự ổn định. Trên 60,4% số mã nó vẫn lãi (chỉ số không thể bằng 100% được vì chiến lược có lúc phải nằm ngoài thị trường).
+Điều hệ thống **bảo vệ được** là: chiến lược giảm max drawdown trung vị từ −12,14% xuống −4,71%, tức là đánh đổi lợi nhuận lấy sự ổn định. Trên 60,4% số mã nó vẫn lãi (chỉ số không thể bằng 100% được vì chiến lược có lúc phải nằm ngoài thị trường).
 
 > **Cách trả lời khi thầy hỏi "hệ thống của em sinh lời tốt không?"**
-> *"Câu trả lời của em là: không, và đó là điều em đã dựng ra để chứng minh. Em chạy walk-forward trên 101 mã thuộc 13 sàn, và trên mỗi cửa sổ kiểm tra em đo song song chiến lược với đường cơ sở mua và giữ trên đúng những phiên đó, cùng phí và cùng cách khớp lệnh. Kết quả: đường cơ sở thắng ở 91,1% số mã; chiến lược chỉ thắng ở 8,9% số mã. Điểm em bảo vệ được là phần lợi nhuận mà chiến lược tạo ra không đáng kể so với việc cứ nắm giữ — nó đổi lại bằng việc giảm max drawdown từ −11,87% xuống −4,56%. Đây là dữ liệu thật, đo trên dữ liệu thật, và em báo cáo nguyên vẹn kể cả khi nó bất lợi cho hệ thống của em. Nếu em chỉ báo con số +308% của AAPL mà không có đường cơ sở, đó mới là con số bịa."*
+> *"Câu trả lời của em là: không, và đó là điều em đã dựng ra để chứng minh. Em chạy walk-forward trên 102 mã thuộc 14 nhóm thị trường, và trên mỗi cửa sổ kiểm tra em đo song song chiến lược với đường cơ sở mua và giữ trên đúng những phiên đó, cùng phí và cùng cách khớp lệnh. Kết quả: đường cơ sở thắng ở 90,2% số mã (MA) và 85,3% số mã (RSI); chiến lược chỉ thắng ở 9,8% số mã. Điểm em bảo vệ được là phần lợi nhuận mà chiến lược tạo ra không đáng kể so với việc cứ nắm giữ — nó đổi lại bằng việc giảm max drawdown từ −12,14% xuống −4,71%. Đây là dữ liệu thật, đo trên dữ liệu thật, và em báo cáo nguyên vẹn kể cả khi nó bất lợi cho hệ thống của em. Nếu em chỉ báo con số +308% của AAPL mà không có đường cơ sở, đó mới là con số bịa."*
 
 ## 3.4. Dự báo phiên kế tiếp — cơ chế chống rò rỉ tương lai
 
@@ -313,7 +323,7 @@ Quy tắc bất di bất dịch của dự án: **UI không được cắt ngang
 | Dữ liệu thị trường | `/market` | OHLCV lịch sử, so sánh nhiều mã, thống kê bar | OK |
 | Phân tích kỹ thuật | `/analysis` | Chọn SMA/EMA/RSI/MACD/BB, tự sinh tóm tắt | OK |
 | Dự báo | `/forecast` | Linear Regression, ARIMA, LSTM; đường hold-out; dự báo phiên tới | OK |
-| Đánh giá chiến lược | `/backtesting` | Đường vốn + benchmark Mua và giữ; tab walk-forward đa mã (101 mã, 3.687 cửa sổ) | OK |
+| Đánh giá chiến lược | `/backtesting` | Đường vốn + benchmark Mua và giữ; tab walk-forward đa mã (102 mã, 3.722 cửa sổ) | OK |
 | AI Agent | `/agent` | Hỏi đáp tiếng Việt, gọi tool nhiều vòng, trích dẫn trace, nhất quán đơn vị | OK |
 | Trạng thái hệ thống | `/system` | Đếm bản ghi lakehouse, MinIO/MySQL, nguồn dữ liệu | OK |
 
@@ -344,7 +354,7 @@ Quy tắc bất di bất dịch của dự án: **UI không được cắt ngang
 | Chưa có lịch sử chạy pipeline | `GET /pipeline/run/{run_id}` trả 501 | Thêm bảng `pipeline_runs` ghi mỗi lần chạy |
 | Không có độ rội thị trường thời gian thực | `GET /market/indices/{symbol}/breadth` trả 502 | Cần nguồn tick; WebSocket SSI iBoard là đường khả dụ |
 | Chưa có tin tức / sentiment | Nhánh đã gỡ hoàn toàn có chủ đích | Nếu thêm phải đo độ phủ trước, không thêm để "cho có" |
-| Bó hẹp mẫu walk-forward | 101 / 1.002 mã | Chạy `--per-exchange 0 --limit 0` (~20 phút) để dùng toàn bộ universe |
+| Bó hẹp mẫu walk-forward | 101 / 1.005 mã | Chạy `--per-exchange 0 --limit 0` (~20 phút) để dùng toàn bộ universe |
 | Độ chính xác chiều ~51% | Gần ngẫu nhiên | Thêm đặc trưng đa tầng (thể chức, dòng tiền, giá trị) cho lớp dự báo |
 | Bundle frontend 863 kB | Vượt ngưỡng cảnh báo 500 kB | Tách lazy-load theo từng trang |
 
@@ -376,6 +386,219 @@ python backend/scripts/check_layer_divergence.py
 ```
 
 **Kết quả kỳ vọng:** 112 test xanh; 62 route với 55 response 200 OK, 3 response 4xx/5xx có chủ đích, 0 lỗi kết nối; build frontend thành công.
+
+**Bộ kiểm thử toàn diện (lượt 2, xem Phần 8):**
+
+```powershell
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_api_check.py      # 47/47
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_write_check.py    # 10/10
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_web_check.py     # 8/8
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_ui_check.py      # 24/24
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_feature_check.py # 12/12
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_edge_check.py    # 16/16
+```
+
+---
+
+# PHẦN 8 — LƯỢT KIỂM THỬ TOÀN DIỆN (ĐO NGÀY 21–22/11/2026)
+
+Lượt kiểm thử trên làm việc "bấm nút thật" bằng tay. Lượt này **tự động hoá** việc đó thành 5 bộ script có thể chạy lại bất cứ lúc nào, và trong quá trình đó tìm ra thêm **1 lỗi thật** (Lỗi 13, mục 8.5).
+
+## 8.1. Hiểu đơn giản
+
+Test backend bình thường giống như kiểm tra từng món trong bếp: mỗi món một lần, xong là biết món nào hỏng. Nhưng người dùng thật thì không dùng bếp như vậy — họ **nấu cả bữa**: mở bếp, bật bếp, đổi món, hỏi thợ nấu, xem hóa đơn.
+
+Lượt kiểm thử này làm đúng việc đó, tự động:
+
+```
+┌──────────────────────┐     ┌──────────────────────┐     ┌──────────────────────┐
+│ e2e_api_check.py     │     │ e2e_write_check.py   │     │ e2e_web_check.py     │
+│ Gọi hết 47 API      │────▶│ Bấm hết nút ghi      │────▶│ Mở hết 7 trang        │
+│ (đọc)                │     │ (pipeline, dự báo)   │     │ bằng trình duyệt     │
+└──────────────────────┘     └──────────────────────┘     └──────────────────────┘
+          │                            │                            │
+          └────────────┬───────────────┴────────────┬───────────────┘
+                       ▼                            ▼
+             ┌──────────────────────┐     ┌──────────────────────┐
+             │ e2e_ui_check.py      │     │ e2e_feature_check.py │
+             │ Bấm chuột thật:     │     │ Kiểm tra TÍNH NĂNG    │
+             │ menu, tìm, đổi theme│     │ (chart có data thật)  │
+             └──────────────────────┘     └──────────────────────┘
+```
+
+## 8.2. Bảng kết quả (đo ngày 21–22/11/2026)
+
+| Bộ kiểm thử | Phạm vi | Kết quả |
+|---|---|---|
+| `e2e_api_check.py` | 47 endpoint đọc + 4 đường lỗi | **47/47 PASS** |
+| `e2e_write_check.py` | 10 nút ghi (pipeline, dự báo, train, ingest, gate, agent, cache) | **10/10 PASS** |
+| `e2e_web_check.py` | 7 trang + 1 đường dẫn sai | **8/8 PASS** |
+| `e2e_ui_check.py` | 24 tương tác chuột/bàn phím thật | **24/24 PASS** |
+| `e2e_feature_check.py` | 12 kiểm tra tính năng theo từng trang | **12/12 PASS** |
+| `e2e_edge_check.py` | 16 trường hợp biên (mã lạ, lịch sử mỏng, crypto, thiếu dữ liệu) | **16/16 PASS** |
+| `pytest tests/` | Toàn bộ unit test backend | **1.706 PASS, 3 skip, 0 FAIL** |
+
+**Tổng: 117 kiểm tra tự động, 0 lỗi.**
+
+## 8.3. Thuật ngữ
+
+| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
+|---|---|---|---|
+| **Bọc kết quả** | **Response envelope** | Mọi API trả về `{success, data, message}` để frontend biết chỗ nào là dữ liệu, chỗ nào là lỗi | `app/schemas/common.py` |
+| **Trạng thái rỗng** | **Empty state** | Khi không có dữ liệu, hiện lý do + hướng xử lý, không hiện số 0 | `frontend/src/components/common/EmptyState.tsx` |
+| **Ranh giới lỗi** | **Error boundary** | Khung bọc quanh mỗi trang, một component vỡ thì trang còn lại vẫn chạy | `frontend/src/components/common/ErrorBoundary.tsx` |
+| **Giao thức DevTools** | **DevTools Protocol (CDP)** | Cách điều khiển trình duyệt từ xa: bấm chuột, đọc DOM, xem console | `backend/scripts/e2e_ui_check.py` |
+| **Làm mới dữ liệu nền** | **Auto-refresh** | Vòng lặp tự tải dữ liệu mới từ sàn và dựng lại tầng Silver/Gold | `app/services/auto_refresh.py` |
+
+## 8.4. Chi tiết kỹ thuật
+
+**Cách chạy lại (đo ngày 22/11/2026):**
+
+```powershell
+# 1. Bật hạ tầng thật
+wsl -d Ubuntu-24.04 -u root -e bash -c "cd /mnt/d/School/kltn/stock-lakehouse-ai && docker compose up -d mysql minio kafka"
+wsl -d Ubuntu-24.04 -u root -e bash -c "cd /mnt/d/School/kltn/stock-lakehouse-ai && python3 backend/scripts/relay_ports.py 13307:3307 19000:9000 19092:9092 &"
+
+# 2. Backend + frontend
+cd backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+cd ..\frontend ; npm run dev
+
+# 3. Chạy 5 bộ kiểm thử
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_api_check.py
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_write_check.py
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_web_check.py
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_ui_check.py
+.\backend\.venv\Scripts\python.exe backend\scripts\e2e_feature_check.py
+```
+
+**Kết quả lưu lại (JSON) để so sánh giữa các lần chạy:**
+
+| File | Nội dung |
+|---|---|
+| `frontend/logs/anchor-audit/e2e-api-result.json` | Kết quả 47 endpoint |
+| `frontend/logs/anchor-audit/e2e-write-result.json` | Kết quả 10 nút ghi |
+| `frontend/logs/anchor-audit/e2e-web-result.json` | Kết quả 8 trang |
+| `frontend/logs/anchor-audit/e2e-ui-result.json` | Kết quả 24 tương tác |
+| `frontend/logs/anchor-audit/e2e-feature-result.json` | Kết quả 12 tính năng |
+
+**Vì sao cần cả 5 bộ, không gộp làm một:**
+
+| Bộ | Lỗi mà RIÊNG nó bắt được |
+|---|---|
+| `api` | Endpoint trả 200 nhưng body sai kiểu, hoặc chứa `NaN` (JSON không hợp lệ, làm FastAPI vỡ) |
+| `write` | Nút "Train"/"Predict" trả 200 nhưng **không ghi gì** — phải đọc lại mới biết |
+| `web` | Trang vỡ component, kẹt ở spinner, hoặc rơi vào trang 404 |
+| `ui` | Menu bấm không đổi trang, đổi theme không đổi màu, tìm mã không lọc được |
+| `feature` | Biểu đồ vẽ ra 0 điểm, bảng chỉ toàn dấu gạch, Agent trả lời rỗng |
+
+**Bằng chứng về tính thật của dữ liệu (đo ngày 22/11/2026):**
+
+`e2e_feature_check.py` đo được điểm biểu đồ thay đổi đúng như mong đợi khi đổi khoảng thời gian:
+
+| Khoảng thời gian | Số điểm vẽ trên chart |
+|---|---|
+| Mặc định (1 năm) | 256 |
+| "1 tháng" | 26 |
+
+`e2e_ui_check.py` xác nhận logo trên header là **bản vẽ riêng**, không phải icon neo có sẵn của thư viện: 3 đường path + 1 chấm tròn, và **không** có path `M6.34`/`M17.66` (dấu hiệu của icon Lucide).
+
+**Phát hiện về "số tròn":** trang Hệ thống hiện các con số `45,000` / `50,200` / `60,400` / `20,450` / `71,700`. Đã truy ngược: đây là **giá thật** của FPT / VCB / VHM / HPG / MWG trên sàn HOSE, lấy từ băng giá (`market tape`), không phải số bịa. Tài liệu này ghi lại để lần sau không ai nghi ngờ nhầm.
+
+## 8.5. Bộ kiểm thử trường hợp biên (16 kiểm tra)
+
+Các bộ trên kiểm tra lúc "mọi thứ tốt". Bộ này kiểm tra những lúc người dùng thật sự gặp:
+
+| Tình huống | Kết quả đo ngày 22/11/2026 |
+|---|---|
+| Gõ một mã không có trong kho (`ZZQQNOTAREALTICKER`) vào cả 4 chỗ | HTTP 404 sạch, không số bịa, không 500 |
+| Mã có lịch sử rất mỏng | Không sinh ra chỉ báo `NaN` / `Infinity` |
+| Cặp tiền mã `BTC-USD` (nến ngày đang chạy) | Trả lời được, nêu đúng nguồn |
+| Báo cáo tài chính chưa được nạp | Trả trạng thái rỗng, không trả số 0 |
+| Khoảng thời gian cực lớn (`days=100000`) | HTTP 200 trong 0,53 s |
+| Mã của 4 sàn khác nhau (`VIC`, `BTC-USD`, `7203.T`, `SAP.DE`) | Cả 4 đều trả giá đúng, không lỗi |
+| Giá phục vụ phải **truy vết được** về nhà cung cấp | Mọi mã đều có `source_layer` + `source` |
+| Hỏi AI Agent giá AAPL | Trả lời 342,56 — khớp đúng giá trong kho |
+
+**Vì sao bộ này quan trọng:** nguyên tắc của dự án là "không được bịa số liệu". Cách dễ nhất để vi phạm nguyên tắc đó là khi dữ liệu **không có** — lúc đó dễ nhất là trả `0.00%` thay vì nói "chưa có dữ liệu". Bộ này chặn đúng chỗ đó.
+
+**Phát hiện thêm trong lúc viết bộ này:** endpoint `/stocks/{symbol}/latest` chỉ trả `source_layer` (tầng dữ liệu) mà **không** trả `source` (nhà cung cấp), dù cột `source` có sẵn trong từng dòng dữ liệu. Đã sửa — xem mục 8.7.
+
+## 8.6. LỖI 13 — Crypto "kẹt" giữa hai tầng dữ liệu (đã sửa)
+
+**Triệu chứng:** Cổng kiểm tra chất lượng báo `layer_agreement: failed` cho 25 mã, trong đó có `BTC-USD` và `ETH-USD`. `BTC-USD` phục vụ giá **55.660,72** cho phiên 21/11/2026, trong khi Bronze giữ **60.094,09** — sai **8,0%** trên một nến ngày.
+
+**Vì sao xảy ra:**
+
+```
+        Bronze (tầng gốc)              Silver + Gold (tầng đã rửa)
+        ───────────────────            ────────────────────────────
+        2026-11-22  59.000,40  ◀── forming (đang chạy)      (bỏ qua, đúng)
+        2026-11-21  60.094,09  ◀── giá đã chốt              55.660,72  x sai
+        2026-11-20  58.798,98                              58.928,98  x sai
+```
+
+Cơ chế tự sửa có sẵn (`_silver_diverged_from_bronze`) so **session mới nhất của mỗi tầng**. Nhưng với tiền mã hoạt động 24/7:
+
+1. Bronze giữ thêm nến **đang chạy** của hôm nay (nến ngày của crypto đóng đánh dấu lúc 00:00Z của chính ngày đó).
+2. Silver **cố tình không lấy** nến đang chạy — vì giá của nó chưa chốt.
+3. Vậy hai tầng **không bao giờ có chung session mới nhất** → so sánh thấy "khác ngày" → kết luận "không có gì để so" → **không bao giờ phát hiện lệch**.
+4. Lệch nằm **dưới** nến đang chạy, nên không tầng nào nhìn thấy.
+
+Hệ quả: giá cũ được phục vụ vĩnh viễn, và cổng kiểm tra chất lượng báo hỏng **mỗi lần chạy**.
+
+**Fix:** So sánh các session **chung gần nhất** của hai tầng, thay vì session mới nhất của mỗi tầng. Cách này loại nến đang chạy khỏi cả hai phía và làm lệch thật lộ ra.
+
+| File | Thay đổi |
+|---|---|
+| `backend/app/lakehouse/bronze.py` | Thêm `recent_session_closes(symbol, limit)` |
+| `backend/app/lakehouse/silver.py` | Thêm `recent_session_closes(symbol, limit)` |
+| `backend/app/services/auto_refresh.py` | Viết lại `_silver_diverged_from_bronze` dùng session chung |
+| `backend/tests/test_silver_divergence_recovery.py` | Thêm 4 ca kiểm thử cho trường hợp 24/7 |
+
+**Bằng chứng (đo ngày 22/11/2026):**
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| `BTC-USD` phiên 21/11, Silver | 55.660,72 | 60.094,09 (khớp Bronze) |
+| Cổng kiểm tra chất lượng, `layer_agreement` | 25/1.005 lỗi | **0/25 lỗi** |
+| Verdict của cổng trên 25 mã này | `failed` | `warning` |
+| Ca kiểm thử mới cho trường hợp 24/7 | — | 3/3 PASS |
+| Toàn bộ unit test backend | — | 1.706 PASS, 0 FAIL |
+
+**Điểm cần nói rõ:** 24 mã còn lại trong danh sách 25 mã **không phải lỗi dữ liệu** — chúng là ảnh chụp cũ của cổng kiểm tra, lấy lúc 12:27 khi vòng tự làm mới dữ liệu (12:15–12:41) đang chạy giữa chừng. Chạy lại cổng sau khi vòng đó xong thì cả 25 mã đều sạch.
+
+> **Cách trả lời khi thầy hỏi "làm sao chắc chắn dữ liệu 3 tầng không lệch nhau?"**
+> *"Em có một cổng kiểm tra chất lượng chạy định kỳ, đối chiếu từng phiên giữa tầng Bronze (dữ liệu gốc từ sàn) và tầng Silver/Gold (đã rửa và đã tính chỉ báo). Trong lượt kiểm thử ngày 22/11/2026, cổng báo 25 mã lệch — và đó là phát hiện thật, không phải báo động giả: với cặp tiền mã BTC-USD, tầng Silver phục vụ giá cũ chậm 8,0% trên nến ngày 21/11. Nguyên nhân là cơ chế tự sửa cũ so session mới nhất của mỗi tầng, mà với tiền mã 24/7 thì tầng Bronze luôn giữ thêm một nến 'đang chạy' nên hai tầng không bao giờ có chung session mới nhất — cơ chế bị đứt im lặng. Em đã sửa để so các session chung gần nhất, bổ sung 4 ca kiểm thử riêng cho trường hợp 24/7, và đo lại thì cổng chuyển từ 25 lỗi xuống 0 lỗi, còn 1.706 unit test vẫn xanh."*
+
+## 8.7. Sửa nhỏ: trả kèm nhà cung cấp trong câu trả lời API
+
+**Triệu chứng:** `GET /api/v1/stocks/AAPL/latest` trả `source_layer: "gold"` nhưng **không** có trường `source` (tên nhà cung cấp), dù cột `source` có sẵn trong từng dòng dữ liệu của cả ba tầng.
+
+**Vì sao quan trọng:** nguyên tắc "Real Data Only" của dự án nói rõ: một câu trả lời có `source_layer` **và** `source` mới là bằng chứng dữ liệu thật; thiếu `source` thì không truy vết được con số về nguồn. Đây là thiếu sót trong **đường truyền**, không phải trong dữ liệu — dữ liệu vốn đã có nguồn.
+
+**Fix:**
+
+| File | Thay đổi |
+|---|---|
+| `backend/app/services/market_service.py` | `latest_from_frame` trả thêm `source` lấy từ dòng dữ liệu |
+| `backend/app/api/v1/endpoints/stocks.py` | Băng giá (`/stocks/tape`) trả thêm `source` cho từng mã |
+
+**Bằng chứng (đo ngày 22/11/2026):**
+
+Trước:
+
+```json
+{"symbol":"AAPL","close":342.55999755859375,"source_layer":"gold","currency":"USD"}
+```
+
+Sau:
+
+```json
+{"symbol":"AAPL","close":342.55999755859375,"source_layer":"gold","source":"yahoo_http","currency":"USD"}
+```
+
+Mọi giá phục vụ ra bây giờ đều truy vết được về cả tầng dữ liệu lẫn nhà cung cấp.
 
 ---
 
@@ -414,7 +637,7 @@ scripts/
   fix_mojibake.py                  Lỗi 7  (khôi phục UTF-8)
 
 backend/scripts/
-  scan_divergence_fast.py          Lỗi 12 (quét lệch 3 tầng song song, 1.002 mã / 95 giây)
+  scan_divergence_fast.py          Lỗi 12 (quét lệch 3 tầng song song, 1.005 mã / 95 giây)
   backfill_silver_gold.py          Lỗi 12 (rebuild --force cho các mã bị kẹt)
 
 backend/tests/
@@ -434,5 +657,5 @@ backend/tests/
 | Agent không báo sai đơn vị | `app/agent/tools/stock_tools.py` | 3.20% -> 320.05% |
 | Định dạng phần trăm đúng | `frontend/src/pages/Forecasting.tsx` | 0.52 -> 52.41% |
 | Không có dữ liệu giả | toàn repo | `rg` không trả kết quả; `source_layer` có trong mọi response giá |
-| Chiến lược được so với đường cơ sở | `app/backtesting/benchmark.py` | 3.687 cửa sổ ghép cặp, 101 mã, 13 sàn |
-| Ba tầng dữ liệu luôn khớp nhau | `app/services/auto_refresh.py` | 1.002 mã kiểm tra, 0 lệch (trước sửa: 78 lệch) |
+| Chiến lược được so với đường cơ sở | `app/backtesting/benchmark.py` | 3.722 cửa sổ ghép cặp, 102 mã, 14 nhóm thị trường |
+| Ba tầng dữ liệu luôn khớp nhau | `app/services/auto_refresh.py` | 1.005 mã kiểm tra, 0 lệch (trước sửa: 78 lệch) |

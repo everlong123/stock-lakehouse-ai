@@ -193,11 +193,11 @@ export function ChatBox() {
               {t("agent.history_loading", locale)}
             </p>
           ) : sessionsQuery.isError ? (
-            <p className="px-3 py-4 text-label text-negative">
+            <p className="px-3 py-4 text-small text-negative">
               {errorMessage(sessionsQuery.error, t("agent.failed", locale))}
             </p>
           ) : !sessions.length ? (
-            <p className="px-3 py-4 text-label text-muted">
+            <p className="px-3 py-4 text-small text-muted">
               {t("agent.history_empty", locale)}
             </p>
           ) : (
@@ -247,7 +247,7 @@ export function ChatBox() {
               <Bot size={15} />
             </div>
             <div>
-              <div className="text-small font-semibold text-ink">Stock Analysis AI Agent</div>
+              <div className="text-small font-semibold text-ink">{t("app.title", locale)} {t("agent.title", locale)}</div>
               <div className="font-mono text-label uppercase text-muted">
                 {locale === "vi"
                   ? "Tool-calling · Dữ liệu thật từ backend"

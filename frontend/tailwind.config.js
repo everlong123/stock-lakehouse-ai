@@ -47,11 +47,32 @@ export default {
       },
       fontSize: {
         // FIVE sizes. Nothing else is allowed.
-        display: ["40px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "600" }],
-        heading: ["24px", { lineHeight: "1.3", letterSpacing: "-0.01em", fontWeight: "600" }],
-        body: ["16px", { lineHeight: "1.6" }],
-        small: ["14px", { lineHeight: "1.5" }],
-        label: ["12px", { lineHeight: "1.4", letterSpacing: "0.04em", fontWeight: "500" }],
+        //
+        // WHY THESE NUMBERS AND NOT THE OLD ONES (đo ngày 20/11/2026)
+        // -------------------------------------------------------
+        // The old ramp was 40 / 24 / 16 / 14 / 12. On a 1440p laptop the
+        // `small` size (14px) carried almost every piece of text on the
+        // page, and the `label` size (12px) carried every caption — which
+        // is below the project's own readability floor. The complaint was
+        // "the text is small and hard to read", and that was true.
+        //
+        // The ramp is now 44 / 28 / 17 / 15 / 13:
+        //   - `small` (15px) is the new floor for readable text, so the
+        //     label size can be used for CAPTIONS only;
+        //   - `label` (13px) stays at caption weight, and its tracking is
+        //     unchanged, so uppercase labels still read as labels;
+        //   - `display` grew by 4px because the quote price is the single
+        //     biggest object on a quote page and it was losing to the
+        //     surrounding chrome.
+        //
+        // The document's own base size was ALSO wrong: `body` was set to
+        // `--fs-small`, so every element without an explicit size
+        // inherited 14px. It now inherits `--fs-body`.
+        display: ["44px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "600" }],
+        heading: ["28px", { lineHeight: "1.25", letterSpacing: "-0.01em", fontWeight: "600" }],
+        body: ["17px", { lineHeight: "1.6" }],
+        small: ["15px", { lineHeight: "1.55" }],
+        label: ["13px", { lineHeight: "1.45", letterSpacing: "0.04em", fontWeight: "600" }],
       },
       boxShadow: {
         // A deliberate elevation SCALE rather than one flat strategy.
