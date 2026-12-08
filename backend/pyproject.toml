@@ -1,14 +1,17 @@
+# Khai báo thông tin gói backend và phiên bản Python tối thiểu.
 [project]
 name = "stock-lakehouse-platform"
 version = "1.0.0"
 description = "Stock Data Lakehouse analytics, forecasting, backtesting and AI agent platform"
 requires-python = ">=3.11"
 
+# Chỉ định nơi tìm bài kiểm thử và cách hiển thị kết quả.
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q --tb=short"
 
+# Định cấu hình phiên bản Python và quy tắc phát hiện lỗi mã nguồn.
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -17,6 +20,7 @@ target-version = "py311"
 select = ["E", "F", "I", "N", "UP"]
 ignore = ["E501"]
 
+# Đặt mục tiêu Python và độ dài dòng khi Black định dạng mã.
 [tool.black]
 line-length = 100
 target-version = ["py311"]

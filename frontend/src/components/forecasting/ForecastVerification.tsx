@@ -1,3 +1,4 @@
+// Hiển thị độ chính xác và các phiên đã có giá thực tế để kiểm chứng dự báo.
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { fetchForecastAccuracy } from "@/api/forecasting";
@@ -51,6 +52,7 @@ interface ForecastVerificationProps {
  * and the absolute error is per-symbol.
  */
 export function ForecastVerification({ symbol, currency }: ForecastVerificationProps) {
+  // Tải kết quả đối chiếu dự báo với dữ liệu thực tế.
   const query = useQuery({
     queryKey: ["forecast-accuracy", symbol],
     queryFn: () => fetchForecastAccuracy(symbol, undefined, 180),
@@ -100,6 +102,7 @@ export function ForecastVerification({ symbol, currency }: ForecastVerificationP
   // model's own prediction for a session in its hold-out split, replayed
   // afterwards - a real measurement, but not a commitment. Mixing them
   // silently would overstate what the running system has actually done.
+  // Phân biệt dự báo đã công bố với dữ liệu walk-forward bổ sung.
   const publishedCount = series.filter((row) => row.source !== "backfill_walk_forward").length;
   const backfilledCount = series.length - publishedCount;
 

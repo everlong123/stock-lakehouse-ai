@@ -1,5 +1,6 @@
 """Quick smoke-test: download REAL 10-year history via yfinance and verify shape."""
 
+# Tải lịch sử thực từ yfinance và kiểm tra nhanh hình dạng bảng nhận được.
 from __future__ import annotations
 
 import sys

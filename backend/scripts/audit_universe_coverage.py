@@ -18,6 +18,7 @@ US market holidays by name.
     python3 scripts/audit_universe_coverage.py
 """
 
+# Đếm phiên có dữ liệu ở Gold và so với lịch giao dịch để đánh giá mức độ đầy đủ.
 from __future__ import annotations
 
 import collections

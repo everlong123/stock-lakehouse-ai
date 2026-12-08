@@ -1,5 +1,6 @@
 """Repository layer."""
 
+# Tách các truy vấn và thao tác lưu trữ khỏi dịch vụ nghiệp vụ gọi chúng.
 from app.database.repositories.backtest_repository import BacktestRepository
 from app.database.repositories.conversation_repository import ConversationRepository
 from app.database.repositories.model_repository import ModelRepository

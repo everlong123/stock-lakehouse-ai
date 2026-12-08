@@ -18,6 +18,8 @@ Design:
     AUTO_REFRESH_SKIP_IF_FRESH_HOURS=24 (skip if data <= N hours old)
 """
 
+# Dịch vụ tải dữ liệu tăng dần vào Bronze, sau đó cập nhật Silver và Gold.
+# Các chú thích dưới đây mô tả luồng xử lý; cấu hình chi tiết nằm trong biến môi trường.
 from __future__ import annotations
 
 import os
@@ -53,6 +55,7 @@ from app.services.market_service import clear_symbol_cache, invalidate_symbol_ca
 logger = get_logger(__name__)
 
 
+# Đọc biến môi trường dạng đúng/sai; thiếu biến thì dùng giá trị mặc định.
 def _env_bool(key: str, default: bool) -> bool:
     val = os.getenv(key)
     if val is None:
@@ -60,6 +63,7 @@ def _env_bool(key: str, default: bool) -> bool:
     return val.strip().lower() in ("1", "true", "yes", "on")
 
 
+# Chuyển cấu hình sang số nguyên; dữ liệu không hợp lệ trở về mặc định.
 def _env_int(key: str, default: int) -> int:
     try:
         return int(os.getenv(key, str(default)))
@@ -85,9 +89,12 @@ def _env_int(key: str, default: int) -> int:
 # 6 GB is roughly "the host is running out of room": enough for Windows,
 # Cursor, the browser and the pool to keep working, while a rebuild needs
 # about 700 MB per worker.
+# Ngưỡng RAM khả dụng tối thiểu tính bằng MB trước khi bắt đầu tái tạo dữ liệu.
 MEMORY_HEADROOM_MB = int(os.getenv("AUTO_REFRESH_MEMORY_HEADROOM_MB", "6144"))
 
 
+# Không chặn lượt cập nhật khi phép đo RAM thất bại hoặc không có kết quả.
+# Kiểm tra bộ nhớ còn trống trước khi bắt đầu đợt xử lý nền.
 def _memory_headroom_ok() -> bool:
     """True when there is enough free RAM to safely start a rebuild."""
     try:
@@ -108,6 +115,8 @@ def _memory_headroom_ok() -> bool:
 _CLOSE_TOLERANCE = 1e-6
 
 
+# Trích ngày phiên và giá đóng cửa mới nhất từ bảng dữ liệu giá.
+# Xác định mốc đóng phiên gần nhất để so sánh tình trạng dữ liệu.
 def _newest_session_close(frame: pd.DataFrame) -> tuple[str | None, float | None]:
     """Return ``(session_date, close)`` of the newest bar in ``frame``.
 
@@ -116,6 +125,8 @@ def _newest_session_close(frame: pd.DataFrame) -> tuple[str | None, float | None
     return newest_bar_session_close(frame)
 
 
+# So sánh theo sai lệch tương đối; 1e-9 tránh chia cho 0 khi giá gần 0.
+# Giá bị thiếu không được xem là bằng chứng sai lệch.
 def _closes_differ(a: float | None, b: float | None) -> bool:
     """True when two closes disagree beyond the relative tolerance."""
     if a is None or b is None:
@@ -124,6 +135,7 @@ def _closes_differ(a: float | None, b: float | None) -> bool:
     return abs(a - b) / scale > _CLOSE_TOLERANCE
 
 
+# Xác định mốc ghi lại partition: dữ liệu mới hoàn toàn hoặc thiếu mốc sẽ ghi toàn bộ.
 def _changed_since_from_result(res: dict) -> date | None:
     """The earliest session whose content may have changed after a refresh.
 
@@ -157,11 +169,15 @@ def _changed_since_from_result(res: dict) -> date | None:
     except Exception:  # noqa: BLE001 - an unparsable date means "write everything"
         return None
 
+    # Đưa thời điểm có múi giờ về UTC rồi bỏ thông tin múi giờ; lùi một ngày dự phòng.
     if moment.tzinfo is not None:
         moment = moment.tz_convert("UTC").tz_localize(None)
     return (moment - pd.Timedelta(days=1)).date()
 
 
+# So sánh giá đóng cửa của tối đa năm phiên gần đây xuất hiện ở cả hai lớp.
+# Cách này tránh nhầm phiên crypto đang hình thành với phiên đã hoàn tất.
+# Phát hiện chênh lệch giữa dữ liệu thô và dữ liệu chuẩn hóa để quyết định có dựng lại Silver hay không.
 def _silver_diverged_from_bronze(
     symbol: str,
     bronze: BronzeLayer,
@@ -232,6 +248,7 @@ def _silver_diverged_from_bronze(
             # Silver is missing or empty - that is a rebuild too.
             return True
 
+        # Chỉ so sánh các phiên chung; thiếu phiên chung được kiểm tra bằng watermark ở bước khác.
         shared = [day for day in bronze_closes if day in silver_closes]
         if not shared:
             # The layers share no session at all, so there is nothing to
@@ -248,10 +265,12 @@ def _silver_diverged_from_bronze(
         return False
 
 
+# Quản lý vòng đời luồng nền, trạng thái và từng lượt cập nhật lakehouse.
 class AutoRefreshService:
     """Background service that incrementally updates the lakehouse on startup + schedule."""
 
     def __init__(self) -> None:
+        # Khóa ngăn hai lượt cập nhật chạy đồng thời trong cùng tiến trình.
         self._run_lock = threading.Lock()
         self.running = False
         self.last_started_at: datetime | None = None
@@ -262,6 +281,7 @@ class AutoRefreshService:
         self._batch_size = _env_int("AUTO_REFRESH_BATCH_SIZE", 20)
         self._skip_if_fresh_hours = _env_int("AUTO_REFRESH_SKIP_IF_FRESH_HOURS", 24)
 
+        # Danh sách cấu hình dùng dấu phẩy; chuẩn hóa mã thành chữ hoa.
         raw = os.getenv("AUTO_REFRESH_SYMBOLS", "").strip()
         if raw:
             self._symbols = [s.strip().upper() for s in raw.split(",") if s.strip()]
@@ -276,6 +296,7 @@ class AutoRefreshService:
             # The dict dedupes: FRT, NET, DBC and HDB appear in both lists and
             # the lakehouse keys rows by the bare ticker, so they must only be
             # visited once per pass.
+            # Từ điển loại mã trùng và giữ thứ tự xuất hiện khi gộp các nhóm thị trường.
             merged = {s: None for s in GLOBAL_SYMBOLS}
             for s in VN_SYMBOLS:
                 merged.setdefault(s, None)
@@ -285,6 +306,7 @@ class AutoRefreshService:
                 merged.setdefault(s, None)
             self._symbols = list(merged)
 
+        # Event báo dừng; các trường còn lại lưu luồng và kết quả lượt gần nhất.
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._last_run_at: datetime | None = None
@@ -300,6 +322,7 @@ class AutoRefreshService:
             logger.warning("AutoRefreshService already running")
             return
 
+        # Xóa tín hiệu dừng cũ trước khi tạo luồng daemon chạy vòng lặp nền.
         self._stop_event.clear()
         self._thread = threading.Thread(
             target=self._run, daemon=True, name="AutoRefresh"
@@ -310,12 +333,14 @@ class AutoRefreshService:
             self._on_start, self._interval_seconds, len(self._symbols), self._batch_size,
         )
 
+    # Báo dừng và chờ tối đa 5 giây để luồng nền kết thúc.
     def stop(self) -> None:
         self._stop_event.set()
         if self._thread:
             self._thread.join(timeout=5)
         logger.info("AutoRefreshService stopped")
 
+    # Cung cấp thời điểm kết thúc và bản sao tóm tắt của lượt gần nhất.
     @property
     def last_run_at(self) -> datetime | None:
         return self._last_run_at
@@ -325,7 +350,9 @@ class AutoRefreshService:
         return dict(self._last_summary)
 
     # ── internals ──────────────────────────────────────────────────────────
+    # Điều khiển vòng lặp cập nhật nền theo lịch cấu hình.
     def _run(self) -> None:
+        # Chạy một lượt ngay lúc khởi động khi cấu hình cho phép.
         # On-start one-shot
         if self._on_start:
             try:
@@ -333,6 +360,7 @@ class AutoRefreshService:
             except Exception as exc:
                 logger.exception("AutoRefreshService on-start run failed: %s", exc)
 
+        # Chia thời gian chờ thành các khoảng ngắn để phản hồi tín hiệu dừng.
         # Periodic loop
         while not self._stop_event.is_set():
             # Sleep in small slices so stop() is responsive
@@ -347,8 +375,10 @@ class AutoRefreshService:
             except Exception as exc:
                 logger.exception("AutoRefreshService periodic run failed: %s", exc)
 
+    # Thực hiện một đợt cập nhật và trả thông tin tổng hợp.
     def run_once(self, symbols: Iterable[str] | None = None) -> dict:
         """Serialize refresh passes and expose whether work is in progress."""
+        # Không chờ khóa: trả kết quả bỏ qua ngay khi đã có lượt khác chạy.
         if not self._run_lock.acquire(blocking=False):
             return {"skipped": True, "reason": "refresh_already_running"}
         self.running = True
@@ -356,6 +386,7 @@ class AutoRefreshService:
         self.progress = {}
         try:
             return self._run_once(symbols)
+        # Luôn giải phóng khóa và cập nhật trạng thái, kể cả khi phát sinh lỗi.
         finally:
             self.running = False
             self._run_lock.release()
@@ -366,6 +397,7 @@ class AutoRefreshService:
         provider = get_data_provider()
         bronze = BronzeLayer()
 
+        # Danh sách truyền vào thay thế danh sách cấu hình cho riêng lượt hiện tại.
         target_symbols = list(symbols) if symbols is not None else list(self._symbols)
         if not target_symbols:
             logger.warning("AutoRefresh: no symbols configured, skipping")
@@ -379,6 +411,7 @@ class AutoRefreshService:
         # 958-symbol pass take tens of minutes. `_refresh_symbol` is safe to
         # call from several threads: it only reads its own watermark, appends
         # to the symbol's own partition prefix, and returns a plain dict.
+        # Tải song song bằng luồng; lưu kết quả theo chỉ số để giữ thứ tự mã đầu vào.
         worker_count = max(1, _env_int("AUTO_REFRESH_WORKERS", 8))
         results: list[dict] = [{} for _ in target_symbols]
         completed = 0
@@ -402,6 +435,7 @@ class AutoRefreshService:
         rebuild_errors: list[dict] = []
         _counts_lock = threading.Lock()
 
+        # Mỗi tác vụ tái tạo xử lý một mã ngay sau khi tác vụ tải hoàn tất.
         def _rebuild_layers(sym: str, res: dict) -> None:
             """Bring Silver+Gold in line with Bronze for one symbol, inline."""
             nonlocal silver_done, gold_done, predicted_done
@@ -421,6 +455,7 @@ class AutoRefreshService:
             # by 5 days on purpose, so most batches are entirely duplicates.
             # Counting the batch made every symbol look "changed" and forced a
             # full Silver + Gold rebuild for all ~950 symbols on every pass.
+            # Bản ghi thực sự mới hoặc bản ghi cũ được nhà cung cấp điều chỉnh đều cần tái tạo.
             needs_rebuild = res.get("new_rows", 0) > 0
             # A provider RESTATEMENT does not grow Bronze - the same bar, with
             # a revised close - so `new_rows` is 0 while Silver and Gold still
@@ -481,6 +516,7 @@ class AutoRefreshService:
                 # been killed between the Bronze write and the Gold write, which
                 # leaves Gold lagging Bronze forever unless we repair it here.
                 try:
+                    # So sánh ngày phiên thay vì giờ thô để tránh tái tạo lặp do khác giờ đóng dấu.
                     bronze_ts = bronze.latest_timestamp(sym)
                     gold_ts = _gold.latest_timestamp(sym) if bronze_ts is not None else None
                     # Compare by trading day, not by raw timestamp: Bronze can
@@ -554,6 +590,7 @@ class AutoRefreshService:
             # The date is the START of the fetch window, so it covers both a
             # new bar and a RESTATED one. One extra day of slack covers the
             # timezone edge between the fetch window and the session stamp.
+            # Tính giới hạn partition cần ghi; tác vụ Silver và Gold chạy trong tiến trình con.
             changed_since = _changed_since_from_result(res)
             try:
                 run_in_process(
@@ -563,6 +600,7 @@ class AutoRefreshService:
                     changed_since,
                     pool_name="background",
                 )
+                # Khóa bảo vệ bộ đếm dùng chung giữa các luồng tái tạo.
                 with _counts_lock:
                     silver_done += 1
             except Exception as exc:
@@ -595,6 +633,7 @@ class AutoRefreshService:
             # its symbol's ~120 parquet partitions from MinIO on the next
             # request — turning a 1s page load into a multi-minute hang that
             # the frontend's 90s timeout cut off.
+            # Xóa cache riêng của mã vừa cập nhật để lượt đọc tiếp theo thấy dữ liệu mới.
             invalidate_symbol_cache(sym)
 
             # ── Next-session forecast ─────────────────────────────────────
@@ -609,6 +648,7 @@ class AutoRefreshService:
             # logged, and the rest of the pass continues. That matters on the
             # VPS, where the LSTM is trained on a workstation and copied
             # over.
+            # Dự báo phiên tiếp theo chỉ dùng mô hình có sẵn; lỗi dự báo không hủy lượt cập nhật.
             if settings.auto_predict_enabled:
                 try:
                     from app.services.next_session_forecast import predict_and_store
@@ -636,6 +676,7 @@ class AutoRefreshService:
 
         # Rebuilds run on their own pool so a slow Silver/Gold write for one
         # symbol never stalls the HTTP fetch of the next ~950.
+        # Hai nhóm luồng độc lập giúp tải dữ liệu tiếp tục trong lúc Silver/Gold đang ghi.
         rebuild_count = max(1, _env_int("AUTO_REFRESH_REBUILD_WORKERS", 4))
         rebuild_futures = []
         with ThreadPoolExecutor(max_workers=worker_count) as pool, ThreadPoolExecutor(
@@ -647,6 +688,7 @@ class AutoRefreshService:
             # doing that at once competes with the read path for the MinIO
             # connection pool. Pausing here keeps the interactive path fast
             # without giving up on the refresh.
+            # Tạm nhường tài nguyên cho yêu cầu tương tác và kiểm tra tín hiệu dừng trước khi tải.
             def _fetch_with_gate(symbol: str) -> dict:
                 wait_while_user_active(stop_event=self._stop_event)
                 if self._stop_event.is_set():
@@ -659,6 +701,7 @@ class AutoRefreshService:
                     }
                 return self._refresh_symbol(bronze, provider, symbol, now)
 
+            # Ánh xạ future về vị trí ban đầu vì tác vụ có thể hoàn tất không theo thứ tự.
             futures = {
                 pool.submit(_fetch_with_gate, sym): idx
                 for idx, sym in enumerate(target_symbols)
@@ -676,6 +719,7 @@ class AutoRefreshService:
                     }
                 # Queue the rebuild immediately so a WSL-initiated kill can only
                 # lose the symbols in flight, never the whole backlog.
+                # Đưa mã đã tải xong vào hàng đợi tái tạo ngay, không chờ toàn bộ mã khác.
                 rebuild_futures.append(
                     rebuild_pool.submit(_rebuild_layers, sym, results[idx])
                 )
@@ -687,12 +731,14 @@ class AutoRefreshService:
                         completed, len(target_symbols), silver_done, gold_done,
                     )
 
+            # Chờ toàn bộ tác vụ tái tạo và ghi nhận lỗi ngoài dự kiến trước khi tổng kết.
             for rf in as_completed(rebuild_futures):
                 try:
                     rf.result()
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("AutoRefresh: rebuild task failed: %s", exc)
 
+        # Tổng hợp số mã có hàng mới; hàng điều chỉnh được xử lý riêng khi xét tái tạo.
         for res in results:
             if res.get("new_rows", 0) > 0:
                 symbols_with_new_data.append(res["symbol"])
@@ -703,6 +749,7 @@ class AutoRefreshService:
         )
 
         finished = datetime.now(timezone.utc)
+        # Lưu thời gian, số lượng xử lý, lỗi và danh sách mã nhận dữ liệu rỗng.
         summary = {
             "started_at": started.isoformat(),
             "finished_at": finished.isoformat(),
@@ -722,6 +769,7 @@ class AutoRefreshService:
         logger.info("AutoRefresh pass complete: %s", summary)
         return summary
 
+    # Cập nhật dữ liệu một mã và xử lý các tầng phụ thuộc nếu thấy dữ liệu thay đổi.
     def _refresh_symbol(
         self,
         bronze: BronzeLayer,
@@ -730,6 +778,7 @@ class AutoRefreshService:
         now: datetime,
     ) -> dict:
         """Incrementally fetch one symbol. Returns dict with details."""
+        # Lấy mốc phiên đã hoàn tất gần nhất, tránh coi nến đang hình thành là dữ liệu mới nhất ổn định.
         try:
             # Only the watermark is needed here. `bronze.read()` would download
             # every month partition for the symbol (~120 objects for a 10-year
@@ -746,6 +795,7 @@ class AutoRefreshService:
             logger.warning("AutoRefresh: bronze watermark read failed for %s: %s", symbol, exc)
             latest_ts = None
 
+        # Không có mốc thì tải lịch sử theo lookback; có mốc thì xét độ mới và tải chồng lấn.
         is_new_symbol = latest_ts is None
         if is_new_symbol:
             # Full backfill
@@ -753,6 +803,7 @@ class AutoRefreshService:
             skip_reason = None
         else:
             # Skip if already fresh
+            # Bỏ thông tin múi giờ ở cả hai vế trước khi tính tuổi dữ liệu theo giờ.
             now_naive = now.replace(tzinfo=None)
             age_hours = (now_naive - latest_ts.to_pydatetime().replace(tzinfo=None)).total_seconds() / 3600.0
             if age_hours <= self._skip_if_fresh_hours:
@@ -782,11 +833,13 @@ class AutoRefreshService:
             # Bronze's idempotent dedupe discards) and it makes the refresh
             # self-healing: a previously skipped day is picked up on the next
             # pass, because the request window no longer starts after it.
+            # Tải lùi mặc định 5 ngày để bù phiên bị thiếu hoặc giá đã được điều chỉnh.
             overlap_days = _env_int("AUTO_REFRESH_OVERLAP_DAYS", 5)
             start = latest_ts.to_pydatetime() - timedelta(days=overlap_days)
             skip_reason = None
 
         # If start is in the future, nothing to do
+        # Gắn UTC cho mốc thiếu múi giờ trước khi so sánh với thời điểm hiện tại.
         start_for_compare = start if getattr(start, "tzinfo", None) else start.replace(tzinfo=timezone.utc) if hasattr(start, "replace") else start
         if start_for_compare >= now:
             return {
@@ -800,9 +853,11 @@ class AutoRefreshService:
         # The providers now read a naive boundary as UTC, so the bounds are
         # passed through unchanged. Keeping them aware avoids any ambiguity
         # about which calendar day the request covers.
+        # Nhà cung cấp diễn giải mốc không kèm múi giờ là UTC.
         start_naive = start.replace(tzinfo=None) if hasattr(start, "replace") else start
         end_naive = now.replace(tzinfo=None)
 
+        # Tải nến ngày; lỗi hoặc bảng rỗng được trả về mà không ghi Bronze.
         try:
             frame = provider.get_historical_data(
                 symbol=symbol, start=start_naive, end=end_naive, interval="1d"
@@ -820,6 +875,7 @@ class AutoRefreshService:
                 "is_new_symbol": is_new_symbol,
             }
 
+        # Ghi Bronze kèm thông tin nguồn gốc và khoảng thời gian phục vụ truy vết.
         try:
             meta = bronze.append(
                 frame,
@@ -832,6 +888,7 @@ class AutoRefreshService:
                     "end": end_naive.isoformat(),
                 },
             )
+            # Phân biệt số hàng mới với số hàng hiện có được cập nhật nội dung.
             new_rows = int(meta.get("new_records", 0))
             # Rows the provider RESTATED: the same bar, revised. These do not
             # grow the partition, so `new_rows` stays 0 - but Bronze now holds
@@ -854,11 +911,13 @@ class AutoRefreshService:
 
 
 # ── Module-level singleton ──────────────────────────────────────────────────
+# Singleton cấp module: các điểm khởi động và dừng dùng chung một đối tượng dịch vụ.
 _service: AutoRefreshService | None = None
 
 
 def get_service() -> AutoRefreshService:
     global _service
+    # Khởi tạo đối tượng khi được yêu cầu lần đầu.
     if _service is None:
         _service = AutoRefreshService()
     return _service
@@ -873,6 +932,7 @@ def start_auto_refresh() -> AutoRefreshService | None:
 
 def stop_auto_refresh() -> None:
     global _service
+    # Dừng luồng nền trước khi xóa tham chiếu singleton.
     if _service:
         _service.stop()
         _service = None

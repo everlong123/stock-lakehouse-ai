@@ -14,6 +14,7 @@ trained and still sat in the registry.
 
 So the training path now asks whether the history sits on one scale.
 """
+# Tạo chuỗi đổi thang để kiểm tra quy tắc từ chối dữ liệu huấn luyện bị trộn thang giá.
 from __future__ import annotations
 
 import pandas as pd

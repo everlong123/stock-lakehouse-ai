@@ -1,3 +1,4 @@
+// Bộ chọn đơn vị của một thanh trên biểu đồ, chẳng hạn nến theo ngày hoặc theo tuần.
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { BAR_INTERVAL_LABELS, type BarInterval } from "@/utils/resample";
@@ -29,6 +30,7 @@ interface BarIntervalSelectorProps {
  * timeframe is a target the reader aims at, not a field they fill in. A
  * bordered tray around three short words adds a box without adding meaning.
  */
+// Bộ chọn độ gộp của dữ liệu giá theo ngày, tuần hoặc tháng.
 export function BarIntervalSelector({
   value,
   onChange,

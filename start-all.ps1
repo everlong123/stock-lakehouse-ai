@@ -10,6 +10,7 @@
 #
 # Opens http://127.0.0.1:5173 when ready. Stop everything: .\stop-all.ps1
 
+# Khởi động MySQL và MinIO trong WSL, sau đó chạy backend và frontend trực tiếp trên Windows.
 $ErrorActionPreference = "Continue"
 $root      = $PSScriptRoot
 $backend   = Join-Path $root "backend"
@@ -19,6 +20,7 @@ $backendPort  = 8000
 $frontendPort = 5173
 . (Join-Path $root "scripts\wsl-command.ps1")
 
+# Dừng tiến trình cũ để bản mới có thể dùng các cổng cần thiết.
 function Stop-Existing {
     & (Join-Path $root "stop-all.ps1") -DevOnly
     if ($LASTEXITCODE -ne 0) {
@@ -123,6 +125,7 @@ function Wait-Port {
     return $false
 }
 
+# Chờ backend báo sẵn sàng trước khi mở giao diện.
 function Wait-Ready {
     param([int]$TimeoutSec = 120)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -237,6 +240,7 @@ if ($keepalive -and $keepalive.State -eq "Ready") {
 Write-Host "[docker] Starting infra containers..." -ForegroundColor Cyan
 $wslRoot = "/mnt/" + $root.Substring(0, 1).ToLowerInvariant() + $root.Substring(2).Replace('\', '/')
 $wslRoot = "'" + $wslRoot.Replace("'", "'\''") + "'"
+# Yêu cầu Compose bật hai dịch vụ lưu trữ và đợi chúng báo sẵn sàng.
 $composeUp = "cd $wslRoot && docker compose up -d --no-deps --wait --wait-timeout 120 mysql minio"
 
 # Release :8000 / :8081 first in case the app containers are still up from a
@@ -317,11 +321,13 @@ Release-LogFiles -LogDir $logDir
 
 # ---- Start the backend in the background ----
 Write-Host "[1/2] Starting backend (uvicorn on :$backendPort)..." -ForegroundColor Cyan
+# Khởi động Uvicorn với địa chỉ WSL để backend trên Windows kết nối được các dịch vụ lưu trữ.
 $backendCmd = "cd /d `"$backend`" && set `"STOCK_LH_WSL_IP=$wslHostIp`" && title Stock-LH Backend :$backendPort && `"$venvPy`" -m uvicorn app.main:app --host 127.0.0.1 --port $backendPort"
 Start-Window -Title "Stock-LH-Backend" -Command $backendCmd -LogPath (Join-Path $logDir "dev-backend.log")
 
 # ---- Start the frontend in the background ----
 Write-Host "[2/2] Starting frontend (vite on :$frontendPort)..." -ForegroundColor Cyan
+# Khởi động Vite ở cổng đã định để đường dẫn mở trình duyệt trỏ đúng tiến trình.
 $frontendCmd = "cd /d `"$frontend`" && title Stock-LH Frontend :$frontendPort && npm run dev -- --strictPort"
 Start-Window -Title "Stock-LH-Frontend" -Command $frontendCmd -LogPath (Join-Path $logDir "dev-frontend.log")
 

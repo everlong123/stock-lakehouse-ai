@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """In dung muc luc tu PDF (trang muc luc) de kiem tra."""
+# Trích phần mục lục trực tiếp từ PDF để kiểm tra đoạn đã xuất.
 import os
 import re
 import pymupdf

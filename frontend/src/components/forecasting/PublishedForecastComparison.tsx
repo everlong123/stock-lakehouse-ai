@@ -1,3 +1,4 @@
+// Đặt các dự báo đã công bố cho cùng phiên cạnh nhau để đọc kết quả mỗi mô hình.
 import { currencyForSymbol, formatPercent, formatPrice, isUsableNumber } from "@/utils/format";
 import { changeClass } from "@/utils/format";
 import { useI18n } from "@/lib/i18n";
@@ -63,12 +64,14 @@ export function PublishedForecastComparison({
 
   // The metric of each trained model, keyed by name, so a forecast row can
   // show the track record of the model that wrote it.
+  // Lập bảng tra cứu chỉ số theo tên mô hình.
   const metricsByModel = new Map<string, TrainedModelMetric>();
   for (const record of trainedModels) {
     metricsByModel.set(record.model_name, record);
   }
 
   // The models that are trained but published nothing for this session.
+  // Xác định mô hình đã huấn luyện nhưng chưa có dự báo công bố.
   const publishedNames = new Set(forecasts.map((f) => f.model_name));
   const silentModels = trainedModels.filter((m) => !publishedNames.has(m.model_name));
 

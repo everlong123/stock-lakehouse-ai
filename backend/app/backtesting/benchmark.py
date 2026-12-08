@@ -32,6 +32,8 @@ a benchmark that paid no fees would flatter the baseline. Both would be
 wrong, so both are charged.
 """
 
+# Mốc so sánh mua và nắm giữ dùng cùng mã, khoảng thời gian, phí và trượt giá
+# với chiến lược; kết quả chỉ phản ánh dữ liệu lịch sử.
 from __future__ import annotations
 
 import pandas as pd
@@ -48,10 +50,16 @@ def buy_and_hold_signal(frame: pd.DataFrame) -> pd.Series:
     signal. The forced close at the end of the series is handled by
     ``simulate``, which closes any open position on the final close.
     """
+    # Đầu vào là bảng giá; đầu ra là Series số thực cùng index: 1 mua, -1 bán, 0 giữ.
+    # Hàm này chỉ tạo tín hiệu, chưa thực hiện giao dịch hay dịch sang phiên sau.
+    # Khởi tạo tín hiệu trung tính cho mọi phiên, giữ cùng chỉ mục với dữ liệu giá.
     signals = pd.Series(0.0, index=frame.index, dtype=float)
+    # Bảng rỗng không có vị trí đầu/cuối để đặt tín hiệu.
     if len(frame) == 0:
         return signals
+    # Phát tín hiệu mua ở phiên đầu và bán ở phiên cuối nếu có hơn một phiên.
     signals.iloc[0] = 1.0
+    # Một phiên chỉ có tín hiệu mua; tránh ghi đè bằng tín hiệu bán cùng vị trí.
     if len(frame) > 1:
         signals.iloc[-1] = -1.0
     return signals
@@ -70,16 +78,25 @@ def run_buy_and_hold(
         backtest engine returns for the strategy, so the UI can render
         the two curves with one code path.
     """
+    # Nhận bảng giá, vốn đầu, tỷ lệ phí và trượt giá; trả bộ ba gồm
+    # chỉ số, đường vốn và đường sụt giảm để đối chiếu với chiến lược.
     from app.backtesting.metrics import drawdown_series
 
+    # Cần ít nhất hai phiên vì lệnh được thực hiện ở phiên sau tín hiệu.
     if frame.empty or len(frame) < 2:
         return {}, [], []
 
+    # Không thay đổi bảng đầu vào; chỉ mục mới giúp tín hiệu khớp từng dòng giá.
+    # Đánh lại chỉ mục để tín hiệu và các dòng giá khớp vị trí.
     working = frame.reset_index(drop=True)
     signals = buy_and_hold_signal(working)
     # Next-bar execution, identical to the strategy path.
+    # Dịch tín hiệu một phiên; phiên đầu chưa có tín hiệu từ quá khứ.
+    # Tín hiệu bán ở phiên cuối không có phiên kế tiếp để khớp: vị thế còn mở
+    # được simulate đóng bắt buộc tại giá đóng cửa cuối, vẫn tính phí và trượt giá.
     execution_signal = signals.shift(1).fillna(0)
 
+    # Dùng cùng bộ mô phỏng và cùng chi phí như chiến lược để so sánh nhất quán.
     portfolio, _markers = simulate(
         working,
         execution_signal,
@@ -87,12 +104,17 @@ def run_buy_and_hold(
         transaction_fee,
         slippage,
     )
+    # Không có điểm định giá thì không thể tạo chỉ số hoặc hai chuỗi biểu đồ.
+    # _markers là điểm đánh dấu giao dịch từ simulator, không thuộc kết quả hàm này.
     if not portfolio.equity_curve:
         return {}, [], []
 
+    # Tính chỉ số từ đường vốn và các giao dịch đã đóng.
     metrics = compute_metrics(
         portfolio.equity_curve, portfolio.realized_trades, initial_capital
     )
+    # Mỗi điểm đường vốn gồm thời gian, vốn và giá; ép kiểu để dễ tuần tự hóa.
+    # Chuyển timestamp và giá trị số sang dạng thuận tiện cho dữ liệu trả về.
     equity_curve = [
         {
             "timestamp": str(point["timestamp"]),
@@ -101,6 +123,8 @@ def run_buy_and_hold(
         }
         for point in portfolio.equity_curve
     ]
+    # drawdown_series tính tỷ lệ giảm so với đỉnh vốn tích lũy tại từng phiên.
+    # Tạo thêm chuỗi mức giảm so với đỉnh vốn cho biểu đồ.
     drawdown = [
         {"timestamp": str(point["timestamp"]), "drawdown": float(point["drawdown"])}
         for point in drawdown_series(portfolio.equity_curve)

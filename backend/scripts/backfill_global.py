@@ -15,6 +15,7 @@ By default:
 This is intentionally idempotent: re-running it will skip symbols whose Bronze
 already has >= 0.9 * lookback days worth of daily bars.
 """
+# Lấy lịch sử còn thiếu của danh mục cổ phiếu toàn cầu vào Bronze.
 from __future__ import annotations
 
 import argparse

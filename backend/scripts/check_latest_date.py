@@ -5,6 +5,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_latest_date.py
 """
 
+# Tìm ngày giao dịch mới nhất hiện diện trong dữ liệu của mỗi tầng.
 from __future__ import annotations
 
 import collections

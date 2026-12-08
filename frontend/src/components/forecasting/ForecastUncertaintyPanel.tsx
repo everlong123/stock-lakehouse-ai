@@ -1,3 +1,4 @@
+// Trình bày khoảng bất định quanh đường dự báo theo các mức backend trả về.
 import { ForecastUncertainty } from "@/types/forecasting";
 import { formatNumber, formatPercent } from "@/utils/format";
 
@@ -41,6 +42,7 @@ export function ForecastUncertaintyPanel({
     );
   }
 
+  // Lấy các mức khoảng dự báo và thông tin so sánh liên quan.
   const levels = uncertainty.levels ?? {};
   const comparison = uncertainty.baseline_comparison;
   const probability = uncertainty.probability_above_anchor;
@@ -50,6 +52,7 @@ export function ForecastUncertaintyPanel({
   // chart owns the level, but the panel needs one number to describe,
   // so it uses the widest reported level - the one that says how much
   // room there really is.
+  // Ưu tiên khoảng 95%, sau đó đến 80% và 50% khi thiếu dữ liệu.
   const headline = levels.p95 ?? levels.p80 ?? levels.p50;
   const bandWidth = headline ? headline.high - headline.low : null;
 

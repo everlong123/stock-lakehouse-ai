@@ -11,6 +11,7 @@ ingested or was ingested and then lost downstream.
     python3 scripts/diagnose_missing_day.py 2026-10-21
 """
 
+# So nhiều mã và tầng dữ liệu để tìm lý do cùng một ngày chỉ thiếu ở một số mã.
 from __future__ import annotations
 
 import collections

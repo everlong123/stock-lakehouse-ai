@@ -17,6 +17,7 @@ import numpy as np
 from app.indicators.service import IndicatorConfig
 
 
+# Bổ sung các nhóm chỉ báo nâng cao vào bảng giá theo cấu hình.
 def add_advanced_indicators(frame: pd.DataFrame) -> pd.DataFrame:
     """Add advanced technical indicators to the DataFrame."""
     result = frame.copy()
@@ -53,6 +54,7 @@ def add_advanced_indicators(frame: pd.DataFrame) -> pd.DataFrame:
 # ─── Momentum Oscillators ────────────────────────────────────────────────────────
 
 
+# Đo vị trí giá đóng cửa trong khoảng cao nhất và thấp nhất của cửa sổ.
 def stochastic_oscillator(
     high: pd.Series, 
     low: pd.Series, 
@@ -73,6 +75,7 @@ def stochastic_oscillator(
     })
 
 
+# Đo độ lệch của giá điển hình so với mức trung bình của cửa sổ.
 def cci(
     high: pd.Series, 
     low: pd.Series, 
@@ -91,6 +94,7 @@ def cci(
     return pd.DataFrame({"cci": cci})
 
 
+# Đo vị trí giá đóng cửa theo khoảng cách đến mức cao nhất trong cửa sổ.
 def williams_r(
     high: pd.Series, 
     low: pd.Series, 
@@ -109,6 +113,7 @@ def williams_r(
 # ─── Volatility Indicators ──────────────────────────────────────────────────────
 
 
+# Dùng biên độ thực của các thanh gần nhất để mô tả biến động giá.
 def atr(
     high: pd.Series, 
     low: pd.Series, 
@@ -157,6 +162,7 @@ def keltner_channel(
 # ─── Trend Strength ─────────────────────────────────────────────────────────────
 
 
+# Tính độ mạnh của xu hướng dựa trên chuyển động theo hai hướng.
 def adx(
     high: pd.Series, 
     low: pd.Series, 
@@ -190,6 +196,7 @@ def adx(
     })
 
 
+# Dựa vào số phiên kể từ đỉnh và đáy để mô tả lực xu hướng.
 def aroon(high: pd.Series, low: pd.Series, period: int = 25) -> pd.DataFrame:
     """Aroon Indicator."""
     aroon_up = high.rolling(window=period + 1).apply(
@@ -210,6 +217,7 @@ def aroon(high: pd.Series, low: pd.Series, period: int = 25) -> pd.DataFrame:
 # ─── Volume Indicators ──────────────────────────────────────────────────────────
 
 
+# Cộng hoặc trừ khối lượng theo chiều thay đổi của giá đóng cửa.
 def obv(volume: pd.Series, close: pd.Series) -> pd.DataFrame:
     """On-Balance Volume."""
     obv_values = [0]
@@ -227,6 +235,7 @@ def obv(volume: pd.Series, close: pd.Series) -> pd.DataFrame:
     })
 
 
+# Tính giá bình quân có trọng số khối lượng.
 def vwap(
     high: pd.Series, 
     low: pd.Series, 
@@ -243,6 +252,7 @@ def vwap(
     })
 
 
+# Dùng cả giá và khối lượng để so sánh dòng tiền theo hai chiều.
 def mfi(
     high: pd.Series, 
     low: pd.Series, 
@@ -340,6 +350,7 @@ def supertrend(
 # ─── Pattern Recognition ───────────────────────────────────────────────────────
 
 
+# Dùng tỷ lệ thân nến, bóng nến và mối quan hệ giữa các thanh để nhận diện mẫu.
 def detect_candlestick_patterns(
     open_prices: pd.Series,
     high: pd.Series,
@@ -412,6 +423,7 @@ def add_candlestick_features(frame: pd.DataFrame) -> pd.DataFrame:
 # ─── Volume Profile Features ────────────────────────────────────────────────────
 
 
+# Tạo thêm các cột mô tả khối lượng dùng khi phân tích chuỗi giá.
 def add_volume_profile_features(frame: pd.DataFrame, bins: int = 20) -> pd.DataFrame:
     """Add volume profile features."""
     result = frame.copy()
@@ -443,6 +455,7 @@ def add_volume_profile_features(frame: pd.DataFrame, bins: int = 20) -> pd.DataF
 # ─── Composite Signals ─────────────────────────────────────────────────────────
 
 
+# Tổng hợp nhiều chỉ báo thành các cột tín hiệu chung.
 def add_composite_signals(frame: pd.DataFrame) -> pd.DataFrame:
     """Add composite trading signals."""
     result = frame.copy()

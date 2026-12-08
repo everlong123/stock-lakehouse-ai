@@ -1,3 +1,4 @@
+// Giữ biểu tượng Anchor trong một thành phần để tái sử dụng ở các vị trí hiển thị thương hiệu.
 import { cn } from "@/lib/utils";
 
 /**
@@ -53,6 +54,7 @@ import { cn } from "@/lib/utils";
  * The colour comes from `currentColor`, so the same drawing works as
  * white-on-navy in the header and as ink-on-canvas anywhere else.
  */
+// Hiển thị biểu tượng thương hiệu bằng các thành phần SVG.
 export function BrandMark({
   className,
   strokeWidth = 1.9,

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 6: CHUONG 6 (kiem thu va danh gia) + KET LUAN + TAI LIEU THAM KHAO + PHU LUC."""
 
+# Thêm chương đánh giá, kết luận, tài liệu tham khảo và phụ lục.
 import os
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,

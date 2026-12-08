@@ -12,6 +12,7 @@ if the pairs are hours apart, they are re-stamps; if they are minutes apart,
 something is wrong.
 """
 
+# Đối chiếu các mã Việt Nam đã khử trùng để kiểm tra còn đủ dữ liệu giao dịch thực.
 import sys
 
 sys.path.insert(0, ".")

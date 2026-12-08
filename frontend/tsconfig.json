@@ -1,25 +1,32 @@
 {
+  // TypeScript dùng các tùy chọn này để kiểm tra mã React. Vite đảm nhiệm bước đóng gói.
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
+    // Cung cấp kiểu dữ liệu cho JavaScript hiện đại và API có sẵn trong trình duyệt.
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
     "types": ["vite/client"],
+    // Giải quyết đường dẫn import theo cách của bundler để khớp với Vite.
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",
+    // Chỉ kiểm tra kiểu mà không sinh tệp JavaScript.
     "noEmit": true,
     "jsx": "react-jsx",
+    // Bật kiểm tra kiểu chặt để phát hiện dữ liệu có thể thiếu hoặc sai kiểu.
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
+    // Cho phép viết @/… để tham chiếu các module nằm trong src.
     "paths": {
       "@/*": ["src/*"]
     }
   },
+  // Giới hạn mã ứng dụng cần kiểm tra vào thư mục src.
   "include": ["src"]
 }

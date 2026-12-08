@@ -24,6 +24,7 @@ Run it:
     .venv/Scripts/python.exe tests/test_currency_consistency.py
 """
 
+# So quy tắc chọn đơn vị tiền của trình duyệt và máy chủ cho cùng mã cổ phiếu.
 from __future__ import annotations
 
 import re

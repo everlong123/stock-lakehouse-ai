@@ -1,3 +1,4 @@
+# Bỏ qua phụ thuộc đã cài, bản build và cấu hình riêng của frontend.
 # Dependencies
 node_modules/
 

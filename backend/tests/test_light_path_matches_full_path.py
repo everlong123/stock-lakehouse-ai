@@ -24,6 +24,7 @@ neither the lakehouse nor the model directory is reachable, because a
 test that fails because the infrastructure is down teaches nothing.
 """
 
+# So đầu ra của đường dự báo nhanh với luồng đầy đủ trên các mã có mô hình.
 from __future__ import annotations
 
 import sys

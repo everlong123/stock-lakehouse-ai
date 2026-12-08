@@ -4,6 +4,7 @@
 Text width A4 = 21 - 3 (trai) - 2 (phai) = 16.0 cm.
 Bang nao tong > 16.0 cm se tran ra ngoai khung chu -> vi pham Mau-5.
 """
+# Cộng độ rộng cột của các bảng để kiểm tra bảng có vừa khổ nội dung.
 import glob
 import os
 import re

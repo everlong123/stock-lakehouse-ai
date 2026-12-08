@@ -7,6 +7,7 @@ Run against a running backend:
     python3 scripts/check_api_sessions.py
 """
 
+# Gọi các đường dẫn API để kiểm tra cách trả phiên giao dịch ở những trường hợp đã phát hiện.
 from __future__ import annotations
 
 import json

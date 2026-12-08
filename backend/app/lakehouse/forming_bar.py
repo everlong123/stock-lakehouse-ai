@@ -115,6 +115,7 @@ RANGE_OVERLAP_REL_TOL = 0.02
 SCALE_BREAK_RATIO = 10.0
 
 
+# Xác định dấu hiệu nến ngày được chụp trước khi phiên hoàn tất.
 def forming_snapshot_reason(
     forming: pd.Series,
     settled: pd.Series,
@@ -202,6 +203,7 @@ def forming_snapshot_reason(
     return True
 
 
+# Duyệt chuỗi lịch sử để liệt kê các nến có dấu hiệu chụp dở phiên.
 def find_forming_snapshots(frame: pd.DataFrame) -> list[tuple[pd.Series, pd.Series]]:
     """Find the (stale, settled) row pairs inside one trading day.
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Định nghĩa dữ liệu tài khoản lưu trong cơ sở dữ liệu quan hệ.
 class User(Base):
     """Application user. Passwords are stored as bcrypt hashes only."""
 

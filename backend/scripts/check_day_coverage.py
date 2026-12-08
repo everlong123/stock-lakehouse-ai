@@ -6,6 +6,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_day_coverage.py
 """
 
+# Đếm số mã có dữ liệu ở mỗi ngày giao dịch để phát hiện khoảng thiếu diện rộng.
 from __future__ import annotations
 
 import collections

@@ -45,8 +45,10 @@ stored session. The denylist is a cheap first line of defence against the
 obvious failure, not a substitute for real data.
 """
 
+# Trì hoãn đánh giá annotation để biểu thức kiểu không cần được xử lý ngay.
 from __future__ import annotations
 
+# math kiểm tra số hữu hạn; re biên dịch và so khớp mẫu mã chứng khoán.
 import math
 import re
 
@@ -55,6 +57,7 @@ import re
 #: Upper-cased and compared as a prefix, so the match is case-insensitive
 #: and a real ticker is never caught by accident: no exchange uses one of
 #: these words as the start of a listing code.
+# Các tiền tố thường dùng cho dữ liệu thử nghiệm; quy tắc khớp cả phần đầu mã.
 FABRICATED_SYMBOL_PREFIXES: tuple[str, ...] = (
     "TST",
     "TEST",
@@ -68,21 +71,26 @@ FABRICATED_SYMBOL_PREFIXES: tuple[str, ...] = (
 )
 
 #: The same rule as a regular expression, for a single-pass match.
+# Ghép các tiền tố đã escape thành mẫu neo ở đầu chuỗi, không phân biệt hoa thường.
 _FABRICATED_PATTERN = re.compile(
     r"^(?:" + "|".join(re.escape(prefix) for prefix in FABRICATED_SYMBOL_PREFIXES) + r")",
     re.IGNORECASE,
 )
 
 
+# Kiểm tra danh sách loại trừ trước khi dùng mã như dữ liệu thị trường thật.
 def is_fabricated_symbol(symbol: str | None) -> bool:
     """True when the symbol is a test fixture rather than a market ticker."""
+    # Giá trị rỗng bị xem là không hợp lệ; mã khác được đổi thành chuỗi và bỏ khoảng trắng biên.
     if not symbol:
         return True
     return bool(_FABRICATED_PATTERN.match(str(symbol).strip()))
 
 
+# Giải thích lý do mã bị loại để người đọc hiểu nguồn gốc cảnh báo.
 def describe_fabricated_symbol(symbol: str | None) -> str:
     """The reason a symbol was rejected, for a log or an error message."""
+    # Tạo thông điệp có giá trị gốc và danh sách tiền tố để ghi log hoặc báo lỗi.
     return (
         f"{symbol!r} is not a market ticker: its name starts with one of the "
         f"test-fixture markers ({', '.join(FABRICATED_SYMBOL_PREFIXES)}). "
@@ -132,9 +140,11 @@ def describe_fabricated_symbol(symbol: str | None) -> str:
 #: would reject those real moves. A bound of 100x still catches the
 #: failures that matter, because a broken model is off by orders of
 #: magnitude, not by a factor of three.
+# Ngưỡng tỷ lệ tối đa giữa giá dự báo và giá tham chiếu theo cả hai chiều.
 MAX_PREDICTION_REFERENCE_FACTOR = 100.0
 
 
+# Xác định giá ngoài phạm vi có thể chấp nhận theo quy tắc dữ liệu.
 def is_impossible_price(
     predicted_close: float | None,
     reference_close: float | None = None,
@@ -145,19 +155,23 @@ def is_impossible_price(
     number, when its reference price is not positive, or when it sits more
     than :data:`MAX_PREDICTION_REFERENCE_FACTOR` away from that reference.
     """
+    # Thiếu giá dự báo hoặc không chuyển được thành số đều bị từ chối.
     if predicted_close is None:
         return True
     try:
         predicted = float(predicted_close)
     except (TypeError, ValueError):
         return True
+    # NaN khác chính nó; hai giá trị vô cực và giá không dương cũng không hợp lệ.
     if predicted != predicted or predicted in (float("inf"), float("-inf")):
         return True
     if predicted <= 0:
         return True
 
+    # Không có giá tham chiếu thì chỉ cần giá dự báo đã vượt qua các kiểm tra trên.
     if reference_close is None:
         return False
+    # Nếu có giá tham chiếu, yêu cầu giá chuyển được thành số hữu hạn và dương.
     try:
         reference = float(reference_close)
     except (TypeError, ValueError):
@@ -167,6 +181,7 @@ def is_impossible_price(
 
     # Divide the larger value by the smaller. Taking the reciprocal of
     # an underflowed ratio could raise ZeroDivisionError on finite inputs.
+    # Chia giá lớn cho giá nhỏ để so sánh sai lệch theo cả hai chiều.
     ratio = max(reference, predicted) / min(reference, predicted)
     return ratio > MAX_PREDICTION_REFERENCE_FACTOR
 
@@ -176,6 +191,7 @@ def describe_impossible_price(
     reference_close: float | None = None,
 ) -> str:
     """The reason a forecast was rejected, for a log or an error message."""
+    # Mô tả cả hai giá và lý do từ chối thay vì ép giá về một giá trị giả.
     return (
         f"The forecast price {predicted_close!r} is not a price an exchange "
         f"could print (reference {reference_close!r}). It is published by a "

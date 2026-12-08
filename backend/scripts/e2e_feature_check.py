@@ -28,6 +28,7 @@ Usage:
     python backend/scripts/e2e_feature_check.py
 """
 
+# Kiểm tra các chức năng chính theo từng trang trên trình duyệt.
 from __future__ import annotations
 
 import json

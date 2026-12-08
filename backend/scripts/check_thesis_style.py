@@ -3,6 +3,7 @@
 The rules are deliberately conservative: only patterns that are almost never
 used by a human writing an academic thesis are flagged.
 """
+# Tìm các câu có cách diễn đạt lặp hoặc kém tự nhiên để rà lại bản thảo.
 import re
 import sys
 from collections import Counter

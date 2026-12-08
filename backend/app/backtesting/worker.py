@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 
+# Điểm vào cấp module để process pool có thể pickle công việc walk-forward.
 def run_walk_forward_job(
     symbol: str,
     strategy_name: str,
@@ -43,13 +44,16 @@ def run_walk_forward_job(
     dict of plain Python types, so it survives the pickle round-trip
     unchanged.
     """
+    # Import trong hàm để tiến trình con chỉ nạp bộ kiểm định khi công việc chạy.
     from app.backtesting.walk_forward import WalkForwardValidator
 
+    # Cấu hình độ dài cửa sổ huấn luyện, kiểm tra và bước dịch cửa sổ.
     validator = WalkForwardValidator(
         train_period_days=train_period_days,
         test_period_days=test_period_days,
         step_days=step_days,
     )
+    # Chuyển dữ liệu đầu vào và chi phí cho bộ kiểm định, trả kết quả dạng dict.
     return validator.run(
         symbol=symbol,
         strategy_name=strategy_name,
@@ -62,6 +66,7 @@ def run_walk_forward_job(
     )
 
 
+# Điểm vào cấp module cho một backtest; kết quả được chuyển về tiến trình gọi.
 def run_backtest_job(
     symbol: str,
     strategy_name: str,
@@ -73,8 +78,10 @@ def run_backtest_job(
     parameters: dict | None = None,
 ) -> dict[str, Any]:
     """Run a single backtest and return the plain-dict result."""
+    # Nạp engine trong tiến trình thực thi công việc backtest đơn.
     from app.backtesting.engine import BacktestEngine
 
+    # Tạo engine và chuyển nguyên tham số để chạy mô phỏng cho một mã.
     return BacktestEngine().run(
         symbol=symbol,
         strategy_name=strategy_name,

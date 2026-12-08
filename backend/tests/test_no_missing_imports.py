@@ -25,6 +25,7 @@ READS are collected, and the difference is checked against the stdlib
 names. A stdlib name that is read but never bound is a missing import.
 """
 
+# Duyệt cấu trúc mã để kiểm tra các tên thư viện chuẩn đã được khai báo trước khi dùng.
 from __future__ import annotations
 
 import ast

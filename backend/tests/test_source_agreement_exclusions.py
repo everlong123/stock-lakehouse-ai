@@ -23,6 +23,7 @@ which names the real defect.
 A disagreement that is NOT explained by a snapshot must still FAIL.
 """
 
+# Tạo nhiều trường hợp hai nguồn báo giá để kiểm tra cảnh báo chỉ phản ánh bất đồng thực sự.
 from __future__ import annotations
 
 import sys

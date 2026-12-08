@@ -15,6 +15,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Đọc giá chỉ số và gom số liệu phục vụ màn hình theo dõi thị trường.
 class MarketIndexProvider:
     """Fetch US market indices: S&P 500, Dow Jones, NASDAQ via Yahoo Finance."""
 
@@ -111,6 +112,7 @@ class MarketIndexProvider:
             logger.warning(f"Failed to fetch {symbol}: {exc}")
             return pd.DataFrame()
 
+    # Duyệt nhóm chỉ số được cấu hình để tạo danh sách theo dõi.
     def get_all_indices(self) -> dict[str, pd.DataFrame]:
         """Get all major indices."""
         results = {}
@@ -141,6 +143,7 @@ class MarketIndexProvider:
             "timestamp": str(latest["timestamp"]),
         }
 
+    # Gom số liệu độ rộng để mô tả mức lan tỏa của biến động thị trường.
     def get_marketBreadth(self, date: str | None = None) -> dict[str, Any]:
         """Get market breadth (advance/decline, new high/low) - US markets.
 
@@ -153,6 +156,7 @@ class MarketIndexProvider:
             "Use /market/indices/sectors for sector performance instead."
         )
 
+    # Tổng hợp hiệu suất theo ngành cho phần so sánh.
     def get_sector_performance(self) -> pd.DataFrame:
         """Get US sector performance via Yahoo Finance."""
         # US Sector ETFs

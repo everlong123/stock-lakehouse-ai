@@ -39,11 +39,15 @@ _warmup_lock = threading.Lock()
 _warmup_started = False
 
 
+# Kiểm tra tình trạng hoạt động của API.
+# Trả trạng thái đơn giản để kiểm tra API đang phản hồi.
 @router.get("/health")
 def health() -> dict:
     return ok({"status": "ok", "app": settings.app_name})
 
 
+# Tổng hợp trạng thái các thành phần hệ thống.
+# Gom trạng thái cơ sở dữ liệu, lưu trữ, pipeline và kiểm tra chất lượng cho trang hệ thống.
 @router.get("/system/status")
 def system_status() -> dict:
     storage = get_storage_backend()
@@ -147,6 +151,7 @@ def _quality_gate_status() -> dict:
     }
 
 
+# Tính số lượng đối tượng lưu ở mỗi tầng để giao diện theo dõi quy mô dữ liệu.
 def _compute_layer_counts() -> dict[str, int]:
     """Walk the buckets and count objects per layer.
 
@@ -405,6 +410,7 @@ def _load_persisted_counts() -> dict[str, int] | None:
         return None
 
 
+# Nạp lại số đếm gần nhất đã lưu để trang hệ thống có giá trị trong lúc chờ đếm lại.
 def restore_layer_counts() -> bool:
     """Seed the in-memory cache with the counts persisted by a previous run.
 
@@ -423,6 +429,7 @@ def restore_layer_counts() -> bool:
     return True
 
 
+# Lấy thông tin lần chạy gần nhất để hiển thị thời điểm và trạng thái xử lý.
 def _last_pipeline_run() -> dict | None:
     """Find the most recent pipeline run metadata JSON file.
 

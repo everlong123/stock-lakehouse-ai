@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu nội dung và thông tin từng lượt trong một phiên trò chuyện của AI Agent.
 class AgentConversation(Base):
     """One user/assistant turn, including optional tool invocation."""
 

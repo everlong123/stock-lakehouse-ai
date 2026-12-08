@@ -1,3 +1,4 @@
+# Loại thư viện đã cài, bản build cũ và cấu hình cục bộ khỏi dữ liệu gửi tới Docker.
 node_modules/
 dist/
 .vite/

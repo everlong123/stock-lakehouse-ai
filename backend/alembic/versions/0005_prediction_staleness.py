@@ -76,6 +76,7 @@ branch_labels = None
 depends_on = None
 
 
+# Thêm trường ghi độ cũ của dữ liệu đầu vào tại thời điểm dự báo.
 def upgrade() -> None:
     op.add_column(
         "predictions",
@@ -83,5 +84,6 @@ def upgrade() -> None:
     )
 
 
+# Gỡ trường theo dõi độ cũ khi quay lại schema trước.
 def downgrade() -> None:
     op.drop_column("predictions", "data_staleness_days")

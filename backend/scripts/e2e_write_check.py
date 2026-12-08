@@ -26,6 +26,7 @@ Usage:
     python backend/scripts/e2e_write_check.py
 """
 
+# Xác minh các thao tác qua API mà các nút ghi dữ liệu trên giao diện sử dụng.
 from __future__ import annotations
 
 import json

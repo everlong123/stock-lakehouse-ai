@@ -1,4 +1,5 @@
 """Sanity-check the thesis Markdown: tables, code fences, heading order."""
+# Soát số cột bảng, cặp dấu hàng rào mã và thứ tự tiêu đề trong bản Markdown.
 import re
 import sys
 from pathlib import Path

@@ -27,6 +27,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/measure_lstm_drift.py
 """
 
+# So tỷ lệ giá trong dữ liệu và trong dự báo để xác định nơi phát sinh hướng lệch của LSTM.
 from __future__ import annotations
 
 import json

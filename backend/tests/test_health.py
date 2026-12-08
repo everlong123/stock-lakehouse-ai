@@ -1,5 +1,6 @@
 """Health endpoint tests."""
 
+# Gọi điểm truy cập gốc và health để xác nhận cách API báo đang hoạt động.
 from fastapi.testclient import TestClient
 
 from app.main import app

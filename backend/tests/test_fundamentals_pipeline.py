@@ -15,6 +15,7 @@ These tests cover four bugs that were found while auditing the lakehouse:
 The tests below use fakes, NOT live network calls, so they run offline.
 """
 
+# Mô phỏng nguồn báo cáo để kiểm tra chuyển đổi dữ liệu, lưu Silver và đọc lại.
 from __future__ import annotations
 
 import json

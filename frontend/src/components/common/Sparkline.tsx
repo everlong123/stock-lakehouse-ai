@@ -1,3 +1,4 @@
+// Vẽ đường giá nhỏ từ chuỗi điểm để cho thấy hướng biến động trong vùng hẹp.
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,7 @@ interface SparklineProps {
  * says "one point" honestly; an empty box says "no data", which is a
  * different claim.
  */
+// Chuyển chuỗi số thành đường biểu đồ nhỏ để thể hiện xu hướng.
 export function Sparkline({
   values,
   width = 72,
@@ -47,6 +49,7 @@ export function Sparkline({
   className,
   label,
 }: SparklineProps) {
+  // Chuẩn hóa dữ liệu thành tọa độ vẽ và chỉ tính lại khi dữ liệu liên quan đổi.
   const geometry = useMemo(() => {
     const points = values.filter((v) => Number.isFinite(v));
     if (points.length < 2) return null;

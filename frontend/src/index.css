@@ -1,3 +1,4 @@
+/* Định nghĩa kiểu toàn ứng dụng, biến màu theo chủ đề và các hiệu ứng giao diện dùng nhiều nơi. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -45,6 +46,7 @@
  * rectangle; the surfaces now step (canvas -> surface -> raised) so the
  * eye can tell a panel from a table from a popover.
  */
+/* Biến CSS định nghĩa bảng màu, kích thước và hiệu ứng dùng chung cho giao diện. */
 @layer base {
   :root {
     /* ── Colour roles · LIGHT ──────────────────────────────────────── */
@@ -230,6 +232,7 @@
    Everything is flat. A hairline says "this is a region" better than a
    shadow does, and it survives on a light canvas where shadows go muddy.
    ════════════════════════════════════════════════════════════════════════════ */
+/* Lớp components tập hợp kiểu tái sử dụng cho bảng, nút, điều hướng và trạng thái. */
 @layer components {
   /* ── Panel: the one container primitive ────────────────────────────
      Kept deliberately few. If a region needs grouping but is not
@@ -569,6 +572,7 @@
    ANIMATIONS
    Only purposeful ones: state changes, skeletons, the live pulse.
    ════════════════════════════════════════════════════════════════════════════ */
+/* Các khung hình bên dưới định nghĩa chuyển động tải, trạng thái giá và chuyển trang. */
 @keyframes skeleton-shimmer {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -624,6 +628,7 @@
   animation: theme-fade var(--dur-slow) var(--ease-out);
 }
 
+/* Giảm một số chuyển động khi hệ điều hành bật tùy chọn hạn chế hiệu ứng. */
 @media (prefers-reduced-motion: reduce) {
   .tape-track { animation: none; }
   .dot-live,

@@ -18,6 +18,7 @@ the forecast reaches into the future, and the forecast really does depend
 on the symbol.
 """
 
+# Đổi mã và số bước dự báo để kiểm tra đầu ra của biểu đồ thay đổi theo yêu cầu.
 from __future__ import annotations
 
 import sys

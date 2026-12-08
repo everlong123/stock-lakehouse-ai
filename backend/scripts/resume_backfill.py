@@ -1,4 +1,5 @@
 """Resume backfill for symbols not yet in Bronze (idempotent skip on existing)."""
+# Tiếp tục nạp lịch sử theo danh mục và bỏ qua các mã đã có ở Bronze.
 from __future__ import annotations
 
 import sys

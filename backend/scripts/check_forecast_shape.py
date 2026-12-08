@@ -26,6 +26,7 @@ Usage:
     python backend/scripts/check_forecast_shape.py AAPL
 """
 
+# Đo độ thay đổi của đường dự báo theo mô hình để nhận diện đường gần như thẳng.
 from __future__ import annotations
 
 import sys

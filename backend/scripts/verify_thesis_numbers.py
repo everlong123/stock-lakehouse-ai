@@ -20,6 +20,7 @@ stale - and which of those it is, is a judgement a human makes after reading
 the output. A script that silently rewrote the document would destroy the
 very thing it is meant to protect.
 """
+# So những số liệu ghi trong khóa luận với số liệu hệ thống dùng để báo cáo.
 from __future__ import annotations
 
 import re

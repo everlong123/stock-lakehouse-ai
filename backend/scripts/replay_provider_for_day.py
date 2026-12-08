@@ -13,6 +13,7 @@ provider makes.
     python3 scripts/replay_provider_for_day.py ABX.TO BBD 2026-10-21
 """
 
+# Phát lại truy vấn nguồn cho ngày bị thiếu rồi kiểm tra dữ liệu sau chuẩn hóa.
 from __future__ import annotations
 
 import sys

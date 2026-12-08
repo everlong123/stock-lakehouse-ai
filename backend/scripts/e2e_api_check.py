@@ -24,6 +24,7 @@ Usage:
     python backend/scripts/e2e_api_check.py
 """
 
+# Gọi các đường dẫn mà trang web sử dụng và kiểm tra trạng thái cùng khả năng đọc JSON của phản hồi.
 from __future__ import annotations
 
 import json

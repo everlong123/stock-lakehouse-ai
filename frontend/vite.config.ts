@@ -2,11 +2,14 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
+// Tập trung cấu hình React, đường dẫn import, máy chủ phát triển và bản build Vite.
 export default defineConfig(({ mode }) => {
+  // Nạp biến môi trường theo chế độ Vite đang chạy, kể cả biến không mang tiền tố VITE_.
   const env = loadEnv(mode, process.cwd(), "");
 
   return {
     plugins: [react()],
+    // Ánh xạ @ sang thư mục src để các component dùng đường dẫn import ổn định.
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
@@ -15,6 +18,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       host: "127.0.0.1",
+      // Chuyển yêu cầu API từ Vite sang Uvicorn để trình duyệt gọi cùng origin khi phát triển.
       proxy: {
         "/api/v1": {
           target: "http://127.0.0.1:8000",
@@ -37,6 +41,7 @@ export default defineConfig(({ mode }) => {
       // does not invalidate the library cache.
       rollupOptions: {
         output: {
+          // Tách thư viện lớn để trình duyệt có thể dùng lại bộ nhớ đệm giữa các lần cập nhật giao diện.
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom"],
             charts: ["recharts"],

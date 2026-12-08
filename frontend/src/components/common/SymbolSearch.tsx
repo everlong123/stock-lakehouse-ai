@@ -1,3 +1,4 @@
+// Tìm và chọn mã để các truy vấn của trang dùng đúng công cụ tài chính.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ interface SymbolSearchProps {
  * that is not in the lakehouse cannot be typed, so the picker can never
  * offer a ticker the pages cannot load.
  */
+// Lọc danh sách mã theo từ khóa và cho phép chọn kết quả.
 export function SymbolSearch({
   value,
   symbols,
@@ -56,6 +58,7 @@ export function SymbolSearch({
 
   // The matches, in the lakehouse's own order, capped so the empty query
   // does not render the whole universe.
+  // Tạo danh sách mã khớp với từ khóa tìm kiếm.
   const matches = useMemo(() => {
     const needle = query.trim().toUpperCase();
     const list = needle
@@ -77,6 +80,7 @@ export function SymbolSearch({
   // The highlighted row follows the filtered list.
   useEffect(() => setCursor(0), [query]);
 
+  // Xác nhận mã được chọn và cập nhật trạng thái tìm kiếm.
   const commit = (symbol: string) => {
     onSelect(symbol);
     setQuery("");

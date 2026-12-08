@@ -27,6 +27,7 @@ from app.data_sources.time_utils import as_utc
 logger = get_logger(__name__)
 
 
+# Đọc lịch sử giá từ CSV của Stooq mà không cần khóa API.
 class StooqProvider(StockDataProvider):
     """Fetch OHLCV data from Stooq.com free CSV endpoint."""
 
@@ -41,6 +42,7 @@ class StooqProvider(StockDataProvider):
             "Accept": "text/csv,application/csv",
         })
 
+    # Chuyển mã nội bộ sang cách đặt tên của Stooq.
     def _to_stooq_symbol(self, symbol: str) -> str:
         """Convert AAPL -> AAPL.US for Stooq format."""
         symbol = symbol.upper()
@@ -54,6 +56,7 @@ class StooqProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Đọc bảng giá từ nguồn và lấy khoảng thời gian đáp ứng yêu cầu.
     def get_historical_data(
         self,
         symbol: str,

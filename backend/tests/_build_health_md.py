@@ -1,4 +1,5 @@
 """Build markdown report from system_health_report.json."""
+# Chuyển kết quả kiểm tra hệ thống từ JSON sang báo cáo Markdown để đọc theo từng mục.
 import json
 from pathlib import Path
 

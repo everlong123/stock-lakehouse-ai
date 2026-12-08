@@ -27,6 +27,7 @@ Usage:
     python backend/scripts/e2e_ui_check.py
 """
 
+# Thao tác trên giao diện trình duyệt và ghi nhận kết quả của các bước tương tác.
 from __future__ import annotations
 
 import json

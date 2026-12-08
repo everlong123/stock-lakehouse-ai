@@ -114,6 +114,7 @@ def trading_day(timestamp: pd.Series, symbol: pd.Series | None = None) -> pd.Ser
     return session_days(pd.DataFrame({"timestamp": timestamp, "symbol": symbol}))
 
 
+# Chuẩn hóa mốc phiên để các bản ghi cùng thanh có thể so sánh được.
 def session_stamp(timestamp: pd.Series) -> pd.Series:
     """Return the HH:MM of each timestamp, used to find a symbol's convention."""
     if not _is_utc(timestamp):
@@ -121,6 +122,7 @@ def session_stamp(timestamp: pd.Series) -> pd.Series:
     return timestamp.dt.strftime("%H:%M")
 
 
+# So dữ liệu giá và khối lượng để nhận ra bản ghi lặp.
 def _payload_matches(left: pd.Series, right: pd.Series) -> bool:
     """Test that two price payloads describe the same bar.
 
@@ -167,6 +169,7 @@ def _payload_matches_arrays(
     return True
 
 
+# Tìm các cặp bản ghi đại diện cho cùng một thanh giao dịch.
 def find_same_bar_duplicates(frame: pd.DataFrame) -> pd.DataFrame:
     """Identify rows that are the same bar written twice under different stamps.
 
@@ -319,6 +322,7 @@ def find_same_bar_duplicates(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.loc[frame.index.isin(drop_indices)].copy()
 
 
+# Chọn dữ liệu giữ lại khi nhiều hàng mô tả cùng một thanh.
 def dedupe_same_bars(frame: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     """Remove rows that re-state a bar already present under another stamp.
 

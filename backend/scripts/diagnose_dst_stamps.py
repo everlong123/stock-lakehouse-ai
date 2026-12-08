@@ -18,6 +18,7 @@ boundaries.
     python3 scripts/diagnose_dst_stamps.py AAPL
 """
 
+# So mốc 13:30 và 14:30 theo thời điểm đổi giờ mùa hè để giải thích chênh lệch một giờ.
 from __future__ import annotations
 
 import io

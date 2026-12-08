@@ -1,5 +1,6 @@
 """Seed the admin user used by the research prototype."""
 
+# Tạo tài khoản quản trị ban đầu mà môi trường nguyên mẫu sử dụng.
 from __future__ import annotations
 
 import sys

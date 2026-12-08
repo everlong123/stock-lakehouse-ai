@@ -19,6 +19,7 @@ Usage::
     docker compose exec jupyter python /workspace/scripts/run_spark_pipeline.py
 """
 
+# Chuyển dữ liệu sang Spark và chạy các bước làm sạch, tạo dữ liệu theo kiến trúc nhiều tầng.
 from __future__ import annotations
 
 import argparse

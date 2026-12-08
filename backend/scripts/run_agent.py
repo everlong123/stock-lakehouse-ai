@@ -11,6 +11,7 @@ Hoặc chạy với fallback (không cần Gemini key, dùng local tool router):
     python scripts/run_agent.py --fallback "Giá AAPL hôm nay"
 """
 
+# Nhận câu hỏi từ dòng lệnh để chạy Agent mà không cần mở giao diện web.
 from __future__ import annotations
 
 import argparse

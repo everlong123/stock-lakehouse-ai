@@ -1,3 +1,4 @@
+# Cấu hình bộ nhớ ảo Windows cho môi trường chạy các tác vụ dữ liệu và huấn luyện.
 # Enable a Windows pagefile on C:.
 #
 # WHY THIS IS NEEDED

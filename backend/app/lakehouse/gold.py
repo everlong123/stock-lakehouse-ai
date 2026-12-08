@@ -27,12 +27,15 @@ class GoldLayer:
     layer_name = "gold"
 
     def __init__(self, storage: StorageBackend | None = None) -> None:
+        # Cho phép truyền kho dữ liệu riêng. Mặc định dùng kho đã cấu hình cho ứng dụng.
         self.storage = storage or get_storage_backend()
 
     def transform(self, silver_frame: pd.DataFrame) -> pd.DataFrame:
         """Build Gold features. Spark is used for column-level transforms when enabled."""
+        # Dừng sớm nếu thiếu Silver vì các phép tính cần lịch sử giá.
         if silver_frame.empty:
             raise DataValidationError("Silver frame is empty; cannot build Gold.")
+        # Chỉ lấy phiên Spark khi được bật. Nếu không có phiên Spark thì tính trực tiếp bằng pandas.
         spark = get_spark_session() if spark_enabled() else None
         if spark is not None:
             return self._transform_spark(silver_frame, spark)
@@ -62,8 +65,10 @@ class GoldLayer:
         The cached frame of every written symbol is dropped afterwards:
         the stored data has just changed, so the cached copy is stale.
         """
+        # Tách bảng theo phân vùng rồi chọn các phân vùng cần ghi từ mốc thay đổi.
         partitions = split_by_partition(gold_frame)
         selected = partitions_from(partitions, changed_since)
+        # Ghi các phân vùng độc lập song song để giảm thời gian chờ kho dữ liệu.
         paths = _write_partitions_concurrently(self.storage, self.layer_name, selected)
         logger.info(
             "Gold write complete: %s rows, %s partitions (%s of %s rewritten)",
@@ -72,6 +77,7 @@ class GoldLayer:
             len(selected),
             len(partitions),
         )
+        # Bỏ bản sao trong bộ nhớ sau khi ghi để lần đọc tiếp theo lấy kết quả mới.
         self._invalidate_written(gold_frame)
         return {"paths": paths, "records": int(len(gold_frame))}
 
@@ -79,6 +85,7 @@ class GoldLayer:
         """Drop the cached frames of the symbols this write touched."""
         if "symbol" not in gold_frame.columns:
             return
+        # Chỉ làm mới dữ liệu trong bộ nhớ của các mã có trong lần ghi. Mỗi mã được xử lý một lần.
         for symbol in gold_frame["symbol"].dropna().unique():
             self.invalidate_cache(str(symbol))
 
@@ -102,12 +109,14 @@ class GoldLayer:
         if cached is not None:
             return cached
 
+        # Khi chưa có dữ liệu trong bộ nhớ, đọc toàn bộ phân vùng thuộc mã rồi chuẩn hóa thời điểm và thứ tự.
         frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
         if frame.empty:
             return frame
         frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
         frame = frame.loc[:, ~frame.columns.duplicated()]
         frame = frame.sort_values("timestamp").reset_index(drop=True)
+        # Chỉ lưu lịch sử đầy đủ vào bộ nhớ đệm theo mã.
         frame_cache.put_cached(self.layer_name, symbol, frame)
         return frame
 
@@ -133,6 +142,7 @@ class GoldLayer:
         the rows of that window. The windowed frame is already cheap:
         it is a handful of partitions, not a hundred.
         """
+        # Không có giới hạn ngày thì dùng luồng đọc đầy đủ.
         if since is None and until is None:
             return self.read(symbol)
 
@@ -142,6 +152,7 @@ class GoldLayer:
         if cached is not None:
             return slice_window(cached, since, until)
 
+        # Khi thiếu dữ liệu trong bộ nhớ, tải các phân vùng giao với khoảng ngày rồi cắt theo đúng hai mốc.
         frame = self.storage.read_prefix_window(
             self.layer_name, symbol_prefix(symbol), since=since, until=until
         )
@@ -170,6 +181,7 @@ class GoldLayer:
         the symbol's most recent sessions, and nothing is recomputed
         or invented.
         """
+        # Chỉ đọc phân vùng mới nhất để phục vụ giá gần đây.
         frame = self.storage.read_newest_partition(self.layer_name, symbol_prefix(symbol))
         if frame.empty:
             return frame
@@ -179,10 +191,12 @@ class GoldLayer:
 
     def invalidate_cache(self, symbol: str) -> None:
         """Drop the symbol's cached frame after it was rewritten."""
+        # Xóa mục trong bộ nhớ đệm của một mã thuộc tầng Gold.
         frame_cache.invalidate_cached(self.layer_name, symbol)
 
     def record_count(self, symbol: str | None = None) -> int:
         """Count stored objects without downloading/parsing parquet payloads."""
+        # Có mã thì đếm tệp của mã đó. Tiền tố rỗng dùng để đếm tệp trong cả tầng.
         prefix = symbol_prefix(symbol) if symbol else ""
         return int(self.storage.count_objects(self.layer_name, prefix))
 
@@ -194,13 +208,16 @@ class GoldLayer:
         Silver/Gold watermark is nevertheless behind Bronze's.
         """
         keys = self.storage.list_objects(self.layer_name, symbol_prefix(symbol))
+        # Chỉ xét tệp Parquet khi tìm thời điểm giá mới nhất.
         data_keys = [k for k in keys if k.endswith(".parquet")]
         if not data_keys:
             return None
+        # Xem tối đa hai tệp có tên phân vùng mới nhất. Bỏ qua tệp rỗng hoặc thiếu thời điểm.
         for key in sorted(data_keys, reverse=True)[:2]:
             frame = self.storage.read_parquet(self.layer_name, key)
             if frame is None or frame.empty or "timestamp" not in frame.columns:
                 continue
+            # Đổi giờ về UTC và lọc giá trị không đọc được trước khi lấy thời điểm lớn nhất.
             stamps = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce").dropna()
             if not stamps.empty:
                 return stamps.max()
@@ -211,11 +228,13 @@ class GoldLayer:
         from pyspark.sql import functions as F
         from pyspark.sql.types import DoubleType, StringType, TimestampType
 
+        # Dùng Spark để thống nhất chữ hoa của mã và kiểu dữ liệu thời gian, giá, khối lượng.
         sdf = spark.createDataFrame(frame)
         sdf = sdf.withColumn("symbol", F.upper(F.col("symbol").cast(StringType())))
         sdf = sdf.withColumn("timestamp", F.col("timestamp").cast(TimestampType()))
         for col in ["open", "high", "low", "close", "adj_close", "volume"]:
             sdf = sdf.withColumn(col, F.col(col).cast(DoubleType()))
+        # Đưa dữ liệu về pandas sau khi sắp xếp, rồi dùng chung hàm tính đặc trưng với luồng không Spark.
         pandas_frame = sdf.orderBy("symbol", "timestamp").toPandas()
         pandas_frame["timestamp"] = pd.to_datetime(pandas_frame["timestamp"], utc=True)
         return build_gold_features(pandas_frame)

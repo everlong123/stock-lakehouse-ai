@@ -15,6 +15,7 @@ Covers:
   * Timestamp is UTC and sorted ascending per symbol
 """
 
+# Kiểm tra cột bắt buộc, quy tắc OHLCV, loại trùng và khả năng đọc lại phân vùng đã ghi.
 from __future__ import annotations
 
 import json

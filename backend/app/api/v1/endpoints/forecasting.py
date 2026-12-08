@@ -12,6 +12,8 @@ from app.services.forecasting_service import ForecastingService
 router = APIRouter(prefix="/forecast", tags=["forecasting"])
 
 
+# Huấn luyện mô hình dự báo theo dữ liệu yêu cầu.
+# Lấy cấu hình huấn luyện từ yêu cầu và chuyển sang dịch vụ mô hình.
 @router.post("/train")
 def train_forecast(
     payload: TrainRequest,
@@ -22,6 +24,7 @@ def train_forecast(
     return ok(result, message="Model trained on a chronological split. Metrics are not a profit guarantee.")
 
 
+# Tạo dự báo từ mô hình.
 @router.post("/predict")
 def predict_forecast(
     payload: PredictRequest,
@@ -30,6 +33,7 @@ def predict_forecast(
     return ok(service.predict(payload.symbol.upper(), payload.model_name, payload.horizon))
 
 
+# So sánh các kết quả dự báo của mã.
 @router.get("/compare/{symbol}")
 def compare_forecast(
     symbol: str,
@@ -39,6 +43,8 @@ def compare_forecast(
     return ok(service.compare(symbol.upper(), db=db))
 
 
+# Đọc dự báo phiên giao dịch tiếp theo.
+# Lấy dự báo dành cho phiên giao dịch kế tiếp của mã đã chọn.
 @router.get("/next-session/{symbol}")
 def next_session_forecast(
     symbol: str,
@@ -56,6 +62,8 @@ def next_session_forecast(
     return ok(build_next_session_forecast(symbol.upper(), model_name=model_name, horizon=horizon))
 
 
+# Lưu dự báo phiên giao dịch tiếp theo.
+# Tạo và ghi dự báo vào kho theo dõi để có thể chấm khi có giá thực tế.
 @router.post("/next-session/{symbol}/store")
 def store_next_session_forecast(
     symbol: str,
@@ -74,6 +82,8 @@ def store_next_session_forecast(
     return ok(predict_and_store(symbol.upper(), model_name=model_name, horizon=horizon, source="manual_api"))
 
 
+# Đọc các dự báo đã công bố của mã.
+# Đọc các dự báo đã công bố từ sổ theo dõi để trình bày theo từng mô hình.
 @router.get("/published/{symbol}")
 def published_forecasts(symbol: str) -> dict:
     """The forecasts the SYSTEM published, one row per model, for one session.
@@ -172,6 +182,8 @@ def published_forecasts(symbol: str) -> dict:
         session.close()
 
 
+# Tổng hợp độ chính xác của dự báo.
+# Tổng hợp các dự báo đã đối chiếu với giá thực tế để báo cáo độ chính xác.
 @router.get("/accuracy")
 def forecast_accuracy(
     symbol: str | None = Query(default=None, description="Restrict to one symbol."),
@@ -423,6 +435,7 @@ def _is_impossible_row(row) -> bool:
     )
 
 
+# Đọc độ chính xác dự báo theo mã.
 @router.get("/accuracy/{symbol}")
 def symbol_forecast_accuracy(
     symbol: str,
@@ -433,6 +446,8 @@ def symbol_forecast_accuracy(
     return forecast_accuracy(symbol=symbol.upper(), model_name=model_name, limit=limit)
 
 
+# Chấm điểm các dự báo đang chờ kết quả thực tế.
+# Đối chiếu các dự báo đang chờ với dữ liệu giá đã xuất hiện.
 @router.post("/score")
 def score_pending_forecasts(
     symbol: str | None = Query(default=None, description="Restrict to one symbol."),

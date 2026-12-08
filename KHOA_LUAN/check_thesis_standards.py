@@ -22,6 +22,7 @@ Tach hai nhom kiem tra:
 Chay:
     python check_thesis_standards.py
 """
+# So cấu trúc, cách trình bày và số liệu được trích với yêu cầu và nguồn đã lưu.
 import glob
 import json
 import os

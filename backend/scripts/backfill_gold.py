@@ -8,6 +8,7 @@ Usage:
     python -m scripts.backfill_gold [--workers 4] [--limit N] [--retry-failed]
 """
 
+# Tìm mã đã có dữ liệu gốc và tạo tầng Silver, Gold còn thiếu.
 from __future__ import annotations
 
 import argparse

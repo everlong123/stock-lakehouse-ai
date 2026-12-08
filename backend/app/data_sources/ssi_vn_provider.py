@@ -55,6 +55,7 @@ _RESOLUTION_MAP: dict[str, str] = {
 }
 
 
+# Đọc OHLCV cổ phiếu Việt Nam từ SSI iBoard.
 class SSIVNProvider(StockDataProvider):
     """Fetch historical OHLCV from SSI iBoard for VN-listed tickers."""
 
@@ -81,6 +82,7 @@ class SSIVNProvider(StockDataProvider):
 
     # ------------------------------------------------------------------ helpers
 
+    # Đưa mốc thời gian về dạng số giây Unix để gửi cho nguồn.
     @staticmethod
     def _to_unix(dt: datetime) -> int:
         if dt.tzinfo is None:
@@ -117,6 +119,7 @@ class SSIVNProvider(StockDataProvider):
 
         return data
 
+    # Ghép dữ liệu nến SSI thành các cột chuẩn để pipeline xử lý tiếp.
     @staticmethod
     def _normalize(data: dict, symbol: str) -> pd.DataFrame:
         t = data["t"]
@@ -178,6 +181,7 @@ class SSIVNProvider(StockDataProvider):
             logger.debug("validate_symbol(%s) failed: %s", symbol, exc)
             return False
 
+    # Gửi khoảng truy vấn lịch sử và chuẩn hóa dữ liệu nhận được.
     def get_historical_data(
         self,
         symbol: str,

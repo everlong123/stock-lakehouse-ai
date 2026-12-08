@@ -3,6 +3,7 @@
 
 Chay:  python build_full_thesis.py
 """
+# Ghép các phần nội dung theo thứ tự và chuẩn bị vị trí mục lục, danh mục trong bản hoàn chỉnh.
 import os
 import sys
 

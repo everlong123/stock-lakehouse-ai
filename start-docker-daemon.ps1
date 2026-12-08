@@ -11,6 +11,7 @@
 #
 # To stop later: Get-Process dockerd | Stop-Process
 
+# Khởi động Docker daemon riêng và chờ Docker phản hồi trước khi kết thúc script.
 $ErrorActionPreference = "Continue"
 
 # 1. Kill Docker Desktop UI if running (saves ~1GB RAM)
@@ -43,6 +44,7 @@ $args = @(
 )
 
 Write-Host "[+] Starting dockerd.exe (daemon only, no UI)..." -ForegroundColor Cyan
+# Chạy dockerd trong nền và giữ thông tin tiến trình để theo dõi lúc chờ khởi động.
 $proc = Start-Process -FilePath $dockerd -ArgumentList $args -PassThru -WindowStyle Hidden
 Write-Host "[+] dockerd.exe PID = $($proc.Id)" -ForegroundColor Green
 

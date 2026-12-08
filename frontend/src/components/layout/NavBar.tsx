@@ -1,3 +1,4 @@
+// Tạo liên kết giữa các trang và làm nổi bật đường dẫn đang mở.
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -68,6 +69,7 @@ const LINKS = [
 /** Where the family breaks fall, as an index into LINKS. */
 const FAMILY_BREAKS = new Set([3]);
 
+// Tạo thanh điều hướng và xác định mục đang khớp với đường dẫn.
 export function NavBar() {
   const { locale } = useI18n();
   const { pathname } = useLocation();

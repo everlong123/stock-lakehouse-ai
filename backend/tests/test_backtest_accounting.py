@@ -18,6 +18,7 @@ These tests pin down the property that makes the numbers trustworthy: the
 trades must reconcile with the equity curve.
 """
 
+# Đối chiếu tiền, phí, lợi nhuận và giá trị danh mục sau giao dịch để phát hiện sai lệch hạch toán.
 from __future__ import annotations
 
 import pandas as pd

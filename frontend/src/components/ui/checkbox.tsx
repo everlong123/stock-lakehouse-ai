@@ -1,3 +1,4 @@
+// Đóng gói ô chọn dùng lại cho các trường bật hoặc tắt một tùy chọn.
 import { InputHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
@@ -5,6 +6,7 @@ interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "typ
   label: string;
 }
 
+// Ghép ô đánh dấu với nhãn và chuyển các thuộc tính còn lại vào input.
 export function Checkbox({ label, className, ...props }: CheckboxProps) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink">

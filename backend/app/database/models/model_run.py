@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu cấu hình, chỉ số đánh giá và thông tin cần để tìm lại mô hình đã huấn luyện.
 class ModelRun(Base):
     """One trained forecasting model and its evaluation metrics."""
 

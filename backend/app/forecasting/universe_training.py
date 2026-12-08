@@ -94,6 +94,7 @@ class TrainingSummary:
         }
 
 
+# Liệt kê danh mục mã có dữ liệu Gold để chọn đầu vào huấn luyện.
 def list_gold_symbols() -> list[str]:
     """Every symbol that has data in the Gold layer.
 
@@ -114,6 +115,7 @@ def list_gold_symbols() -> list[str]:
     return sorted(symbols)
 
 
+# Điều phối huấn luyện theo nhóm mã và tổng hợp trạng thái của từng lần chạy.
 def train_universe(
     symbols: Iterable[str] | None = None,
     model_name: str = UNIVERSE_MODEL,
@@ -212,6 +214,7 @@ def train_universe(
     return summary
 
 
+# Kiểm tra độ mới của mô hình đã có để quyết định có cần huấn luyện lại.
 def _has_fresh_model(
     symbol: str,
     model_name: str,

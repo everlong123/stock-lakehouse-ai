@@ -46,6 +46,7 @@ _FIELD_RE = re.compile(
 _RAW_QUOTE_RE = re.compile(r'(?<!\\)"')
 
 
+# Xử lý dấu ngoặc kép nằm trong chuỗi để dữ liệu bộ thẻ có thể đọc bằng JSON.
 def repair_text(raw: str) -> str:
     """Escape raw double quotes inside the string fields of each line."""
     lines = raw.split("\n")
@@ -62,6 +63,7 @@ def repair_text(raw: str) -> str:
     return "\n".join(repaired)
 
 
+# Đọc, kiểm tra và ghi lại tệp nội dung cần sửa.
 def repair_file(path: Path) -> tuple[bool, str]:
     """Try to load the file; if it fails, repair raw quotes and retry."""
     raw = path.read_text(encoding="utf-8")

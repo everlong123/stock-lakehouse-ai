@@ -6,10 +6,13 @@ from app.indicators.service import IndicatorConfig, add_indicators, describe_ind
 from app.services.market_service import MarketService
 
 
+# Dịch vụ kết nối dữ liệu thị trường với các phép tính chỉ báo kỹ thuật.
 class IndicatorService:
     def __init__(self) -> None:
+        # Tạo dịch vụ cung cấp lịch sử giá cho các lần tính toán.
         self.market = MarketService()
 
+    # Lấy chuỗi giá và tính chỉ báo cho đúng mã, khung nến và tùy chọn được yêu cầu.
     def calculate(
         self,
         symbol: str,
@@ -26,9 +29,12 @@ class IndicatorService:
         bb_window: int = 20,
         bb_std: float = 2.0,
     ) -> dict:
+        # Lấy lịch sử giá và bỏ các cột trùng tên để phép chọn cột được rõ ràng.
         frame = self.market.get_history(symbol)
         frame = frame.loc[:, ~frame.columns.duplicated()]
+        # Dùng các chu kỳ SMA mặc định khi danh sách đầu vào rỗng hoặc không có.
         windows = tuple(sma_windows or [5, 10, 20, 50])
+        # Gom các chu kỳ và hệ số vào cấu hình chung cho bộ tính chỉ báo.
         config = IndicatorConfig(
             sma_windows=windows,
             ema_windows=(12, 26),
@@ -39,8 +45,10 @@ class IndicatorService:
             bb_window=bb_window,
             bb_std=bb_std,
         )
+        # Tính các chỉ báo rồi bắt đầu danh sách cột với dữ liệu giá và khối lượng.
         enriched = add_indicators(frame, config)
         keep = ["timestamp", "open", "high", "low", "close", "volume"]
+        # Chỉ đưa nhóm chỉ báo được bật vào dữ liệu trả về.
         if sma:
             keep.extend([col for col in enriched.columns if col.startswith("sma_")])
         if ema:
@@ -51,14 +59,18 @@ class IndicatorService:
             keep.extend(["macd", "macd_signal", "macd_hist"])
         if bollinger:
             keep.extend(["bb_middle", "bb_upper", "bb_lower"])
+        # Khử tên cột trùng, giữ nguyên thứ tự và bỏ các cột không tồn tại.
         keep = [col for col in dict.fromkeys(keep) if col in enriched.columns]
+        # Giới hạn biểu đồ ở 400 dòng cuối; dòng cuối cùng dùng cho phần tóm tắt.
         chart = enriched[keep].tail(400)
         latest = enriched.iloc[-1]
         summary = describe_indicators(latest)
+        # Chuyển từng dòng thành từ điển phù hợp để trả về dưới dạng JSON.
         points = []
         for row in chart.itertuples(index=False):
             item = {col: (str(getattr(row, col)) if col == "timestamp" else _to_float(getattr(row, col))) for col in keep}
             points.append(item)
+        # Trả mã chuẩn hóa, giá trị mới nhất, mô tả và chuỗi điểm biểu đồ.
         return {
             "symbol": symbol.upper(),
             "latest": {key: _to_float(latest[key]) for key in keep if key != "timestamp" and key in latest},
@@ -68,11 +80,14 @@ class IndicatorService:
         }
 
 
+# Chuẩn hóa một giá trị chỉ báo trước khi đưa vào phản hồi.
 def _to_float(value) -> float | None:
+    # Giá trị thiếu, NaN hoặc không chuyển được thành số được biểu diễn bằng None.
     try:
         if value is None:
             return None
         number = float(value)
+        # NaN là giá trị số đặc biệt không bằng chính nó.
         if number != number:  # NaN
             return None
         return number

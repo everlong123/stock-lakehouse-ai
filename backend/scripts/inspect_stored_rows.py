@@ -20,6 +20,7 @@ Usage:
     python backend/scripts/inspect_stored_rows.py BTC-USD silver
 """
 
+# Đọc trực tiếp bản ghi của một mã và một tầng để kiểm tra giá trị đã lưu.
 from __future__ import annotations
 
 import sys

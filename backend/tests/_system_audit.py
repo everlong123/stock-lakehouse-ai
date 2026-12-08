@@ -3,6 +3,7 @@
 Run this to confirm every component works end-to-end.
 """
 
+# Kiểm tra khả năng kết nối và phản hồi của các tầng dữ liệu, API và nguồn cung cấp rồi gom kết quả.
 from __future__ import annotations
 
 import json

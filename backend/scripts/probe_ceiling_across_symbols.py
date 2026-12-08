@@ -22,6 +22,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/probe_ceiling_across_symbols.py
 """
 
+# Lặp phép so sánh với dự báo giữ nguyên giá trên nhiều mã để kiểm tra mức độ tổng quát.
 from __future__ import annotations
 
 import json

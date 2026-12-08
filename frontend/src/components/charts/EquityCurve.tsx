@@ -35,10 +35,12 @@ interface MergedPoint extends EquityPoint {
  * two series ever had a different number of rows, and the chart would
  * then show a comparison that is off by a day without any error.
  */
+// Đặt đường vốn chiến lược và đường tham chiếu lên cùng trục thời gian để so sánh.
 function mergeCurves(strategy: EquityPoint[], benchmark?: EquityPoint[] | null): MergedPoint[] {
   if (!benchmark || benchmark.length === 0) {
     return strategy;
   }
+  // Tra cứu giá trị tham chiếu theo thời điểm của đường chiến lược.
   const byTimestamp = new Map<string, number>();
   for (const point of benchmark) {
     byTimestamp.set(point.timestamp, point.equity);
@@ -58,6 +60,7 @@ export function EquityCurve({
 }) {
   const { locale } = useI18n();
   const merged = useMemo(() => mergeCurves(data, benchmark), [data, benchmark]);
+  // Chỉ hiển thị đường tham chiếu khi có ít nhất một giá trị.
   const hasBenchmark = merged.some((point) => point.benchmark_equity != null);
 
   return (

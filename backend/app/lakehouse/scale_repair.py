@@ -185,6 +185,7 @@ class ScaleReport:
         }
 
 
+# Dò những điểm giá đổi thang bất thường trong lịch sử của một mã.
 def detect_scale_discontinuity(
     frame: pd.DataFrame,
     symbol: str | None = None,
@@ -274,6 +275,7 @@ def contaminated_symbols(
     return reports
 
 
+# Kiểm tra chênh lệch thang giá trong cửa sổ cần phân tích.
 def detect_scale_span(
     frame: pd.DataFrame,
     symbol: str | None = None,
@@ -333,6 +335,7 @@ def detect_scale_span(
     return ratio if ratio >= 1.0 else 1.0 / ratio
 
 
+# Cho biết lịch sử có dấu hiệu lẫn các thang giá khác nhau.
 def is_scale_contaminated(
     frame: pd.DataFrame,
     symbol: str | None = None,

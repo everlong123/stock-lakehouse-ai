@@ -12,6 +12,7 @@ Kiem tra:
 
 Chay:  python check_mau5.py
 """
+# Kiểm tra cấu trúc, kiểu chữ, bảng và số trang theo yêu cầu mẫu khóa luận của khoa.
 import os
 import re
 import sys

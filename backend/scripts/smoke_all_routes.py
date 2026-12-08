@@ -10,6 +10,7 @@ A leading underscore marks a throwaway probe. This one is not: it is the
 smoke test that proves every REST route answers, and the QA report cites
 it by path. The name says what it does.
 """
+# Đọc schema OpenAPI để xác định đường dẫn cần gọi và ghi lại tình trạng phản hồi.
 import json
 import sys
 import time

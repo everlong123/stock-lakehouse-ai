@@ -1,5 +1,6 @@
 """Sync the reviewed experiment sections from their actual result artifacts."""
 
+# Đọc kết quả thí nghiệm đã lưu để cập nhật số liệu liên quan trong bản thảo.
 import json
 from pathlib import Path
 from urllib.request import urlopen

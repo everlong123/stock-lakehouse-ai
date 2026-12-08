@@ -7,6 +7,7 @@ Mau-5 - TrinhBay-KLTN.docx, bang "Kich thuoc Font chu":
 Chi sua tham so `size=` cua lenh T.table(...) - KHONG sua `size=` cua
 lenh T.p / T.h1 / caption (nhan do voi mau).
 """
+# Tìm các lời gọi tạo bảng có cỡ chữ cũ và đổi sang cỡ 12 điểm theo mẫu.
 import glob
 import os
 import re

@@ -1,10 +1,13 @@
 """Shared constants for the Anchor platform."""
 
+# Cho phép ghi kiểu dữ liệu dưới dạng tham chiếu được xử lý về sau.
 from __future__ import annotations
 
 # US stocks universe - ~300 liquid large/mid-cap tickers across sectors.
 # Chosen for daily liquidity on Yahoo Finance (5-10+ year history available).
 # Sources: S&P 500 / NASDAQ-100 / Dow 30 / popular ETFs / major ADRs.
+# Danh sách mã thị trường Mỹ dùng chung; gồm cổ phiếu và một số quỹ ETF.
+# Mỗi chuỗi là mã tra cứu; các ghi chú bên trong lưu dấu thay đổi mã.
 US_SYMBOLS: list[str] = [
     "A",
     "AAL",
@@ -617,6 +620,8 @@ US_SYMBOLS: list[str] = [
 # ── Global universe — 500+ tickers across regions/sectors ──────────────
 # Curated for daily Yahoo Finance coverage (5-year history).
 # Mix: US large/mid-cap, EU blue-chips, Japan/HK/China ADRs, EM, sectors ETFs.
+# Tạo danh sách toàn cầu từ bản sao danh sách Mỹ rồi nối thêm các thị trường.
+# Các nhóm bên dưới phân theo khu vực hoặc loại quỹ; hậu tố thường chỉ sàn.
 GLOBAL_SYMBOLS: list[str] = list(US_SYMBOLS) + [
     # ── Europe (Germany) ───────────────────────────────────────────────
     # HEIA.DE -> HEIA.AS: Heineken's primary listing is Euronext Amsterdam.
@@ -708,6 +713,7 @@ GLOBAL_SYMBOLS: list[str] = list(US_SYMBOLS) + [
 ]
 
 # All non-VN, non-crypto, non-index supported symbols = US_SYMBOLS
+# Bản sao danh sách Mỹ cho nhóm mã được hỗ trợ này; không tự đồng bộ khi sửa danh sách gốc.
 SUPPORTED_SYMBOLS: list[str] = list(US_SYMBOLS)
 
 # Vietnam tickers (HOSE/HNX/UPCoM) — served via SSI iBoard (not yfinance).
@@ -715,6 +721,8 @@ SUPPORTED_SYMBOLS: list[str] = list(US_SYMBOLS)
 # they are not in US_SYMBOLS / GLOBAL_SYMBOLS. Without this list the
 # Vietnamese-language agent path falls back to "AAPL" for any VN question
 # because ``_extract_symbol`` only knows about GLOBAL_SYMBOLS.
+# Các mã Việt Nam được nhận diện riêng và lấy dữ liệu qua SSI iBoard.
+# Danh sách giúp nhận diện mã trong câu hỏi thay vì mặc định sang mã Mỹ.
 VN_SYMBOLS: list[str] = [
     "VCB", "VHM", "VIC", "VNM", "MSN", "BID", "CTG", "HPG", "FPT",
     "MWG", "GAS", "SAB", "PLX", "VRE", "NVL", "POW", "HDB", "TCB",
@@ -728,6 +736,7 @@ VN_SYMBOLS: list[str] = [
 ]
 
 # Market Indexes (for benchmarking)
+# Các chỉ số thị trường dùng làm mốc so sánh; dấu ^ là một phần của mã Yahoo.
 MARKET_INDEXES: list[str] = [
     "^GSPC",   # S&P 500
     "^DJI",    # Dow Jones
@@ -735,6 +744,7 @@ MARKET_INDEXES: list[str] = [
 ]
 
 # Crypto (via Yahoo Finance) — kept for completeness
+# Nhóm mã liên quan tiền mã hóa theo Yahoo; COIN là cổ phiếu, không phải cặp tiền.
 CRYPTO_SYMBOLS: list[str] = [
     "BTC-USD",  # Bitcoin
     "ETH-USD",  # Ethereum
@@ -742,6 +752,7 @@ CRYPTO_SYMBOLS: list[str] = [
 ]
 
 # All available symbols — global universe (500+ tickers across regions/sectors).
+# Nối các nhóm thành danh sách tổng; phép nối giữ nguyên thứ tự và mã trùng.
 ALL_SYMBOLS: list[str] = list(GLOBAL_SYMBOLS) + MARKET_INDEXES + CRYPTO_SYMBOLS + VN_SYMBOLS
 
 
@@ -754,6 +765,8 @@ ALL_SYMBOLS: list[str] = list(GLOBAL_SYMBOLS) + MARKET_INDEXES + CRYPTO_SYMBOLS 
 #
 # The mapping is derived from the exchange suffix Yahoo uses, which is the
 # same suffix already carried in the symbol itself.
+# Tra cứu tiền tệ báo giá theo phần sau dấu chấm trong mã Yahoo.
+# Khóa là hậu tố sàn, giá trị là mã tiền tệ ISO; bảng giữ nguyên theo cấu hình.
 _CURRENCY_BY_SUFFIX: dict[str, str] = {
     "VN": "VND",
     "T": "JPY",
@@ -797,6 +810,8 @@ _CURRENCY_BY_SUFFIX: dict[str, str] = {
     "MCX": "EUR",
 }
 
+# Xác định đơn vị báo giá từ mã để tránh hiển thị giá bằng sai tiền tệ.
+# Xác định đơn vị tiền theo thị trường của mã để định dạng các giá trị giá.
 def currency_for_symbol(symbol: str) -> str:
     """The quote currency of a symbol, as an ISO code.
 
@@ -817,16 +832,19 @@ def currency_for_symbol(symbol: str) -> str:
     Step 5 is the one that needs a list rather than a rule: Yahoo's suffix
     table has no entry for US equities, because they carry no suffix at all.
     """
+    # Chuẩn hóa khoảng trắng và chữ hoa; mã rỗng mặc định dùng USD.
     sym = (symbol or "").strip().upper()
     if not sym:
         return "USD"
 
+    # Ưu tiên phần sau dấu gạch ngang nếu gồm đúng ba chữ cái, ví dụ BTC-USD.
     # A crypto pair carries its quote currency in the ticker: "BTC-USD".
     if "-" in sym:
         tail = sym.rsplit("-", 1)[1]
         if len(tail) == 3 and tail.isalpha():
             return tail
 
+    # Tiếp theo tra hậu tố sau dấu chấm cuối trong bảng tiền tệ.
     # An index or a suffixed ticker: the suffix names the exchange.
     if "." in sym:
         suffix = sym[sym.rindex(".") + 1:]
@@ -834,6 +852,8 @@ def currency_for_symbol(symbol: str) -> str:
         if currency:
             return currency
 
+    # Các mã trùng FRT, NET, DBC ưu tiên USD; sau đó xét mã Việt Nam và crypto.
+    # Các trường hợp còn lại mặc định USD, kể cả hậu tố không có trong bảng.
     # Bare FRT/NET/DBC are bound to their US instruments by the Yahoo
     # provider and existing lakehouse history. HDB is bound to Vietnam.
     if sym in {"FRT", "NET", "DBC"}:
@@ -847,6 +867,7 @@ def currency_for_symbol(symbol: str) -> str:
 
 # Currency symbols used for display. The lakehouse itself always stores the
 # ISO code; this is only for rendering.
+# Ánh xạ mã ISO sang ký hiệu để hiển thị; không thay đổi đơn vị lưu trữ.
 CURRENCY_DISPLAY: dict[str, str] = {
     "VND": "₫",
     "USD": "$",
@@ -872,8 +893,11 @@ CURRENCY_DISPLAY: dict[str, str] = {
 }
 
 # Intervals - only 1d is collected (single-interval lakehouse)
+# Khoảng thời gian dữ liệu đang được thu thập: một nến mỗi ngày.
 SUPPORTED_INTERVALS: list[str] = ["1d"]
 
+# Các cột dữ liệu giá và khối lượng: mã, thời điểm, OHLC, giá điều chỉnh,
+# khối lượng cùng nguồn và thời điểm nạp dữ liệu.
 OHLCV_COLUMNS: list[str] = [
     "symbol",
     "timestamp",
@@ -887,8 +911,11 @@ OHLCV_COLUMNS: list[str] = [
     "ingestion_time",
 ]
 
+# Phân vùng lớp Bronze theo mã, năm và tháng để tổ chức dữ liệu.
 BRONZE_PARTITION_COLUMNS: list[str] = ["symbol", "year", "month"]
 
+# Các đặc trưng lớp Gold gồm biến động giá/khối lượng, trung bình động,
+# chỉ báo kỹ thuật, thống kê cửa sổ trượt và giá trị trễ của các kỳ trước.
 GOLD_FEATURE_COLUMNS: list[str] = [
     "return",
     "log_return",
@@ -917,12 +944,14 @@ GOLD_FEATURE_COLUMNS: list[str] = [
     "volume_lag_1",
 ]
 
+# Các mục tiêu dự báo cho kỳ tiếp theo: giá đóng cửa, lợi suất và hướng giá.
 GOLD_TARGET_COLUMNS: list[str] = [
     "target_close_next",
     "target_return_next",
     "target_direction_next",
 ]
 
+# Tập cột đầu vào được chọn cho mô hình hồi quy tuyến tính.
 LINEAR_REGRESSION_FEATURES: list[str] = [
     "close",
     "volume",
@@ -947,6 +976,7 @@ LINEAR_REGRESSION_FEATURES: list[str] = [
     "volume_lag_1",
 ]
 
+# Tập cột đầu vào được chọn cho mô hình LSTM xử lý chuỗi thời gian.
 LSTM_FEATURE_COLUMNS: list[str] = [
     "close",
     "volume",
@@ -959,11 +989,14 @@ LSTM_FEATURE_COLUMNS: list[str] = [
     "rolling_std_20",
 ]
 
+# Thông báo giới hạn sử dụng kết quả phân tích và dự báo.
 ACADEMIC_DISCLAIMER = (
     "Kết quả phân tích và dự báo mang tính tham khảo, "
     "không phải khuyến nghị đầu tư và không cam kết lợi nhuận tương lai."
 )
 
+# Chuyển ký hiệu khoảng thời gian sang tần suất tương ứng của pandas.
+# B biểu thị ngày làm việc, không tự loại trừ ngày nghỉ của sàn.
 INTERVAL_TO_PANDAS_FREQ: dict[str, str] = {
     "1d": "B",
     "1h": "h",
@@ -971,6 +1004,8 @@ INTERVAL_TO_PANDAS_FREQ: dict[str, str] = {
     "5m": "5min",
 }
 
+# Số nến ước tính trong một năm theo khoảng thời gian, dựa trên 252 phiên.
+# Các hệ số nội ngày giả định phiên giao dịch dài 6,5 giờ.
 INTERVAL_BARS_PER_YEAR: dict[str, int] = {
     "1d": 252,
     "1h": 252 * 6.5,

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiem tra PDF: font, tran khung chu, so trang."""
+# Đọc thông tin khối chữ trong PDF để kiểm tra font và nội dung nằm ngoài khung.
 import re
 import sys
 

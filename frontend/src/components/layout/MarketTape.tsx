@@ -1,3 +1,4 @@
+// Hiển thị chuỗi báo giá những mã theo dõi trên thanh thị trường.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchTape, type TapeQuote } from "@/api/stocks";
@@ -44,6 +45,7 @@ import { useI18n } from "@/lib/i18n";
  * from the strip rather than shown as 0.00 - an absent ticker is honest, a
  * zero-priced one is a lie.
  */
+// Lấy dữ liệu giá và hiển thị dải mã thị trường chạy ngang.
 export function MarketTape() {
   const { locale } = useI18n();
   const { symbol, setSymbol } = useMarket();
@@ -62,6 +64,7 @@ export function MarketTape() {
   const quotes = tape.data ?? [];
   // Rendered twice so the marquee can translate by exactly half the track
   // width and come back around without a visible seam.
+  // Lặp danh sách giá để tạo dải cuộn liên tục.
   const track = [...quotes, ...quotes];
 
   // The newest session the lakehouse holds for the selected symbol.
@@ -207,6 +210,8 @@ function TapeRow({
  * previous price, so there is no change to report. Flashing anyway would
  * announce a move that never happened.
  */
+// Theo dõi thay đổi giá để hiển thị hiệu ứng theo chiều tăng hoặc giảm.
+// Theo dõi thay đổi của giá để đánh dấu cập nhật trong thời gian ngắn.
 function usePriceFlash(value: number, direction: "up" | "down" | "flat"): "up" | "down" | null {
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const previous = useRef<number | null>(null);

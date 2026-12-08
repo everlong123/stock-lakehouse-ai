@@ -10,6 +10,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_dead_symbols.py
 """
 
+# Đọc các phân vùng còn lưu để xác định các mã ngừng được phục vụ có dữ liệu đến ngày nào.
 from __future__ import annotations
 
 import sys

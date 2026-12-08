@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 4: CHUONG 2 (co so ly thuyet) + CHUONG 3 (phan tich thiet ke)."""
 
+# Ghi các chương cơ sở lý thuyết và phân tích thiết kế theo thứ tự nội dung.
 import os
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,

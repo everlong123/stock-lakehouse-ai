@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 2: De cuong chi tiet + Muc luc + Danh muc hinh/bang/chu viet tat."""
 
+# Sinh đề cương, mục lục, danh mục hình, bảng và danh sách chữ viết tắt.
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,
                     FIG, _set_font, _spacing, _no_autospace, add_complex_field,

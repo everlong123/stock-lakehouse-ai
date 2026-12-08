@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu cấu hình và kết quả tóm tắt để tra cứu lại một lần backtest.
 class BacktestRun(Base):
     """One historical strategy evaluation. Not a live trading record."""
 

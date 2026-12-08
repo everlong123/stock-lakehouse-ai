@@ -2,6 +2,7 @@
 REM Enable the Windows pagefile (system-managed) to stop hard crashes.
 REM Right-click this file and choose "Run as administrator".
 
+REM Kiểm tra quyền quản trị trước khi thay đổi cấu hình pagefile của Windows.
 net session >nul 2>&1
 if %errorlevel% neq 0 (
   echo Requesting administrator privileges...
@@ -22,6 +23,7 @@ wmic computersystem set AutomaticManagedPagefile=True >nul 2>&1
 
 echo.
 echo Result:
+REM In cấu hình hiện tại và dung lượng pagefile để kiểm tra kết quả.
 wmic computersystem get AutomaticManagedPagefile
 wmic pagefile get name,AllocatedBaseSize,CurrentUsage,PeakUsage
 echo.

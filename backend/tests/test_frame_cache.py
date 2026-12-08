@@ -16,6 +16,7 @@ So the invalidation path is pinned here: a write MUST drop the cached
 frame of the symbol it wrote, and the frame must be re-read afterwards.
 """
 
+# Kiểm tra giới hạn bộ nhớ đệm và cách buộc đọc dữ liệu mới sau khi ghi.
 from __future__ import annotations
 
 import sys

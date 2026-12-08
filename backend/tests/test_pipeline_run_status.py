@@ -1,5 +1,6 @@
 """Pipeline completion must reflect the records produced by this run."""
 
+# Kiểm tra trạng thái lần chạy theo số liệu thực tế sinh ra, kể cả khi kho đã có dữ liệu cũ.
 from types import SimpleNamespace
 
 import pandas as pd

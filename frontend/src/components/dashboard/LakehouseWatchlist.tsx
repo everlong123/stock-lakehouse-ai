@@ -1,3 +1,4 @@
+// Hiển thị các mã theo dõi cùng thông tin đã đọc từ kho dữ liệu.
 import { RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -58,11 +59,13 @@ import { WATCHLIST_SYMBOLS } from "@/utils/constants";
  * not a second copy of the tape (which has only the last close) and it
  * is not a synthetic series - the closes are the lakehouse's own.
  */
+// Tải giá và dữ liệu biểu đồ thu nhỏ cho danh sách mã theo dõi.
 export function LakehouseWatchlist() {
   const { symbol, setSymbol } = useMarket();
   const { locale } = useI18n();
   const [expanded, setExpanded] = useState(false);
 
+  // Tải dữ liệu giá cho các mã thuộc danh sách theo dõi.
   const query = useQuery({
     // WHY THE KEY MATCHES THE TAPE'S KEY EXACTLY: the tape in the top
     // band and this panel read the same endpoint for the same list. Two
@@ -84,6 +87,7 @@ export function LakehouseWatchlist() {
    * many symbols in one round trip, so the watchlist adds one request
    * instead of twelve.
    */
+  // Tải dữ liệu lịch sử phục vụ biểu đồ thu nhỏ.
   const sparkQuery = useQuery({
     queryKey: ["watchlist-spark", WATCHLIST_SYMBOLS.join(",")],
     queryFn: () => fetchCompare([...WATCHLIST_SYMBOLS], 30),
@@ -107,6 +111,7 @@ export function LakehouseWatchlist() {
     // shown, because it is the ticker the page is about.
     .filter((row) => row.symbol !== symbol)
     .sort((a, b) => a.symbol.localeCompare(b.symbol));
+  // Giới hạn số dòng khi danh sách đang thu gọn.
   const visible = expanded ? rows : rows.slice(0, 6);
 
   return (

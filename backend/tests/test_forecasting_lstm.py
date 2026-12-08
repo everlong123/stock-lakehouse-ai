@@ -21,6 +21,7 @@ level afterwards. These tests pin that behaviour down so it cannot
 regress silently.
 """
 
+# Đối chiếu suy luận theo lô với từng cửa sổ và kiểm tra cách chuẩn hóa biến mục tiêu.
 from __future__ import annotations
 
 import numpy as np

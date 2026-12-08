@@ -6,6 +6,7 @@ Usage:
   USE_SPARK=true python scripts/transform_to_silver.py --interval 1d
 """
 
+# Đọc Bronze rồi chuẩn hóa và chuẩn bị ghi Silver theo cấu hình xử lý.
 from __future__ import annotations
 
 import sys

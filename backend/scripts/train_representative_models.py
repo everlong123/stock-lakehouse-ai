@@ -37,6 +37,7 @@ trained on nothing.
     python scripts/train_representative_models.py --models arima,lstm --workers 4
 """
 
+# Chọn mẫu theo thị trường và chạy ba họ mô hình trên cùng nhóm đại diện.
 from __future__ import annotations
 
 import argparse

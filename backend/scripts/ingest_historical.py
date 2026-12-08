@@ -24,6 +24,7 @@ Both ``yfinance`` (the official ``yfinance`` package) and ``finnhub`` are
 supported - everything uses the free tier (no paid subscription needed).
 """
 
+# Xác định danh mục và khoảng yêu cầu rồi nạp lịch sử thị trường vào pipeline.
 from __future__ import annotations
 
 import argparse

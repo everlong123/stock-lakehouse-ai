@@ -32,6 +32,7 @@ _symbols_lock = threading.Lock()
 _symbols_cache: dict = {"value": None, "expires_at": 0.0}
 
 
+# Xác định danh sách mã mà chức năng thị trường có thể trả về.
 def _available_symbols() -> list[str]:
     """Return symbols that have at least one parquet object in stock-bronze.
     Uses non-recursive listing to avoid timeout on large buckets."""
@@ -68,6 +69,7 @@ def _available_symbols() -> list[str]:
         raise StorageError("Cannot enumerate the stored stock universe.") from exc
 
 
+# Liệt kê các mã cổ phiếu hiện có.
 @router.get("/symbols")
 def get_symbols() -> dict:
     now = time.monotonic()
@@ -85,6 +87,8 @@ def get_symbols() -> dict:
     return ok(payload)
 
 
+# Đọc bảng dữ liệu thị trường theo tham số yêu cầu.
+# Gom giá gần nhất theo nhiều mã để hiển thị trên thanh theo dõi thị trường.
 @router.get("/tape")
 def get_tape(
     symbols: str = Query(
@@ -166,6 +170,8 @@ def get_tape(
     )
 
 
+# So sánh dữ liệu giữa các mã cổ phiếu.
+# Đọc chuỗi giá của các mã đã chọn để đối chiếu theo cùng khoảng thời gian.
 @router.get("/compare")
 def compare_symbols(
     symbols: str = Query(
@@ -297,6 +303,8 @@ def compare_symbols(
     )
 
 
+# Tổng hợp thống kê cho một mã.
+# Tính các thống kê tóm tắt cho một mã từ chuỗi dữ liệu có sẵn.
 @router.get("/stats/{symbol}")
 def symbol_stats(
     symbol: str,
@@ -401,6 +409,8 @@ def symbol_stats(
     )
 
 
+# Đọc dữ liệu cổ phiếu theo mã và khoảng thời gian.
+# Trả cửa sổ OHLCV và thông tin về nguồn dữ liệu.
 @router.get("/{symbol}")
 def get_stock(
     symbol: str,
@@ -438,11 +448,14 @@ def get_stock(
     )
 
 
+# Đọc bản ghi mới nhất của mã.
 @router.get("/{symbol}/latest")
 def get_latest(symbol: str, interval: str = "1d", service: MarketService = Depends(get_market_service)) -> dict:
     return ok(service.get_latest(symbol.upper(), interval=interval))
 
 
+# Xuất dữ liệu cổ phiếu dưới dạng CSV.
+# Xuất chuỗi dữ liệu lịch sử thành phản hồi tải xuống CSV.
 @router.get("/{symbol}/csv")
 def download_csv(
     symbol: str,

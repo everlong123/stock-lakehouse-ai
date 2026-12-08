@@ -19,6 +19,7 @@ Quy tac dinh dang (theo Mau-5-TrinhBay-KLTN.docx):
   - Ten hinh: 11, dam, canh giua, duoi hinh
   - Tai lieu tham khao: 11, thuong, canh trai
 """
+# Tập trung định dạng trang, đoạn, trường Word và bảng để các chương dùng cùng quy cách.
 import os
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor

@@ -24,6 +24,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/verify_vn_signal.py
 """
 
+# Thử lại tín hiệu nhóm cổ phiếu vốn hóa nhỏ Việt Nam để đánh giá độ ổn định.
 from __future__ import annotations
 
 import json

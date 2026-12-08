@@ -1,3 +1,4 @@
+// Trình bày một phép đo nổi bật với nhãn và ngữ cảnh cần để đọc.
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ interface MetricCardProps {
  * gets the full width of the cell and reads as the headline, which is
  * what it is.
  */
+// Hiển thị một chỉ số, chiều biến động và hiệu ứng khi giá trị đổi.
 export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
   const [flashing, setFlashing] = useState(false);
   const prevValue = useRef<string>(value);
@@ -71,6 +73,7 @@ export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
 
   // Flash when the value changes — this is the one animation that earns
   // its place: it tells you a tick just landed.
+  // Kích hoạt hiệu ứng khi giá trị hiển thị thay đổi.
   useEffect(() => {
     if (prevValue.current !== value) {
       setFlashing(true);

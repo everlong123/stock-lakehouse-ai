@@ -32,6 +32,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/test_cross_sectional.py
 """
 
+# Thử xếp hạng tương đối giữa các mã bằng đặc trưng giá để đo khả năng dự báo.
 from __future__ import annotations
 
 import json

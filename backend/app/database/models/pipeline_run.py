@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu thông tin của lần chạy pipeline để theo dõi trạng thái và mốc thời gian.
 class PipelineRun(Base):
     """One Bronze-Silver-Gold pipeline execution."""
 

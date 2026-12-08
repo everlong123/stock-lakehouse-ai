@@ -26,6 +26,7 @@ Usage
     python3 start_relay.py --endpoint-file /tmp/relay_endpoints.txt
 """
 
+# Khởi động chuyển tiếp trong WSL rồi công bố địa chỉ và cổng có thể dùng từ Windows.
 from __future__ import annotations
 
 import argparse

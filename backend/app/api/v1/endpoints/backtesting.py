@@ -11,6 +11,8 @@ from app.services.backtest_service import BacktestService, WalkForwardService
 router = APIRouter(prefix="/backtests", tags=["backtesting"])
 
 
+# Tạo báo cáo kiểm thử chiến lược trên nhiều mã.
+# Đọc kết quả Walk-forward đa mã đã được tạo để giao diện hiển thị tổng hợp.
 @router.get("/multi-symbol-report")
 def multi_symbol_report(
     strategy: str = Query(default="ma_crossover"),
@@ -86,6 +88,8 @@ def multi_symbol_report(
     return ok(payload, message="Multi-symbol walk-forward report.")
 
 
+# Trả các giới hạn áp dụng cho kiểm thử chiến lược.
+# Trả thông tin chiến lược và giới hạn nhập liệu để biểu mẫu phản ánh đúng cấu hình backend.
 @router.get("/limits")
 def backtest_limits() -> dict:
     """The bounds the backtest schema enforces, served to the UI.
@@ -114,6 +118,8 @@ def backtest_limits() -> dict:
     return ok(limits_payload(), message="The bounds the backtest endpoint enforces.")
 
 
+# Chạy kiểm thử chiến lược với dữ liệu yêu cầu.
+# Nhận cấu hình mô phỏng và chuyển đến dịch vụ backtest cho một mã.
 @router.post("/run")
 def run_backtest(
     payload: BacktestRequest,
@@ -124,6 +130,8 @@ def run_backtest(
     return ok(result, message="Historical backtest finished. This is not live trading.")
 
 
+# Chạy đánh giá walk-forward theo các giai đoạn dữ liệu.
+# Nhận cấu hình cửa sổ để kiểm tra hiệu quả của chiến lược trên các giai đoạn ngoài mẫu.
 @router.post("/walk-forward")
 def run_walk_forward(
     payload: WalkForwardRequest,
@@ -165,6 +173,8 @@ def run_walk_forward(
     )
 
 
+# Đọc lịch sử các lần kiểm thử chiến lược.
+# Đọc các lần mô phỏng đã lưu để tra cứu kết quả trước đó.
 @router.get("/history")
 def backtest_history(
     symbol: str | None = Query(default=None),

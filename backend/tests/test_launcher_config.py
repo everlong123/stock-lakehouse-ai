@@ -1,5 +1,6 @@
 """Full-stack launches must ignore obsolete local storage/relay settings."""
 
+# Kiểm tra cấu hình kết nối mà trình khởi động truyền khi bật toàn bộ dịch vụ.
 from types import SimpleNamespace
 
 import pytest

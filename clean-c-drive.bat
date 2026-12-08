@@ -4,6 +4,7 @@ REM  DON RAC TAM / CACHE TREN O C:
 REM  Chi xoa muc tam & cache. KHONG dung du lieu ca nhan.
 REM  KHONG dung project. KHONG dung file he thong dang chay.
 REM ===================================================================
+REM Giới hạn các biến tạm trong phạm vi script dọn dẹp.
 setlocal
 
 set "PS1=%~dp0scripts\system\clean-c-drive.ps1"
@@ -37,6 +38,7 @@ echo.
 echo   Dang chay... (vai giay)
 echo.
 
+REM Lựa chọn thứ hai bổ sung các mục dọn dẹp khác.
 if /i "%CHOICE%"=="2" (
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -DryRun
 ) else if /i "%CHOICE%"=="3" (

@@ -9,6 +9,7 @@
  * carries a non-finite value. Use this everywhere a number is about to be
  * displayed or used in arithmetic.
  */
+// Chỉ chấp nhận số hữu hạn, loại bỏ NaN và vô cực.
 export function isUsableNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -23,6 +24,7 @@ export function isUsableNumber(value: unknown): value is number {
  * drags the whole scale to zero, and NaN makes the series vanish. Returning
  * `undefined` lets recharts render a gap for that point instead.
  */
+// Chuyển số hoặc chuỗi số hợp lệ thành số hữu hạn; giá trị khác trả về undefined.
 export function toFinite(value: unknown): number | undefined {
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
   if (typeof value === "string") {
@@ -34,11 +36,13 @@ export function toFinite(value: unknown): number | undefined {
   return undefined;
 }
 
+// Hiển thị số theo định dạng en-US hoặc dấu gạch ngang khi thiếu dữ liệu.
 export function formatNumber(value: number | null | undefined, digits = 2): string {
   if (!isUsableNumber(value)) return "—";
   return value.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
+// Chuyển tỷ lệ sang phần trăm và định dạng số chữ số thập phân.
 export function formatPercent(value: number | null | undefined, digits = 2): string {
   if (!isUsableNumber(value)) return "—";
   return `${(value * 100).toFixed(digits)}%`;
@@ -55,6 +59,8 @@ export function formatPercent(value: number | null | undefined, digits = 2): str
  * WHY THE ZERO CASE IS UNSIGNED: "+0.00%" claims a move that did not
  * happen. "0.00%" is the honest rendering of a flat period.
  */
+// Thêm dấu cộng cho tỷ lệ dương; giá trị âm giữ dấu trừ sẵn có.
+// Đổi tỷ lệ sang phần trăm có dấu để biểu thị rõ chiều biến động.
 export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
   if (!isUsableNumber(value)) return "—";
   const pct = value * 100;
@@ -74,6 +80,7 @@ export function formatSignedPercent(value: number | null | undefined, digits = 2
  * Passing an unknown or missing currency renders the bare number, because a
  * wrong unit is a wrong fact while a missing one is merely incomplete.
  */
+// Ghép giá với ký hiệu tiền tệ; vị trí ký hiệu phụ thuộc mã tiền tệ.
 export function formatPrice(value: number | null | undefined, currency?: string | null): string {
   if (!isUsableNumber(value)) return "—";
   const unit = currencySymbol(currency);
@@ -103,6 +110,7 @@ export function formatPrice(value: number | null | undefined, currency?: string 
  *
  * Step 3 needs a list because Vietnamese tickers carry no suffix on Yahoo.
  */
+// Xác định tiền tệ theo cặp giao dịch, hậu tố sàn, danh sách mã Việt Nam rồi mặc định USD.
 export function currencyForSymbol(symbol: string): string {
   const sym = (symbol || "").trim().toUpperCase();
   if (!sym) return "USD";
@@ -144,6 +152,7 @@ export function currencyForSymbol(symbol: string): string {
  * kept here explicitly rather than guessed from a pattern (there is no
  * pattern - "FPT" and "TNH" are as Vietnamese as "VCB").
  */
+// Tập mã Việt Nam phục vụ tra cứu tiền tệ khi mã không có hậu tố.
 const VN_TICKERS = new Set([
   "VCB", "VHM", "VIC", "VNM", "MSN", "BID", "CTG", "HPG", "FPT", "MWG",
   "GAS", "SAB", "PLX", "VRE", "NVL", "POW", "HDB", "TCB", "MBB", "TPB",
@@ -164,6 +173,7 @@ const VN_TICKERS = new Set([
  * grouping rules that differ from the rest of this file's formatters. A
  * single symbol keeps a price column visually aligned.
  */
+// Ánh xạ mã tiền tệ sang ký hiệu hiển thị; mã không biết trả về chuỗi rỗng.
 export function currencySymbol(currency?: string | null): string {
   if (!currency) return "";
   const code = currency.trim().toUpperCase();
@@ -193,6 +203,7 @@ export function currencySymbol(currency?: string | null): string {
   return map[code] ?? "";
 }
 
+// Rút gọn khối lượng theo nghìn, triệu hoặc tỷ dựa trên trị tuyệt đối.
 export function formatVolume(value: number | null | undefined): string {
   if (!isUsableNumber(value)) return "—";
   const abs = Math.abs(value);
@@ -202,6 +213,7 @@ export function formatVolume(value: number | null | undefined): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
 }
 
+// Rút gọn chuỗi thời gian tới phút và thay ký tự T bằng khoảng trắng.
 export function shortDate(value: string): string {
   return value.replace("T", " ").slice(0, 16);
 }
@@ -220,6 +232,8 @@ export function shortDate(value: string): string {
  * would re-interpret the string in the browser's local timezone and shift
  * the day for any bar stamped late in the UTC day.
  */
+// Lấy ngày giao dịch trực tiếp từ chuỗi thời gian, tránh chuyển múi giờ.
+// Giữ phần ngày giao dịch từ mốc thời gian khi đưa lên giao diện.
 export function tradingDay(timestamp: string): string {
   if (!timestamp) return "";
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(timestamp);
@@ -244,6 +258,7 @@ export function tradingDay(timestamp: string): string {
  * WHY RED STAYS THE SAME: "down" was already the `negative` role, and
  * it was never competing with the accent for attention.
  */
+// Chọn lớp màu theo dấu của biến động; số không hợp lệ dùng màu trung tính.
 export function changeClass(value: number | null | undefined): string {
   if (!isUsableNumber(value)) return "text-muted";
   if (value > 0) return "text-up";
@@ -259,11 +274,13 @@ export function changeClass(value: number | null | undefined): string {
  * class name to recharts would silently paint nothing, so the two
  * directions are also expressed as raw CSS variables.
  */
+// Trả về biến màu CSS tương ứng để biểu đồ dùng cho nét và vùng tô.
 export function changeColor(value: number | null | undefined): string {
   if (!isUsableNumber(value) || value === 0) return "hsl(var(--muted))";
   return value > 0 ? "hsl(var(--up))" : "hsl(var(--negative))";
 }
 
+// Tính thời gian tương đối theo giây, phút, giờ hoặc ngày.
 export function relativeTime(iso?: string | null): string {
   if (!iso) return "—";
   const ts = Date.parse(iso);
@@ -282,6 +299,7 @@ export function relativeTime(iso?: string | null): string {
  * Input is expected to be ascending by timestamp; the function preserves
  * that order.
  */
+// Các khoảng xem dữ liệu và số ngày lịch tương ứng để tính mốc bắt đầu.
 export type TimeRange = "1M" | "3M" | "6M" | "1Y" | "ALL";
 
 const RANGE_DAYS: Record<Exclude<TimeRange, "ALL">, number> = {
@@ -308,6 +326,7 @@ export { RANGE_DAYS };
  * the second, triggered by the anchor arriving, asks for the exact
  * window. Both requests return real stored rows.
  */
+// Tính mốc bắt đầu dạng ISO từ mốc neo hoặc thời điểm hiện tại.
 export function rangeStartDate(range: TimeRange, anchorMs?: number | null): string | undefined {
   if (range === "ALL") return undefined;
   const anchor = anchorMs ?? Date.now();
@@ -315,6 +334,8 @@ export function rangeStartDate(range: TimeRange, anchorMs?: number | null): stri
   return cutoff.toISOString();
 }
 
+// Lọc dữ liệu từ mốc tính lùi theo thời điểm của phần tử cuối cùng.
+// Cắt chuỗi dữ liệu dựa trên phiên cuối quan sát được để chọn khoảng lịch sử.
 export function applyTimeRange<T extends { timestamp: string }>(
   points: T[],
   range: TimeRange,

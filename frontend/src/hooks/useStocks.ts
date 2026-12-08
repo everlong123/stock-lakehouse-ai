@@ -17,14 +17,18 @@ import { useMarket } from "@/hooks/useMarket";
  * be part of the cache key - otherwise switching the range would show
  * the previous range's rows.
  */
+// Tải chuỗi giá theo lựa chọn của trang hoặc lựa chọn chung trong ngữ cảnh thị trường.
 export function useStocks(
   symbolOverride?: string,
   intervalOverride?: string,
   start?: string,
 ) {
+  // Ưu tiên tham số truyền vào; nếu không có thì dùng lựa chọn trong context.
   const { symbol: ctxSymbol, interval: ctxInterval } = useMarket();
   const symbol = symbolOverride ?? ctxSymbol;
   const interval = intervalOverride ?? ctxInterval;
+  // Đưa khoảng thời gian vào khóa cache vì dữ liệu trả về phụ thuộc vào start.
+  // Khi truy vấn thất bại, React Query thử lại một lần.
   return useQuery({
     queryKey: ["stocks", symbol, interval, start ?? "all"],
     queryFn: () => fetchStock(symbol, interval, start),

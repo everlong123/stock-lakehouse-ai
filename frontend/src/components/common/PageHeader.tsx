@@ -1,3 +1,4 @@
+// Gom tiêu đề và các thao tác của trang thành bố cục dùng chung.
 import { ReactNode } from "react";
 
 interface PageHeaderProps {
@@ -25,6 +26,7 @@ interface PageHeaderProps {
  * A title, one line of context, and a hairline separate the header from
  * the content without enclosing it in another card.
  */
+// Tập hợp tiêu đề, mô tả và các hành động ở đầu trang.
 export function PageHeader({
   section,
   title,

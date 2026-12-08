@@ -13,6 +13,7 @@ separately from the rows the nightly batch actually published.
     python scripts/backfill_forecast_ledger.py --model linear_regression
 """
 
+# Tạo lại dự báo từ lịch sử đã có để bổ sung sổ kiểm chứng theo các phiên quá khứ.
 from __future__ import annotations
 
 import argparse

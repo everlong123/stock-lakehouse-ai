@@ -5,6 +5,7 @@ cua 'Bảng N' / 'Hình N' ma no tro toi.
 Dung tu khoa dac trung cho tung muc dich, so sanh voi doan van ban
 xung quanh tham chieu.
 """
+# Trích câu chứa tham chiếu để kiểm tra nội dung câu có khớp hình hoặc bảng được dẫn.
 import os
 import re
 from docx import Document

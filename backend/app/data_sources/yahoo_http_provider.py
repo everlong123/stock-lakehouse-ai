@@ -24,6 +24,7 @@ from app.data_sources.time_utils import as_utc
 logger = get_logger(__name__)
 
 
+# Đọc chuỗi nến từ giao diện HTTP của Yahoo Finance.
 class YahooHttpProvider(StockDataProvider):
     """Fetch OHLCV via direct Yahoo Finance v8 chart endpoint.
 
@@ -53,6 +54,7 @@ class YahooHttpProvider(StockDataProvider):
             "Connection": "keep-alive",
         })
 
+    # Ánh xạ mã nội bộ sang ticker phía Yahoo.
     def _to_yahoo_symbol(self, symbol: str) -> str:
         """Add .VN for VN tickers (basic, without external provider)."""
         symbol = symbol.upper()
@@ -100,6 +102,7 @@ class YahooHttpProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Gửi mốc thời gian và độ phân giải đến API rồi lấy bảng giá đã chuẩn hóa.
     def get_historical_data(
         self,
         symbol: str,
@@ -171,6 +174,7 @@ class YahooHttpProvider(StockDataProvider):
                     df["timestamp"].max().date() if len(df) else "?")
         return df
 
+    # Chuyển cấu trúc giá nguồn về các cột mà lakehouse sử dụng.
     @staticmethod
     def _normalize_ohlc(df: pd.DataFrame) -> pd.DataFrame:
         """Repair bars whose OHLC values are not internally consistent.

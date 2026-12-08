@@ -1,3 +1,4 @@
+# Loại tệp phát triển cục bộ, kết quả sinh tự động và cấu hình riêng khỏi danh sách file đưa lên Git.
 # Environment and secrets
 .env
 .env.local

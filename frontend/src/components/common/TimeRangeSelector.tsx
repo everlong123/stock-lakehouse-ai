@@ -1,3 +1,4 @@
+// Đổi khoảng lịch sử cần xem và để phần chứa xác định lại ngày bắt đầu.
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -33,6 +34,7 @@ const LABELS: Record<TimeRange, string> = {
  * in a Vietnamese interface — it could be a million or a month. "1 tháng"
  * removes the ambiguity, and these are short enough to fit.
  */
+// Chọn độ dài khoảng thời gian dữ liệu được hiển thị.
 export function TimeRangeSelector({
   value,
   onChange,

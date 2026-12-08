@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 
+# Ghép dữ liệu vĩ mô khả dụng vào bảng đặc trưng theo thời gian.
 def add_macro_features(df: pd.DataFrame, macro_data: dict | None = None) -> pd.DataFrame:
     """
     Add macro economic features to OHLCV data.
@@ -43,6 +44,7 @@ def add_macro_features(df: pd.DataFrame, macro_data: dict | None = None) -> pd.D
     return result
 
 
+# Bổ sung đặc trưng so sánh với nhóm ngành của mã.
 def add_sector_features(df: pd.DataFrame, sector_data: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Add sector performance features.
@@ -77,6 +79,7 @@ def add_sector_features(df: pd.DataFrame, sector_data: pd.DataFrame | None = Non
     return result
 
 
+# Tạo đặc trưng mô tả trạng thái thị trường dựa trên chuỗi quan sát.
 def add_market_regime_features(df: pd.DataFrame, lookback: int = 20) -> pd.DataFrame:
     """
     Add market regime indicators.
@@ -125,6 +128,7 @@ def add_market_regime_features(df: pd.DataFrame, lookback: int = 20) -> pd.DataF
     return result
 
 
+# Tính mối tương quan theo cửa sổ để đo mức độ đồng biến.
 def add_correlation_features(df: pd.DataFrame, index_df: pd.DataFrame | None = None) -> pd.DataFrame:
     """
     Add correlation features with market index.
@@ -170,6 +174,7 @@ class MacroFeatureBuilder:
         self._macro_cache: dict | None = None
         self._macro_timestamp: pd.Timestamp | None = None
 
+    # Điều phối các bước ghép dữ liệu thị trường và vĩ mô vào bảng đặc trưng.
     def build(self, df: pd.DataFrame, macro_provider=None, force_refresh: bool = False) -> pd.DataFrame:
         """Build all macro features."""
         if df.empty:

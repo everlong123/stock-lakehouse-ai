@@ -57,6 +57,7 @@ _FATAL_PATTERNS = (
 )
 
 
+# Phân biệt lỗi nghiêm trọng của nguồn với lỗi tạm thời để bộ chuyển nguồn xử lý phù hợp.
 def _is_fatal_provider_error(message: str) -> bool:
     """True when the error means the provider itself is unusable right now."""
     lowered = message.lower()
@@ -100,6 +101,7 @@ class MultiSourceProvider:
         self._breaker: dict[str, tuple[int, float]] = {}
         self._breaker_lock = threading.Lock()
 
+    # Kiểm tra trạng thái nguồn trước khi đưa vào danh sách thử cho yêu cầu hiện tại.
     def _is_available(self, name: str) -> bool:
         """Return False while `name` is in its cooldown window."""
         with self._breaker_lock:
@@ -115,12 +117,14 @@ class MultiSourceProvider:
                 return True
             return False
 
+    # Cập nhật trạng thái khi một nguồn đáp ứng được yêu cầu.
     def _record_success(self, name: str) -> None:
         with self._breaker_lock:
             if self._breaker.get(name, (0, 0))[0]:
                 logger.info("[%s] recovered after failures, back in the chain", name)
             self._breaker[name] = (0, 0.0)
 
+    # Ghi nhận lỗi để bộ điều phối có thể tạm tránh nguồn gặp vấn đề.
     def _record_failure(self, name: str, message: str = "") -> None:
         """Count a failure toward the breaker, but only for fatal provider errors.
 
@@ -152,6 +156,7 @@ class MultiSourceProvider:
     def sources(self) -> list[str]:
         return list(self._sources)
 
+    # Thử lần lượt các nguồn phù hợp cho đến khi thu được dữ liệu lịch sử.
     def get_historical_data(
         self,
         symbol: str,
@@ -216,6 +221,7 @@ class MultiSourceProvider:
         return False
 
 
+# Chọn và xếp thứ tự nguồn mặc định để kết nối các thị trường được hỗ trợ.
 def build_default_adapter(interval: str = "1d") -> MultiSourceProvider:
     """Return a multi-source adapter configured for the given interval."""
 

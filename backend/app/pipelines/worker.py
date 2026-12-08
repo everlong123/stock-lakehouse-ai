@@ -38,9 +38,12 @@ def rebuild_silver_job(
     would be rewritten with byte-identical content - 2.9 s of MinIO
     round-trips per symbol for nothing. None writes every partition.
     """
+    # Nạp hàm điều phối ngay trong tiến trình nhận công việc xử lý Silver.
     from app.pipelines.orchestrator import transform_to_silver
 
+    # Chuyển dữ liệu của một mã từ Bronze sang Silver. Mốc thay đổi giới hạn các phân vùng cần ghi.
     result = transform_to_silver(symbol, interval=interval, changed_since=changed_since)
+    # Chuyển kết quả sang bản tóm tắt nhỏ để gửi về tiến trình gọi, kể cả khi thiếu báo cáo chất lượng.
     quality = result.get("quality") or {}
     return {
         "symbol": symbol,
@@ -59,8 +62,10 @@ def rebuild_gold_job(symbol: str, changed_since: date | None = None) -> dict[str
     exactly the same rows for every earlier session. None writes every
     partition.
     """
+    # Nạp hàm dựng Gold ngay trong tiến trình nhận công việc.
     from app.pipelines.orchestrator import build_gold_layer
 
+    # Tính lại đặc trưng Gold cho mã, sau đó trả về số dòng và số phân vùng đã ghi.
     write_info = build_gold_layer(symbol, changed_since=changed_since)
     return {
         "symbol": symbol,

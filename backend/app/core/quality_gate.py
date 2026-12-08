@@ -90,8 +90,10 @@ reports "100% clean" because it could not look at anything is worse than no
 gate at all.
 """
 
+# Cho phép dùng chú thích kiểu dưới dạng tham chiếu chưa cần đánh giá ngay.
 from __future__ import annotations
 
+# Các thư viện chuẩn hỗ trợ JSON, chạy song song, cấu trúc dữ liệu và thời gian.
 import json
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -99,6 +101,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+# Pandas xử lý bảng dữ liệu, thời điểm và các phép so sánh theo phiên.
 import pandas as pd
 
 from app.core.data_integrity import is_fabricated_symbol
@@ -107,6 +110,7 @@ from app.lakehouse.exchange_timezone import session_day_of, session_days
 from app.lakehouse.forming_bar import find_forming_snapshots, forming_snapshot_reason
 from app.lakehouse.session import canonicalize_daily_sessions, session_date
 
+# Tạo bộ ghi log gắn với tên module để truy vết lỗi kiểm tra.
 logger = get_logger(__name__)
 
 #: How many symbols each pass checks against the LIVE provider.
@@ -116,6 +120,7 @@ logger = get_logger(__name__)
 #: worth batching, short enough to fit between two cron ticks. The full
 #: universe of ~1000 symbols therefore completes a full sweep every ~25
 #: passes, which at one pass per hour is about a day.
+# Giới hạn số mã trong mỗi lượt đối chiếu trực tiếp với nguồn.
 PROVIDER_CHECK_BATCH = 40
 
 #: How many threads the storage-reading checks run on.
@@ -127,6 +132,7 @@ PROVIDER_CHECK_BATCH = 40
 #: 12 is chosen to stay well inside MinIO's connection pool (64) while
 #: still overlapping enough to hide the latency. Measured on 2026-11-15:
 #: 100 symbols took 50s serially and about 12s with this many workers.
+# Số luồng đọc lưu trữ đồng thời cho các kiểm tra phụ thuộc I/O.
 _READ_WORKERS = 12
 
 #: How many trailing sessions the provider comparison covers.
@@ -135,6 +141,7 @@ _READ_WORKERS = 12
 #: systematic error - a shifted timestamp, a scaled price - and short enough
 #: that a provider's own history rewriting stays a small, explainable
 #: difference rather than a flood of mismatches.
+# Số phiên gần nhất được đem đối chiếu với nhà cung cấp.
 PROVIDER_CHECK_WINDOW = 30
 
 #: Relative price difference treated as rounding noise, not a defect.
@@ -144,6 +151,7 @@ PROVIDER_CHECK_WINDOW = 30
 #: would be wrong in both directions: for ACH at $0.21 a 1e-9 absolute
 #: difference is already 5e-9 relative, while for VCB at 56,000 the same
 #: difference is 2e-14 - float noise.
+# Sai lệch giá tương đối tối đa được xem là nhiễu làm tròn.
 PRICE_TOLERANCE = 1e-6
 
 #: A symbol whose newest session is older than this is STALE.
@@ -154,6 +162,7 @@ PRICE_TOLERANCE = 1e-6
 #: day. 10 calendar days is long enough to cover a national holiday week
 #: plus a weekend, and short enough that a symbol which stopped being
 #: served is noticed within a fortnight.
+# Số ngày lịch chênh lệch cho phép so với phiên mới nhất trong lakehouse.
 STALE_AFTER_DAYS = 10
 
 #: The newest session that ANY symbol in the universe holds.
@@ -165,7 +174,9 @@ STALE_AFTER_DAYS = 10
 #: to?".
 
 
+# Gom trạng thái, mô tả và chi tiết của một phép kiểm tra chất lượng.
 @dataclass
+# Kết quả của một phép kiểm tra: trạng thái, số lượng, mã vi phạm và chi tiết.
 class CheckResult:
     """The outcome of one check over the universe."""
 
@@ -186,6 +197,7 @@ class CheckResult:
     #: Extra, check-specific numbers.
     details: dict[str, Any] = field(default_factory=dict)
 
+    # Chuyển dữ liệu sang dict để thuận tiện tuần tự hóa và trả về qua API.
     def to_dict(self) -> dict:
         return {
             "status": self.status,
@@ -198,7 +210,9 @@ class CheckResult:
         }
 
 
+# Giữ kết quả tổng hợp để báo cáo có thể lưu lại và trả qua API.
 @dataclass
+# Báo cáo tổng hợp chứa thời điểm chạy, kết luận và kết quả từng phép kiểm tra.
 class QualityGateReport:
     """The whole gate: every check, the verdict, and when it ran."""
 
@@ -213,6 +227,7 @@ class QualityGateReport:
     #: The symbols the provider comparison covered this pass.
     provider_batch: list[str] = field(default_factory=list)
 
+    # Chuyển dữ liệu sang dict để thuận tiện tuần tự hóa và trả về qua API.
     def to_dict(self) -> dict:
         return {
             "verdict": self.verdict,
@@ -223,6 +238,7 @@ class QualityGateReport:
             "provider_batch": list(self.provider_batch),
         }
 
+    # Chuyển báo cáo thành JSON có thụt lề; giá trị đặc biệt được chuyển thành chuỗi.
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), indent=2, default=str)
 
@@ -236,6 +252,7 @@ def _worst(statuses: Iterable[str]) -> str:
     ``failed`` - the gate says "I do not know", and it does not pretend
     otherwise.
     """
+    # Xếp mức độ nghiêm trọng; unavailable đứng trên failed trong kết quả tổng hợp.
     order = {"passed": 0, "warning": 1, "failed": 2, "unavailable": 3}
     worst = "passed"
     for status in statuses:
@@ -258,11 +275,14 @@ def lakehouse_symbols(storage) -> list[str]:
     itself a defect - but it should still be SEEN, so the check below
     compares the layers per symbol rather than trusting one of them.
     """
+    # Dùng set để loại mã trùng khi nhiều partition cùng thuộc một mã.
     symbols: set[str] = set()
     for key in storage.list_objects("bronze", "symbol="):
+        # Thống nhất dấu phân cách đường dẫn của hệ thống tệp và object storage.
         normalised = str(key).replace("\\", "/")
         if "symbol=" not in normalised:
             continue
+        # Lấy giá trị ngay sau symbol=, trước thành phần đường dẫn tiếp theo.
         head = normalised.split("symbol=", 1)[1].split("/", 1)[0]
         symbol = head.strip().upper()
         if symbol:
@@ -270,6 +290,7 @@ def lakehouse_symbols(storage) -> list[str]:
     return sorted(symbols)
 
 
+# Tạo danh mục phân vùng để giới hạn dữ liệu phải đọc khi kiểm tra.
 def partition_index(storage, layer: str) -> dict[str, list[str]]:
     """Every symbol's partition keys in one layer, keyed by symbol.
 
@@ -299,16 +320,19 @@ def partition_index(storage, layer: str) -> dict[str, list[str]]:
     and quietly audited nothing. Both separators are handled here, and the
     symbol is read from the FIRST path segment that starts with ``symbol=``.
     """
+    # Gom đường dẫn parquet theo mã để tránh liệt kê lại từng partition.
     index: dict[str, list[str]] = {}
     for key in storage.list_objects(layer, "symbol="):
         name = str(key)
         normalised = name.replace("\\", "/")
         if "symbol=" not in normalised:
             continue
+        # Lấy giá trị ngay sau symbol=, trước thành phần đường dẫn tiếp theo.
         head = normalised.split("symbol=", 1)[1].split("/", 1)[0]
         symbol = head.strip().upper()
         if not symbol or not normalised.endswith(".parquet"):
             continue
+        # Giữ đường dẫn gốc để backend lưu trữ đọc đúng định dạng.
         index.setdefault(symbol, []).append(name)
     return index
 
@@ -320,10 +344,12 @@ def _window_keys(keys: list[str], days: int) -> list[str]:
     the window's months can be selected WITHOUT downloading anything. A
     symbol with 120 partitions of history contributes one or two keys.
     """
+    # Quy đổi cửa sổ ngày sang tháng đầu tiên có thể chứa dữ liệu cần đọc.
     since = date.today() - timedelta(days=days)
     first = (since.year, since.month)
     kept: list[str] = []
     for key in keys:
+        # Chưa xác định được năm và tháng của partition hiện tại.
         placed = None
         # The separator differs per backend: MinIO keys use "/", the local
         # filesystem backend uses "\\". Both are normalised here, otherwise
@@ -342,6 +368,7 @@ def _window_keys(keys: list[str], days: int) -> list[str]:
                     except ValueError:
                         placed = None
                 break
+        # Giữ cả đường dẫn không phân tích được để tránh bỏ sót dữ liệu.
         if placed is None or placed >= first:
             kept.append(key)
     return kept
@@ -352,6 +379,7 @@ def _window_keys(keys: list[str], days: int) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+# Dò giá và khối lượng vượt các ngưỡng hợp lý trước khi báo kết quả.
 def check_plausibility(storage) -> CheckResult:
     """Did Bronze's plausibility screen reject anything, and how much?
 
@@ -368,14 +396,17 @@ def check_plausibility(storage) -> CheckResult:
     format, a parser regression - is visible before it starts rejecting
     good rows.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
     try:
+        # Đọc báo cáo các dòng bị bộ lọc hợp lý của Bronze từ chối.
         payload = storage.read_json("bronze", "_quality/rejected_rows.json")
     except Exception as exc:  # noqa: BLE001 - an absent log means "nothing rejected"
         result.status = "passed"
         result.reason = f"no rejection log yet ({exc.__class__.__name__})"
         return result
 
+    # Trích số dòng bị từ chối và nhóm nguyên nhân; thiếu giá trị thì dùng mặc định.
     rejected = int(payload.get("report", {}).get("rejected_rows", 0) or 0)
     reasons = payload.get("report", {}).get("reasons", {}) or {}
     result.checked = 1
@@ -384,6 +415,7 @@ def check_plausibility(storage) -> CheckResult:
         "reasons": reasons,
         "last_rejection_at": payload.get("ingestion_time"),
     }
+    # Có dòng bị chặn là cảnh báo, vì dữ liệu bất hợp lý đã không lọt qua bộ lọc.
     if rejected > 0:
         result.status = "warning"
         result.warned = 1
@@ -409,25 +441,32 @@ def _session_closes(frame: pd.DataFrame, symbol: str | None = None) -> dict[str,
     session across two calendar days and report a divergence that does not
     exist.
     """
+    # Không thể xác định phiên khi bảng rỗng hoặc thiếu thời gian.
     if frame is None or frame.empty or "timestamp" not in frame.columns:
         return {}
+    # Sao chép trước khi chuyển kiểu và thêm cột phụ để không sửa bảng đầu vào.
     working = frame.copy()
+    # Chuẩn hóa thời gian về UTC; giá trị không hợp lệ thành NaT rồi bị loại.
     working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
     working = working.dropna(subset=["timestamp"])
     if working.empty:
         return {}
+    # Bổ sung mã từ tham số khi bảng chưa có cột symbol.
     if symbol is not None and "symbol" not in working.columns:
         working["symbol"] = symbol
     try:
+        # Chuẩn hóa các dòng trong cùng phiên thành dữ liệu phiên phù hợp.
         working, _report = canonicalize_daily_sessions(working)
     except Exception:  # noqa: BLE001 - fall back to the raw rows
         pass
+    # Chuyển giá đóng cửa sang số và loại giá không chuyển đổi được.
     working["_close"] = pd.to_numeric(working["close"], errors="coerce")
     working = working.dropna(subset=["_close"])
     working = working.sort_values("timestamp")
     # The key is the session day in the EXCHANGE's timezone. Using the UTC
     # date would put the ASX's 23:00Z bar on the wrong day, because that bar
     # describes the NEXT local session.
+    # Xác định ngày phiên theo múi giờ sàn, không lấy ngày UTC trực tiếp.
     if "symbol" in working.columns:
         days = session_days(working)
     else:
@@ -451,38 +490,47 @@ def _session_bars(frame: pd.DataFrame, symbol: str | None = None) -> dict[str, d
 
     See ``app.lakehouse.forming_bar`` for the containment relation.
     """
+    # Không thể xác định phiên khi bảng rỗng hoặc thiếu thời gian.
     if frame is None or frame.empty or "timestamp" not in frame.columns:
         return {}
+    # Sao chép trước khi chuyển kiểu và thêm cột phụ để không sửa bảng đầu vào.
     working = frame.copy()
+    # Chuẩn hóa thời gian về UTC; giá trị không hợp lệ thành NaT rồi bị loại.
     working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
     working = working.dropna(subset=["timestamp"])
     if working.empty:
         return {}
+    # Bổ sung mã từ tham số khi bảng chưa có cột symbol.
     if symbol is not None and "symbol" not in working.columns:
         working["symbol"] = symbol
     try:
+        # Chuẩn hóa các dòng trong cùng phiên thành dữ liệu phiên phù hợp.
         working, _report = canonicalize_daily_sessions(working)
     except Exception:  # noqa: BLE001 - fall back to the raw rows
         pass
     if "close" not in working.columns:
         return {}
+    # Chuyển giá đóng cửa sang số và loại giá không chuyển đổi được.
     working["_close"] = pd.to_numeric(working["close"], errors="coerce")
     working = working.dropna(subset=["_close"])
     if working.empty:
         return {}
     working = working.sort_values("timestamp")
+    # Xác định ngày phiên theo múi giờ sàn, không lấy ngày UTC trực tiếp.
     if "symbol" in working.columns:
         days = session_days(working)
     else:
         days = working["timestamp"].map(lambda stamp: session_day_of(stamp, symbol))
     working["_day"] = days
 
+    # Gom OHLCV theo ngày phiên; mỗi ngày giữ một thanh giá.
     bars: dict[str, dict] = {}
     for day, group in working.groupby("_day", sort=False):
         # The canonical row is the LAST one for the session: that is the
         # settled bar whenever both a snapshot and a settled bar are present.
         row = group.iloc[-1]
         bar = {"close": float(row["_close"])}
+        # Các trường bổ sung hỗ trợ phân biệt snapshot trong phiên với thanh đã đóng.
         for column in ("high", "low", "volume"):
             if column in row.index:
                 value = pd.to_numeric(pd.Series([row[column]]), errors="coerce").iloc[0]
@@ -501,10 +549,12 @@ def _layer_closes(
     The partitions are selected from the PRE-BUILT INDEX, so this costs one
     or two object downloads per symbol instead of a paginated listing.
     """
+    # Chọn partition trong cửa sổ từ chỉ mục đã xây dựng sẵn.
     keys = _window_keys(index.get(symbol, []), days)
     if not keys:
         return {}
     frames: list[pd.DataFrame] = []
+    # Chỉ đọc tối đa ba partition mới nhất theo thứ tự đường dẫn giảm dần.
     for key in sorted(keys, reverse=True)[:3]:
         try:
             frame = storage.read_parquet(layer, key)
@@ -514,6 +564,7 @@ def _layer_closes(
             frames.append(frame)
     if not frames:
         return {}
+    # Ghép các bảng đã đọc trước khi chuẩn hóa theo phiên.
     combined = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
     return _session_closes(combined, symbol)
 
@@ -526,6 +577,7 @@ def _three_indexes(storage, indexes: dict | None) -> tuple[dict, dict, dict]:
     three. The caller can pass a pre-built set so the whole pass pays for
     the listings once.
     """
+    # Tái sử dụng chỉ mục chung nếu được truyền vào; ngược lại liệt kê cả ba lớp.
     if indexes is not None and "bronze" in indexes:
         return indexes["bronze"], indexes["silver"], indexes["gold"]
     return (
@@ -535,6 +587,7 @@ def _three_indexes(storage, indexes: dict | None) -> tuple[dict, dict, dict]:
     )
 
 
+# Đối chiếu thông tin giữa các tầng trên cùng phạm vi lịch sử.
 def check_layer_agreement(
     storage, symbols: list[str], days: int = 30, indexes: dict | None = None
 ) -> CheckResult:
@@ -557,17 +610,21 @@ def check_layer_agreement(
     into Bronze, and Bronze is not what Silver and Gold were built from.
     Only a FORCED REBUILD does. So the gate has to see it.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         result.status = "unavailable"
         result.reason = "the lakehouse holds no symbols"
         return result
 
+    # Lấy chỉ mục partition của ba lớp để so sánh cùng mã và cùng phiên.
     bronze_index, silver_index, gold_index = _three_indexes(storage, indexes)
 
     def _one(symbol: str) -> tuple[str, bool, int, bool]:
         """Return (symbol, mismatched, shared_sessions, readable)."""
         try:
+            # Đọc giá đóng cửa theo phiên của từng lớp trong cùng cửa sổ ngày.
             bronze = _layer_closes(storage, "bronze", bronze_index, symbol, days)
             silver = _layer_closes(storage, "silver", silver_index, symbol, days)
             gold = _layer_closes(storage, "gold", gold_index, symbol, days)
@@ -578,6 +635,7 @@ def check_layer_agreement(
         if not bronze:
             return symbol, False, 0, True
 
+        # Đếm các phiên xuất hiện ở cả Bronze và lớp đang đối chiếu.
         shared = 0
         for closes in (silver, gold):
             if not closes:
@@ -587,6 +645,7 @@ def check_layer_agreement(
                 if source_close is None:
                     continue
                 shared += 1
+                # So sánh sai lệch tương đối; mẫu số tối thiểu tránh chia cho không.
                 diff = abs(stored_close - source_close)
                 if diff / max(abs(source_close), 1e-9) > PRICE_TOLERANCE:
                     return symbol, True, shared, True
@@ -600,6 +659,7 @@ def check_layer_agreement(
     # Measured on 2026-11-15: 100 symbols took 50s serially; the reads are
     # latency-bound, so overlapping them turns the pass from minutes into
     # well under one.
+    # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
         futures = [pool.submit(_one, symbol) for symbol in symbols]
         for future in as_completed(futures):
@@ -613,12 +673,14 @@ def check_layer_agreement(
 
     result.checked = len(symbols)
     result.failed = len(offenders)
+    # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
     result.offenders = offenders[:50]
     result.details = {
         "compared_sessions": compared_sessions,
         "unreadable_symbols": unreadable,
         "window_days": days,
     }
+    # Không đọc được dữ liệu tạo cảnh báo khi chưa phát hiện mã vi phạm.
     if unreadable and not offenders:
         result.status = "warning"
         result.warned = unreadable
@@ -655,7 +717,9 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
     full history is covered by the divergence scan, which is a separate,
     slower job.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         result.status = "unavailable"
         result.reason = "the lakehouse holds no symbols"
@@ -665,16 +729,19 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
     checked = 0
     unreadable = 0
 
+    # Dùng chỉ mục Silver đã có; chỉ tự xây dựng khi chưa được cung cấp.
     silver_index = (indexes or {}).get("silver")
     if silver_index is None:
         silver_index = partition_index(storage, "silver")
 
     def _one(symbol: str) -> tuple[bool, bool]:
         """Return (readable, violated)."""
+        # Lấy partition của mã; thiếu partition được xem là không đọc được.
         keys = silver_index.get(symbol, [])
         if not keys:
             return False, False
         try:
+            # Kiểm tra partition Silver mới nhất theo thứ tự đường dẫn.
             frame = storage.read_parquet("silver", sorted(keys, reverse=True)[0])
         except Exception as exc:  # noqa: BLE001
             logger.debug("integrity read failed for %s: %s", symbol, exc)
@@ -685,12 +752,14 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
         working = frame.copy()
         working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
         working = working.dropna(subset=["timestamp"])
+        # Chuyển các cột giá và khối lượng có sẵn sang dạng số trước khi kiểm tra.
         for column in ("open", "high", "low", "close", "volume"):
             if column in working.columns:
                 working[column] = pd.to_numeric(working[column], errors="coerce")
 
         return True, bool(_integrity_reasons(working))
 
+    # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
         futures = {pool.submit(_one, symbol): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -705,8 +774,10 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
 
     result.checked = checked
     result.failed = len(offenders)
+    # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
     result.offenders = offenders[:50]
     result.details = {"unreadable_symbols": unreadable}
+    # Không đọc được dữ liệu tạo cảnh báo khi chưa phát hiện mã vi phạm.
     if unreadable and not offenders:
         result.status = "warning"
         result.warned = unreadable
@@ -718,22 +789,27 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
 
 def _integrity_reasons(frame: pd.DataFrame) -> list[str]:
     """Which market rules this frame violates. Empty list = the frame is sane."""
+    # Thu thập tên các quy tắc toàn vẹn bị vi phạm.
     reasons: list[str] = []
     if frame.empty:
         return reasons
 
+    # Bốn giá OHLC phải có cột và không được chứa giá trị thiếu.
     for column in ("open", "high", "low", "close"):
         if column not in frame.columns:
             return ["missing_columns"]
         if frame[column].isna().any():
             reasons.append(f"missing_{column}")
 
+    # Khối lượng hợp lệ không âm; giá trị thiếu không bị kiểm tra tại nhánh này.
     if "volume" in frame.columns and (frame["volume"].dropna() < 0).any():
         reasons.append("negative_volume")
 
+    # Chỉ so sánh biên giá khi các cột giá bắt buộc đầy đủ.
     if not reasons:
         high = frame["high"]
         low = frame["low"]
+        # Dung sai nhỏ tránh báo sai do sai số số thực.
         tolerance = 1e-9
         if not (
             (high >= frame["open"] - tolerance).all()
@@ -743,6 +819,7 @@ def _integrity_reasons(frame: pd.DataFrame) -> list[str]:
         ):
             reasons.append("invalid_ohlc")
 
+    # Kiểm tra thứ tự thời gian và số dòng trùng ngày theo timestamp UTC.
     if not frame["timestamp"].is_monotonic_increasing:
         reasons.append("non_monotonic_time")
 
@@ -758,6 +835,7 @@ def _integrity_reasons(frame: pd.DataFrame) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+# So sánh mốc dữ liệu với thời gian mong đợi để phát hiện dữ liệu chậm.
 def check_freshness(storage, symbols: list[str], indexes: dict | None = None) -> CheckResult:
     """Does each symbol hold a bar for a recent session?
 
@@ -772,14 +850,18 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
     holidays never coincide, so a calendar-date comparison would flag most
     of it as stale on any given holiday Monday.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         result.status = "unavailable"
         result.reason = "the lakehouse holds no symbols"
         return result
 
+    # Lưu ngày phiên Gold mới nhất đọc được cho từng mã.
     newest_by_symbol: dict[str, str] = {}
 
+    # Dùng chỉ mục Gold hiện có hoặc xây dựng khi chưa có.
     gold_index = (indexes or {}).get("gold")
     if gold_index is None:
         gold_index = partition_index(storage, "gold")
@@ -796,12 +878,14 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
             return None
         if frame is None or frame.empty or "timestamp" not in frame.columns:
             return None
+        # Bỏ timestamp lỗi rồi chuyển thời điểm mới nhất thành ngày phiên của sàn.
         stamps = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce").dropna()
         if stamps.empty:
             return None
         day = session_date(stamps.max(), symbol)
         return day.isoformat() if day else None
 
+    # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
         futures = {pool.submit(_one, symbol): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -815,11 +899,13 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
         result.reason = "no symbol holds a Gold bar"
         return result
 
+    # Lấy phiên mới nhất trong tập dữ liệu làm mốc thay vì ngày hiện tại.
     newest_session = max(newest_by_symbol.values())
     reference = datetime.fromisoformat(newest_session)
     stale: list[str] = []
     for symbol, day in newest_by_symbol.items():
         try:
+            # Tính khoảng cách ngày lịch giữa phiên của mã và phiên tham chiếu.
             gap = (reference - datetime.fromisoformat(day)).days
         except ValueError:
             continue
@@ -843,6 +929,7 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
 # ---------------------------------------------------------------------------
 
 
+# Đối chiếu kết quả từ các nguồn theo tiêu chí kiểm tra chất lượng.
 def check_source_agreement(storage, symbols: list[str], indexes: dict | None = None) -> CheckResult:
     """Do two providers that both served a symbol agree on its close?
 
@@ -875,7 +962,9 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
     A disagreement that is NOT explained by a snapshot still fails here -
     that is the case this check exists for.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         result.status = "unavailable"
         result.reason = "the lakehouse holds no symbols"
@@ -886,12 +975,14 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
     compared_sessions = 0
     explained_sessions = 0
 
+    # Dùng chỉ mục Bronze chung hoặc tự xây dựng khi chưa được truyền vào.
     bronze_index = (indexes or {}).get("bronze")
     if bronze_index is None:
         bronze_index = partition_index(storage, "bronze")
 
     def _one(symbol: str) -> tuple[bool, int, int, int]:
         """Return (disagrees, shared_sessions, has_multiple_sources, explained)."""
+        # Giới hạn đọc Bronze trong cửa sổ 60 ngày gần đây.
         keys = _window_keys(bronze_index.get(symbol, []), 60)
         if not keys:
             return False, 0, 0, 0
@@ -911,6 +1002,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
         working = frame.copy()
         working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
         working = working.dropna(subset=["timestamp"])
+        # Chỉ so sánh giữa các nguồn có tên hợp lệ và khác nhau.
         sources = [s for s in working["source"].dropna().unique() if str(s).strip()]
         if len(sources) < 2:
             return False, 0, 0, 0
@@ -920,11 +1012,14 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
         # UTC day for every market, but for the exchanges whose session
         # crosses UTC midnight (``.AX``) the two stamps can even fall on
         # different UTC days - see ``app.lakehouse.exchange_timezone``.
+        # Gắn ngày phiên theo múi giờ sàn để nhóm và kiểm tra từng ngày.
         working["_day"] = session_days(working).astype(str)
         working["_close"] = pd.to_numeric(working["close"], errors="coerce")
+        # Chuyển bảng thành mỗi hàng một phiên, mỗi cột một nguồn; lấy giá cuối.
         pivot = working.pivot_table(
             index="_day", columns="source", values="_close", aggfunc="last"
         )
+        # Đếm các phiên xuất hiện ở cả Bronze và lớp đang đối chiếu.
         shared = 0
         explained = 0
         for column in sources[1:]:
@@ -934,10 +1029,12 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
             if both.empty:
                 continue
             shared += len(both)
+            # Tính chênh lệch tương đối giữa nguồn đầu tiên và nguồn đang xét.
             relative = (
                 (both[sources[0]] - both[column]).abs()
                 / both[column].abs().clip(lower=1e-9)
             )
+            # Chỉ đưa các phiên lệch trên 1% vào bước tìm nguyên nhân.
             disagreeing_days = [
                 day for day, gap in relative.items() if gap > 0.01
             ]
@@ -955,6 +1052,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
             return True, shared, 1, explained
         return False, shared, 1, explained
 
+    # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
         futures = {pool.submit(_one, symbol): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -968,6 +1066,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
 
     result.checked = len(symbols)
     result.failed = len(offenders)
+    # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
     result.offenders = offenders[:50]
     result.details = {
         "multi_source_symbols": multi_source_symbols,
@@ -992,16 +1091,19 @@ def _unexplained_disagreements(
     the settled bar supersedes it. See
     ``app.lakehouse.forming_bar``.
     """
+    # Cố định danh sách phiên cần giải thích trước khi duyệt.
     day_list = list(days)
     if not day_list:
         return 0
 
     unexplained = 0
     for day in day_list:
+        # Chỉ xét các dòng của hai nguồn trong cùng phiên giao dịch.
         group = working[working["_day"] == day]
         rows = group[group["source"].isin([first_source, second_source])]
         if len(rows) < 2:
             continue
+        # Cặp snapshot và thanh hoàn tất giải thích được chênh lệch của phiên.
         if find_forming_snapshots(rows):
             # Explained: one of the two rows is a frozen mid-session bar.
             continue
@@ -1014,6 +1116,7 @@ def _unexplained_disagreements(
 # ---------------------------------------------------------------------------
 
 
+# Dò nến ngày bị lưu lại khi phiên vẫn đang diễn ra.
 def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = None) -> CheckResult:
     """Does Bronze hold a daily bar that was captured while its session ran?
 
@@ -1052,7 +1155,9 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
     holds N frozen snapshots", which is a fact worth knowing and not a
     defect that corrupts what the web serves.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         result.status = "unavailable"
         result.reason = "the lakehouse holds no symbols"
@@ -1061,12 +1166,14 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
     offenders: list[str] = []
     sessions = 0
 
+    # Dùng chỉ mục Bronze chung hoặc tự xây dựng khi chưa được truyền vào.
     bronze_index = (indexes or {}).get("bronze")
     if bronze_index is None:
         bronze_index = partition_index(storage, "bronze")
 
     def _one(symbol: str) -> tuple[int, list[str]]:
         """Return (snapshot_count, affected_session_labels)."""
+        # Giới hạn đọc Bronze trong cửa sổ 60 ngày gần đây.
         keys = _window_keys(bronze_index.get(symbol, []), 60)
         if not keys:
             return 0, []
@@ -1090,12 +1197,14 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
         if working.empty:
             return 0, []
 
+        # Gắn ngày phiên theo múi giờ sàn để nhóm và kiểm tra từng ngày.
         working["_day"] = session_days(working).astype(str)
         count = 0
         labels: list[str] = []
         for (day,), group in working.groupby(["_day"], sort=False):
             if len(group) < 2:
                 continue
+            # Tìm các cặp thanh trong phiên có quan hệ snapshot và thanh hoàn tất.
             pairs = find_forming_snapshots(group)
             if not pairs:
                 continue
@@ -1103,6 +1212,7 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
             labels.append(f"{day}:{len(pairs)}")
         return count, labels
 
+    # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
         futures = {pool.submit(_one, symbol): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -1118,6 +1228,7 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
 
     result.checked = len(symbols)
     result.warned = len(offenders)
+    # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
     result.offenders = offenders[:50]
     result.details = {
         "frozen_sessions": sessions,
@@ -1139,15 +1250,19 @@ def _next_batch(symbols: list[str], rotation: dict, batch_size: int) -> list[str
     The cursor is stored by INDEX rather than by symbol, so a symbol that
     is removed from the universe does not break the rotation.
     """
+    # Không có mã để kiểm tra thì không thể kết luận dữ liệu đạt yêu cầu.
     if not symbols:
         return []
+    # Chuẩn hóa con trỏ vào phạm vi danh sách mã, kể cả khi danh sách thay đổi.
     start = int(rotation.get("cursor", 0)) % len(symbols)
     size = min(batch_size, len(symbols))
+    # Lấy lô theo vòng tròn và cập nhật con trỏ trực tiếp trong rotation.
     batch = [symbols[(start + offset) % len(symbols)] for offset in range(size)]
     rotation["cursor"] = (start + size) % len(symbols)
     return batch
 
 
+# Đối chiếu mẫu dữ liệu đã lưu với nguồn cung cấp để phát hiện chênh lệch.
 def check_against_provider(
     symbols: list[str],
     batch_size: int = PROVIDER_CHECK_BATCH,
@@ -1170,8 +1285,10 @@ def check_against_provider(
     ``passed``. A gate that reports "clean" because the network was down is
     exactly the failure mode this project is not allowed to have.
     """
+    # Khởi tạo kết quả mặc định passed; các nhánh phía dưới cập nhật theo bằng chứng.
     result = CheckResult()
     try:
+        # Tạo nhà cung cấp trực tiếp; lỗi khởi tạo khiến phép kiểm tra unavailable.
         from app.data_sources.factory import get_data_provider
 
         provider = get_data_provider(provider_name)
@@ -1180,6 +1297,7 @@ def check_against_provider(
         result.reason = f"provider {provider_name!r} unavailable: {exc}"
         return result, []
 
+    # Bộ đếm phiên khớp hoàn toàn, trong dung sai, cũ và các mã lỗi/lệch.
     exact = 0
     tolerant = 0
     stale = 0
@@ -1193,13 +1311,16 @@ def check_against_provider(
 
     def _one(symbol: str) -> tuple[str, dict[str, int]]:
         """Compare every shared session of one symbol, and tally the verdicts."""
+        # Thống kê kết quả cho từng mã trước khi gộp vào báo cáo chung.
         tally = {"EXACT": 0, "TOLERANT": 0, "STALE": 0, "MISMATCH": 0}
         try:
+            # Gọi nhà cung cấp để lấy lịch sử giá theo ngày của mã.
             frame = provider.get_historical_data(symbol, interval="1d")
         except Exception:  # noqa: BLE001
             return symbol, {"ERROR": 1}
         if frame is None or frame.empty or "timestamp" not in frame.columns:
             return symbol, tally
+        # Chuẩn hóa dữ liệu nhà cung cấp và loại timestamp hoặc giá không hợp lệ.
         live = frame.copy()
         live["timestamp"] = pd.to_datetime(live["timestamp"], utc=True, errors="coerce")
         live = live.dropna(subset=["timestamp"])
@@ -1217,6 +1338,7 @@ def check_against_provider(
         # The WHOLE provider bar is kept, not just its close: a mid-session
         # snapshot can only be recognised by comparing the two bars' ranges
         # and volumes against each other. See ``app.lakehouse.forming_bar``.
+        # Giữ cả biên giá và khối lượng để nhận diện snapshot trong phiên.
         live_bars: dict[str, dict] = {}
         for day, group in live.groupby("_day", sort=False):
             row = group.iloc[-1]
@@ -1230,6 +1352,7 @@ def check_against_provider(
             live_bars[str(day)] = bar
         live = live.groupby("_day", as_index=False)["_close"].last().set_index("_day")
 
+        # Đọc thanh Silver tương ứng rồi chỉ so sánh các phiên có ở cả hai phía.
         stored = _stored_bars(symbol, storage, window, indexes)
         if not stored:
             return symbol, tally
@@ -1240,6 +1363,7 @@ def check_against_provider(
             stored_close = stored_bar["close"]
             provider_close = float(live.loc[day, "_close"])
             diff = abs(stored_close - provider_close)
+            # Phân loại lần lượt giá khớp tuyệt đối và giá khớp trong dung sai.
             if diff == 0.0:
                 tally["EXACT"] += 1
                 continue
@@ -1257,6 +1381,7 @@ def check_against_provider(
             # operator hunting for a provider bug that does not exist - the
             # same false alarm ``check_source_agreement`` already avoids by
             # excluding explained sessions.
+            # Snapshot được phân loại STALE thay vì báo sai lệch giá đã chốt.
             provider_bar = live_bars.get(day)
             if provider_bar is not None and _is_forming_snapshot(stored_bar, provider_bar):
                 tally["STALE"] += 1
@@ -1268,6 +1393,7 @@ def check_against_provider(
             # session is a timestamp shift, and a difference under 1% on a
             # settled session is a provider-side restatement. Neither is a
             # lakehouse defect, so neither is reported as one.
+            # Tìm giá trùng ở phiên khác hoặc chênh lệch không quá 1% để phân loại STALE.
             provider_closes = live["_close"].dropna()
             if not provider_closes.empty:
                 nearest = (provider_closes - stored_close).abs().idxmin()
@@ -1280,6 +1406,7 @@ def check_against_provider(
             tally["MISMATCH"] += 1
         return symbol, tally
 
+    # Gọi nhà cung cấp song song tối đa tám luồng và tổng hợp kết quả từng mã.
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(_one, symbol): symbol for symbol in symbols}
         for future in as_completed(futures):
@@ -1296,6 +1423,7 @@ def check_against_provider(
             if tally.get("MISMATCH", 0):
                 mismatches.append(symbol)
 
+    # checked ở đây cộng số phiên khớp/cũ với số mã có sai lệch.
     result.checked = exact + tolerant + stale + len(mismatches)
     result.failed = len(mismatches)
     result.warned = len(errors)
@@ -1308,6 +1436,7 @@ def check_against_provider(
         "provider_errors": len(errors),
         "window_sessions": window,
     }
+    # Ưu tiên failed khi có sai lệch; lỗi truy cập riêng lẻ tạo warning.
     if errors and not mismatches:
         result.status = "warning"
         result.reason = f"{len(errors)} symbol(s) could not be checked against the provider"
@@ -1346,6 +1475,7 @@ def _stored_closes(
         from app.lakehouse.storage_factory import get_storage_backend
 
         storage = get_storage_backend()
+    # Dùng chỉ mục Silver đã có; chỉ tự xây dựng khi chưa được cung cấp.
     silver_index = (indexes or {}).get("silver")
     if silver_index is None:
         silver_index = partition_index(storage, "silver")
@@ -1375,6 +1505,7 @@ def _is_forming_snapshot(stored_bar: dict, provider_bar: dict) -> bool:
         True when the stored bar looks like a frozen mid-session snapshot.
     """
     try:
+        # Đưa thanh lưu trữ và thanh nguồn về cùng cấu trúc Series để kiểm tra.
         forming = pd.Series(
             {
                 "close": stored_bar.get("close"),
@@ -1394,6 +1525,7 @@ def _is_forming_snapshot(stored_bar: dict, provider_bar: dict) -> bool:
     except Exception:  # noqa: BLE001 - a malformed bar is not a snapshot
         return False
     try:
+        # Ủy quyền xác định snapshot cho quy tắc dùng chung của lakehouse.
         return forming_snapshot_reason(forming, settled)
     except Exception:  # noqa: BLE001
         return False
@@ -1415,6 +1547,7 @@ def _stored_bars(
         from app.lakehouse.storage_factory import get_storage_backend
 
         storage = get_storage_backend()
+    # Dùng chỉ mục Silver đã có; chỉ tự xây dựng khi chưa được cung cấp.
     silver_index = (indexes or {}).get("silver")
     if silver_index is None:
         silver_index = partition_index(storage, "silver")
@@ -1425,6 +1558,7 @@ def _stored_bars(
     if not keys:
         return {}
     frames: list[pd.DataFrame] = []
+    # Chỉ đọc tối đa ba partition mới nhất theo thứ tự đường dẫn giảm dần.
     for key in sorted(keys, reverse=True)[:3]:
         try:
             frame = storage.read_parquet("silver", key)
@@ -1434,6 +1568,7 @@ def _stored_bars(
             frames.append(frame)
     if not frames:
         return {}
+    # Ghép các bảng đã đọc trước khi chuẩn hóa theo phiên.
     combined = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
     return _session_bars(combined, symbol)
 
@@ -1443,6 +1578,7 @@ def _stored_bars(
 # ---------------------------------------------------------------------------
 
 
+# Chạy các phép kiểm tra đang được áp dụng và tổng hợp mức độ nghiêm trọng.
 def run_gate(
     symbols: list[str] | None = None,
     provider_batch: int = PROVIDER_CHECK_BATCH,
@@ -1457,6 +1593,7 @@ def run_gate(
     passed in and mutated in place, so the caller can persist it between
     passes and the full sweep completes over several passes.
     """
+    # Ghi thời điểm UTC bắt đầu để tạo báo cáo và tính thời gian chạy.
     started = datetime.now(UTC)
     if storage is None:
         from app.lakehouse.storage_factory import get_storage_backend
@@ -1471,6 +1608,7 @@ def run_gate(
     # The symbol list comes from the Bronze index rather than from a
     # separate listing, because that listing would walk the same 100,000+
     # keys a second time.
+    # Lập chỉ mục một lần cho ba lớp và chia sẻ giữa các phép kiểm tra.
     indexes: dict[str, dict[str, list[str]]] = {}
     try:
         indexes = {
@@ -1481,6 +1619,7 @@ def run_gate(
     except Exception as exc:  # noqa: BLE001 - the checks will report it
         logger.warning("Quality gate could not build the partition indexes: %s", exc)
 
+    # Mặc định lấy mã từ chỉ mục Bronze; thử liệt kê trực tiếp nếu chỉ mục rỗng.
     if symbols is None:
         symbols = sorted(indexes.get("bronze", {}).keys())
         if not symbols:
@@ -1497,11 +1636,14 @@ def run_gate(
     # A symbol that looks like a test fixture must never be reported as
     # checked market data. The denylist is the same one the write path
     # uses, so the gate and the ledger agree on what a ticker is.
+    # Loại mã giả lập theo cùng quy tắc kiểm tra dữ liệu đầu vào.
     symbols = [s for s in symbols if not is_fabricated_symbol(s)]
 
+    # Dùng lại trạng thái xoay vòng được truyền vào hoặc tạo trạng thái mới.
     rotation = rotation if rotation is not None else {}
     report = QualityGateReport(checked_at=started)
 
+    # Chạy các phép kiểm tra nội bộ và lưu kết quả theo tên vào báo cáo.
     report.checks["plausibility"] = check_plausibility(storage)
     report.checks["layer_agreement"] = check_layer_agreement(storage, symbols, indexes=indexes)
     report.checks["integrity"] = check_integrity(storage, symbols, indexes=indexes)
@@ -1509,6 +1651,7 @@ def run_gate(
     report.checks["source_agreement"] = check_source_agreement(storage, symbols, indexes=indexes)
     report.checks["forming_snapshots"] = check_forming_snapshots(storage, symbols, indexes=indexes)
 
+    # Chọn lô mã kế tiếp để đối chiếu với nhà cung cấp trực tiếp.
     batch = _next_batch(symbols, rotation, provider_batch)
     if batch:
         provider_result, batch = check_against_provider(
@@ -1526,6 +1669,7 @@ def run_gate(
             status="unavailable", reason="the lakehouse holds no symbols"
         )
 
+    # Lấy trạng thái nghiêm trọng nhất, tính thời gian và ghi log tổng kết.
     report.verdict = _worst(check.status for check in report.checks.values())
     report.elapsed_seconds = (datetime.now(UTC) - started).total_seconds()
     logger.info(

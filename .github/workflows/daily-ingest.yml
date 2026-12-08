@@ -24,6 +24,7 @@ name: Daily Stock Ingest
 #   4. To re-enable the schedule: remove the `if: false` line below and
 #                                 commit. CI runs every day at 18:00 ICT.
 
+# Khai báo giờ chạy theo UTC và điểm khởi chạy thủ công trong GitHub Actions.
 on:
   schedule:
     - cron: '0 11 * * *'  # Disabled by job-level `if: false` below.
@@ -38,6 +39,7 @@ jobs:
     # Disabled: see the comment block at the top of this file for why
     # and how to re-enable. Flip this to `true` (or remove the line)
     # when the developer workstation is guaranteed online for the run.
+    # Job ingest hiện được vô hiệu hóa.
     if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -59,6 +61,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # Kiểm tra kết nối tới nơi lưu trữ trước khi bắt đầu tải giá.
       - name: Verify MinIO reachable
         env:
           NGROK_URL: ${{ secrets.MINIO_NGROK_URL }}
@@ -75,6 +78,7 @@ jobs:
             "$NGROK_URL/minio/health/live"
           echo
 
+      # Lấy dữ liệu ngày trong cửa sổ đã chọn, chia mã thành lô và ghi qua backend lưu trữ MinIO.
       - name: Run incremental ingest
         working-directory: backend
         env:

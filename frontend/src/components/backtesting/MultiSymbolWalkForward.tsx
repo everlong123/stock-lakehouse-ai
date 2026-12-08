@@ -1,4 +1,5 @@
-﻿import { useMemo } from "react";
+﻿// Hiển thị thống kê Walk-forward đa mã để so sánh hiệu quả giữa các thị trường và chiến lược.
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
@@ -57,6 +58,7 @@ const tooltipStyle = {
  */
 export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   const { locale } = useI18n();
+  // Tải báo cáo walk-forward tổng hợp theo chiến lược.
   const query = useQuery({
     queryKey: ["multi-symbol-report", strategy],
     queryFn: () => fetchMultiSymbolReport(strategy),
@@ -129,6 +131,7 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   );
 }
 
+// Dựng bảng tổng hợp và phần chi tiết khi đã có báo cáo.
 function ReportBody({ report }: { report: MultiSymbolReport }) {
   const { locale } = useI18n();
   const strat = report.strategy_distribution;
@@ -137,6 +140,7 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
   const exchanges = report.by_exchange ?? {};
   const rows = report.per_symbol ?? [];
 
+  // Chuyển thống kê theo sàn thành dữ liệu cho biểu đồ.
   const chartData = Object.entries(exchanges).map(([exchange, row]) => ({
     exchange,
     strategy: row.strategy_median_return ?? 0,
@@ -154,6 +158,7 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
    * an average, which is exactly the thing the page is trying to stop
    * hiding.
    */
+  // Gom kết quả theo khoảng để biểu diễn phân phối.
   const histogram = useMemo(() => {
     const excesses = rows
       .map((row) => row.paired_excess_median)

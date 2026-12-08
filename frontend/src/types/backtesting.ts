@@ -1,3 +1,4 @@
+// Mô tả tham số chiến lược, giao dịch, đường vốn, đánh giá và kết quả từng cửa sổ.
 /**
  * The backtest contract, as the backend serves it.
  *
@@ -18,6 +19,7 @@
  * its sign works the other way round: the drawdown is a negative
  * fraction, so a SMALLER loss is a LARGER number.
  */
+// Một chỉ số so sánh chiến lược với phương án mua và nắm giữ.
 export interface BacktestVerdictRow {
   label: string;
   /**
@@ -35,6 +37,7 @@ export interface BacktestVerdictRow {
   verdict: string;
 }
 
+// Kết luận và các chỉ số so sánh, gồm tỷ lệ thời gian nắm giữ.
 export interface BacktestVerdict {
   /** The one sentence the reader came for. */
   headline: string;
@@ -61,6 +64,7 @@ export interface BacktestVerdict {
   excess_return: number | null;
 }
 
+// Một giao dịch hoàn chỉnh; PnL đã trừ phí mua và bán.
 export interface BacktestTrade {
   entry_time: string;
   exit_time: string;
@@ -74,6 +78,7 @@ export interface BacktestTrade {
   fees?: number | null;
 }
 
+// Giá trị tài khoản và giá cổ phiếu tại một thời điểm.
 export interface EquityPoint {
   timestamp: string;
   equity: number;
@@ -85,6 +90,7 @@ export interface EquityPoint {
  * with the same fees and the same next-bar execution. It is the null
  * hypothesis the strategy has to beat, so it is drawn on the same axis.
  */
+// Kết quả mua và nắm giữ trên cùng dữ liệu và điều kiện giao dịch.
 export interface BacktestBenchmark {
   name: string;
   total_return: number | null;
@@ -95,6 +101,7 @@ export interface BacktestBenchmark {
   drawdown: { timestamp: string; drawdown: number }[];
 }
 
+// Kết quả kiểm thử, đường vốn, giao dịch và so sánh tùy chọn.
 export interface BacktestResult {
   symbol: string;
   strategy: string;
@@ -128,6 +135,7 @@ export interface BacktestResult {
  * SAME window, so the difference between them is a paired comparison -
  * the market did not move differently for the two of them.
  */
+// Kết quả huấn luyện và kiểm thử của một cửa sổ walk-forward.
 export interface WalkForwardWindow {
   window_id: number;
   train_period: string;
@@ -148,6 +156,7 @@ export interface WalkForwardWindow {
   error: string | null;
 }
 
+// Một dòng so sánh chỉ số chiến lược với đường cơ sở.
 export interface WalkForwardVerdictRow {
   label: string;
   /** The stable, language-neutral identifier of the row. */
@@ -158,6 +167,7 @@ export interface WalkForwardVerdictRow {
   better: boolean;
 }
 
+// Kết luận tổng hợp qua các cửa sổ, gồm độ ổn định và overfitting.
 export interface WalkForwardVerdict {
   /** The one sentence the reader came for. */
   headline: string;
@@ -180,6 +190,7 @@ export interface WalkForwardVerdict {
   overfitting_ratio: number | null;
 }
 
+// Kết quả walk-forward gồm thống kê tổng hợp và từng cửa sổ.
 export interface WalkForwardResult {
   symbol: string;
   strategy: string;
@@ -222,6 +233,7 @@ export interface WalkForwardResult {
  * value BEFORE the request is sent, using the same rule the server
  * would apply.
  */
+// Mô tả giới hạn, bước và giá trị mặc định của một tham số chiến lược.
 export interface StrategyParameterSpec {
   key: string;
   label: string;
@@ -233,6 +245,7 @@ export interface StrategyParameterSpec {
   help: string;
 }
 
+// Danh mục tham số và quy tắc kết hợp của một chiến lược.
 export interface StrategySpec {
   id: string;
   label: string;
@@ -242,6 +255,7 @@ export interface StrategySpec {
   parameters: StrategyParameterSpec[];
 }
 
+// Các chiến lược và giới hạn đầu vào do máy chủ cung cấp.
 export interface BacktestLimits {
   strategies: StrategySpec[];
   initial_capital: { min: number; max: number };
@@ -252,6 +266,7 @@ export interface BacktestLimits {
 /**
  * One symbol's row in the multi-symbol walk-forward report.
  */
+// Các chỉ số walk-forward và so sánh mua nắm giữ của một mã.
 export interface MultiSymbolRow {
   symbol: string;
   exchange: string;
@@ -273,6 +288,7 @@ export interface MultiSymbolRow {
   beat_buy_hold: boolean | null;
 }
 
+// Báo cáo nhiều mã; các phần tùy chọn có thể vắng mặt khi chưa có dữ liệu.
 export interface MultiSymbolReport {
   /** False when the report has not been produced yet. */
   available?: boolean;

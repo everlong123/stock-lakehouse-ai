@@ -11,6 +11,7 @@ The rewrite is conservative:
   - an em-dash that stands in for a full stop becomes a full stop
   - an em-dash inside a table cell becomes a comma
 """
+# Rà các câu có dấu gạch ngang dài trong bản thảo và áp dụng cách viết đã định.
 import re
 import sys
 from pathlib import Path

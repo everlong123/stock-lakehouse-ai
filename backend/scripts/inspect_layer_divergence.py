@@ -21,6 +21,7 @@ Usage:
     python backend/scripts/inspect_layer_divergence.py ADS.DE BTC-USD AAPL
 """
 
+# Đặt giá đóng của cùng mã và phiên ở ba tầng cạnh nhau để thấy điểm lệch.
 from __future__ import annotations
 
 import sys

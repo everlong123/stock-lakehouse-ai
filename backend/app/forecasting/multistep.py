@@ -81,6 +81,7 @@ from app.forecasting import sessions
 logger = get_logger(__name__)
 
 
+# Xác định các cột dùng làm đầu vào mô hình để tạo bảng dự báo đúng thứ tự đặc trưng.
 def _feature_columns(model_name: str, gold: pd.DataFrame) -> list[str]:
     if model_name == "lstm":
         candidates = LSTM_FEATURE_COLUMNS
@@ -102,6 +103,7 @@ def _prediction_offset(model: Any, model_name: str) -> int:
     return max(sequence_length - 1, 0)
 
 
+# Tính lại chỉ báo sau khi chuỗi được nối thêm một bước dự báo.
 def _recompute_indicators(frame: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
     """Recompute the derived indicators of `frame` after `close` changed.
 
@@ -208,6 +210,7 @@ def _last_prediction(model: Any, frame: pd.DataFrame, feature_cols: list[str]) -
     return float(raw[-1])
 
 
+# Lặp từng bước dự báo và đưa kết quả bước trước vào dữ liệu của bước tiếp theo.
 def forecast_ahead(
     model: Any,
     gold: pd.DataFrame,
@@ -314,6 +317,7 @@ def forecast_ahead(
     return future
 
 
+# Dự báo các phiên giữ lại để so sánh với quan sát thực tế.
 def holdout_history(
     model: Any,
     gold: pd.DataFrame,

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiem tra nhanh file khoa luan: so doan, so bang, so hinh, tu phong."""
+# Đếm các đoạn, bảng, ảnh và các dấu hiệu liên quan đến định dạng trong bản khóa luận.
 import os
 import re
 from docx import Document

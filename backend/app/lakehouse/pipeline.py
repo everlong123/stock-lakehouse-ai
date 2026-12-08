@@ -53,11 +53,11 @@ logger = get_logger(__name__)
 class PipelineConfig:
     """Configuration for lakehouse pipeline."""
     
-    # Storage
+    # Chọn công nghệ lưu trữ và xử lý dữ liệu.
     use_minio: bool = False
     use_spark: bool = False
     
-    # Processing
+    # Xác định danh sách mã, chu kỳ nến và số ngày cần tải.
     symbols: list[str] | None = None
     interval: str = "1d"
     lookback_days: int = 3650  # ~10 years of daily history
@@ -66,7 +66,7 @@ class PipelineConfig:
     skip_silver: bool = False
     skip_gold: bool = False
     
-    # Source - default to multi_source so we failover across yfinance/yahoo_http/alpha_vantage/etc.
+    # Chọn multi_source để có thể chuyển nhà cung cấp khi nguồn ưu tiên không trả dữ liệu.
     data_source: str = "multi_source"
 
 
@@ -139,7 +139,7 @@ class LakehousePipeline:
         else:
             self.storage = get_storage_backend()
         
-        # Initialize lakehouse layers
+        # Dùng chung một nơi lưu trữ cho ba tầng để bước sau đọc được kết quả bước trước.
         self.bronze = BronzeLayer(storage=self.storage)
         self.silver = SilverLayer(storage=self.storage)
         self.gold = GoldLayer(storage=self.storage)
@@ -158,7 +158,7 @@ class LakehousePipeline:
         """
         import uuid
         
-        # Initialize run
+        # Tạo mã lần chạy để gắn số liệu, cảnh báo và lỗi vào cùng một báo cáo.
         self.current_run = PipelineRun(
             run_id=uuid.uuid4().hex,
             storage_backend=self.storage.backend_name,
@@ -172,20 +172,21 @@ class LakehousePipeline:
         logger.info(f"Symbols: {symbols}")
         
         try:
-            # Step 1: Ingest to Bronze
+            # Tải dữ liệu gốc và lưu vào Bronze.
             self._ingest_bronze(symbols)
             
-            # Step 2: Transform to Silver
+            # Đọc Bronze để kiểm tra và làm sạch dữ liệu trước khi ghi Silver.
             if not self.config.skip_silver:
                 self._transform_silver(symbols)
             
-            # Step 3: Engineer Gold features
+            # Tính chỉ báo và đặc trưng từ Silver để ghi sang Gold.
             if not self.config.skip_gold:
                 self._transform_gold(symbols)
             
             # Calculate quality score
             self._calculate_quality_score()
             
+            # Đánh dấu thất bại nếu có lỗi hoặc một tầng bắt buộc không tạo được bản ghi.
             required_counts = [self.current_run.bronze_records]
             if not self.config.skip_silver:
                 required_counts.append(self.current_run.silver_records)
@@ -222,7 +223,7 @@ class LakehousePipeline:
         total_records = 0
         total_duplicates = 0
         
-        # Calculate date range
+        # Lùi từ thời điểm hiện tại để xác định khoảng lịch sử tải cho mỗi mã.
         end = datetime.now(timezone.utc)
         start = end - timedelta(days=self.config.lookback_days)
         
@@ -240,7 +241,7 @@ class LakehousePipeline:
                     self.current_run.errors.append(f"No source data for {symbol}")
                     continue
                 
-                # Write to Bronze
+                # Ghi dữ liệu cùng nguồn, mã và khoảng tải để có thể truy vết.
                 metadata = self.bronze.append(frame, lineage={
                     "source": self.config.data_source,
                     "symbol": symbol,
@@ -275,7 +276,7 @@ class LakehousePipeline:
                 if bronze_frame.empty:
                     continue
                 
-                # Transform to Silver
+                # Làm sạch OHLCV và nhận báo cáo lý do dữ liệu bị loại.
                 silver_frame, quality_report = self.silver.transform(bronze_frame)
                 
                 if silver_frame.empty:
@@ -310,7 +311,7 @@ class LakehousePipeline:
                 if silver_frame.empty:
                     continue
                 
-                # Engineer features
+                # Tạo đặc trưng từ chuỗi đã làm sạch, ví dụ các giá trị trễ dùng để huấn luyện.
                 gold_frame = self.gold.transform(silver_frame)
                 
                 if gold_frame.empty:
@@ -337,7 +338,7 @@ class LakehousePipeline:
             self.current_run.quality_score = 0.0
             return
         
-        # Quality factors for fresh ingest
+        # Mỗi lỗi trong lần chạy làm giảm 10 điểm. Tỷ lệ dòng không hợp lệ làm giảm thêm điểm.
         error_penalty = len(self.current_run.errors) * 10
         # Re-ingesting an existing date range is expected and idempotent.
         # Storage duplicates are not invalid market data.
@@ -350,6 +351,7 @@ class LakehousePipeline:
         base_score -= error_penalty
         base_score -= invalid_rate * 30
         
+        # Giữ điểm chất lượng trong khoảng từ 0 đến 100.
         self.current_run.quality_score = max(0.0, min(100.0, base_score))
     
     def get_layer_info(self, symbol: str) -> dict:

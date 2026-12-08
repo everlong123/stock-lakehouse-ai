@@ -64,6 +64,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe tests/test_silver_divergence_recovery.py
 """
 
+# Dùng dữ liệu dẫn xuất bị lệch để kiểm tra khả năng dựng lại ngay cả khi Bronze không có nến mới.
 from __future__ import annotations
 
 import sys

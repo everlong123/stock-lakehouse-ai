@@ -4,6 +4,7 @@ These POST requests create audit chat messages in the configured application DB.
 They do not send messages to other people or ingest/train/publish forecasts.
 """
 
+# Gọi API Agent thật và đối chiếu mã, công cụ được chọn cùng cách trả lỗi.
 from __future__ import annotations
 
 import argparse

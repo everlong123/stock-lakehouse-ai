@@ -5,6 +5,7 @@ layers.  Production ingestion always uses real market data via the providers
 in :mod:`app.data_sources` - never this generator.
 """
 
+# Tạo dữ liệu OHLCV thử nghiệm dùng chung để kiểm thử chạy được khi không có kết nối đến nguồn giá.
 from __future__ import annotations
 
 import numpy as np

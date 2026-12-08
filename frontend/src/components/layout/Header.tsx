@@ -1,3 +1,4 @@
+// Gom phần nhận diện và các điều khiển dùng chung ở đầu ứng dụng.
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,12 +47,14 @@ import { cn } from "@/lib/utils";
  * floating above the page rather than as a wall. The blur is cheap
  * because the bar is a small, fixed area.
  */
+// Tập hợp tìm kiếm mã, làm mới dữ liệu và các thiết lập giao diện.
 export function Header() {
   const { symbol, setSymbol } = useMarket();
   const { locale, setLocale } = useI18n();
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
 
+  // Tải danh sách mã để cung cấp cho ô tìm kiếm.
   const symbolsQuery = useQuery({
     queryKey: ["symbols"],
     queryFn: fetchSymbols,
@@ -59,6 +62,7 @@ export function Header() {
   });
   const symbols = symbolsQuery.data?.symbols ?? [];
 
+  // Chạy pipeline và cập nhật lại dữ liệu được lưu trong bộ nhớ đệm.
   const refresh = async () => {
     setBusy(true);
     try {

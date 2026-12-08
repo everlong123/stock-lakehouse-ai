@@ -1,3 +1,4 @@
+// Chuyển giao diện sáng, tối hoặc theo hệ thống thông qua tùy chọn chủ đề chung.
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemePreference } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
  * sets for mobile. The control keeps a 36px row so it can be hit with a
  * thumb; the icons inside stay small.
  */
+// Cho phép chọn giao diện sáng, tối hoặc theo hệ thống.
 export function ThemeToggle({ className }: { className?: string }) {
   const { preference, setPreference } = useTheme();
 

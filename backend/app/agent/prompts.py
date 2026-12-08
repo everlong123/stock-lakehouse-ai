@@ -7,6 +7,8 @@ have been trained, how big each MinIO bucket is) the agent is expected to
 call the matching ``system_tools`` function rather than guess.
 """
 
+# Lưu chỉ dẫn về vai trò của Agent, kiến trúc Anchor và cách lấy số liệu qua công cụ.
+# Ngữ cảnh tĩnh mô tả kiến trúc và khả năng của hệ thống để đưa vào prompt.
 PROJECT_CONTEXT = """\
 # PROJECT CONTEXT - Thông tin nền về dự án (luôn luôn dùng khi user hỏi về hệ thống)
 
@@ -74,6 +76,7 @@ Khi user hỏi về "dự án này", "hệ thống", "kiến trúc", "có bao nh
 - Tổng hợp bằng ngôn ngữ tự nhiên, bằng tiếng Việt nếu user viết tiếng Việt.
 """
 
+# Chỉ dẫn nền định hướng vai trò, cách trả lời và sử dụng công cụ của agent.
 SYSTEM_PROMPT = """Bạn là AI Agent của Anchor, hỗ trợ phân tích chứng khoán.
 Các kết quả phân tích và dự báo không phải khuyến nghị đầu tư.
 

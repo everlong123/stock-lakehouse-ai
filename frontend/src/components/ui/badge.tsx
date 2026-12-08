@@ -1,3 +1,4 @@
+// Dùng biến thể màu để biểu thị nhãn trạng thái bằng cùng kiểu thành phần.
 import { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
  * takes the direction colour - the same blue the candle chart uses for a
  * rising bar. One meaning, one colour, everywhere.
  */
+// Hiển thị nhãn ngắn với màu sắc tương ứng trạng thái hoặc xu hướng.
 export function Badge({
   variant = "default",
   className,

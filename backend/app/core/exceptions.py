@@ -1,17 +1,22 @@
 """Domain-specific exceptions used across the platform."""
 
+# Trì hoãn đánh giá annotation để tham chiếu kiểu không cần được giải quyết ngay.
 from __future__ import annotations
 
 
+# Lớp lỗi chung lưu thông điệp và mã HTTP cho các lỗi đặc thù của hệ thống.
+# Lớp lỗi chung để các nhóm chức năng trả thông tin lỗi theo cùng cấu trúc.
 class StockLakehouseError(Exception):
     """Base exception for the platform."""
 
     def __init__(self, message: str, status_code: int = 500) -> None:
+        # Khởi tạo Exception chuẩn, đồng thời lưu thông điệp và mã phản hồi.
         super().__init__(message)
         self.message = message
         self.status_code = status_code
 
 
+# Lỗi nhà cung cấp dữ liệu thị trường được ánh xạ sang HTTP 502.
 class DataSourceError(StockLakehouseError):
     """Raised when a market data provider fails."""
 
@@ -19,6 +24,7 @@ class DataSourceError(StockLakehouseError):
         super().__init__(message, status_code=502)
 
 
+# Dữ liệu đầu vào hoặc dữ liệu đã biến đổi không hợp lệ tương ứng HTTP 422.
 class DataValidationError(StockLakehouseError):
     """Raised when incoming or transformed data fails validation."""
 
@@ -26,6 +32,7 @@ class DataValidationError(StockLakehouseError):
         super().__init__(message, status_code=422)
 
 
+# Lỗi thao tác lưu trữ lakehouse tương ứng HTTP 500.
 class StorageError(StockLakehouseError):
     """Raised when lakehouse storage operations fail."""
 
@@ -33,6 +40,7 @@ class StorageError(StockLakehouseError):
         super().__init__(message, status_code=500)
 
 
+# Lỗi thao tác MySQL tương ứng HTTP 503.
 class DatabaseError(StockLakehouseError):
     """Raised when MySQL operations fail."""
 
@@ -40,6 +48,7 @@ class DatabaseError(StockLakehouseError):
         super().__init__(message, status_code=503)
 
 
+# Yêu cầu huấn luyện không thể thực hiện tương ứng HTTP 422, không phải lỗi máy chủ.
 class ModelTrainingError(StockLakehouseError):
     """Raised when model training cannot complete.
 
@@ -62,6 +71,7 @@ class ModelTrainingError(StockLakehouseError):
         super().__init__(message, status_code=422)
 
 
+# Lỗi tạo dự báo tương ứng HTTP 400.
 class PredictionError(StockLakehouseError):
     """Raised when a forecast cannot be produced."""
 
@@ -69,6 +79,7 @@ class PredictionError(StockLakehouseError):
         super().__init__(message, status_code=400)
 
 
+# Lỗi chạy kiểm định ngược tương ứng HTTP 400.
 class BacktestError(StockLakehouseError):
     """Raised when a backtest cannot run."""
 
@@ -76,6 +87,7 @@ class BacktestError(StockLakehouseError):
         super().__init__(message, status_code=400)
 
 
+# Lỗi chung của tác tử AI tương ứng HTTP 500.
 class AgentError(StockLakehouseError):
     """Raised when the AI agent cannot complete a request."""
 
@@ -83,6 +95,7 @@ class AgentError(StockLakehouseError):
         super().__init__(message, status_code=500)
 
 
+# Tác tử vượt thời hạn; ghi đè mã kế thừa thành HTTP 504.
 class AgentTimeoutError(AgentError):
     """Raised when an agent request exceeds its wall-clock deadline.
 
@@ -97,6 +110,7 @@ class AgentTimeoutError(AgentError):
         self.status_code = 504
 
 
+# Phân biệt lỗi hết thời gian của chuỗi mô hình LLM với lỗi tác tử chung.
 class LLMTimeoutError(AgentError):
     """Raised when every LLM candidate model failed to answer in time.
 
@@ -110,6 +124,7 @@ class LLMTimeoutError(AgentError):
         super().__init__(message)
 
 
+# Tài nguyên được yêu cầu không tồn tại tương ứng HTTP 404.
 class NotFoundError(StockLakehouseError):
     """Raised when a requested resource is missing."""
 

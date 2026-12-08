@@ -1,3 +1,4 @@
+// Nhận tham số cửa sổ và hiển thị kết quả kiểm tra ngoài mẫu trên từng giai đoạn.
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -91,6 +92,7 @@ export function SingleSymbolWalkForward({
     setError(null);
   }, [symbol, strategy]);
 
+  // Tổng hợp cấu hình cửa sổ và tham số chiến lược cho yêu cầu.
   const payload = useMemo(() => {
     const base: Record<string, unknown> = {
       symbol,
@@ -217,6 +219,7 @@ export function SingleSymbolWalkForward({
   );
 }
 
+// Trình bày chỉ số tổng hợp và kết quả theo từng cửa sổ sau khi đánh giá.
 function WalkForwardBody({ result }: { result: WalkForwardResult }) {
   const { locale } = useI18n();
   const summary = result.summary;
@@ -229,6 +232,7 @@ function WalkForwardBody({ result }: { result: WalkForwardResult }) {
    * little and loses half by a lot has a negative MEAN, and the mean
    * alone would hide that. The histogram shows the shape.
    */
+  // Gom kết quả các cửa sổ thành dữ liệu phân phối.
   const histogram = useMemo(() => {
     const excesses = windows
       .map((window) => window.test_excess_return)

@@ -47,6 +47,7 @@ def _validate_parameters(strategy_name: str, parameters: dict) -> None:
     run is not refused because the (unused) RSI thresholds are out of
     order, and vice versa.
     """
+    # Dùng chung quy tắc của catalog cho cả các đường gọi ngoài HTTP.
     validate_parameters(strategy_name, parameters)
 
 
@@ -67,6 +68,8 @@ class BacktestEngine:
         slippage: float = 0.0005,
         parameters: dict | None = None,
     ) -> dict:
+        # Chạy backtest trên dữ liệu lịch sử và trả kết quả cùng đường cơ sở.
+        # Từ chối tên chiến lược không có và vốn ban đầu không dương.
         if strategy_name not in STRATEGY_MAP:
             raise BacktestError(f"Unknown strategy: {strategy_name}")
         if initial_capital <= 0:
@@ -85,12 +88,15 @@ class BacktestEngine:
         # reason out of the worker, so the reader is told what to fix.
         _validate_parameters(strategy_name, parameters or {})
 
+        # Tải các nến trong khoảng yêu cầu, tạo chiến lược và tính tín hiệu.
         frame = self._load_ohlcv(symbol, start_date, end_date)
         strategy = STRATEGY_MAP[strategy_name](parameters=parameters or {})
         signals = strategy.generate_signals(frame)
         # Shift execution by one bar: act on the next open/close.
+        # Dời tín hiệu sang nến kế tiếp; nến đầu không có tín hiệu trước đó.
         execution_signal = signals.shift(1).fillna(0)
 
+        # Mô phỏng giao dịch có phí và trượt giá, rồi tính chỉ số danh mục.
         portfolio, markers = simulate(
             frame,
             execution_signal,
@@ -111,6 +117,7 @@ class BacktestEngine:
             slippage=slippage,
         )
 
+        # Chuẩn hóa kết quả, lịch sử vốn, giao dịch và so sánh để trả về.
         result = {
             "symbol": symbol.upper(),
             "strategy": strategy_name,
@@ -202,6 +209,7 @@ class BacktestEngine:
                 "It does not prove that a strategy will be profitable in the future."
             ),
         }
+        # Ghi tóm tắt lần chạy trước khi trả kết quả.
         logger.info(
             "Backtest %s %s return=%.4f trades=%s",
             symbol,
@@ -229,6 +237,7 @@ class BacktestEngine:
         # flat 80% of the time is a claim about TIMING, but it is a
         # different claim from "this rule finds good entries". Without
         # the exposure number the reader cannot tell the two apart.
+        # Tỷ lệ phơi nhiễm là phần số điểm vốn được đánh dấu đang nắm giữ.
         equity = portfolio.equity_curve
         exposure = 0.0
         if equity:
@@ -236,6 +245,7 @@ class BacktestEngine:
             exposure = in_market / len(equity)
 
         def row(label: str, key: str) -> dict | None:
+            # Tạo một dòng so sánh; bỏ dòng khi thiếu một trong hai giá trị.
             value = metrics.get(key)
             baseline = bench_metrics.get(key) if bench_metrics else None
             if value is None or baseline is None:
@@ -278,6 +288,7 @@ class BacktestEngine:
                 "verdict": "tốt hơn" if difference > 0 else "kém hơn",
             }
 
+        # Lập các dòng so sánh lợi nhuận, Sharpe và mức sụt giảm.
         rows = [
             row("Tổng lợi nhuận", "total_return"),
             row("Sharpe", "sharpe_ratio"),
@@ -302,6 +313,7 @@ class BacktestEngine:
         # So the gap is now stated in percentage points, and when it is
         # small the sentence says so in words instead of printing a
         # decimal that implies more precision than the data has.
+        # Chọn câu kết luận theo chênh lệch lợi nhuận tính bằng điểm phần trăm.
         excess = metrics.get("total_return")
         baseline = bench_metrics.get("total_return") if bench_metrics else None
         if excess is None or baseline is None:
@@ -325,6 +337,7 @@ class BacktestEngine:
                 gap_param = "points"
                 gap_value = f"{abs(gap_points):.0f}"
 
+            # Chênh lệch bằng 0 cũng đi vào nhánh không vượt đường cơ sở.
             if gap_points > 0:
                 headline = (
                     f"Chiến lược vượt mua và giữ {gap_text} "
@@ -363,6 +376,7 @@ class BacktestEngine:
                 "exposure": f"{exposure * 100:.0f}%",
             }
 
+        # Bỏ các dòng thiếu dữ liệu và trả thêm mức nắm giữ cùng số phiên.
         return {
             "headline": headline,
             "headline_key": headline_key,
@@ -384,6 +398,7 @@ class BacktestEngine:
         start_date: datetime | str | None,
         end_date: datetime | str | None,
     ) -> pd.DataFrame:
+        # Tải và lọc OHLCV; yêu cầu ít nhất 60 nến có đủ giá.
         # Read through the shared market-service cache instead of going
         # straight to the lakehouse.
         #
@@ -401,12 +416,14 @@ class BacktestEngine:
         # does not re-download the whole history for every request.
         from app.services.market_service import _load_symbol_frame
 
+        # Đọc dữ liệu mã chuẩn hóa; báo lỗi khi nguồn không có dữ liệu.
         frame, _source_layer = _load_symbol_frame(symbol.upper())
         if frame.empty:
             raise BacktestError(
                 f"No market data available for {symbol}. Run the lakehouse pipeline first "
                 f"(POST /api/v1/pipeline/run or wait for auto-refresh on startup)."
             )
+        # Sắp xếp theo thời gian, lọc hai đầu bao gồm ngày kết thúc và bỏ giá thiếu.
         frame = frame.sort_values("timestamp").reset_index(drop=True)
         if start_date:
             frame = frame[frame["timestamp"] >= as_utc_timestamp(start_date)]

@@ -10,6 +10,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_missing_symbols.py
 """
 
+# Thử nguồn Yahoo với các mã thiếu dữ liệu để phân biệt kho chưa có với nguồn không phục vụ.
 from __future__ import annotations
 
 import sys

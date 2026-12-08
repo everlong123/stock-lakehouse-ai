@@ -1,5 +1,6 @@
 """Business invariants found by the whole-universe live audit."""
 
+# Giữ các tình huống phát hiện trong đợt soát toàn bộ mã dưới dạng kiểm thử hồi quy.
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock

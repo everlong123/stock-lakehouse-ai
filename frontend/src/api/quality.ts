@@ -10,6 +10,7 @@ import { api, ApiEnvelope } from "@/api/client";
  * field access a cast, and the casts are where a typo becomes a silently
  * wrong number on screen.
  */
+// Kết quả một phép kiểm tra, gồm số lượng và chi tiết vi phạm.
 export interface QualityCheck {
   status: "passed" | "warning" | "failed" | "unavailable";
   checked: number;
@@ -20,6 +21,7 @@ export interface QualityCheck {
   details: Record<string, unknown>;
 }
 
+// Tổng hợp kết luận, các phép kiểm tra và lịch sử cổng chất lượng.
 export interface QualityGateSummary {
   verdict: "passed" | "warning" | "failed" | "unknown";
   checked_at: string | null;
@@ -31,6 +33,8 @@ export interface QualityGateSummary {
 }
 
 /** The gate's stored snapshot. It does not run the gate. */
+// Đọc kết quả chất lượng đã lưu mà không chạy kiểm tra mới.
+// Đọc kết quả chất lượng đã lưu gần nhất để hiển thị ngay trên trang hệ thống.
 export async function fetchQualityGate(): Promise<QualityGateSummary> {
   const { data } = await api.get<ApiEnvelope<QualityGateSummary>>("/quality/gate");
   return data.data;
@@ -43,6 +47,8 @@ export async function fetchQualityGate(): Promise<QualityGateSummary> {
  * round-trip per symbol in the batch, so the button shows a pending state
  * for as long as it takes.
  */
+// Chạy kiểm tra chất lượng; danh sách mã lọc là tùy chọn.
+// Yêu cầu chạy lại phép kiểm tra trên phạm vi mã được chọn.
 export async function runQualityGate(symbols?: string): Promise<QualityGateSummary> {
   const { data } = await api.post<ApiEnvelope<QualityGateSummary>>("/quality/gate/run", null, {
     params: symbols ? { symbols } : {},

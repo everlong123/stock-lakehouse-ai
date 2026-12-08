@@ -23,6 +23,7 @@ SKIPS when it is not, because a test that fails because the
 infrastructure is down teaches nothing about the reporting logic.
 """
 
+# Đối chiếu thống kê sai số với phép tính độc lập và so sánh báo cáo với các hàng đã công bố thực sự.
 from __future__ import annotations
 
 import sys

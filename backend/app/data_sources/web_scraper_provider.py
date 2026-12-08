@@ -26,6 +26,7 @@ VN_SYMBOLS = {
     "IMP", "PLD", "PDR", "NVL", "BCM", "SBT", "DHG", "IMP", "KDC", "REE", "PC1", "HDG"
 }
 
+# Chuyển mã nội bộ sang quy ước ký hiệu của Yahoo Finance.
 def get_yahoo_symbol(symbol: str) -> str:
     """Convert VN ticker to Yahoo Finance format (add .VN suffix)."""
     symbol = symbol.upper()
@@ -67,6 +68,7 @@ class StockScraperProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Điều phối lần đọc lịch sử phù hợp với thị trường và nguồn của mã.
     def get_historical_data(
         self,
         symbol: str,
@@ -82,6 +84,7 @@ class StockScraperProvider(StockDataProvider):
         
         return self._fetch_cafef(symbol, start, end)
 
+    # Đọc và chuyển dữ liệu giá từ Yahoo Finance.
     def _fetch_yahoo_finance(self, symbol: str, start: datetime | None, end: datetime | None) -> pd.DataFrame:
         """Fetch from Yahoo Finance using their public endpoint."""
         end = as_utc(end) or datetime.now(timezone.utc)
@@ -159,6 +162,7 @@ class StockScraperProvider(StockDataProvider):
         logger.info("Scraped %s rows from Yahoo Finance for %s", len(frame), symbol)
         return frame
 
+    # Đọc và chuyển dữ liệu giá từ CafeF.
     def _fetch_cafef(self, symbol: str, start: datetime | None, end: datetime | None) -> pd.DataFrame:
         """Fetch from CafeF (Vietnamese stock data)."""
         # Map US symbols to Vietnamese stock codes

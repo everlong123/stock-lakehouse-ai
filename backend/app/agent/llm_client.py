@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+# Các thư viện chuẩn phục vụ mã hóa JSON, giới hạn tần suất và xử lý lỗi mạng.
 import json
 import os
 import random
@@ -14,9 +15,11 @@ from app.core.config import settings
 from app.core.exceptions import AgentError, LLMTimeoutError
 from app.core.logging_config import get_logger
 
+# Logger ghi nhận trạng thái gọi mô hình mà không thay đổi kết quả trả về.
 logger = get_logger(__name__)
 
 # Transient-error retry policy (Gemini free tier: 429 rate limit, 503 capacity).
+# Giới hạn số lần thử và khoảng chờ tối đa khi lỗi có thể phục hồi.
 _MAX_ATTEMPTS = 4
 _BACKOFF_BASE_SECONDS = 2.0
 _BACKOFF_CAP_SECONDS = 20.0
@@ -35,6 +38,7 @@ _BACKOFF_CAP_SECONDS = 20.0
 # The throttle is a soft guard, not the quota control: if it turns out to be
 # too aggressive the provider answers 429 and the retry/backoff path above
 # handles it.
+# Khóa và mốc thời gian phối hợp các yêu cầu đồng thời trong cùng tiến trình.
 _MIN_INTERVAL_SECONDS = float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "0.5"))
 _request_lock = threading.Lock()
 _last_request_at = 0.0
@@ -60,6 +64,7 @@ LLM_CALL_BUDGET_SECONDS = float(os.getenv("LLM_CALL_BUDGET_SECONDS", "35"))
 _MIN_CANDIDATE_TIMEOUT_SECONDS = 8.0
 
 
+# Điều tiết thời điểm gửi các yêu cầu liên tiếp để tránh vượt tốc độ cho phép.
 def _throttle() -> None:
     """Block until enough time has passed since the previous LLM request.
 
@@ -67,6 +72,7 @@ def _throttle() -> None:
     (hard 429) — retrying immediately will also fail, and waiting 4 s just
     wastes the user's time without improving the outcome.
     """
+    # Bỏ chờ khi tắt giới hạn hoặc lần trước đã hết hạn mức; các trường hợp khác dùng khóa.
     global _last_request_at, _last_request_failed_quota
     if _MIN_INTERVAL_SECONDS <= 0:
         return
@@ -102,6 +108,7 @@ _HARD_QUOTA_MARKERS = (
 )
 
 
+# Nhận diện lỗi hết hạn mức cần dừng hoặc đổi cách xử lý.
 def _is_hard_quota_error(exc: Exception) -> bool:
     """Return True when the failure is an exhausted quota, not a rate limit.
 
@@ -109,6 +116,7 @@ def _is_hard_quota_error(exc: Exception) -> bool:
     looks identical to a momentary burst overage. Retrying a hard-quota 429 is
     guaranteed to fail four times and delay the offline fallback by ~13s.
     """
+    # Chuẩn hóa chữ hoa/thường trước khi dò dấu hiệu hết hạn mức cố định.
     text = str(exc).lower()
     return any(marker in text for marker in _HARD_QUOTA_MARKERS)
 
@@ -117,6 +125,7 @@ def _is_transient_error(exc: Exception) -> bool:
     """Return True when the error is likely to clear if we simply wait and retry."""
     import urllib.error
 
+    # Ưu tiên mã HTTP thực tế, sau đó dò mã hoặc thông báo trong lỗi đã bọc.
     if isinstance(exc, urllib.error.HTTPError):
         return exc.code in _RETRYABLE_CODES
     # AgentError wraps the HTTP code in its message, so fall back to text matching.
@@ -140,9 +149,11 @@ def _is_transient_error(exc: Exception) -> bool:
     )
 
 
+# Tính thời gian lùi giữa các lần thử để lỗi tạm thời có cơ hội phục hồi.
 def _backoff_delay(exc: Exception, attempt: int) -> float:
     """Exponential backoff with jitter, honouring Retry-After when present."""
     # Respect the server's Retry-After hint if it sent one.
+    # Đọc Retry-After từ lỗi gốc nếu có; chỉ chấp nhận giá trị số theo giây.
     cause = exc.__cause__
     headers = getattr(cause, "headers", None)
     hint = None
@@ -154,6 +165,7 @@ def _backoff_delay(exc: Exception, attempt: int) -> float:
     if isinstance(hint, (int, float)) or (isinstance(hint, str) and hint.isdigit()):
         return min(float(hint), _BACKOFF_CAP_SECONDS)
 
+    # Nếu thiếu chỉ dẫn hợp lệ, tăng thời gian chờ theo hàm mũ và thêm độ ngẫu nhiên.
     delay = _BACKOFF_BASE_SECONDS * (2 ** (attempt - 1))
     # Full jitter avoids a thundering herd when several requests fail together.
     delay = random.uniform(delay * 0.5, delay)
@@ -162,6 +174,7 @@ def _backoff_delay(exc: Exception, attempt: int) -> float:
 
 def _short(exc: Exception | None) -> str:
     """Collapse a noisy SDK/urllib error into a single readable line."""
+    # Rút gọn khoảng trắng và giới hạn độ dài để thông báo lỗi dễ đọc.
     if exc is None:
         return "unknown error"
     text = " ".join(str(exc).split())
@@ -176,6 +189,7 @@ def _is_timeout_reason(reason: object) -> bool:
     as a generic network error would skip the "try the next model" path and
     abort the whole chain on the FIRST slow candidate.
     """
+    # urllib có thể biểu diễn hết thời gian bằng ngoại lệ hoặc chuỗi mô tả.
     if isinstance(reason, (TimeoutError, socket.timeout)):
         return True
     return "timed out" in str(reason).lower()
@@ -201,6 +215,7 @@ _GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
 
 def _gemini_model_candidates(primary: str) -> list[str]:
     """Return the configured model plus any fallbacks, deduplicated and in order."""
+    # Giữ thứ tự mô hình chính rồi dự phòng, đồng thời loại tên rỗng và trùng lặp.
     seen: set[str] = set()
     chain: list[str] = []
     for name in (primary, *_GEMINI_FALLBACK_MODELS):
@@ -210,13 +225,16 @@ def _gemini_model_candidates(primary: str) -> list[str]:
     return chain
 
 
+# Tách văn bản và lời gọi hàm từ cấu trúc phản hồi của Gemini.
 def _parse_gemini_response(body: str) -> dict[str, Any]:
     """Decode a Gemini generateContent response into the internal shape."""
+    # Chọn candidate đầu tiên; các trường vắng mặt được thay bằng cấu trúc rỗng.
     data = json.loads(body)
     candidate = (data.get("candidates") or [{}])[0]
     content_obj = candidate.get("content") or {}
     parts = content_obj.get("parts") or []
 
+    # Tách phần văn bản và lời gọi hàm; giữ parts gốc cho lượt hội thoại tiếp theo.
     text_parts: list[str] = []
     tool_calls: list[dict[str, Any]] = []
     for idx, part in enumerate(parts):
@@ -246,6 +264,7 @@ class LLMClient:
         return self._active_provider()
 
     def _active_provider(self) -> str:
+        # Ưu tiên cấu hình tường minh; nếu không, nhận diện Gemini qua khóa API.
         explicit = settings.llm_provider.lower().strip()
         if explicit == "gemini" and settings.gemini_api_key.strip():
             return "gemini"
@@ -262,6 +281,7 @@ class LLMClient:
         tools: list[dict[str, Any]],
         deadline: float | None = None,
     ) -> dict[str, Any]:
+        # Chế độ local không gọi API từ client này và được báo về tầng gọi.
         provider = self._active_provider()
         if provider == "local":
             raise AgentError("No LLM provider is configured.")
@@ -274,6 +294,7 @@ class LLMClient:
         # chain inside each attempt. Without this, a provider outage cost
         # 4 attempts x 2 candidates x 25s = 200s, far past the agent's 75s
         # deadline. The budget makes the worst case bounded and predictable.
+        # Toàn bộ lần thử chia sẻ cùng hạn chót dựa trên đồng hồ đơn điệu.
         last_exc: Exception | None = None
         if deadline is None:
             deadline = time.monotonic() + LLM_CALL_BUDGET_SECONDS
@@ -285,6 +306,7 @@ class LLMClient:
                     attempt,
                 )
                 break
+            # Giới hạn tần suất trước khi gửi; phân loại lỗi để quyết định thử lại.
             _throttle()
             try:
                 return self._chat_gemini(messages, tools, deadline)
@@ -336,6 +358,7 @@ class LLMClient:
         raise AgentError(f"LLM request failed: {_short(last_exc)}") from last_exc
 
     # ── Gemini Free API (Google AI Studio) ────────────────────────────────────
+    # Chuyển yêu cầu hội thoại sang Gemini và xử lý lỗi trả về theo loại lỗi.
     def _chat_gemini(
         self,
         messages: list[dict[str, Any]],
@@ -350,6 +373,7 @@ class LLMClient:
         # Convert tools + contents to Gemini request payload
         gemini_tools = _convert_to_gemini_tools(tools, system_text, contents)
 
+        # Mã hóa payload một lần và chuẩn bị chuỗi mô hình theo thứ tự ưu tiên.
         payload = json.dumps(gemini_tools).encode("utf-8")
         # Try the configured model first, then walk a small fallback list so a
         # single overloaded model ("experiencing high demand") does not freeze
@@ -363,6 +387,7 @@ class LLMClient:
         if deadline is None:
             deadline = time.monotonic() + LLM_CALL_BUDGET_SECONDS
 
+        # Mỗi mô hình nhận một phần thời gian còn lại trong hạn chót chung.
         for index, model_name in enumerate(candidates):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -393,6 +418,7 @@ class LLMClient:
             # The reserved slice must never push the timeout past the budget.
             candidate_timeout = min(candidate_timeout, remaining)
 
+            # Tạo yêu cầu POST JSON tới phương thức generateContent của mô hình.
             url = (
                 f"{settings.gemini_base_url.rstrip('/')}/models/"
                 f"{model_name}:generateContent?key={settings.gemini_api_key}"
@@ -409,6 +435,7 @@ class LLMClient:
                 if model_name != settings.gemini_model:
                     logger.info("Gemini fallback succeeded with model %s", model_name)
                 return _parse_gemini_response(body)
+            # Lỗi hạn mức hoặc xác thực dừng ngay; lỗi HTTP khác chuyển sang ứng viên kế tiếp.
             except urllib.error.HTTPError as exc:
                 err_body = exc.read().decode("utf-8", errors="replace")
                 wrapped = AgentError(f"Gemini API error {exc.code}: {err_body[:200]}")
@@ -424,6 +451,7 @@ class LLMClient:
                     model_name, exc.code, _short(wrapped),
                 )
                 continue
+            # Phân biệt hết thời gian với lỗi mạng khác để ghi nhận nguyên nhân phù hợp.
             except urllib.error.URLError as exc:
                 # A socket timeout raised by urllib is wrapped in URLError, so
                 # it lands here rather than in the (TimeoutError, socket.timeout)
@@ -456,6 +484,7 @@ class LLMClient:
                 )
                 continue
         # All candidates exhausted.
+        # Sau khi hết ứng viên, báo riêng trường hợp lỗi cuối là hết thời gian.
         if last_exc is not None and isinstance(last_exc, AgentError) and "timed out" in last_exc.message:
             raise LLMTimeoutError(
                 f"Gemini all models timed out (tried {len(candidates)}): {_short(last_exc)}"
@@ -465,6 +494,7 @@ class LLMClient:
         ) from last_exc
 
 
+# Ánh xạ tin nhắn và kết quả công cụ sang định dạng hội thoại của Gemini.
 def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     """Convert OpenAI-style messages to Gemini's contents[] format.
 
@@ -478,6 +508,7 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
     Join both messages so the model receives the Anchor identity and
     formatting rules together with the per-request ticker context.
     """
+    # Gom các chỉ dẫn hệ thống riêng; các vai trò còn lại được chuyển theo thứ tự.
     system_parts: list[str] = []
     contents: list[dict[str, Any]] = []
     for msg in messages:
@@ -492,6 +523,7 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
                 "role": "user",
                 "parts": [{"text": msg.get("content") or ""}],
             })
+        # Phản hồi assistant trở thành role model; ưu tiên parts gốc để giữ metadata.
         elif role == "assistant":
             # If we have the raw Gemini parts from a previous round (which
             # preserves thought_signature for function calls in Gemini 3.x),
@@ -504,6 +536,7 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
             text = msg.get("content") or ""
             if text:
                 parts.append({"text": text})
+            # Chuyển đối số JSON thành đối tượng; JSON sai được thay bằng đối tượng rỗng.
             for call in msg.get("tool_calls") or []:
                 fn = call.get("function") or {}
                 args_raw = fn.get("arguments") or "{}"
@@ -513,6 +546,7 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
                     args_obj = {}
                 parts.append({"functionCall": {"name": fn.get("name"), "args": args_obj}})
             contents.append({"role": "model", "parts": parts})
+        # Kết quả công cụ được gửi lại dưới dạng functionResponse của user.
         elif role == "tool":
             contents.append({
                 "role": "user",
@@ -526,8 +560,10 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
     return "\n\n".join(system_parts), contents
 
 
+# Chuyển khai báo công cụ sang định dạng mà Gemini dùng để gọi hàm.
 def _convert_to_gemini_tools(tools: list[dict[str, Any]], system_text: str, contents: list[dict[str, Any]]) -> dict[str, Any]:
     """Convert OpenAI-style tools list to Gemini tools spec."""
+    # Chỉ chuyển công cụ kiểu function và làm sạch schema tham số cho Gemini.
     declarations: list[dict[str, Any]] = []
     for tool in tools:
         if tool.get("type") != "function":
@@ -539,6 +575,7 @@ def _convert_to_gemini_tools(tools: list[dict[str, Any]], system_text: str, cont
             "description": fn.get("description") or "",
             "parameters": _clean_schema(params),
         })
+    # Chỉ thêm khai báo công cụ và chỉ dẫn hệ thống khi có dữ liệu tương ứng.
     payload: dict[str, Any] = {"contents": contents}
     if declarations:
         payload["tools"] = [{"function_declarations": declarations}]
@@ -549,6 +586,7 @@ def _convert_to_gemini_tools(tools: list[dict[str, Any]], system_text: str, cont
 
 def _clean_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """Strip unsupported JSON Schema fields for Gemini (e.g. additionalProperties)."""
+    # Duyệt đệ quy dict và danh sách, bỏ các từ khóa schema không được hỗ trợ.
     if not isinstance(schema, dict):
         return schema
     cleaned: dict[str, Any] = {}

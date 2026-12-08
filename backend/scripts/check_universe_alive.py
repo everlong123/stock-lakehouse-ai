@@ -10,6 +10,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_universe_alive.py
 """
 
+# Thử từng mã cấu hình với nhà cung cấp Yahoo để xác định danh mục nguồn phục vụ.
 from __future__ import annotations
 
 import sys

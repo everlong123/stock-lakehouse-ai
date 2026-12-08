@@ -26,6 +26,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/probe_forecast_ceiling.py
 """
 
+# So hiệu quả mô hình với cách dự báo bằng giá gần nhất để định lượng giá trị cải thiện.
 from __future__ import annotations
 
 import json

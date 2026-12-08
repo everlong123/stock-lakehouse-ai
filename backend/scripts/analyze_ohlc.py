@@ -19,6 +19,7 @@ a violation of tens of percent means the row itself is garbage and should be
 dropped rather than "fixed".
 """
 
+# Đếm các vi phạm quan hệ giá mở, cao, thấp và đóng trong lakehouse để xác định phạm vi cần xử lý.
 from __future__ import annotations
 
 import random

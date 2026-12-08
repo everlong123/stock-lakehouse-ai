@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiem tra khong co anh nao bi dung trung trong tai lieu."""
+# Duyệt các khối Word theo thứ tự và kiểm tra tài liệu dùng lại cùng ảnh ở nhiều vị trí.
 import os
 import hashlib
 from collections import defaultdict

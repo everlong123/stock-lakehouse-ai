@@ -16,6 +16,7 @@ branch_labels = None
 depends_on = None
 
 
+# Tạo nhóm bảng metadata ban đầu cho tài khoản, pipeline, mô hình, backtest và hội thoại.
 def upgrade() -> None:
     op.create_table(
         "users",
@@ -111,6 +112,7 @@ def upgrade() -> None:
     op.create_index("ix_agent_conversations_session_id", "agent_conversations", ["session_id"])
 
 
+# Gỡ các bảng do phiên bản ban đầu tạo khi quay về trạng thái trước migration.
 def downgrade() -> None:
     op.drop_table("agent_conversations")
     op.drop_table("backtest_runs")

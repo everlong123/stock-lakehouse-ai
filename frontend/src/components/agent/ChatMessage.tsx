@@ -1,3 +1,4 @@
+// Hiển thị nội dung một lượt trao đổi theo vai trò và các chi tiết phản hồi đi kèm.
 import { Bot, User } from "lucide-react";
 import { ChatTurn } from "@/types/agent";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ import { Markdown } from "@/components/agent/Markdown";
  * do the separating.
  */
 export function ChatMessage({ turn }: { turn: ChatTurn }) {
+  // Phân biệt tin nhắn người dùng để chọn cách trình bày.
   const isUser = turn.role === "user";
 
   return (

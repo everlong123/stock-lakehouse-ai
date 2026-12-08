@@ -5,6 +5,7 @@ Phan noi dung chinh bat dau tu tieu de muc 14pt canh giua 'PHAN MO DAU'
 va ket thuc truoc tieu de 14pt 'TAI LIEU THAM KHAO'. Cac lan xuat hien
 trong 'De cuong chi tiet' va 'Muc luc' khong duoc tinh.
 """
+# Giới hạn phạm vi ở nội dung các chương để soát trích dẫn mà không tính lại mục lục.
 import os
 import re
 from docx import Document

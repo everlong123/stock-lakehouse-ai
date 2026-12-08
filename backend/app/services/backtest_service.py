@@ -20,7 +20,9 @@ from app.lakehouse.local_storage import LocalStorageBackend
 logger = get_logger(__name__)
 
 
+# Điều phối chạy kiểm thử chiến lược và lưu kết quả.
 class BacktestService:
+    # Chuyển cấu hình và dữ liệu sang bộ mô phỏng cho một mã.
     def run(self, payload: dict[str, Any], db: Session | None = None) -> dict[str, Any]:
         # Only the parameters of the REQUESTED strategy are forwarded.
         #
@@ -28,10 +30,12 @@ class BacktestService:
         # catalog applies the rule of the requested strategy only. The
         # other strategy's fields are not sent at all, so a stale value
         # left in the form can never make the request invalid.
+        # Chỉ thu thập tham số thuộc chiến lược được yêu cầu.
         parameters = collect_parameters(
             payload.get("strategy", "ma_crossover"),
             payload,
         )
+        # Chạy kiểm thử, lưu bản JSON cục bộ và thử lưu vào cơ sở dữ liệu.
         result = self._run_engine(payload, parameters)
         LocalStorageBackend().write_json(
             "backtests",
@@ -51,6 +55,7 @@ class BacktestService:
         """
         from app.backtesting.worker import run_backtest_job
 
+        # Chuẩn bị dữ liệu đầu vào và các giá trị mặc định cho tác vụ.
         kwargs = {
             "symbol": payload["symbol"],
             "strategy_name": payload["strategy"],
@@ -62,9 +67,11 @@ class BacktestService:
             "parameters": parameters,
         }
 
+        # Biến môi trường cho phép chạy trực tiếp trong tiến trình hiện tại.
         if os.getenv("HEAVY_WORKER_IN_PROCESS", "0").strip() in ("1", "true", "yes"):
             return run_backtest_job(**kwargs)
 
+        # Ưu tiên tiến trình con; lỗi dữ liệu được chuyển tiếp, lỗi khác chạy dự phòng.
         try:
             return run_in_process(run_backtest_job, **kwargs)
         except (DataValidationError, BacktestError):
@@ -86,9 +93,11 @@ class BacktestService:
             return run_backtest_job(**kwargs)
 
     def history(self, symbol: str | None = None, db: Session | None = None) -> list[dict[str, Any]]:
+        # Chỉ đọc lịch sử khi có phiên làm việc và kết nối cơ sở dữ liệu.
         if db is not None and check_database_connection():
             try:
                 rows = BacktestRepository(db).list_history(symbol)
+                # Chuyển bản ghi thành từ điển; ngày tháng được đổi sang chuỗi ISO.
                 return [
                     {
                         "id": row.id,
@@ -112,10 +121,13 @@ class BacktestService:
                 logger.warning("Unable to read backtest history: %s", exc)
         return []
 
+    # Ghi kết quả chạy để phần lịch sử có thể đọc lại.
     def _persist(self, result: dict[str, Any], db: Session | None) -> None:
+        # Bỏ qua lưu cơ sở dữ liệu khi không có phiên hoặc kết nối.
         if db is None or not check_database_connection():
             return
         try:
+            # Lưu các chỉ số hiệu quả cùng tham số của lần kiểm thử.
             BacktestRepository(db).create(
                 {
                     "symbol": result["symbol"],
@@ -137,6 +149,7 @@ class BacktestService:
             logger.warning("Unable to persist backtest run: %s", exc)
 
 
+# Chuyển thời gian sang UTC rồi loại thông tin múi giờ trước khi lưu.
 def _parse(value) -> datetime | None:
     if not value:
         return None
@@ -145,9 +158,11 @@ def _parse(value) -> datetime | None:
     return pd.to_datetime(value, utc=True).to_pydatetime().replace(tzinfo=None)
 
 
+# Điều phối kiểm định trên các cửa sổ huấn luyện và kiểm tra liên tiếp.
 class WalkForwardService:
     """Service for walk-forward validation."""
 
+    # Điều phối đánh giá chiến lược qua các cửa sổ thời gian liên tiếp.
     def run(
         self,
         payload: dict[str, Any],
@@ -172,6 +187,7 @@ class WalkForwardService:
         result is a plain dict, so it survives the pickle round-trip
         unchanged.
         """
+        # Chạy kiểm định trước khi ghi bản kết quả mới nhất xuống bộ nhớ cục bộ.
         result = self._run_validation(payload)
 
         # Save result
@@ -187,12 +203,15 @@ class WalkForwardService:
         """Execute the validation, in a child process when possible."""
         from app.backtesting.worker import run_walk_forward_job
 
+        # Chọn chiến lược mặc định khi yêu cầu không chỉ định.
         strategy = payload.get("strategy", "ma_crossover")
         # Only the parameters of the REQUESTED strategy are forwarded.
         # A stale value left in the form for the other strategy cannot
         # make the request invalid, and the engine never sees it.
+        # Loại tham số không thuộc chiến lược đang chọn.
         parameters = collect_parameters(strategy, payload)
 
+        # Chuẩn bị dữ liệu đầu vào và các giá trị mặc định cho tác vụ.
         kwargs = {
             "symbol": payload["symbol"],
             "strategy_name": strategy,
@@ -207,10 +226,12 @@ class WalkForwardService:
             "parameters": parameters,
         }
 
+        # Biến môi trường cho phép chạy trực tiếp trong tiến trình hiện tại.
         if os.getenv("HEAVY_WORKER_IN_PROCESS", "0").strip() in ("1", "true", "yes"):
             # Escape hatch for debugging: run in this process.
             return run_walk_forward_job(**kwargs)
 
+        # Lỗi đầu vào được chuyển tiếp; lỗi tiến trình khác kích hoạt chạy dự phòng.
         try:
             return run_in_process(run_walk_forward_job, **kwargs)
         except (DataValidationError, BacktestError):

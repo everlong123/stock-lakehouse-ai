@@ -1,4 +1,5 @@
 #!/bin/bash
+# Xem trạng thái tác vụ duy trì WSL để chẩn đoán môi trường chạy nền.
 # Verify the WSL2 distro stays up, and that Docker Engine + all containers
 # survive with it.
 #

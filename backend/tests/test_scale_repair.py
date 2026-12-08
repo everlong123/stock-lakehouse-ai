@@ -1,5 +1,6 @@
 """Tests for the price-scale discontinuity detector."""
 
+# Tạo nhiều kiểu biến động để kiểm tra thuật toán phân biệt bước nhảy sai thang với thay đổi hợp lý.
 from __future__ import annotations
 
 import pandas as pd

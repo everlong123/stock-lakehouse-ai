@@ -23,6 +23,7 @@ _ALPHA_INTERVAL_MAP = {
 }
 
 
+# Chuyển dữ liệu dạng chuỗi thời gian của Alpha Vantage thành khung OHLCV.
 class AlphaVantageProvider(StockDataProvider):
     """Fetch OHLCV data via Alpha Vantage API."""
 
@@ -34,6 +35,7 @@ class AlphaVantageProvider(StockDataProvider):
             raise DataSourceError("Alpha Vantage API key not configured. Set ALPHA_VANTAGE_API_KEY in .env")
         self.base_url = "https://www.alphavantage.co/query"
 
+    # Kiểm tra mã qua dữ liệu mà Alpha Vantage trả về.
     def validate_symbol(self, symbol: str) -> bool:
         try:
             frame = self.get_latest_data(symbol)
@@ -41,6 +43,7 @@ class AlphaVantageProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Ánh xạ khung nến sang API của nguồn và lấy khoảng lịch sử được yêu cầu.
     def get_historical_data(
         self,
         symbol: str,

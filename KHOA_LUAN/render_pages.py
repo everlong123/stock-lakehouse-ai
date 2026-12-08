@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Render cac trang co bang 12pt thanh anh de kiem tra truc quan."""
+# Kết xuất trang có bảng để xem bảng sau khi áp dụng cỡ chữ yêu cầu.
 import sys
 
 import pymupdf

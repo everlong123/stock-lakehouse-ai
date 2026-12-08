@@ -27,6 +27,7 @@ import { extendTailwindMerge } from "tailwind-merge";
  * the quote header needs: a 40px price that is also coloured by the
  * direction of the move.
  */
+// Khai báo các lớp cỡ chữ tùy chỉnh để không bị nhầm với lớp màu chữ.
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
@@ -39,6 +40,8 @@ const twMerge = extendTailwindMerge({
   },
 });
 
+// Kết hợp các lớp có điều kiện rồi loại bỏ xung đột theo cấu hình Tailwind ở trên.
+// Gộp lớp CSS theo điều kiện và giải quyết lớp Tailwind chồng nhau.
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }

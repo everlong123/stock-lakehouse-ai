@@ -1,3 +1,4 @@
+' Chạy câu lệnh WSL từ Windows bằng trình bao kịch bản.
 ' Run any wsl.exe command without flashing a console window.
 '
 ' Usage (from PowerShell, CMD, or a Task Scheduler action):

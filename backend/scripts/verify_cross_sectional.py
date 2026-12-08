@@ -25,6 +25,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/verify_cross_sectional.py
 """
 
+# Tách giai đoạn đánh giá khỏi giai đoạn khớp mô hình để đo tín hiệu xếp hạng ngoài mẫu.
 from __future__ import annotations
 
 import json

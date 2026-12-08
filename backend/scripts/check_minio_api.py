@@ -1,3 +1,4 @@
+# Kiểm tra phản hồi từ giao diện MinIO để xác định kho có thể truy cập được.
 import inspect
 
 import minio

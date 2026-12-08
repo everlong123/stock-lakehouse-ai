@@ -11,6 +11,7 @@ the UI. This checks the same three properties on Gold:
     python3 scripts/diagnose_gold_calendar.py AAPL MSFT
 """
 
+# Kiểm tra sai lệch ngày phiên trong dữ liệu Gold mà các biểu đồ sử dụng.
 from __future__ import annotations
 
 import io

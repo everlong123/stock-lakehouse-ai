@@ -1,20 +1,25 @@
+# FastAPI, Uvicorn và Pydantic đảm nhiệm HTTP, tiến trình phục vụ và kiểm tra đầu vào.
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 pydantic>=2.9.0
 pydantic-settings>=2.5.0
 python-dotenv>=1.0.0
+# SQLAlchemy, Alembic và PyMySQL phục vụ truy vấn và quản lý lược đồ MySQL.
 sqlalchemy>=2.0.0
 alembic>=1.13.0
 pymysql>=1.1.0
 cryptography>=43.0.0
 passlib[bcrypt]>=1.7.4
 bcrypt>=4.1.0
+# Pandas, NumPy và PyArrow xử lý bảng giá và tệp dữ liệu dạng cột.
 pandas>=2.0.0
 numpy>=1.26.0
 pyarrow>=18.0.0
+# Nhóm thư viện dùng để huấn luyện, đánh giá và chạy mô hình dự báo.
 scikit-learn>=1.5.0
 statsmodels>=0.14.0
 torch>=2.4.0
+# Nguồn giá Yahoo Finance và thư viện HTTP mà yfinance sử dụng.
 yfinance>=1.0.0
 curl_cffi>=0.15  # Required by yfinance>=1.0 to bypass Yahoo TLS fingerprint block
 minio>=7.2.0
@@ -23,6 +28,7 @@ httpx>=0.27.0
 python-multipart>=0.0.12
 joblib>=1.4.0
 # pyspark>=3.5.0  # Uncomment if needed
+# Công cụ kiểm thử, phát hiện lỗi mã và định dạng mã.
 pytest>=8.0.0
 ruff>=0.6.0
 black>=24.0.0

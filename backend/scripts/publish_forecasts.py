@@ -14,6 +14,7 @@ all live in `app/services/universe_forecast.py`, so this script cannot
 drift away from what the nightly batch does.
 """
 
+# Chạy các mô hình đã có và lưu dự báo cho danh sách mã được chọn.
 from __future__ import annotations
 
 import argparse

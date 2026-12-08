@@ -9,6 +9,7 @@ branch_labels = None
 depends_on = None
 
 
+# Tạo nơi lưu bản dự báo cũ khi có bản cập nhật.
 def upgrade() -> None:
     op.create_table(
         "prediction_revisions",
@@ -24,5 +25,6 @@ def upgrade() -> None:
     op.create_index("ix_prediction_revisions_prediction_id", "prediction_revisions", ["prediction_id"])
 
 
+# Gỡ cấu trúc lưu phiên bản dự báo do bước này tạo.
 def downgrade() -> None:
     op.drop_table("prediction_revisions")

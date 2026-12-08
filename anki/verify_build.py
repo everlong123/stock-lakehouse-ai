@@ -36,6 +36,7 @@ BUILD_DIR = HERE / "build"
 EXPECTED_FIELDS = 4
 
 
+# Mở gói thẻ và xác minh nội dung giống cấu trúc Anki mong đợi.
 def verify(apkg: Path, expected_notes: int, expected_deck: str) -> tuple[bool, str]:
     with zipfile.ZipFile(apkg) as archive:
         members = set(archive.namelist())

@@ -1,5 +1,6 @@
 """AI agent application service."""
 
+# Hoãn đánh giá kiểu chú thích để giảm phụ thuộc vào thứ tự khai báo.
 from __future__ import annotations
 
 import json
@@ -15,6 +16,7 @@ from app.core.logging_config import get_logger
 from app.database.repositories.conversation_repository import ConversationRepository
 from app.database.session import check_database_connection
 
+# Gắn tên mô-đun vào log để xác định nguồn thông báo.
 logger = get_logger(__name__)
 
 # How much of the tool payload is written to MySQL. The column is MEDIUMTEXT
@@ -22,9 +24,11 @@ logger = get_logger(__name__)
 # of a 160-window walk-forward forever makes the transcript table grow
 # without bound for no benefit: the UI shows the first 600 characters of a
 # tool result and the chat history is read back, never analysed.
+# Giới hạn số ký tự của bản kết quả công cụ được lưu, không giới hạn phản hồi HTTP.
 PERSISTED_TOOL_RESULT_LIMIT = 32_000
 
 
+# Chuẩn bị dữ liệu công cụ ở dạng phù hợp để lưu lịch sử hội thoại.
 def _persistable_tool_result(tools: list[dict]) -> str | None:
     """Serialise the tool trace for storage, capped at a sane size.
 
@@ -36,11 +40,14 @@ def _persistable_tool_result(tools: list[dict]) -> str | None:
     returned to the caller in the HTTP response - only the stored copy is
     trimmed, and the cut is marked so a reader knows it is a summary.
     """
+    # Không có công cụ thì không tạo dữ liệu kết quả để lưu.
     if not tools:
         return None
+    # Chỉ lấy kết quả từng công cụ; default=str chuyển kiểu không hỗ trợ JSON thành chuỗi.
     payload = json.dumps([item.get("tool_result") for item in tools], default=str)
     if len(payload) <= PERSISTED_TOOL_RESULT_LIMIT:
         return payload
+    # Cắt theo số ký tự và thêm dấu báo cắt; chuỗi sau cắt không nhất thiết là JSON hợp lệ.
     kept = payload[:PERSISTED_TOOL_RESULT_LIMIT]
     return (
         f"{kept}\n…[truncated: {len(payload)} characters total, "
@@ -60,6 +67,7 @@ def _dump_agent_threads() -> None:
     import sys
     import traceback
 
+    # Lấy frame hiện tại theo mã định danh luồng để chẩn đoán thời điểm quá hạn.
     frames = sys._current_frames()
     counts: dict[str, int] = {}
     for thread in threading.enumerate():
@@ -71,6 +79,7 @@ def _dump_agent_threads() -> None:
         # Bucket by the leaf frame so the hot path is visible at a glance.
         key = f"{thread.name} | {leaf}"
         counts[key] = counts.get(key, 0) + 1
+    # Ghi thống kê theo số lần xuất hiện giảm dần, sau đó ghi tối đa 10 frame cuối mỗi luồng.
     for key, count in sorted(counts.items(), key=lambda kv: -kv[1]):
         logger.warning("Agent timeout thread state (%s): %s", count, key)
 
@@ -87,14 +96,20 @@ def _dump_agent_threads() -> None:
         )
 
 
+# Lớp dịch vụ nối agent phân tích với lưu trữ hội thoại và giới hạn thời gian.
 class AgentService:
     def __init__(self) -> None:
+        # Tạo agent dùng cho các lượt trò chuyện của dịch vụ.
         self.agent = StockAnalysisAgent()
 
+    # Điều phối câu trả lời và ghi lại cuộc trao đổi theo phiên.
     def chat(self, session_id: str, message: str, symbol: str | None, db: Session | None = None) -> dict:
+        # Tạo câu trả lời trước; lỗi hoặc quá hạn được truyền lên tầng gọi.
         result = self._reply_with_deadline(message, symbol)
         tools = result.get("tools") or []
+        # Lưu đối số của công cụ đầu tiên; tên và kết quả bao gồm toàn bộ công cụ.
         first_tool = tools[0] if tools else {}
+        # Chỉ ghi lịch sử khi có phiên cơ sở dữ liệu và kết nối khả dụng.
         if db is not None and check_database_connection():
             try:
                 ConversationRepository(db).create(
@@ -109,6 +124,7 @@ class AgentService:
                         "tool_result": _persistable_tool_result(tools),
                     }
                 )
+            # Lỗi lưu lịch sử chỉ được ghi log, không chặn câu trả lời đã tạo.
             except Exception as exc:
                 logger.warning("Unable to persist agent conversation: %s", exc)
         return {
@@ -123,6 +139,7 @@ class AgentService:
             "tool_count": result.get("tool_count"),
         }
 
+    # Giới hạn thời gian chờ để yêu cầu trò chuyện có thể kết thúc khi Agent xử lý lâu.
     def _reply_with_deadline(self, message: str, symbol: str | None) -> dict:
         """Run the agent under a wall-clock deadline.
 
@@ -138,10 +155,12 @@ class AgentService:
         (daemon=True means it dies with the process) - but the client gets a
         clear, actionable error rather than an opaque timeout.
         """
+        # Giá trị không dương tắt giới hạn và gọi agent trực tiếp.
         timeout = settings.agent_request_timeout_seconds
         if timeout <= 0:
             return self.agent.reply(message, default_symbol=symbol)
 
+        # Hộp dùng chung để luồng xử lý ghi kết quả hoặc ngoại lệ cho luồng gọi.
         box: dict[str, dict] = {}
 
         def _work() -> None:
@@ -150,6 +169,7 @@ class AgentService:
             except Exception as exc:  # noqa: BLE001 - surfaced to the caller
                 box["error"] = exc
 
+        # Chạy một tác vụ trong luồng riêng để có thể chờ với thời hạn.
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent-chat")
         try:
             future = executor.submit(_work)
@@ -161,6 +181,8 @@ class AgentService:
                 # every agent call blew up with
                 # "'NoneType' object has no attribute 'get'".
                 future.result(timeout=timeout)
+            # Quá hạn: ghi trạng thái luồng, yêu cầu hủy tác vụ và báo lỗi timeout.
+            # cancel() không dừng được tác vụ đã bắt đầu chạy.
             except FuturesTimeout:
                 logger.warning(
                     "Agent request exceeded the %ss deadline; returning 504 to the client.",
@@ -172,6 +194,7 @@ class AgentService:
                     f"Yêu cầu vượt quá giới hạn {timeout}s. Backend vẫn đang xử lý — "
                     "hãy thử lại với câu hỏi ngắn hơn hoặc bỏ bớt số mã."
                 )
+            # Truyền lại ngoại lệ từ luồng xử lý; từ chối kết quả rỗng.
             if "error" in box:
                 raise box["error"]
             result = box.get("result")
@@ -183,9 +206,12 @@ class AgentService:
             # and will be abandoned when the process exits.
             executor.shutdown(wait=False)
 
+    # Lấy các lượt trò chuyện của một phiên và chuyển thời gian sang chuỗi ISO.
+    # Đọc dữ liệu của một phiên để giao diện khôi phục các lượt trao đổi.
     def history(self, session_id: str, db: Session | None = None) -> list[dict]:
         if db is None or not check_database_connection():
             return []
+        # Thiếu kết nối trả danh sách rỗng; repository chịu trách nhiệm truy vấn.
         rows = ConversationRepository(db).list_by_session(session_id)
         return [
             {
@@ -201,6 +227,7 @@ class AgentService:
             for row in rows
         ]
 
+    # Liệt kê các phiên đã lưu; thiếu kết nối trả danh sách rỗng.
     def sessions(self, db: Session | None = None) -> list[dict]:
         """Every past chat session, newest activity first.
 
@@ -212,12 +239,14 @@ class AgentService:
             return []
         return ConversationRepository(db).list_sessions()
 
+    # Xóa toàn bộ lượt của phiên; trả số dòng đã xóa hoặc 0 khi thiếu kết nối.
     def delete_session(self, session_id: str, db: Session | None = None) -> int:
         """Delete a whole chat session. Returns the number of turns removed."""
         if db is None or not check_database_connection():
             return 0
         return ConversationRepository(db).delete_session(session_id)
 
+    # Xóa một lượt theo mã; trả số dòng đã xóa hoặc 0 khi thiếu kết nối.
     def delete_message(self, message_id: int, db: Session | None = None) -> int:
         """Delete a single turn. Returns the number of rows removed."""
         if db is None or not check_database_connection():

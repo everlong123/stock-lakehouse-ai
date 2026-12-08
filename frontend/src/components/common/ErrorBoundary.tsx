@@ -1,3 +1,4 @@
+// Bắt lỗi trong quá trình kết xuất React và hiển thị phần thay thế cho vùng gặp lỗi.
 import { Component, ErrorInfo, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +12,7 @@ interface ErrorBoundaryState {
   message: string;
 }
 
+// Chặn lỗi phát sinh khi render cây con và hiển thị giao diện dự phòng.
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false, message: "" };
 

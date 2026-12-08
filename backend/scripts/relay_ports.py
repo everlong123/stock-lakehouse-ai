@@ -31,6 +31,7 @@ Usage
 Run it inside WSL, then point the Windows-side backend at 127.0.0.1:<listen_port>.
 """
 
+# Chuyển dữ liệu TCP giữa cổng ở máy Windows và dịch vụ chạy trong WSL.
 from __future__ import annotations
 
 import socket

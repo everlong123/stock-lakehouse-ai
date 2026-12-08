@@ -23,6 +23,7 @@ of a model that is retrained every night.
     python scripts/train_universe.py --model arima --end-date 2026-11-10
 """
 
+# Đọc các mã có Gold và chuyển danh mục cho luồng huấn luyện hàng loạt.
 from __future__ import annotations
 
 import argparse

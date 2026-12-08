@@ -57,6 +57,7 @@ class ParameterSpec:
     help: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        # Chuyển thông số và giới hạn thành dữ liệu dễ tuần tự hóa.
         return {
             "key": self.key,
             "label": self.label,
@@ -83,6 +84,7 @@ class StrategySpec:
     rule: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        # Đưa mô tả chiến lược và từng thông số về dạng từ điển.
         return {
             "id": self.id,
             "label": self.label,
@@ -94,6 +96,7 @@ class StrategySpec:
 
 # ── The catalog ────────────────────────────────────────────────────────────
 
+# Khai báo cửa sổ MA cùng giá trị mặc định và giới hạn được phép.
 MA_STRATEGY = StrategySpec(
     id="ma_crossover",
     label="MA Crossover",
@@ -124,6 +127,7 @@ MA_STRATEGY = StrategySpec(
     rule="short_window phải nhỏ hơn long_window.",
 )
 
+# Khai báo kỳ RSI và hai ngưỡng cùng giới hạn tương ứng.
 RSI_STRATEGY = StrategySpec(
     id="rsi_strategy",
     label="RSI Strategy",
@@ -162,6 +166,7 @@ RSI_STRATEGY = StrategySpec(
     rule="lower_threshold phải nhỏ hơn upper_threshold.",
 )
 
+# Tra cứu định nghĩa theo mã và giữ thứ tự khai báo khi liệt kê.
 STRATEGIES: dict[str, StrategySpec] = {
     MA_STRATEGY.id: MA_STRATEGY,
     RSI_STRATEGY.id: RSI_STRATEGY,
@@ -173,6 +178,7 @@ STRATEGY_IDS: tuple[str, ...] = tuple(STRATEGIES)
 
 def get_strategy(strategy_id: str) -> StrategySpec:
     """The catalog entry of a strategy, or a refusal naming the valid ones."""
+    # Bỏ khoảng trắng ở hai đầu mã; báo các mã hợp lệ khi không tìm thấy.
     spec = STRATEGIES.get(str(strategy_id or "").strip())
     if spec is None:
         raise DataValidationError(
@@ -184,11 +190,13 @@ def get_strategy(strategy_id: str) -> StrategySpec:
 
 def parameter_keys(strategy_id: str) -> tuple[str, ...]:
     """The parameter keys that belong to a strategy."""
+    # Chỉ lấy khóa của các thông số thuộc chiến lược đã chọn.
     return tuple(parameter.key for parameter in get_strategy(strategy_id).parameters)
 
 
 def default_parameters(strategy_id: str) -> dict[str, float]:
     """The default value of every parameter of a strategy."""
+    # Tạo ánh xạ từ khóa thông số sang giá trị mặc định trong catalog.
     return {
         parameter.key: parameter.default
         for parameter in get_strategy(strategy_id).parameters
@@ -207,6 +215,7 @@ def collect_parameters(strategy_id: str, payload: dict[str, Any] | None) -> dict
     The result is NOT validated here: validation belongs to the engine,
     which is the single place every caller goes through.
     """
+    # Chỉ thu thập thông số của chiến lược đã chọn, không kiểm định tại đây.
     spec = get_strategy(strategy_id)
     payload = payload or {}
     collected: dict[str, float] = {}
@@ -217,6 +226,7 @@ def collect_parameters(strategy_id: str, payload: dict[str, Any] | None) -> dict
         # catalog default rather than being refused as a non-number.
         if raw is None:
             raw = parameter.default
+        # Thử đổi sang số; giữ giá trị không hợp lệ để bước kiểm định báo lỗi.
         try:
             collected[parameter.key] = float(raw)
         except (TypeError, ValueError):
@@ -238,6 +248,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
     Raises ``DataValidationError`` (HTTP 422) with a message that names
     the field and the rule, so the reader knows what to change.
     """
+    # Tra định nghĩa và chỉ xét những khóa được khai báo cho chiến lược.
     spec = get_strategy(strategy_id)
     values = parameters or {}
 
@@ -248,6 +259,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
         # so the catalog default applies.
         if raw is None:
             raw = parameter.default
+        # Chuyển sang số và báo lỗi có tên trường nếu không chuyển được.
         try:
             number = float(raw)
         except (TypeError, ValueError):
@@ -255,6 +267,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
                 f"{parameter.key} ({parameter.label}) phải là một con số (nhận: {raw!r})."
             ) from None
 
+        # Với số phiên nguyên, cho phép sai số rất nhỏ trước khi làm tròn.
         if parameter.integer:
             if abs(number - round(number)) > 1e-9:
                 raise DataValidationError(
@@ -263,6 +276,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
                 )
             number = float(round(number))
 
+        # Kiểm tra hai giới hạn bao gồm đầu mút rồi lưu số đã chuẩn hóa.
         if number < parameter.minimum or number > parameter.maximum:
             raise DataValidationError(
                 f"{parameter.key} ({parameter.label}) phải nằm trong khoảng "
@@ -270,12 +284,14 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
             )
         normalised[parameter.key] = number
 
+    # Kiểm tra quan hệ giữa các trường sau khi kiểm tra từng giá trị.
     _check_cross_field_rule(spec, normalised)
     return normalised
 
 
 def _check_cross_field_rule(spec: StrategySpec, values: dict[str, float]) -> None:
     """The rule that ties two parameters of the same strategy together."""
+    # MA yêu cầu cửa sổ ngắn nhỏ hơn cửa sổ dài.
     if spec.id == "ma_crossover":
         short = values["short_window"]
         long = values["long_window"]
@@ -286,6 +302,7 @@ def _check_cross_field_rule(spec: StrategySpec, values: dict[str, float]) -> Non
                 f"Một đường cắt chéo cần một đường nhanh và một đường chậm. "
                 f"Thử short_window={suggestion}, long_window={long:g}."
             )
+    # RSI yêu cầu ngưỡng mua thấp hơn ngưỡng bán.
     elif spec.id == "rsi_strategy":
         lower = values["lower_threshold"]
         upper = values["upper_threshold"]
@@ -298,6 +315,7 @@ def _check_cross_field_rule(spec: StrategySpec, values: dict[str, float]) -> Non
 
 def catalog_payload() -> dict[str, Any]:
     """The catalog, serialised for the frontend."""
+    # Xuất danh sách theo thứ tự mã trong catalog để phía giao diện sử dụng.
     return {
         "strategies": [STRATEGIES[strategy_id].to_dict() for strategy_id in STRATEGY_IDS],
     }

@@ -15,6 +15,8 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/admin/auto-refresh", tags=["admin"])
 
 
+# Trả trạng thái hiện tại và kết quả lần làm mới gần nhất.
+# Đọc trạng thái của dịch vụ tự làm mới để theo dõi tiến độ cập nhật nền.
 @router.get("/status")
 def get_status() -> dict:
     """Return current status + last summary of the auto-refresh service."""
@@ -30,6 +32,8 @@ def get_status() -> dict:
     )
 
 
+# Đưa lượt làm mới thủ công vào hàng đợi chạy nền.
+# Chuyển yêu cầu chạy thủ công vào dịch vụ tự làm mới.
 @router.post("/run")
 def trigger_run(background_tasks: BackgroundTasks, symbols: Optional[str] = Query(default=None)) -> dict:
     """Trigger a refresh pass.
@@ -39,8 +43,10 @@ def trigger_run(background_tasks: BackgroundTasks, symbols: Optional[str] = Quer
     - The run is queued as a background task so the HTTP response returns immediately.
     """
     svc = get_service()
+    # Tách danh sách mã, bỏ khoảng trắng và chuẩn hóa thành chữ hoa.
     target = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
 
+    # Ghi lỗi tác vụ nền vì phản hồi HTTP có thể đã được trả về.
     def _job():
         try:
             svc.run_once(target)
@@ -51,6 +57,8 @@ def trigger_run(background_tasks: BackgroundTasks, symbols: Optional[str] = Quer
     return ok({"queued": True, "symbols": target or "default"})
 
 
+# Xóa bộ nhớ đệm theo danh sách mã hoặc xóa toàn bộ khi không truyền mã.
+# Xóa bản đọc tạm theo yêu cầu quản trị để lần đọc sau lấy lại dữ liệu.
 @router.post("/cache/invalidate")
 def invalidate_cache(symbols: Optional[str] = Query(default=None)) -> dict:
     """Drop the API's memoised symbol frames.
@@ -86,6 +94,8 @@ def invalidate_cache(symbols: Optional[str] = Query(default=None)) -> dict:
     return ok({"invalidated": "all"})
 
 
+# Xác định lại backend lưu trữ sau khi xóa lựa chọn đã lưu trong bộ nhớ đệm.
+# Yêu cầu khởi tạo lại kết nối lưu trữ để thử phục hồi khi cấu hình hoặc dịch vụ thay đổi.
 @router.post("/storage/reconnect")
 def reconnect_storage() -> dict:
     """Re-probe the storage backend and switch back to MinIO if it is up.

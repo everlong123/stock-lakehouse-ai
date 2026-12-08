@@ -14,6 +14,7 @@ are >= 1 hour apart AND have identical OHLC? Every such pair is a real tick
 the current rule would delete.
 """
 
+# Đối chiếu quy tắc gộp mốc cách nhau một giờ với các phiên có nhiều giao dịch thật.
 import sys
 
 sys.path.insert(0, ".")

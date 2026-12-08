@@ -54,12 +54,14 @@ import pandas as pd
 #: list is intentionally NOT a full exchange registry: a market whose session
 #: opens after 00:00 UTC is already handled correctly by the UTC day, and
 #: listing it here would only add risk.
+# Chỉ các sàn mở phiên trước 00:00 UTC; mã khác giữ ngày theo UTC.
 CROSS_UTC_MIDNIGHT_EXCHANGES: dict[str, str] = {
     ".AX": "Australia/Sydney",
     ".NZ": "Pacific/Auckland",
 }
 
 
+# Tìm múi giờ của sàn tương ứng với mã đang xử lý.
 def exchange_timezone(symbol: Any) -> str | None:
     """The IANA timezone of the exchange that trades ``symbol``.
 
@@ -67,23 +69,27 @@ def exchange_timezone(symbol: Any) -> str | None:
     which means the UTC calendar day of a bar IS its trading day and no
     timezone conversion is needed.
     """
+    # Không có mã hoặc chuỗi rỗng thì không gán múi giờ.
     if symbol is None:
         return None
     text = str(symbol).strip().upper()
     if not text:
         return None
+    # So khớp hậu tố Yahoo (.AX, .NZ) để lấy IANA timezone.
     for suffix, tz_name in CROSS_UTC_MIDNIGHT_EXCHANGES.items():
         if text.endswith(suffix):
             return tz_name
     return None
 
 
+# Đổi thời điểm quan sát thành ngày phiên theo múi giờ sàn.
 def session_day_of(timestamp: Any, symbol: Any = None) -> date | None:
     """The trading day ``timestamp`` belongs to, for ``symbol``'s exchange.
 
     For an exchange whose session crosses UTC midnight this is the LOCAL
     calendar date; for every other exchange it is the UTC calendar date.
     """
+    # Giá trị rỗng hoặc không chuyển được thành Timestamp thì không có ngày phiên.
     if timestamp is None:
         return None
     try:
@@ -92,12 +98,14 @@ def session_day_of(timestamp: Any, symbol: Any = None) -> date | None:
         return None
     if pd.isna(stamp):
         return None
+    # Mốc naive được coi là UTC vì lakehouse lưu toàn bộ theo UTC.
     if stamp.tzinfo is None:
         stamp = stamp.tz_localize("UTC")
     tz_name = exchange_timezone(symbol)
     if tz_name is None:
         return stamp.date()
     try:
+        # Sàn vượt nửa đêm UTC dùng ngày lịch địa phương.
         return stamp.tz_convert(tz_name).date()
     except Exception:  # noqa: BLE001 - an unknown zone falls back to UTC
         return stamp.date()
@@ -110,12 +118,14 @@ def session_days(working: pd.DataFrame) -> pd.Series:
     carries a ``symbol`` column, each row's day is derived in its own
     exchange's timezone; otherwise the UTC day is used.
     """
+    # Mặc định lấy ngày UTC; không có cột symbol thì dừng tại đây.
     days = working["timestamp"].dt.date
     if "symbol" not in working.columns:
         return days
 
     symbols = working["symbol"].astype(str)
     days = days.copy()
+    # Chỉ ghi đè ngày cho các hàng thuộc sàn vượt nửa đêm UTC.
     for suffix, tz_name in CROSS_UTC_MIDNIGHT_EXCHANGES.items():
         mask = symbols.str.endswith(suffix, na=False)
         if not bool(mask.any()):

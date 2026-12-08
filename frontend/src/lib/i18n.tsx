@@ -1,4 +1,5 @@
-﻿/**
+﻿// Tập trung từ điển Việt và Anh cùng ngữ cảnh ngôn ngữ mà các thành phần dùng chung.
+/**
  * Simple i18n: Vietnamese-first với nút chuyển EN/Vi ở Header.
  *
  * Usage:
@@ -1020,6 +1021,7 @@ const I18nContext = createContext<Ctx | null>(null);
 
 const STORAGE_KEY = "stock-lakehouse-locale";
 
+// Cấp ngôn ngữ cho cây giao diện và khôi phục lựa chọn đã lưu trong trình duyệt.
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
     if (typeof window === "undefined") return "vi";
@@ -1027,6 +1029,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return stored === "en" || stored === "vi" ? stored : "vi";
   });
 
+  // Đồng bộ lựa chọn mới với trạng thái, bộ nhớ trình duyệt và thuộc tính ngôn ngữ HTML.
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     if (typeof window !== "undefined") {
@@ -1039,12 +1042,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nContext.Provider value={ctx}>{children}</I18nContext.Provider>;
 }
 
+// Đọc ngôn ngữ từ context; ngoài provider, sử dụng tiếng Việt làm giá trị dự phòng.
 export function useI18n(): Ctx {
   const ctx = useContext(I18nContext);
   return ctx ?? { locale: "vi", setLocale: () => undefined };
 }
 
 // ── Translation helper ─────────────────────────────────────────────────────
+// Tra bản dịch theo ngôn ngữ, sau đó thử tiếng Việt hoặc trả lại khóa khi thiếu bản dịch.
 export function t(key: string, locale: Locale = "vi"): string {
   return DICT[locale][key] ?? DICT.vi[key] ?? key;
 }

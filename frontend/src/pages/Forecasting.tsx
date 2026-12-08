@@ -29,8 +29,10 @@ import { toast } from "sonner";
 export function ForecastingPage() {
   const { symbol } = useMarket();
   const { locale } = useI18n();
+  // Lưu mô hình, tham số huấn luyện và trạng thái so sánh.
   const [model, setModel] = useState("linear_regression");
   const [horizon, setHorizon] = useState(5);
+  // Các tham số LSTM lần lượt là số vòng học, kích thước trạng thái ẩn, số tầng và số phiên mỗi chuỗi.
   const [epochs, setEpochs] = useState(8);
   const [hidden, setHidden] = useState(64);
   const [layers, setLayers] = useState(2);
@@ -39,19 +41,8 @@ export function ForecastingPage() {
   const [compareNote, setCompareNote] = useState("");
   const [commonComparison, setCommonComparison] = useState(false);
 
-  /*
-    THE PUBLISHED FORECASTS - THE FUTURE AXIS
-    ------------------------------------------
-    This is the set of forecasts the nightly batch wrote down BEFORE the
-    session opened, one row per model. It is read from the `predictions`
-    table through the same endpoint the Dashboard uses, so the two pages
-    cannot show different numbers for the same forecast.
-
-    It is deliberately NOT the result of the train/predict buttons below:
-    those recompute a forecast for the chart. This is the record of what
-    the system actually committed to, which is what makes it comparable
-    across models and scoreable against the real close.
-  */
+  // Đọc dự báo đã ghi trước phiên giao dịch từ cùng API với Dashboard.
+  // Kết quả chạy bằng các nút bên dưới phục vụ biểu đồ và được tải riêng.
   const publishedQuery = useQuery({
     queryKey: ["published-forecasts", symbol],
     queryFn: () => fetchPublishedForecasts(symbol),
@@ -59,16 +50,10 @@ export function ForecastingPage() {
     retry: 1,
   });
 
+  // Lấy thao tác huấn luyện và dự báo cho mã và mô hình đã chọn.
   const { train, predict } = useForecast(symbol, model);
 
-  // WHY THESE ARE RESET WHEN THE SYMBOL OR MODEL CHANGES
-  // ----------------------------------------------------
-  // A React Query mutation keeps its `data` until the next mutation runs.
-  // So after training AAPL and then switching to ROKU, `predict.data` still
-  // held AAPL's predictions - the chart kept showing the old symbol's
-  // curve, which is exactly the "the predicted line never changes"
-  // symptom. Resetting clears the stale series so the chart reflects the
-  // symbol that is actually selected.
+  // React Query giữ kết quả của lần gọi trước. Xóa kết quả khi đổi mã hoặc mô hình để biểu đồ hiện đúng lựa chọn.
   useEffect(() => {
     train.reset();
     predict.reset();
@@ -81,20 +66,20 @@ export function ForecastingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, model]);
 
+  // Ưu tiên kết quả dự báo mới; nếu chưa có thì dùng kết quả huấn luyện.
   const predictions =
     ((predict.data?.predictions || train.data?.predictions) as Array<{
       timestamp: string; actual: number | null; predicted: number; reference_close?: number | null;
     }> | undefined) ?? [];
   const metrics = (predict.data?.metrics || train.data) as Record<string, number> | undefined;
   const baseline = predict.data?.baseline ?? null;
-  // The empirical uncertainty band. It is the answer to "the forecast is
-  // a straight line - so how wrong can it be?".
+  // Khoảng dự báo được ước lượng từ các sai số đã quan sát trên dữ liệu ngoài mẫu.
   const uncertainty = predict.data?.uncertainty ?? null;
-  // `chart_holdout` means the numbers describe the curve below them;
-  // `training_split` means they are the values recorded at training time.
+  // chart_holdout chỉ số tính từ các điểm trên biểu đồ. training_split chỉ số đã ghi khi huấn luyện.
   const metricsSource = predict.data?.metrics_source;
   const modelNameLabel = MODELS.find((m) => m.id === model)?.label ?? model;
 
+  // Gửi yêu cầu dự báo và thông báo khi xảy ra lỗi.
   const onPredict = async () => {
     try {
       await predict.mutateAsync(horizon);
@@ -111,6 +96,7 @@ export function ForecastingPage() {
    * fails with "no trained model", which looks like a broken feature
    * rather than a missing step. The combined button removes the guess.
    */
+  // Chờ huấn luyện hoàn tất trước khi chạy dự báo.
   const onTrainAndPredict = async () => {
     try {
       await train.mutateAsync({
@@ -123,11 +109,13 @@ export function ForecastingPage() {
     }
   };
 
+  // Lấy kết quả so sánh và thêm đường cơ sở nếu có.
   const onCompare = async () => {
     try {
       const result = await compareModels(symbol);
       setCompare(result.baseline ? [...result.models, result.baseline] : result.models);
       setCompareNote(result.note);
+      // Ghi nhận khi các mô hình được so sánh trên cùng các phiên dự báo.
       setCommonComparison(result.comparison_scope === "common_target_sessions");
       toast.success(`Đã so sánh ${result.models.length} models cho ${symbol}`);
     } catch (error) {

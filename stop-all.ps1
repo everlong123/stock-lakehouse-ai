@@ -7,6 +7,7 @@
 #   .\stop-all.ps1 -Wsl         # WSL only
 # -All remains accepted for compatibility; it is no longer required.
 
+# Các cờ đầu vào chọn phạm vi dừng của môi trường phát triển.
 param(
     [switch]$All,
     [switch]$DevOnly,
@@ -19,6 +20,7 @@ $root = $PSScriptRoot
 $distro = "Ubuntu-24.04"
 . (Join-Path $root "scripts\wsl-command.ps1")
 
+# Dừng tiến trình backend và frontend cục bộ trước khi giải phóng hạ tầng.
 function Stop-Dev {
     # Prevent the daily trigger from leaving another refresh process behind.
     $refresh = Get-ScheduledTask -TaskName "Stock-LH-DailyRefresh" -ErrorAction SilentlyContinue
@@ -126,6 +128,7 @@ function Invoke-Wsl {
     return Invoke-ProjectWsl -Command $Command -Distro $distro -TimeoutSec $TimeoutSec
 }
 
+# Dừng các dịch vụ Docker thuộc môi trường phát triển.
 function Stop-Docker {
     param([string]$Mode)
     if (-not (Test-Path (Join-Path $root "docker-compose.yml"))) {
@@ -181,6 +184,7 @@ function Stop-Docker {
     return $false
 }
 
+# Tắt máy ảo WSL khi lệnh dừng bao gồm hạ tầng.
 function Stop-WslVm {
     # Frees the RAM held by `vmmemWSL`. On this box the VM is capped at 12GB
     # (.wslconfig) but `autoMemoryReclaim=gradual` only hands memory back in

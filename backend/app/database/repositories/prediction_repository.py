@@ -45,6 +45,7 @@ class PredictionRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    # Ghi dự báo mới hoặc cập nhật bản hiện hành, đồng thời lưu bản trước khi thay thế.
     def upsert(self, payload: dict[str, Any]) -> Prediction:
         """Store a forecast, replacing any earlier one for the same target.
 
@@ -166,6 +167,7 @@ class PredictionRepository:
         self.session.flush()
         return record
 
+    # Ghi kết quả chấm cho dự báo sau khi xác định được giá thực tế.
     def score(self, payload: dict[str, Any]) -> Prediction | None:
         """Write the outcome of an already-stored forecast.
 
@@ -196,6 +198,7 @@ class PredictionRepository:
         self.session.flush()
         return record
 
+    # Tìm dự báo chưa đối chiếu để tác vụ chấm xử lý khi có giá thực tế.
     def unscored(self, symbol: str | None = None, limit: int = 5000) -> list[Prediction]:
         """Forecasts whose target session has passed but that carry no score.
 
@@ -224,6 +227,7 @@ class PredictionRepository:
         stmt = stmt.order_by(Prediction.target_session.desc(), Prediction.id.desc()).limit(limit)
         return list(reversed(self.session.scalars(stmt).all()))
 
+    # Tổng hợp chỉ số để đánh giá nhóm dự báo đã chấm.
     def accuracy_summary(
         self,
         symbol: str | None = None,
@@ -394,6 +398,7 @@ class PredictionRepository:
             stmt = stmt.where(Prediction.model_name == model_name)
         return int(self.session.execute(stmt).scalar() or 0)
 
+    # Lấy chuỗi dự báo đã công bố và đã đối chiếu để báo cáo độ chính xác.
     def published_scored_series(
         self,
         symbol: str | None = None,
@@ -423,6 +428,7 @@ class PredictionRepository:
         stmt = stmt.order_by(Prediction.target_session.desc(), Prediction.id.desc()).limit(limit)
         return list(reversed(self.session.scalars(stmt).all()))
 
+    # Đếm dự báo theo thời điểm công bố so với phiên mục tiêu.
     def publication_timing_counts(self, symbol: str | None = None, model_name: str | None = None) -> dict:
         stmt = select(
             func.count(Prediction.id),
@@ -542,6 +548,7 @@ class PredictionRepository:
         )
         return self.session.scalars(stmt).first()
 
+    # Đọc các dự báo mới nhất thuộc cùng phiên mục tiêu.
     def latest_for_session(self, target_session: date) -> list[Prediction]:
         """Every forecast stored for one target session."""
         stmt = (

@@ -59,6 +59,7 @@ placeholder model, and it refuses to publish a model whose artefacts are
 missing or empty.
 """
 
+# Dò mô hình đã lưu và chuyển các tệp cần thiết đến máy chủ qua SSH.
 from __future__ import annotations
 
 import argparse

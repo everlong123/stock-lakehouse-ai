@@ -11,6 +11,7 @@ price-level model extrapolated off the end of it.
 These tests pin the guard that stops that from happening again.
 """
 
+# Kiểm tra các ngưỡng chấp nhận giá với trường hợp bình thường, thiếu giá và sai thang.
 from __future__ import annotations
 
 import pytest

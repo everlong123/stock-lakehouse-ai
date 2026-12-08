@@ -46,6 +46,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu dự báo cho phiên mục tiêu cùng các trường đối chiếu khi giá thực tế có sẵn.
 class Prediction(Base):
     """One next-session forecast for one symbol and one model."""
 

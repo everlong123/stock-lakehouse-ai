@@ -7,6 +7,7 @@ Nguyen tac:
   - Mui ten co nhan, khong cat qua khung
   - Chuc nhan chi tiet dua xuong chu thich ben duoi
 """
+# Tạo sơ đồ minh họa kiến trúc, luồng xử lý và các cơ chế được mô tả trong khóa luận.
 import os
 import matplotlib
 matplotlib.use("Agg")

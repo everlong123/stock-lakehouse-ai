@@ -1,4 +1,5 @@
 {
+  // Cấu hình này tham chiếu dự án TypeScript chính qua references và khai báo danh sách tệp riêng rỗng.
   "files": [],
   "references": [{ "path": "./tsconfig.json" }]
 }

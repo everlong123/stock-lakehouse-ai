@@ -23,6 +23,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/check_layer_divergence.py --days 90
 """
 
+# Đọc nội dung cùng phiên ở nhiều tầng để phát hiện giá đã khác dữ liệu gốc.
 from __future__ import annotations
 
 import argparse

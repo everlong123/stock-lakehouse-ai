@@ -21,6 +21,7 @@ import { DashboardPage } from "@/pages/Dashboard";
  * The payload of each route is fetched once and then cached by the
  * browser, so a second visit to a page costs nothing.
  */
+// React tải mã của những trang này khi mở đường dẫn tương ứng. Dashboard được nạp ngay khi vào ứng dụng.
 const MarketDataPage = lazy(() => import("@/pages/MarketData").then((m) => ({ default: m.MarketDataPage })));
 const TechnicalAnalysisPage = lazy(() => import("@/pages/TechnicalAnalysis").then((m) => ({ default: m.TechnicalAnalysisPage })));
 const ForecastingPage = lazy(() => import("@/pages/Forecasting").then((m) => ({ default: m.ForecastingPage })));
@@ -28,6 +29,7 @@ const BacktestingPage = lazy(() => import("@/pages/Backtesting").then((m) => ({ 
 const AIAgentPage = lazy(() => import("@/pages/AIAgent").then((m) => ({ default: m.AIAgentPage })));
 const SystemStatusPage = lazy(() => import("@/pages/SystemStatus").then((m) => ({ default: m.SystemStatusPage })));
 
+// Dùng bố cục chung cho các đường dẫn; hiển thị trạng thái tải khi trang chưa sẵn sàng.
 export default function App() {
   return (
     <Suspense fallback={<Loading />}>

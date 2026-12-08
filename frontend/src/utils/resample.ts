@@ -34,6 +34,7 @@ import { OHLCVPoint } from "@/types/stock";
 import { isUsableNumber, toFinite, tradingDay } from "@/utils/format";
 
 /** Granularity of a bar series. */
+// Các mức gom nến được hỗ trợ: ngày, tuần và tháng.
 export type BarInterval = "1d" | "1w" | "1mo";
 
 export const BAR_INTERVAL_LABELS: Record<BarInterval, string> = {
@@ -43,6 +44,7 @@ export const BAR_INTERVAL_LABELS: Record<BarInterval, string> = {
 };
 
 /** Label daily timestamps as sessions, never as intraday observations. */
+// Tạo nhãn kỳ giao dịch theo khoảng thời gian và ngôn ngữ.
 export function barPeriodLabel(timestamp: string, interval: BarInterval, locale: "vi" | "en" = "vi"): string {
   if (interval === "1w") {
     return `${locale === "vi" ? "Tuần từ" : "Week of"} ${weekKey(timestamp)}`;
@@ -54,6 +56,7 @@ export function barPeriodLabel(timestamp: string, interval: BarInterval, locale:
 }
 
 /** A bar whose OHLC values are all finite - safe to draw. */
+// Nến hợp lệ cho biểu đồ có đủ bốn giá trị OHLC dạng số.
 export type SolidBar = OHLCVPoint & {
   open: number;
   high: number;
@@ -70,6 +73,7 @@ export type SolidBar = OHLCVPoint & {
  * into the previous day for any user east of Greenwich in the evening, and
  * the bucket boundaries would no longer line up with the daily bars.
  */
+// Chuẩn hóa thời điểm thành khóa ngày UTC; thời điểm không hợp lệ cho khóa rỗng.
 function utcDayKey(timestamp: string): string {
   const ms = Date.parse(timestamp);
   if (Number.isNaN(ms)) return "";
@@ -83,6 +87,7 @@ function utcDayKey(timestamp: string): string {
  * for every exchange this project tracks (VN, US). Anchoring on Monday means
  * a weekly bar covers exactly one trading week.
  */
+// Lùi về thứ Hai theo UTC để tạo khóa chung cho cả tuần.
 function weekKey(timestamp: string): string {
   const ms = Date.parse(timestamp);
   if (Number.isNaN(ms)) return "";
@@ -94,12 +99,15 @@ function weekKey(timestamp: string): string {
 }
 
 /** The month a timestamp belongs to, as `YYYY-MM`. */
+// Lấy năm và tháng theo UTC làm khóa nhóm.
 function monthKey(timestamp: string): string {
   const ms = Date.parse(timestamp);
   if (Number.isNaN(ms)) return "";
   return new Date(ms).toISOString().slice(0, 7);
 }
 
+// Chọn cách tạo khóa nhóm theo khoảng nến.
+// Tạo khóa nhóm theo ngày, tuần hoặc tháng để gộp các thanh cùng kỳ.
 function bucketKey(timestamp: string, interval: BarInterval): string {
   switch (interval) {
     case "1w":
@@ -123,6 +131,8 @@ function bucketKey(timestamp: string, interval: BarInterval): string {
  *
  * Returns the input unchanged for "1d" - no copy, no work.
  */
+// Gom nến theo kỳ, cộng khối lượng và cập nhật các giá trị OHLC hợp lệ.
+// Gộp các thanh cùng kỳ theo quy tắc mở đầu, đỉnh, đáy, đóng cuối và tổng khối lượng.
 export function resampleBars(
   points: OHLCVPoint[],
   interval: BarInterval,
@@ -143,6 +153,7 @@ export function resampleBars(
 
   const buckets = new Map<string, Bucket>();
 
+  // Duyệt các điểm và tích lũy dữ liệu vào nhóm ngày, tuần hoặc tháng.
   for (const p of points) {
     const key = bucketKey(p.timestamp, interval);
     if (!key) continue;
@@ -153,6 +164,7 @@ export function resampleBars(
     const close = toFinite(p.close);
     const volume = toFinite(p.volume) ?? 0;
 
+    // Khởi tạo nhóm bằng điểm đầu tiên, kể cả khi chưa có giá mở cửa hợp lệ.
     const existing = buckets.get(key);
     if (!existing) {
       // First bar seen in this bucket. It sets the bucket's timestamp (the
@@ -170,6 +182,7 @@ export function resampleBars(
       continue;
     }
 
+    // Luôn cộng khối lượng; chỉ cập nhật giá khi giá mở cửa hợp lệ.
     existing.volume += volume;
     if (open === undefined) continue; // no usable price - volume only
 
@@ -188,6 +201,7 @@ export function resampleBars(
     if (close !== undefined) existing.close = close;
   }
 
+  // Bỏ nhóm không có giá hợp lệ, tạo nến kết quả và sắp xếp theo thời gian.
   const out: OHLCVPoint[] = [];
   for (const b of buckets.values()) {
     if (!b.priced) continue; // no usable price in this bucket - skip it
@@ -215,6 +229,8 @@ export function resampleBars(
  * need. Bars that cannot be drawn are dropped rather than rendered as
  * gaps with nulls.
  */
+// Sau khi gom, chỉ giữ nến có đủ bốn giá trị OHLC hữu hạn.
+// Chuyển kết quả gộp về dạng đủ giá trị cho thành phần vẽ cần thanh hoàn chỉnh.
 export function resampleSolidBars(
   points: SolidBar[],
   interval: BarInterval,

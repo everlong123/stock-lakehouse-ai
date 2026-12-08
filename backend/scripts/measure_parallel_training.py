@@ -20,6 +20,7 @@ symbols, and the effective seconds per symbol. The ratio between the
 serial cost and the parallel cost is the speed-up.
 """
 
+# Đo thời gian và thông lượng khi chạy các lần huấn luyện LSTM song song.
 from __future__ import annotations
 
 import argparse

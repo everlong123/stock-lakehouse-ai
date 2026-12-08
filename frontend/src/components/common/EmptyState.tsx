@@ -1,3 +1,4 @@
+// Hiển thị nội dung giải thích khi truy vấn thành công nhưng chưa có hàng nào để trình bày.
 import type { ReactNode } from "react";
 import { FileSearch } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ interface EmptyStateProps {
  * region look like a populated one. A dashed outline says "nothing here
  * yet" without needing a word to say it.
  */
+// Hiển thị thông báo và hành động tùy chọn khi chưa có dữ liệu.
 export function EmptyState({ message, hint, icon, action, className }: EmptyStateProps) {
   return (
     <div

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Render mot so trang PDF ra PNG de kiem tra hinh thuc."""
+# Chuyển các trang PDF được chọn thành PNG dùng để xem nhanh hình thức.
 import os
 import pymupdf
 

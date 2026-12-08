@@ -35,6 +35,7 @@ class SilverLayer:
         """Clean Bronze data using Spark when enabled, otherwise Pandas."""
         if bronze_frame.empty:
             raise DataValidationError("Bronze frame is empty; cannot build Silver.")
+        # Dùng Spark khi được bật và khởi tạo được phiên. Các trường hợp còn lại xử lý bằng Pandas.
         spark = get_spark_session() if spark_enabled() else None
         if spark is not None:
             return self._transform_spark(bronze_frame, spark)
@@ -71,9 +72,11 @@ class SilverLayer:
         Passing None writes everything, which is what a full backfill must
         do.
         """
+        # Chia dữ liệu theo mã và tháng rồi ghi song song từ tháng có thể bị ảnh hưởng.
         partitions = split_by_partition(silver_frame)
         selected = partitions_from(partitions, changed_since)
         paths = _write_partitions_concurrently(self.storage, self.layer_name, selected)
+        # Cập nhật báo cáo chất lượng từng mã và xóa bản đọc cũ khỏi bộ nhớ đệm.
         for symbol in silver_frame["symbol"].unique():
             self.storage.write_json(
                 self.layer_name,
@@ -95,6 +98,7 @@ class SilverLayer:
         those was a full download of the symbol's ~121 monthly
         partitions.
         """
+        # Dùng lại dữ liệu đầy đủ đã đọc để tránh tải lại các tệp Parquet.
         cached = frame_cache.get_cached(self.layer_name, symbol)
         if cached is not None:
             return cached
@@ -132,10 +136,12 @@ class SilverLayer:
         if since is None and until is None:
             return self.read(symbol)
 
+        # Nếu đã có toàn bộ lịch sử trong bộ nhớ đệm, cắt khoảng ngày trực tiếp từ bản đó.
         cached = frame_cache.get_cached(self.layer_name, symbol)
         if cached is not None:
             return slice_window(cached, since, until)
 
+        # Chỉ tải phân vùng tháng có thể chứa các phiên được yêu cầu.
         frame = self.storage.read_prefix_window(
             self.layer_name, symbol_prefix(symbol), since=since, until=until
         )
@@ -194,6 +200,7 @@ class SilverLayer:
                 continue
             if frame is None or frame.empty:
                 continue
+            # Lấy giá đóng cửa của phiên mới nhất có dữ liệu hợp lệ trong phân vùng.
             result = newest_bar_session_close(frame, symbol)
             if result[0] is not None:
                 return result
@@ -244,6 +251,7 @@ class SilverLayer:
             return {}
         combined["timestamp"] = pd.to_datetime(combined["timestamp"], utc=True, errors="coerce")
         combined = combined.dropna(subset=["timestamp"])
+        # Sắp xếp để có thể chọn giá đóng cửa từ dòng cuối cùng của mỗi ngày giao dịch.
         combined = combined.sort_values("timestamp")
         closes: dict[object, float] = {}
         for day, group in combined.groupby(
@@ -260,6 +268,7 @@ class SilverLayer:
         return int(self.storage.count_objects(self.layer_name, prefix))
 
     def _transform_pandas(self, frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+        # Sao chép dữ liệu Bronze trước khi chuẩn hóa mã, thời gian và cột số.
         working = frame.copy()
         original_count = len(working)
         working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True)
@@ -285,6 +294,7 @@ class SilverLayer:
             logger.info("Silver collapsed %s re-stamped session rows", same_bar_count)
         working = working.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
 
+        # Xác định từng dòng thiếu trường bắt buộc hoặc có giá và khối lượng không hợp lệ.
         missing_mask = working[["open", "high", "low", "close", "volume", "timestamp"]].isna().any(axis=1)
         duplicate_mask = duplicate_mask.reindex(working.index, fill_value=False)
         invalid_ohlc = ~(
@@ -297,6 +307,7 @@ class SilverLayer:
         invalid_volume = working["volume"] < 0
         invalid_mask = missing_mask | invalid_ohlc | invalid_volume
 
+        # Ghi rõ từng lý do để có thể kiểm tra lại các dòng bị đánh dấu.
         error_frame = working[invalid_mask | duplicate_mask].copy()
         error_frame["error_reason"] = ""
         error_frame.loc[missing_mask, "error_reason"] = error_frame.loc[missing_mask, "error_reason"] + "missing;"
@@ -332,6 +343,7 @@ class SilverLayer:
         # has a missing volume would be summed into a bar with a valid volume
         # and sail through, and the rejection counters would report zero.
         # Validating first keeps every invalid row visible in `_errors/`.
+        # Gộp các dòng hợp lệ về một cây nến mỗi ngày giao dịch rồi ghi lại số dòng đã gộp.
         valid, session_report = canonicalize_daily_sessions(working[~invalid_mask])
         if session_report["duplicate_session_rows_dropped"] or session_report["intraday_days_aggregated"]:
             logger.info(
@@ -345,6 +357,7 @@ class SilverLayer:
         valid = valid.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
         valid = valid.sort_values(["symbol", "timestamp"]).reset_index(drop=True)
 
+        # Gom các bộ đếm và khoảng ngày của dữ liệu sạch cho báo cáo chất lượng.
         quality = {
             "engine": "pandas",
             "record_count": int(len(valid)),
@@ -373,6 +386,7 @@ class SilverLayer:
         from pyspark.sql import functions as F
         from pyspark.sql.types import DoubleType, StringType, TimestampType
 
+        # Chuyển bảng sang Spark DataFrame để ép kiểu và lọc bản ghi bằng Spark.
         sdf = spark.createDataFrame(frame)
         sdf = (
             sdf.withColumn("symbol", F.upper(F.col("symbol").cast(StringType())))
@@ -395,6 +409,7 @@ class SilverLayer:
             | (F.col("high") < F.col("low"))
             | (F.col("volume") < 0)
         )
+        # Lọc dòng lỗi, gộp các dòng trùng mã và thời điểm rồi sắp theo thứ tự phiên.
         valid_sdf = sdf.filter(~invalid).dropDuplicates(["symbol", "timestamp"]).orderBy("symbol", "timestamp")
         error_count = sdf.filter(invalid).count()
         pandas_frame = valid_sdf.toPandas()

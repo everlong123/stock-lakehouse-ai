@@ -17,6 +17,7 @@ Usage:
     python backend/scripts/check_brand_mark.py
 """
 
+# Đọc các thành phần hiển thị thương hiệu và so tính nhất quán ở những vị trí sử dụng.
 from __future__ import annotations
 
 import re

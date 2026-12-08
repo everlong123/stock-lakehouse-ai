@@ -32,6 +32,7 @@ _INTERVAL_MAP: dict[str, str] = {
 }
 
 
+# Tải thư viện yfinance theo cách xử lý được trường hợp thư viện không khả dụng.
 def _safe_yfinance_import() -> Any:
     """Import ``yfinance`` lazily and convert ``ImportError`` to ``DataSourceError``."""
 
@@ -68,6 +69,7 @@ class YFinancePythonProvider(StockDataProvider):
 
     # ------------------------------------------------------------------ helpers
 
+    # Chuẩn hóa cột và chỉ mục thời gian của bảng trả về từ yfinance.
     @staticmethod
     def _normalize(df: pd.DataFrame, symbol: str, source: str) -> pd.DataFrame:
         """Return a DataFrame conforming to :data:`OHLCV_COLUMNS`."""
@@ -128,6 +130,7 @@ class YFinancePythonProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Yêu cầu yfinance tải dữ liệu theo khung nến và cửa sổ lịch sử.
     def get_historical_data(
         self,
         symbol: str,
@@ -215,6 +218,7 @@ class YFinancePythonProvider(StockDataProvider):
 
     # ------------------------------------------------------- auxiliary helpers
 
+    # Chuyển số ngày sang ký hiệu khoảng thời gian mà yfinance hỗ trợ.
     @staticmethod
     def _days_to_period(days: int, interval: str) -> str:
         """Map a number of days to a Yahoo ``period`` token."""

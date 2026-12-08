@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """So sanh chi NOI DUNG VAN BAN (bo qua muc luc, danh muc, so trang)."""
+# Lọc phần văn bản chính khỏi hai bản rồi so sánh các đoạn theo nội dung.
 import os
 import re
 import difflib

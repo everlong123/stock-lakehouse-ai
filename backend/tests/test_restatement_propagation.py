@@ -30,6 +30,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe tests/test_restatement_propagation.py
 """
 
+# Thay đổi bản ghi từ nguồn và xác minh kết quả sửa được chuyển tiếp qua Silver và Gold.
 from __future__ import annotations
 
 import sys

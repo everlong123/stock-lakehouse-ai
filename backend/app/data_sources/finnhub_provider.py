@@ -25,6 +25,7 @@ from app.data_sources.time_utils import as_utc
 logger = get_logger(__name__)
 
 
+# Gom các thao tác giá, thông tin công ty và tìm mã qua Finnhub.
 class FinnhubProvider(StockDataProvider):
     """Fetch OHLCV data via Finnhub API.
 
@@ -67,6 +68,7 @@ class FinnhubProvider(StockDataProvider):
     def has_credentials(self) -> bool:
         return bool(self.api_key) and self.api_key != "demo"
 
+    # Dùng cùng cách gửi yêu cầu Finnhub cho các thao tác khác nhau.
     def _request(self, endpoint: str, params: dict | None = None) -> dict:
         if not self.has_credentials:
             raise DataSourceError(
@@ -121,6 +123,7 @@ class FinnhubProvider(StockDataProvider):
         except Exception:
             return False
 
+    # Lấy chuỗi nến rồi ghép các mảng thời gian, giá và khối lượng thành từng dòng.
     def get_historical_data(
         self,
         symbol: str,
@@ -216,11 +219,13 @@ class FinnhubProvider(StockDataProvider):
 
     # ------------------------------------------------------------------ extras
 
+    # Đọc thông tin doanh nghiệp tách riêng với chuỗi giá.
     def get_company_info(self, symbol: str) -> dict[str, Any]:
         """Return company profile (used by AI Agent fundamentals tool)."""
 
         return self._request("stock/profile2", {"symbol": symbol.upper()})
 
+    # Tra mã theo cụm từ để xác định mã mà Finnhub hỗ trợ.
     def search_symbols(self, query: str) -> list[dict[str, Any]]:
         """Return Finnhub search results for ``query``."""
 

@@ -25,6 +25,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe tests/test_refresh_watermark.py
 """
 
+# Mô phỏng nến đang hình thành để xác minh mốc cập nhật chỉ tiến theo dữ liệu đã ổn định.
 from __future__ import annotations
 
 import sys

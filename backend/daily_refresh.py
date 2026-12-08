@@ -60,6 +60,7 @@ def _log(message: str) -> None:
             pass
 
 
+# Chờ đường dẫn kiểm tra của API phản hồi trước khi yêu cầu cập nhật.
 def wait_for_backend(timeout_seconds: int = WAIT_FOR_BACKEND_SECONDS) -> bool:
     """Poll the health endpoint until the API answers or the timeout expires.
 
@@ -85,6 +86,7 @@ def wait_for_backend(timeout_seconds: int = WAIT_FOR_BACKEND_SECONDS) -> bool:
     return False
 
 
+# Gửi lệnh chạy cập nhật dữ liệu theo lịch sau khi máy chủ sẵn sàng.
 def trigger_run(symbols: list[str] | None) -> dict:
     url = f"{API_BASE}/api/v1/admin/auto-refresh/run"
     params = {}

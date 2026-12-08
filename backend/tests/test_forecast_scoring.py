@@ -23,6 +23,7 @@ because a test that fails because the infrastructure is down teaches
 nothing about the scoring logic.
 """
 
+# Gắn dự báo với giá đóng cửa của đúng phiên rồi kiểm tra sai số, hướng và trạng thái chờ.
 from __future__ import annotations
 
 import sys

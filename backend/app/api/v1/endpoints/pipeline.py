@@ -100,6 +100,8 @@ class StorageStatusResponse(BaseModel):
 # ─── Endpoints ──────────────────────────────────────────────────────────────────
 
 
+# Chạy pipeline lakehouse với cấu hình trong yêu cầu.
+# Nhận cấu hình lần chạy và chuyển công việc xử lý dữ liệu cho dịch vụ pipeline.
 @router.post("/run", response_model=PipelineRunResponse)
 async def run_lakehouse_pipeline(request: PipelineRunRequest) -> PipelineRunResponse:
     """
@@ -140,6 +142,8 @@ async def run_lakehouse_pipeline(request: PipelineRunRequest) -> PipelineRunResp
     return await run_in_threadpool(_run)
 
 
+# Tra cứu trạng thái lần chạy theo mã định danh.
+# Đọc trạng thái theo mã lần chạy để giao diện theo dõi tiến độ.
 @router.get("/run/{run_id}", response_model=PipelineRunResponse)
 def get_pipeline_run(run_id: str, use_minio: bool | None = None) -> PipelineRunResponse:
     """Read the persisted result of an actual pipeline execution."""
@@ -156,6 +160,8 @@ def get_pipeline_run(run_id: str, use_minio: bool | None = None) -> PipelineRunR
     return PipelineRunResponse(**payload)
 
 
+# Đọc thông tin các tầng dữ liệu theo mã.
+# Đọc thông tin hiện có của một mã theo từng tầng lưu trữ.
 @router.get("/layers/{symbol}", response_model=LayerInfoResponse)
 def get_layer_info(
     symbol: str,
@@ -172,6 +178,8 @@ def get_layer_info(
     return LayerInfoResponse(**info)
 
 
+# Đọc dữ liệu lakehouse theo mã và tùy chọn yêu cầu.
+# Trả dữ liệu của mã từ tầng được yêu cầu.
 @router.get("/data/{symbol}")
 def get_lakehouse_data(
     symbol: str,
@@ -222,6 +230,8 @@ def get_lakehouse_data(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Kiểm tra trạng thái backend lưu trữ.
+# Trả tên backend lưu trữ cùng trạng thái khả dụng.
 @router.get("/storage/status", response_model=StorageStatusResponse)
 def get_storage_status() -> StorageStatusResponse:
     """Get status of the storage backend."""
@@ -243,6 +253,7 @@ def get_storage_status() -> StorageStatusResponse:
         )
 
 
+# Liệt kê các mã được hỗ trợ.
 @router.get("/symbols/supported")
 def get_supported_symbols() -> dict:
     """Get list of supported symbols."""
@@ -253,6 +264,7 @@ def get_supported_symbols() -> dict:
     }
 
 
+# Khởi tạo lưu trữ theo cấu hình yêu cầu.
 @router.post("/storage/initialize")
 def initialize_storage(
     use_minio: bool = Query(default=True),

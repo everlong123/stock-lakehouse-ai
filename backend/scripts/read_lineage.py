@@ -8,6 +8,7 @@ fetched, or fetched and then dropped.
     python3 scripts/read_lineage.py ABX.TO BBD BIDU
 """
 
+# Đọc thông tin nguồn đi kèm dữ liệu Bronze để truy vết ngày giao dịch bị thiếu.
 from __future__ import annotations
 
 import io

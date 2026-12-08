@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
+# Định nghĩa tham số đọc dữ liệu cần cho việc tính chỉ báo kỹ thuật.
 class IndicatorRequest(BaseModel):
     interval: str = "1d"
     sma: bool = True

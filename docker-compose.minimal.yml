@@ -20,6 +20,7 @@
 # work nobody was watching — the Kafka healthcheck forked a full JVM every
 # 30 seconds, and the auto-refresh pass re-fetched every symbol on boot.
 
+# Lớp cấu hình cho chế độ nhẹ. Các biến trong backend giảm tác vụ nền khi hệ thống đã có dữ liệu để đọc.
 services:
   backend:
     environment:

@@ -9,11 +9,13 @@ tools answer the "right now" questions that change as the lakehouse grows.
 
 from __future__ import annotations
 
+# Nhập các kiểu và công cụ chuẩn phục vụ đường dẫn và dữ liệu trả về.
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+# Nạp cấu hình, danh sách mã và thành phần truy cập dữ liệu của hệ thống.
 from app.core.config import settings
 from app.core.constants import (
     CRYPTO_SYMBOLS,
@@ -37,6 +39,7 @@ logger = get_logger(__name__)
 # ── pydantic schemas (no parameters for system queries; kept for parity) ──
 
 
+# Các schema khai báo bộ lọc, giá trị mặc định và mô tả đầu vào cho tool.
 class SymbolsInfoInput(BaseModel):
     region: str = Field(
         default="all",
@@ -69,6 +72,7 @@ class StorageStatsInput(BaseModel):
 # ── helpers ────────────────────────────────────────────────────────────────
 
 
+# Đếm object trong lớp lưu trữ; -1 báo lỗi, khác với lớp rỗng có số đếm bằng 0.
 def _safe_count(layer: str) -> int:
     """Count objects in a MinIO/local bucket, never raising to the caller."""
     try:
@@ -78,6 +82,7 @@ def _safe_count(layer: str) -> int:
         return -1
 
 
+# Chỉ trả về đường dẫn mô hình khi thư mục cấu hình tồn tại và truy cập được.
 def _models_root() -> Path | None:
     """Return the on-disk model directory if it exists."""
     try:
@@ -87,6 +92,9 @@ def _models_root() -> Path | None:
         return None
 
 
+# Dò registry.json trong thư mục mã hoặc sâu thêm một cấp mô hình.
+# Chuẩn hóa tên mã thành chữ hoa, loại trùng và sắp xếp kết quả.
+# Dò các mã có mô hình dự báo hiện diện trong nơi lưu mô hình.
 def _discover_trained_symbols() -> list[str]:
     """List symbols that have at least one model trained on disk."""
     root = _models_root()
@@ -110,6 +118,7 @@ def _discover_trained_symbols() -> list[str]:
     return sorted(set(syms))
 
 
+# Trích xuất tên mô hình, mã và các chỉ số đánh giá từ registry.
 def _summarise_trained_models(symbol: str) -> list[dict[str, Any]]:
     """Return a slim summary for each trained model of a symbol."""
     records = list_trained_models(symbol)
@@ -131,6 +140,7 @@ def _summarise_trained_models(symbol: str) -> list[dict[str, Any]]:
 # ── public tools ──────────────────────────────────────────────────────────
 
 
+# Trả thông tin danh mục mã để Agent hướng dẫn tra cứu dữ liệu có sẵn.
 def get_symbols_info(region: str = "all") -> dict[str, Any]:
     """Trả về thống kê về các mã chứng khoán mà hệ thống hỗ trợ.
 
@@ -138,8 +148,10 @@ def get_symbols_info(region: str = "all") -> dict[str, Any]:
     kiểu "có bao nhiêu mã?" hoặc "hệ thống theo dõi những mã nào?", agent
     sẽ gọi tool này thay vì bịa số.
     """
+    # Chuẩn hóa bộ lọc trước khi thống kê và chọn dữ liệu theo khu vực.
     region = (region or "all").lower().strip()
 
+    # Hợp các nhóm mã để loại trùng; số lượng phản ánh cấu hình, không phải dữ liệu có sẵn.
     configured = set(GLOBAL_SYMBOLS) | set(MARKET_INDEXES) | set(CRYPTO_SYMBOLS) | set(VN_SYMBOLS)
 
     payload: dict[str, Any] = {
@@ -170,6 +182,7 @@ def get_symbols_info(region: str = "all") -> dict[str, Any]:
         ),
     }
 
+    # Bổ sung thông tin riêng hoặc danh sách mẫu cho khu vực được chọn.
     if region == "us":
         payload["sample_us_symbols"] = US_SYMBOLS[:25]
         payload["us_symbols_total"] = len(US_SYMBOLS)
@@ -193,6 +206,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
     "mô hình nào đã train cho VCB?" hoặc "đã có bao nhiêu model?", agent
     sẽ gọi tool này.
     """
+    # Khởi tạo cấu trúc kết quả và thống kê trước khi truy cập registry.
     out: dict[str, Any] = {
         "filter_symbol": symbol.upper() if symbol else None,
         "models": [],
@@ -204,6 +218,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
     }
 
     try:
+        # Có mã lọc: lấy mô hình của mã đó; không có mã: tổng hợp mọi mã đã dò được.
         if symbol:
             models = _summarise_trained_models(symbol)
             out["models"] = models
@@ -226,6 +241,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
                     name = rec.get("model_name") or "unknown"
                     by_name[name] = by_name.get(name, 0) + 1
                     all_records.append(rec)
+            # Giới hạn 50 bản ghi trả về; tổng thống kê vẫn tính trên toàn bộ bản ghi.
             out["models"] = all_records[:50]  # cap so the JSON isn't massive
             out["models_truncated"] = len(all_records) > 50
             out["summary"] = {
@@ -238,6 +254,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
         logger.warning("get_trained_models failed: %s", exc)
         out["error"] = str(exc)
 
+    # Kiến trúc được hỗ trợ không đồng nghĩa với mô hình đã được huấn luyện.
     out["model_architecture_supported"] = [
         "linear_regression",
         "arima",
@@ -247,6 +264,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
     return out
 
 
+# Trả mô tả các thành phần hệ thống khi người dùng hỏi về Anchor.
 def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
     """Mô tả kiến trúc hệ thống (Bronze → Silver → Gold, providers, tech stack).
 
@@ -255,6 +273,7 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
     có bật Spark không...).
     """
     storage = get_storage_backend()
+    # Chuẩn hóa mức chi tiết; thông tin runtime lấy từ cấu hình và backend hiện hành.
     detail_level = (detail_level or "summary").lower().strip()
 
     payload: dict[str, Any] = {
@@ -335,6 +354,7 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
         ),
     }
 
+    # Chế độ đầy đủ bổ sung tên biến môi trường và chi tiết nguồn dữ liệu Việt Nam.
     if detail_level == "full":
         payload["env_keys_relevant"] = [
             "DATA_SOURCE", "STORAGE_BACKEND", "USE_SPARK",
@@ -353,12 +373,14 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
     return payload
 
 
+# Tóm tắt tình trạng ba tầng lưu trữ cho câu hỏi về dữ liệu hệ thống.
 def get_storage_stats(layer: str = "all") -> dict[str, Any]:
     """Thống kê MinIO (hoặc local storage): số object, kích thước, tỉ lệ giữa các layer.
 
     Dùng để trả lời "Bronze có bao nhiêu parquet file?" hoặc "toàn bộ
     lakehouse chiếm bao nhiêu dung lượng?".
     """
+    # Chuẩn hóa bộ lọc và xác định các lớp được thống kê khi chọn tất cả.
     layer = (layer or "all").lower().strip()
     layers = (
         ("bronze", "stock-bronze"),
@@ -381,6 +403,8 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
 
     # The MinIO backend has a method that returns both count + size; the local
     # backend exposes count_objects only. We degrade gracefully per layer.
+    # Đếm object theo lớp; lỗi đếm trả về -1 cùng thông báo lỗi.
+    # Với MinIO, thử cộng kích thước object theo byte và quy đổi sang MiB.
     def _stats_for(name: str) -> dict[str, Any]:
         try:
             count = int(storage.count_objects(name, ""))
@@ -402,12 +426,14 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
             info["size_error"] = str(exc)
         return info
 
+    # Chọn toàn bộ lớp đã khai báo hoặc chỉ lớp được truyền vào.
     target_layers = (
         [name for name, _ in layers]
         if layer == "all"
         else [layer]
     )
 
+    # Chỉ cộng số đếm dương; lớp rỗng hoặc gặp lỗi không tăng tổng.
     for name in target_layers:
         stats = _stats_for(name)
         payload["buckets"][name] = stats
@@ -416,6 +442,7 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
             payload["summary"]["total_objects"] += c
             payload["summary"]["layers_with_data"] += 1
 
+    # Đếm số mã có phân vùng thực tế, tách biệt với số object trong từng lớp.
     # Add a lightweight live sample from the layer record_count wrappers —
     # these count symbol=* prefixes in the actual lakehouse zone, so they're
     # the most accurate count of "symbols that have at least one partition".
@@ -428,6 +455,7 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         logger.warning("live_counts failed: %s", exc)
 
+    # Bổ sung trạng thái kết nối cơ sở dữ liệu vào kết quả.
     # Surface MySQL status so the LLM can mention it if relevant
     payload["mysql_connected"] = bool(check_database_connection())
 

@@ -95,6 +95,7 @@ _MAX_HORIZON_SPREAD = 3.00
 MIN_RESIDUAL_SAMPLES = 20
 
 
+# Tập hợp chênh lệch giữa dự báo và quan sát dùng để ước lượng độ phân tán.
 def collect_residuals(history: list[dict[str, Any]]) -> dict[int, list[float]]:
     """Group the model's real hold-out errors by forecast horizon.
 
@@ -120,6 +121,7 @@ def collect_residuals(history: list[dict[str, Any]]) -> dict[int, list[float]]:
     return residuals
 
 
+# Lấy các phân vị của sai số để làm biên của từng mức khoảng dự báo.
 def _quantiles(samples: np.ndarray, levels: tuple[float, ...]) -> dict[float, float]:
     """The central interval of each level, from the empirical sample.
 
@@ -140,6 +142,7 @@ def _quantiles(samples: np.ndarray, levels: tuple[float, ...]) -> dict[float, fl
     return out
 
 
+# Đặt các biên bất định quanh từng điểm dự báo.
 def build_band(
     residuals_by_horizon: dict[int, list[float]],
     horizon: int,
@@ -259,6 +262,7 @@ def build_band(
     }
 
 
+# Đưa số liệu mô hình và đường cơ sở về cùng cấu trúc so sánh.
 def compare_with_baseline(
     model_residuals: dict[int, list[float]],
     baseline_residuals: dict[int, list[float]],

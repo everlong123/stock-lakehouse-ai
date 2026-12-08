@@ -247,6 +247,7 @@ DECKS: dict[str, dict[str, str]] = {
 _CODE_RE = re.compile(r"`([^`]+)`")
 
 
+# Chuyển nội dung câu hỏi hoặc câu trả lời thành phần trình bày dùng được trên thẻ.
 def render(text: str) -> str:
     """Render a plain-text answer into the HTML Anki will display.
 
@@ -347,6 +348,7 @@ def _inline(text: str) -> str:
     return escaped
 
 
+# Tạo định danh ổn định để Anki nhận ra cùng một ghi chú khi nhập lại.
 def note_guid(deck_slug: str, term: str) -> int:
     """A STABLE note GUID derived from the deck and the term.
 
@@ -365,6 +367,7 @@ def note_guid(deck_slug: str, term: str) -> int:
     return int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
 
 
+# Dùng một cấu trúc chung để gom thẻ, thẻ phân loại và tệp gói.
 class DeckBuilder:
     """Collect notes for one deck and write the ``.apkg``."""
 

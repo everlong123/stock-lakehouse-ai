@@ -1,3 +1,4 @@
+// Trình bày các phép đo tóm tắt dưới dạng danh sách nhãn và giá trị.
 import { cn } from "@/lib/utils";
 import { changeClass } from "@/utils/format";
 
@@ -62,6 +63,7 @@ interface KeyStatisticsProps {
  * length. Pinning the numbers to a single right edge is what makes the
  * decimals line up, and that is the whole point of the panel.
  */
+// Trình bày danh sách chỉ số và dùng màu để thể hiện chiều biến động.
 export function KeyStatistics({ title, stats, className }: KeyStatisticsProps) {
   if (stats.length === 0) return null;
 

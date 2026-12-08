@@ -13,54 +13,19 @@ import { strategySummary } from "@/utils/backtestLabels";
 type TabId = "single" | "windows" | "population";
 
 /**
- * Strategy evaluation — one page, three scales.
- *
- * WHY THREE TABS AND NOT TWO
- * --------------------------
- * The reader has two questions, and they need different amounts of
- * evidence:
- *
- * 1. "What happened on this stock?"  → the single-symbol backtest.
- * 2. "Does it hold up on data it never saw, and does it beat simply
- *    holding?" → the walk-forward.
- * 3. "Does it hold up ACROSS many stocks?" → the multi-symbol report.
- *
- * The walk-forward used to be invisible on the page: only the agent
- * could run it, and only its AGGREGATE over many symbols was published.
- * So the reader could read the population median and never see a single
- * out-of-sample window - which is the measurement the median is made of.
- *
- * WHY THE SCALES ARE ORDERED SMALLEST TO LARGEST
- * ----------------------------------------------
- * A reader should meet the concrete measurement before the aggregate:
- * one symbol, then one symbol over many windows, then the population.
- * Each step widens the sample and the claim gets weaker, so the order
- * walks the reader from "I can check this by hand" to "this is what
- * happens across the universe".
- *
- * WHY THE STRATEGY IS PAGE-LEVEL STATE
- * ------------------------------------
- * The page owns the strategy so that all three tabs measure the SAME
- * rule. Splitting the choice across the tabs would let a reader compare
- * a MA run against an RSI report without noticing.
+ * Đánh giá cùng một chiến lược ở ba phạm vi.
+ * Tab đầu mô phỏng trên một mã. Tab thứ hai kiểm thử ngoài mẫu qua nhiều cửa sổ.
+ * Tab cuối tổng hợp kết quả trên nhiều mã để xem chiến lược có ổn định không.
  */
 export function BacktestingPage() {
   const { locale } = useI18n();
+  // Mở tab mô phỏng một mã khi vào trang.
   const [tab, setTab] = useState<TabId>("single");
-  // The strategy is page-level state so BOTH tabs measure the same rule.
+  // Lưu chiến lược ở cấp trang để cả ba tab đều dùng lựa chọn này.
   const [strategy, setStrategy] = useState("ma_crossover");
 
-  /**
-   * The catalog the form reads.
-   *
-   * WHY IT IS FETCHED AND NOT HARD-CODED
-   * ------------------------------------
-   * The bounds and the cross-field rule used to be written twice - once
-   * in the backend schema, once in the form - and the two drifted apart.
-   * That is how the reader ended up with a bare HTTP 422 when changing
-   * a parameter. The catalog is served by the backend, so the form can
-   * refuse an invalid value BEFORE the request, using the same rule.
-   */
+  // Lấy giới hạn từ máy chủ để biểu mẫu kiểm tra theo đúng quy tắc của API.
+  // Kết quả được dùng lại trong 30 phút. Nếu tải lỗi, truy vấn này không tự thử lại.
   const limitsQuery = useQuery({
     queryKey: ["backtest-limits"],
     queryFn: fetchBacktestLimits,
@@ -68,8 +33,10 @@ export function BacktestingPage() {
     retry: 0,
   });
   const limits = limitsQuery.data ?? null;
+  // Tìm thông số của chiến lược đang chọn trong danh mục đã tải.
   const strategySpec = limits?.strategies.find((item) => item.id === strategy);
 
+  // Khai báo nhãn và mô tả cho từng phạm vi kiểm thử.
   const tabs: Array<{ id: TabId; label: string; hint: string }> = [
     { id: "single", label: t("backtest.tab_single", locale), hint: t("backtest.tab_single_hint", locale) },
     {
@@ -86,26 +53,14 @@ export function BacktestingPage() {
 
   return (
     <div className="space-y-10">
-      {/*
-        ── The page header ───────────────────────────────────────────
-        The strategy is page-level state, so it is named in the header:
-        the reader can see which rule the whole page measures.
-      */}
+      {/* Hiển thị tiêu đề và mô tả trang theo ngôn ngữ đang dùng. */}
       <PageHeader
         section={t("nav.models", locale)}
         title={t("backtest.title", locale)}
         subtitle={t("backtest.subtitle", locale)}
       />
 
-      {/*
-        ── The tab strip ────────────────────────────────────────────
-        Three readings of the same evaluation, so they read as a switch
-        inside one section rather than three links in the sitemap.
-
-        WHY THE STRIP IS ITS OWN ROW ABOVE THE STRATEGY PICKER: the
-        strategy picker is a page-level control that ALL tabs share, so
-        it sits BELOW the switch that decides which reading is on screen.
-      */}
+      {/* Đổi phạm vi kiểm thử khi bấm tab. aria-selected báo tab đang mở cho trình đọc màn hình. */}
       <div
         role="tablist"
         aria-label={t("backtest.scope_label", locale)}
@@ -132,11 +87,7 @@ export function BacktestingPage() {
         ))}
       </div>
 
-      {/*
-        ── The shared strategy picker ───────────────────────────────
-        ONE strategy for the whole page. Every tab must describe the
-        same rule, otherwise they answer different questions.
-      */}
+      {/* Chọn chiến lược dùng chung. Mỗi nút báo trạng thái đã chọn qua aria-checked. */}
       <section>
         <div className="section-head">
           <h2 className="section-title">{t("backtest.strategy_title", locale)}</h2>
@@ -151,6 +102,7 @@ export function BacktestingPage() {
             className="flex flex-wrap gap-x-8 gap-y-4"
           >
             {(limits?.strategies ?? []).map((spec) => {
+              // Dùng cùng một cờ để đổi màu, dấu tròn và trạng thái của nút lựa chọn.
               const active = strategy === spec.id;
               return (
                 <button
@@ -188,6 +140,7 @@ export function BacktestingPage() {
         </div>
       </section>
 
+      {/* Chỉ dựng nội dung của tab đang mở và truyền vào chiến lược đã chọn. */}
       {tab === "single" ? (
         <>
           <Explainer

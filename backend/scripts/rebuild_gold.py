@@ -9,6 +9,7 @@ The Gold feature builder is now idempotent (see
 script can be safely re-run.
 """
 
+# Tìm các mã có Silver và tính lại đặc trưng dùng cho tầng Gold.
 from __future__ import annotations
 
 import argparse

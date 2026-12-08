@@ -25,6 +25,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe tests/test_plausibility.py
 """
 
+# Đưa các trường hợp giá và khối lượng vào bộ lọc để kiểm tra dữ liệu hợp lý được giữ lại.
 from __future__ import annotations
 
 import sys

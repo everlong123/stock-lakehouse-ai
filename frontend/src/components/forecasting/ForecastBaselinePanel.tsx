@@ -1,3 +1,4 @@
+// So sai số của mô hình và phương pháp tham chiếu để đánh giá mức cải thiện.
 import { ForecastBaseline } from "@/types/forecasting";
 import { formatNumber, formatPercent } from "@/utils/format";
 
@@ -39,6 +40,7 @@ export function ForecastBaselinePanel({
     );
   }
 
+  // Lấy sai số tuyệt đối trung bình của mô hình và đường cơ sở để so sánh.
   const modelMae = metrics?.mae ?? null;
   const baselineMae = baseline.mae ?? null;
   const skill =
@@ -46,6 +48,7 @@ export function ForecastBaselinePanel({
       ? 1 - modelMae / baselineMae
       : null;
 
+  // Chọn kết luận theo thông tin đánh giá hiện có.
   const verdict = (() => {
     if (skill === null) return null;
     if (skill > 0.05) {

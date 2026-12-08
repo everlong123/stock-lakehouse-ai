@@ -41,6 +41,7 @@ class LSTMForecastModel(BaseForecastModel):
         patience: int | None = None,
     ) -> None:
         super().__init__()
+        # Lấy độ dài chuỗi và cấu hình mạng từ tham số truyền vào hoặc từ mặc định.
         self.sequence_length = sequence_length or settings.lstm_sequence_length
         self.hidden_size = hidden_size or settings.lstm_hidden_size
         self.num_layers = num_layers or settings.lstm_num_layers
@@ -49,6 +50,7 @@ class LSTMForecastModel(BaseForecastModel):
         self.batch_size = batch_size or settings.lstm_batch_size
         self.epochs = epochs or settings.lstm_epochs
         self.patience = patience or settings.lstm_patience
+        # Chạy PyTorch trên CPU và dùng hai bộ chuẩn hóa riêng cho đầu vào và nhãn.
         self.device = torch.device("cpu")
         self.feature_scaler = MinMaxScaler()
         self.target_scaler = MinMaxScaler()
@@ -67,19 +69,24 @@ class LSTMForecastModel(BaseForecastModel):
         X_val: pd.DataFrame | np.ndarray | None = None,
         y_val: pd.Series | np.ndarray | None = None,
     ) -> "LSTMForecastModel":
+        # Cố định giá trị khởi tạo ngẫu nhiên để dễ đối chiếu các lần huấn luyện.
         set_global_seed(settings.random_seed)
         features = pd.DataFrame(X)
         targets = np.asarray(y, dtype=float).reshape(-1, 1)
+        # Sau khi tạo các chuỗi đầu vào, lịch sử phải còn đủ dòng để tạo nhiều mẫu huấn luyện.
         if len(features) <= self.sequence_length + 5:
             raise ModelTrainingError(
                 f"LSTM needs more than {self.sequence_length + 5} rows after warmup."
             )
         self.feature_names = list(features.columns)
+        # Học giới hạn chuẩn hóa từ tập huấn luyện. Mỗi mẫu gồm một chuỗi các phiên liền nhau.
         scaled_x = self.feature_scaler.fit_transform(features)
         scaled_y = self._fit_targets(features, targets).ravel()
         dataset = SequenceDataset(scaled_x, scaled_y, self.sequence_length)
+        # Chia các mẫu thành lô theo thứ tự thời gian.
         loader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False)
 
+        # Tạo tập xác thực khi đủ dữ liệu. Dùng lại bộ chuẩn hóa đã học từ tập huấn luyện.
         val_loader = None
         if X_val is not None and y_val is not None and len(X_val) > self.sequence_length:
             scaled_val_x = self.feature_scaler.transform(pd.DataFrame(X_val, columns=self.feature_names))
@@ -93,12 +100,14 @@ class LSTMForecastModel(BaseForecastModel):
                 shuffle=False,
             )
 
+        # Kích thước đầu vào mạng bằng số đặc trưng mỗi phiên. LSTM đọc chúng theo thứ tự trong chuỗi.
         self.network = LSTMNetwork(
             input_size=len(self.feature_names),
             hidden_size=self.hidden_size,
             num_layers=self.num_layers,
             dropout=self.dropout,
         ).to(self.device)
+        # Adam cập nhật trọng số theo gradient. Hàm mất mát phạt bình phương sai lệch dự báo.
         optimizer = torch.optim.Adam(self.network.parameters(), lr=self.learning_rate)
         loss_fn = nn.MSELoss()
 
@@ -106,12 +115,14 @@ class LSTMForecastModel(BaseForecastModel):
         best_val = float("inf")
         wait = 0
         self.network.train()
+        # Một epoch là một lượt duyệt qua toàn bộ các lô huấn luyện.
         for epoch in range(self.epochs):
             epoch_loss = 0.0
             batches = 0
             for batch_x, batch_y in loader:
                 batch_x = batch_x.to(self.device)
                 batch_y = batch_y.to(self.device)
+                # Xóa gradient của lô trước, tính dự báo và sai số, rồi lan truyền ngược để cập nhật trọng số.
                 optimizer.zero_grad()
                 output = self.network(batch_x)
                 loss = loss_fn(output, batch_y)
@@ -119,12 +130,14 @@ class LSTMForecastModel(BaseForecastModel):
                 optimizer.step()
                 epoch_loss += float(loss.item())
                 batches += 1
+            # Lấy trung bình sai số theo lô. Tập xác thực được ưu tiên khi chọn lần huấn luyện tốt nhất.
             train_loss = epoch_loss / max(batches, 1)
             self.train_loss_history.append(train_loss)
             val_loss = train_loss
             if val_loader is not None:
                 val_loss = self._average_loss(val_loader, loss_fn)
             logger.info("LSTM epoch %s/%s train_loss=%.6f val_loss=%.6f", epoch + 1, self.epochs, train_loss, val_loss)
+            # Lưu bản sao trọng số khi sai số giảm đủ lớn. Dừng sớm nếu nhiều vòng liên tiếp không cải thiện.
             if val_loss + 1e-6 < best_val:
                 best_val = val_loss
                 wait = 0
@@ -134,6 +147,7 @@ class LSTMForecastModel(BaseForecastModel):
                 if wait >= self.patience:
                     logger.info("LSTM early stopping at epoch %s", epoch + 1)
                     break
+        # Khôi phục trọng số có sai số thấp nhất trước khi đánh dấu mô hình đã sẵn sàng.
         if best_state is not None:
             self.network.load_state_dict(best_state)
         self.is_fitted = True
@@ -229,6 +243,7 @@ class LSTMForecastModel(BaseForecastModel):
         forecast work: each step applies the predicted ratio to the close
         of the previous step.
         """
+        # Đưa đầu ra đã chuẩn hóa về thang đo ban đầu của mục tiêu.
         values = self.target_scaler.inverse_transform(np.asarray(scaled).reshape(-1, 1)).ravel()
         if self.target_mode != "relative":
             return values
@@ -241,18 +256,22 @@ class LSTMForecastModel(BaseForecastModel):
         window = base[start : start + len(values)]
         if window.size != len(values):
             return values
+        # Nếu mục tiêu là tỷ lệ giữa hai mức giá, nhân tỷ lệ dự báo với giá đóng cửa ở cuối từng chuỗi đầu vào.
         return values * window
 
     def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         if not self.is_fitted or self.network is None:
             raise PredictionError("LSTM model is not trained.")
+        # Lấy đúng thứ tự đặc trưng lúc huấn luyện và áp dụng bộ chuẩn hóa đã lưu.
         features = pd.DataFrame(X, columns=self.feature_names if self.feature_names else None)
         scaled_x = self.feature_scaler.transform(features)
         if len(scaled_x) < self.sequence_length:
             raise PredictionError("Not enough rows to build an LSTM sequence.")
         self.network.eval()
+        # Chạy mạng ở chế độ suy luận và tắt tính gradient để giảm bộ nhớ.
         preds: list[float] = []
         with torch.no_grad():
+            # Mỗi vị trí bắt đầu tạo một chuỗi có độ dài cố định. Chia các chuỗi thành lô để đưa qua mạng.
             count = len(scaled_x) - self.sequence_length + 1
             for begin in range(0, count, self.batch_size):
                 windows = np.stack([
@@ -267,13 +286,16 @@ class LSTMForecastModel(BaseForecastModel):
     def evaluate(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> dict[str, float]:
         frame = pd.DataFrame(X)
         frame = frame.loc[:, ~frame.columns.duplicated()]
+        # Căn giá thực tế với dự báo đầu tiên, vốn cần đủ một chuỗi dữ liệu đầu vào.
         y_true = np.asarray(y, dtype=float).reshape(-1)[self.sequence_length - 1 :]
         y_pred = self.predict(frame)
+        # Chỉ đánh giá các vị trí có đủ cả giá thực tế lẫn giá dự báo.
         n = min(len(y_true), len(y_pred))
         y_true = y_true[:n]
         y_pred = y_pred[:n]
         previous = None
         if "close" in frame.columns:
+            # Dùng giá đóng cửa cuối chuỗi làm mốc xác định hướng tăng hoặc giảm.
             close = np.asarray(frame["close"], dtype=float).reshape(len(frame), -1)[:, 0]
             previous = close[self.sequence_length - 1 : self.sequence_length - 1 + n]
         return evaluate_forecast(y_true, y_pred, previous)
@@ -282,6 +304,7 @@ class LSTMForecastModel(BaseForecastModel):
         if self.network is None:
             raise ModelTrainingError("Cannot save an unfitted LSTM model.")
         directory.mkdir(parents=True, exist_ok=True)
+        # Lưu riêng trọng số mạng và hai bộ chuẩn hóa để có thể tái tạo bước dự báo.
         torch.save(self.network.state_dict(), directory / "lstm.pt")
         joblib_payload = {
             "feature_scaler": self.feature_scaler,
@@ -290,6 +313,7 @@ class LSTMForecastModel(BaseForecastModel):
         import joblib
 
         joblib.dump(joblib_payload, directory / "scalers.joblib")
+        # Lưu cấu hình mạng, tên đặc trưng và kiểu mục tiêu để lần nạp sau dựng đúng mô hình.
         (directory / "metadata.json").write_text(
             json.dumps(
                 {
@@ -311,6 +335,7 @@ class LSTMForecastModel(BaseForecastModel):
     def load(cls, directory: Path) -> "LSTMForecastModel":
         import joblib
 
+        # Dựng lại cấu hình từ metadata rồi khôi phục bộ chuẩn hóa đã học.
         payload = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
         instance = cls(
             sequence_length=payload["sequence_length"],
@@ -332,6 +357,7 @@ class LSTMForecastModel(BaseForecastModel):
             num_layers=instance.num_layers,
             dropout=instance.dropout,
         )
+        # Nạp trọng số lên CPU và chuyển sang chế độ suy luận để tắt dropout.
         instance.network.load_state_dict(torch.load(directory / "lstm.pt", map_location="cpu", weights_only=True))
         instance.network.eval()
         instance.metadata = payload.get("metadata", {})
@@ -349,4 +375,5 @@ class LSTMForecastModel(BaseForecastModel):
                 total += float(loss_fn(output, batch_y.to(self.device)).item())
                 count += 1
         self.network.train()
+        # Lấy trung bình loss theo lô. Mẫu số tối thiểu bằng 1 để tránh chia cho 0.
         return total / max(count, 1)

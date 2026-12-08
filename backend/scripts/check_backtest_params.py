@@ -17,6 +17,7 @@ Run from the project root:
     python backend/scripts/check_backtest_params.py
 """
 
+# Thử các cấu hình chiến lược để nhận diện trường nào dẫn đến lỗi xác thực HTTP 422.
 from __future__ import annotations
 
 import json

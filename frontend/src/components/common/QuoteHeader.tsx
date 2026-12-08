@@ -1,3 +1,4 @@
+// Gom thông tin nhận diện mã, giá hiện tại và thay đổi giá vào vùng báo giá.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
@@ -70,6 +71,7 @@ interface QuoteHeaderProps {
  * a widget inside it. A border would cut it off from the content below.
  * A single hairline under the band is enough separation.
  */
+// Tổng hợp giá, biến động và thông tin phiên giao dịch của mã.
 export function QuoteHeader({
   symbol,
   currency,
@@ -101,6 +103,7 @@ export function QuoteHeader({
   // three numbers the page already holds (low, high, close). Fetching it
   // would be a second source for a derived fact, and two sources for one
   // fact is how a page ends up disagreeing with itself.
+  // Tính vị trí giá trong khoảng thấp nhất đến cao nhất của phiên.
   const position = useMemo(() => {
     if (!isUsableNumber(range?.high) || !isUsableNumber(range?.low)) return null;
     if (!isUsableNumber(bar.close)) return null;
@@ -321,6 +324,7 @@ function Fact({
  * exact. A formatted string would compare "1.00" against "1.000" as two
  * different prices.
  */
+// Làm nổi bật số liệu khi thay đổi để người xem nhận ra lần cập nhật mới.
 function FlashNumber({
   value,
   direction,
@@ -333,6 +337,7 @@ function FlashNumber({
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const previous = useRef<number | null>(null);
 
+  // So sánh giá hiện tại với giá trước đó để kích hoạt hiệu ứng đổi giá.
   useEffect(() => {
     if (previous.current !== null && previous.current !== value) {
       setFlash(direction === "flat" ? null : direction);

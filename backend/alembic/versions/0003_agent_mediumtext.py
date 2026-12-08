@@ -39,6 +39,7 @@ depends_on = None
 _COLUMNS = ("user_message", "assistant_message", "tool_arguments", "tool_result")
 
 
+# Tăng dung lượng trường văn bản để lưu nội dung hội thoại dài hơn.
 def upgrade() -> None:
     for column in _COLUMNS:
         op.alter_column(
@@ -50,6 +51,7 @@ def upgrade() -> None:
         )
 
 
+# Khôi phục kiểu cột hội thoại trước lần mở rộng.
 def downgrade() -> None:
     for column in _COLUMNS:
         op.alter_column(

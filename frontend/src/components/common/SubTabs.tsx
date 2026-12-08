@@ -1,3 +1,4 @@
+// Hiển thị lựa chọn chế độ trong một trang và báo lựa chọn mới cho phần chứa.
 import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,7 @@ interface SubTabsProps<T extends string> {
  * that without a click, and it is a fact from the data — never a
  * placeholder.
  */
+// Hiển thị các thẻ con và thông báo khi lựa chọn thay đổi.
 export function SubTabs<T extends string>({ tabs, active, onChange, aside, className }: SubTabsProps<T>) {
   return (
     <div

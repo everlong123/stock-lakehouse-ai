@@ -52,6 +52,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/experiment_predictable_targets.py
 """
 
+# Đánh giá các biến mục tiêu qua bài toán hồi quy và phân loại để kiểm tra khả năng dự báo.
 from __future__ import annotations
 
 import json

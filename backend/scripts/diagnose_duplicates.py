@@ -13,6 +13,7 @@ script answers:
     python3 scripts/diagnose_duplicates.py AAPL MSFT VCB VNM
 """
 
+# Phân tích dữ liệu đầu vào trước khi sửa để tìm nguồn gốc của các nến ngày bị lặp.
 from __future__ import annotations
 
 import collections

@@ -1,5 +1,6 @@
 """OHLC validation and duplicate handling tests."""
 
+# Đưa các hàng OHLCV đúng và sai vào luồng kiểm tra để xác minh quy tắc lọc.
 import pandas as pd
 
 from app.pipelines import validate_ohlc_frame

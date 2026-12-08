@@ -17,6 +17,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/fast_cross_sectional.py
 """
 
+# Đánh giá nhanh tín hiệu xếp hạng tương đối qua các cửa sổ thời gian.
 from __future__ import annotations
 
 import json

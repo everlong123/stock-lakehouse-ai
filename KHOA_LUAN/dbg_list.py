@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # -*- coding: utf-8 -*-
 """In 5 dong dau cua danh muc hinh (de so sanh voi caption body)."""
+# In một đoạn ngắn danh mục hình để đối chiếu nhanh với chú thích trong thân tài liệu.
 from docx import Document
 from docx.oxml.ns import qn
 import re

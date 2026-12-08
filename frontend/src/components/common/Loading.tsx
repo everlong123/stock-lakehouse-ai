@@ -1,3 +1,4 @@
+// Tái sử dụng kiểu hiển thị trạng thái chờ trong lúc tải dữ liệu.
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ interface LoadingProps {
  *
  * Default label is in Vietnamese ("Đang tải dữ liệu…").
  */
+// Chọn giao diện chờ dạng vòng xoay hoặc khung dữ liệu giả.
 export function Loading({
   label = "Đang tải dữ liệu…",
   variant = "spinner",

@@ -42,6 +42,7 @@ partitions object by object; only wasted work can result, never corruption.
 Stop the backend if you would rather not have the overlap.
 """
 
+# Dựng lại các tầng dẫn xuất khi lịch sử Bronze đã tiến xa hơn dữ liệu ở Gold.
 from __future__ import annotations
 
 import argparse

@@ -1,3 +1,4 @@
+# Chạy loạt kiểm tra nhanh cuối và in kết quả từng đường dẫn để người chạy xem ngay.
 $base = "http://127.0.0.1:8000/api/v1"
 $ok = 0; $fail = 0; $results = @()
 

@@ -1,4 +1,5 @@
-﻿import { useMemo } from "react";
+﻿// Gom biểu đồ diện tích cho giá và biểu đồ cột cho khối lượng trên Dashboard.
+import { useMemo } from "react";
 import {
   Bar,
   BarChart,
@@ -76,6 +77,7 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
   // busy for a second and a half. Below the cap the draw-in is cheap
   // and tells the reader the series just arrived; above it, the chart
   // simply appears.
+  // Giới hạn hiệu ứng với tập dữ liệu lớn để giảm chi phí hiển thị.
   const animate = data.length <= 200;
   return (
     <ResponsiveContainer>
@@ -135,6 +137,7 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
   // Coerce here rather than trusting the caller: `entry.close >= entry.open`
   // with either side null/undefined silently evaluates false and paints the
   // bar red, i.e. a data gap is displayed as a down-volume day.
+  // Chuẩn bị khối lượng và chiều biến động để tô màu cột.
   const bars = useMemo<Array<{ timestamp: string; volume: number; up: boolean }>>(
     () =>
       data.flatMap((d) => {

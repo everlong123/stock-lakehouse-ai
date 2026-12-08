@@ -21,6 +21,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/audit_layer_coverage.py --repair
 """
 
+# So các phân vùng đã có giữa Bronze, Silver và Gold để tìm mã có tầng dẫn xuất bị thiếu.
 from __future__ import annotations
 
 import argparse

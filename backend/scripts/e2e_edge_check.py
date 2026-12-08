@@ -26,6 +26,7 @@ Usage:
     python backend/scripts/e2e_edge_check.py
 """
 
+# Thử những đầu vào biên và tình huống lỗi có thể gặp khi dùng ứng dụng.
 from __future__ import annotations
 
 import json

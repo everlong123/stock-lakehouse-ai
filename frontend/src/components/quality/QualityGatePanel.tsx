@@ -1,3 +1,4 @@
+// Trình bày các phép kiểm tra chất lượng dữ liệu và trạng thái tổng hợp trên trang hệ thống.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { fetchQualityGate, runQualityGate, QualityCheck } from "@/api/quality";
@@ -19,6 +20,7 @@ function CheckRow({
   label: string;
   check: QualityCheck;
 }) {
+  // Phân loại trạng thái kiểm tra để chọn màu và nội dung hiển thị.
   const failed = check.status === "failed";
   const warning = check.status === "warning";
   const unavailable = check.status === "unavailable";
@@ -89,12 +91,14 @@ export function QualityGatePanel() {
   const { locale } = useI18n();
   const queryClient = useQueryClient();
 
+  // Tải kết quả kiểm tra chất lượng gần nhất.
   const query = useQuery({
     queryKey: ["quality-gate"],
     queryFn: fetchQualityGate,
     refetchInterval: 60000,
   });
 
+  // Khởi chạy kiểm tra chất lượng theo thao tác trên giao diện.
   const runMutation = useMutation({
     mutationFn: () => runQualityGate(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quality-gate"] }),

@@ -1,5 +1,6 @@
 """Backtest look-ahead bias tests."""
 
+# Tách thời điểm sinh tín hiệu khỏi thời điểm khớp để phát hiện trường hợp dùng giá tương lai.
 from datetime import datetime, timezone
 
 import pandas as pd

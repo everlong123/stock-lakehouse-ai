@@ -1,4 +1,5 @@
-﻿import {
+﻿// Vẽ giá dự báo và giá thực tế của các phiên đã chấm để soi khoảng chênh lệch.
+import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -63,6 +64,7 @@ export function VerifiedForecastChart({
 }) {
   if (!data.length) return null;
 
+  // Chuyển kết quả kiểm chứng thành các chuỗi cho biểu đồ.
   const chartData = data.map((row) => ({
     timestamp: row.target_session,
     actual: row.actual_close,

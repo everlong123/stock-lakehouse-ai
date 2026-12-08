@@ -1,5 +1,6 @@
 """Data ingestion and management endpoints for US stocks, fundamental, and macro."""
 
+# Cung cấp các đường dẫn đọc và nạp dữ liệu cổ phiếu Mỹ, báo cáo tài chính và số liệu vĩ mô.
 from fastapi import APIRouter, BackgroundTasks
 
 from app.core.constants import GLOBAL_SYMBOLS
@@ -17,6 +18,8 @@ router = APIRouter(prefix="/data", tags=["data"])
 # =====================
 
 # Static routes must come BEFORE the /{symbol} catch-all.
+# Liệt kê các mã cổ phiếu được hỗ trợ.
+# Trả danh sách mã đầu vào mà luồng thu thập cổ phiếu hỗ trợ.
 @router.get("/stocks/supported")
 def get_supported_stocks() -> dict:
     """Get list of supported US stocks."""
@@ -26,6 +29,8 @@ def get_supported_stocks() -> dict:
     })
 
 
+# Khởi chạy quá trình thu thập dữ liệu cổ phiếu.
+# Chuyển danh sách mã cần nạp vào dịch vụ thu thập.
 @router.post("/stocks/ingest")
 def ingest_stocks(
     background_tasks: BackgroundTasks,
@@ -50,6 +55,7 @@ def ingest_stocks(
     return ok({"queued": True, "symbols": targets or "all"})
 
 
+# Đọc dữ liệu mới nhất của mã cổ phiếu.
 @router.get("/stocks/{symbol}/latest")
 def get_stock_latest(symbol: str) -> dict:
     """Get latest US stock data."""
@@ -66,6 +72,7 @@ def get_stock_latest(symbol: str) -> dict:
     })
 
 
+# Đọc dữ liệu của mã cổ phiếu.
 @router.get("/stocks/{symbol}")
 def get_stock(symbol: str) -> dict:
     """Get US stock OHLCV data."""
@@ -82,6 +89,7 @@ def get_stock(symbol: str) -> dict:
 # Fundamental Data
 # =====================
 
+# Đọc dữ liệu cơ bản theo mã cổ phiếu.
 @router.get("/fundamental/{symbol}")
 def get_fundamental(symbol: str) -> dict:
     """Get fundamental data for a symbol."""
@@ -93,6 +101,8 @@ def get_fundamental(symbol: str) -> dict:
     })
 
 
+# Khởi chạy thu thập dữ liệu cơ bản.
+# Nạp dữ liệu tài chính doanh nghiệp cho các mã được yêu cầu.
 @router.post("/fundamental/ingest")
 def ingest_fundamental(
     background_tasks: BackgroundTasks,
@@ -116,6 +126,7 @@ def ingest_fundamental(
 # Macro Data
 # =====================
 
+# Đọc dữ liệu tỷ giá.
 @router.get("/macro/exchange-rate")
 def get_exchange_rate() -> dict:
     """Get USD/VND exchange rate."""
@@ -127,6 +138,7 @@ def get_exchange_rate() -> dict:
     })
 
 
+# Đọc dữ liệu giá vàng.
 @router.get("/macro/gold")
 def get_gold_price() -> dict:
     """Get gold prices."""
@@ -138,6 +150,7 @@ def get_gold_price() -> dict:
     })
 
 
+# Đọc dữ liệu giá dầu.
 @router.get("/macro/oil")
 def get_oil_price() -> dict:
     """Get oil prices (WTI, Brent)."""
@@ -149,6 +162,7 @@ def get_oil_price() -> dict:
     })
 
 
+# Đọc dữ liệu lãi suất.
 @router.get("/macro/interest-rates")
 def get_interest_rates() -> dict:
     """Get interest rates."""
@@ -160,6 +174,7 @@ def get_interest_rates() -> dict:
     })
 
 
+# Đọc dữ liệu chỉ số giá tiêu dùng.
 @router.get("/macro/cpi")
 def get_cpi() -> dict:
     """Get CPI data."""
@@ -171,6 +186,8 @@ def get_cpi() -> dict:
     })
 
 
+# Tổng hợp dữ liệu kinh tế vĩ mô.
+# Gom các nhóm dữ liệu vĩ mô cho phía gọi cần xem tổng quan.
 @router.get("/macro/summary")
 def get_macro_summary() -> dict:
     """Get all macro indicators summary."""
@@ -181,6 +198,7 @@ def get_macro_summary() -> dict:
     })
 
 
+# Khởi chạy thu thập dữ liệu vĩ mô.
 @router.post("/macro/ingest")
 def ingest_macro() -> dict:
     """Ingest all macro data."""
@@ -195,6 +213,8 @@ def ingest_macro() -> dict:
 # Full Pipeline
 # =====================
 
+# Đưa quá trình thu thập tổng hợp vào tác vụ nền.
+# Chuyển yêu cầu nạp tổng hợp vào dịch vụ thu thập.
 @router.post("/ingest/all")
 def ingest_all(background_tasks: BackgroundTasks) -> dict:
     """Queue a full data ingestion for all sources.

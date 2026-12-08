@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiem tra PDF: so trang, muc luc, danh muc hinh/bang co so trang that."""
+# Đọc số trang và các danh mục trong PDF để xác minh trường số trang đã được điền.
 import os
 import re
 import pymupdf

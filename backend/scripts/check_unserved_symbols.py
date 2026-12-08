@@ -23,6 +23,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/check_unserved_symbols.py CMA TCO WBA
 """
 
+# Xem lịch sử đã lưu của các mã mà nhà cung cấp hiện không còn trả.
 from __future__ import annotations
 
 import sys

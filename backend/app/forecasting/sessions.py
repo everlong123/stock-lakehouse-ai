@@ -192,6 +192,7 @@ def _nth_weekday(year: int, month: int, weekday: int, index: int) -> date | None
     return candidate if candidate.month == month else None
 
 
+# Tạo các quy tắc ngày nghỉ có thể suy ra từ lịch sử để đối chiếu qua nhiều năm.
 def _candidate_rules(day: date) -> list[tuple[int, int, int]]:
     """The movable rules an absence on `day` could be evidence for.
 
@@ -238,6 +239,7 @@ class TradingCalendar:
 
     # ------------------------------------------------------------------ build
 
+    # Rút lịch phiên từ các mốc giao dịch quan sát được của mã.
     @classmethod
     def from_history(cls, timestamps: Iterable[Any]) -> "TradingCalendar":
         """Build the calendar from the timestamps of a symbol's history."""
@@ -615,6 +617,7 @@ class TradingCalendar:
                 out[holiday] = _modal(offsets)
         return out
 
+    # Áp dụng quy tắc ngày giao dịch và ngày nghỉ cho một ngày cụ thể.
     def is_session(self, day: date) -> bool:
         """True when the symbol trades on `day`."""
         if day.weekday() not in self.weekdays:
@@ -704,6 +707,7 @@ class TradingCalendar:
                     return holiday
         return None
 
+    # Tiến theo lịch và thu các ngày đủ điều kiện làm phiên tiếp theo.
     def next_sessions(
         self,
         after: date,
@@ -767,6 +771,7 @@ def build_calendar(gold: pd.DataFrame) -> TradingCalendar:
     return TradingCalendar.from_history(stamps.tolist())
 
 
+# Tạo mốc thời gian dự báo dựa trên ngày giao dịch hợp lệ.
 def future_session_timestamps(
     gold: pd.DataFrame,
     anchor: Any,

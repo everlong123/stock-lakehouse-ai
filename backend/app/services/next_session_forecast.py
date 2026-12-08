@@ -28,6 +28,7 @@ number: a forecast that did not come from a model would be a fabricated
 number on the Dashboard.
 """
 
+# Cho phép ghi chú kiểu dữ liệu được xử lý muộn, tránh cần giải quyết kiểu ngay khi định nghĩa.
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -41,11 +42,15 @@ from app.database.repositories.prediction_repository import PredictionRepository
 from app.database.session import check_database_connection, get_session_factory
 from app.forecasting.model_registry import list_trained_models, model_directory
 
+# Logger gắn với tên mô-đun để nhận diện nguồn thông báo trong nhật ký.
 logger = get_logger(__name__)
 
 
+# Kiểm tra sự hiện diện của tệp đăng ký mô hình; thao tác này không kiểm tra nội dung tệp.
+# Kiểm tra kho mô hình trước khi lập dự báo cho phiên mới.
 def has_trained_model(symbol: str, model_name: str) -> bool:
     """True when a trained model for the symbol exists on disk."""
+    # Lỗi xác định thư mục được xem là không tìm thấy mô hình.
     try:
         directory = model_directory(symbol, model_name)
     except Exception:  # noqa: BLE001
@@ -53,6 +58,7 @@ def has_trained_model(symbol: str, model_name: str) -> bool:
     return (directory / "registry.json").exists()
 
 
+# Dùng mô hình đã lưu để tạo dự báo theo đúng phiên giao dịch kế tiếp.
 def build_next_session_forecast(
     symbol: str,
     model_name: str | None = None,
@@ -84,8 +90,10 @@ def build_next_session_forecast(
     When the symbol has no trained model, the payload carries
     ``available: False`` and a reason. It does NOT contain a price.
     """
+    # Chuẩn hóa mã chứng khoán trước khi tra cứu mô hình và dữ liệu.
     symbol = symbol.upper()
 
+    # Khi không chỉ định tên, chọn mục đầu tiên trong danh sách mô hình đã huấn luyện.
     if model_name is None:
         trained = list_trained_models(symbol)
         if not trained:
@@ -98,8 +106,10 @@ def build_next_session_forecast(
                 ),
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             }
+        # Dùng tên dự phòng khi mục đầu tiên không có khóa model_name.
         model_name = trained[0].get("model_name", "arima")
 
+    # Không tạo giá dự báo thay thế khi thiếu tệp đăng ký của mô hình được chọn.
     if not has_trained_model(symbol, model_name):
         return {
             "available": False,
@@ -113,9 +123,11 @@ def build_next_session_forecast(
         # The forecast is computed through the SHARED light path, so the
         # nightly batch and the forecasting page cannot disagree about the
         # number. See `app/forecasting/light_forecast.py`.
+        # Nạp tại thời điểm chạy; đường dự báo chung dùng dữ liệu Gold và mô hình đã lưu.
         from app.forecasting import light_forecast
         from app.lakehouse.gold import GoldLayer
 
+        # Bảng Gold rỗng không đủ dữ liệu đầu vào để tính dự báo.
         gold = GoldLayer().read(symbol)
         if gold.empty:
             return {
@@ -125,6 +137,7 @@ def build_next_session_forecast(
                 "reason": f"No Gold data available for {symbol}.",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             }
+        # horizon là số bước dự báo; kết quả không khả dụng được trả kèm lý do và độ trễ.
         point = light_forecast.next_point(symbol, model_name, gold, horizon=horizon)
         if not point.get("available"):
             return {
@@ -135,13 +148,16 @@ def build_next_session_forecast(
                 "data_staleness_days": point.get("data_staleness_days"),
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             }
+        # Giá dự báo bắt buộc có mặt; các thông tin phụ có thể không được cung cấp.
         predicted_close = float(point["predicted_close"])
         reference_close = point.get("reference_close")
         predicted_return = point.get("predicted_return")
         target_session = point.get("target_session")
         staleness = point.get("data_staleness_days")
+        # Đường dự báo này không cung cấp chỉ số đánh giá hoặc nguồn chỉ số.
         metrics = None
         metrics_source = None
+    # Chuyển lỗi không tìm thấy thành kết quả không khả dụng thay vì phát sinh tiếp.
     except NotFoundError as exc:
         return {
             "available": False,
@@ -150,6 +166,7 @@ def build_next_session_forecast(
             "reason": str(exc),
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
+    # Các lỗi dự báo khác được ghi nhật ký và trả về cùng lý do.
     except Exception as exc:  # noqa: BLE001
         logger.warning("Next-session forecast failed for %s/%s: %s", symbol, model_name, exc)
         return {
@@ -160,6 +177,8 @@ def build_next_session_forecast(
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
 
+    # Đóng gói giá, phiên mục tiêu, nguồn dữ liệu và thời điểm tạo theo UTC.
+    # isoformat chuyển ngày mục tiêu thành chuỗi; dữ liệu thiếu được giữ là None.
     return {
         "available": True,
         "symbol": symbol,
@@ -185,6 +204,8 @@ def build_next_session_forecast(
     }
 
 
+# Tìm giá đóng cửa thực tế cuối cùng bằng cách duyệt danh sách từ cuối lên đầu.
+# Lấy giá đóng cửa tham chiếu để tính mức thay đổi dự kiến.
 def _reference_close(predictions: list[dict[str, Any]]) -> float | None:
     """The last ACTUAL close in the series - the anchor of the forecast."""
     for point in reversed(predictions):
@@ -193,10 +214,12 @@ def _reference_close(predictions: list[dict[str, Any]]) -> float | None:
             try:
                 return float(actual)
             except (TypeError, ValueError):
+                # Giá thực tế cuối cùng không chuyển được thành số: trả None, không tìm tiếp.
                 return None
     return None
 
 
+# Ghi dự báo và mốc công bố để theo dõi kết quả khi phiên kết thúc.
 def store_next_session_forecast(
     forecast: dict[str, Any],
     db: Session | None = None,
@@ -208,14 +231,17 @@ def store_next_session_forecast(
     the database is unavailable or the table has not been migrated yet. It
     NEVER raises: a missing forecast must not take down the EOD batch.
     """
+    # Chỉ lưu dự báo khả dụng và có phiên mục tiêu.
     if not forecast.get("available"):
         return False
     if forecast.get("target_session") is None:
         return False
 
+    # Chỉ tự tạo, commit, rollback và đóng phiên khi không nhận phiên từ bên gọi.
     owns_session = db is None
     session = db
     if session is None:
+        # Kiểm tra kết nối trước khi tạo phiên cơ sở dữ liệu mới.
         if not check_database_connection():
             logger.warning("Next-session forecast not stored: the database is unavailable.")
             return False
@@ -225,6 +251,8 @@ def store_next_session_forecast(
             logger.warning("Next-session forecast not stored: %s", exc)
             return False
 
+    # Upsert ghi mới hoặc cập nhật bản ghi theo quy tắc của repository.
+    # Các trường tùy chọn dùng get; horizon và source_layer có giá trị dự phòng.
     try:
         PredictionRepository(session).upsert(
             {
@@ -243,6 +271,7 @@ def store_next_session_forecast(
                 "model_version": forecast.get("model_version"),
             }
         )
+        # Phiên bên ngoài tự quản lý giao dịch; phiên được tạo tại đây cần commit.
         if owns_session:
             session.commit()
         return True
@@ -254,6 +283,7 @@ def store_next_session_forecast(
             forecast.get("symbol"),
             exc,
         )
+        # Hoàn tác giao dịch của phiên tự tạo; lỗi hoàn tác không làm gián đoạn batch.
         if owns_session:
             try:
                 session.rollback()
@@ -261,6 +291,7 @@ def store_next_session_forecast(
                 pass
         return False
     finally:
+        # Luôn thử đóng phiên tự tạo, kể cả khi thao tác ghi thất bại.
         if owns_session and session is not None:
             try:
                 session.close()
@@ -275,7 +306,9 @@ def predict_and_store(
     source: str = "auto_eod_batch",
 ) -> dict[str, Any]:
     """Build the next-session forecast and store it. Used by the EOD batch."""
+    # Tạo dự báo trước; chỉ thử lưu khi kết quả khả dụng.
     forecast = build_next_session_forecast(symbol, model_name=model_name, horizon=horizon)
+    # stored phản ánh kết quả lưu, độc lập với việc dự báo có khả dụng hay không.
     if forecast.get("available"):
         stored = store_next_session_forecast(forecast, source=source)
         forecast["stored"] = stored

@@ -1,3 +1,4 @@
+REM Chuyển lệnh từ Windows sang cơ chế gọi WSL của dự án.
 @echo off
 REM Run wsl.exe without flashing a console window.
 REM

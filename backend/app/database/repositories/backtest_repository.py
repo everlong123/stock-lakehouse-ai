@@ -16,12 +16,14 @@ class BacktestRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    # Ghi lần mô phỏng mới để lịch sử có thể tra cứu lại theo cấu hình và kết quả.
     def create(self, payload: dict[str, Any]) -> BacktestRun:
         record = BacktestRun(**payload)
         self.session.add(record)
         self.session.flush()
         return record
 
+    # Đọc danh sách lần chạy phục vụ màn hình lịch sử.
     def list_history(self, symbol: str | None = None, limit: int = 30) -> list[BacktestRun]:
         stmt = select(BacktestRun).order_by(BacktestRun.created_at.desc()).limit(limit)
         if symbol:
@@ -33,6 +35,7 @@ class BacktestRepository:
             )
         return list(self.session.scalars(stmt).all())
 
+    # Tìm bản ghi phù hợp gần nhất để lấy kết quả mới nhất trong phạm vi truy vấn.
     def latest(self, symbol: str | None = None) -> BacktestRun | None:
         stmt = select(BacktestRun).order_by(BacktestRun.created_at.desc()).limit(1)
         if symbol:

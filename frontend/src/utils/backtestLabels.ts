@@ -27,6 +27,7 @@ import { t, Locale } from "@/lib/i18n";
  */
 
 /** The strategy's one-sentence description, in the reader's language. */
+// Tạo khóa dịch từ mã chiến lược; dùng nội dung máy chủ khi chưa có bản dịch.
 export function strategySummary(
   strategyId: string,
   serverSummary: string,
@@ -39,6 +40,7 @@ export function strategySummary(
 }
 
 /** A strategy parameter's label, in the reader's language. */
+// Tra cứu nhãn tham số theo khóa và ngôn ngữ đang chọn.
 export function parameterLabel(
   parameterKey: string,
   serverLabel: string,
@@ -51,6 +53,8 @@ export function parameterLabel(
 }
 
 /** A strategy parameter's one-line help text, in the reader's language. */
+// Tra cứu hướng dẫn tham số, giữ nội dung máy chủ làm phương án dự phòng.
+// Tìm hướng dẫn nhập tham số bằng ngôn ngữ của giao diện.
 export function parameterHelp(
   parameterKey: string,
   serverHelp: string,
@@ -63,6 +67,8 @@ export function parameterHelp(
 }
 
 /** A verdict row's name, in the reader's language. */
+// Thiếu khóa hoặc bản dịch thì giữ nguyên tên chỉ số từ máy chủ.
+// Chuyển mã định danh chỉ số thành nhãn dễ đọc ở bảng kết quả.
 export function metricLabel(
   metricKey: string | undefined,
   serverLabel: string,

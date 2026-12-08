@@ -25,6 +25,7 @@ The synthetic series here are NOT market data: they are a test fixture
 for the calendar logic, and they never enter the lakehouse.
 """
 
+# Dùng lịch có cuối tuần và ngày nghỉ để kiểm tra bước chọn ngày dự báo hợp lệ.
 from __future__ import annotations
 
 import sys

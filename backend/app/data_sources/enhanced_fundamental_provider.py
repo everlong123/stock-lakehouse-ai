@@ -17,6 +17,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Gom các chỉ số doanh nghiệp về cùng cấu trúc để xử lý kết quả từ nhiều nguồn.
 @dataclass
 class FinancialMetrics:
     """Comprehensive financial metrics for a company."""
@@ -68,6 +69,7 @@ class EnhancedFundamentalProvider:
             "Accept": "application/json, text/html",
         })
 
+    # Điều phối nguồn lấy chỉ số tài chính theo mã.
     def get_comprehensive_metrics(self, symbol: str) -> FinancialMetrics:
         """
         Get comprehensive financial metrics for a symbol.
@@ -352,6 +354,7 @@ class EnhancedFundamentalProvider:
             failure_label="Cash flow",
         )
 
+    # Chuẩn hóa dữ liệu báo cáo tài chính thành bảng.
     def _statement_frame(
         self,
         symbol: str,
@@ -489,6 +492,7 @@ class EnhancedFundamentalProvider:
 
         return result
 
+    # Dò chỉ tiêu qua các tên trường có thể thay đổi giữa nguồn dữ liệu.
     def _find_metric(self, soup: BeautifulSoup, section: str, metric: str) -> float | None:
         """Find a metric value from parsed HTML."""
         # This is a simplified implementation
@@ -507,6 +511,7 @@ class EnhancedFundamentalProvider:
             pass
         return None
 
+    # Chuyển số ở định dạng của nguồn thành giá trị có thể tính toán.
     @staticmethod
     def _parse_number(value: str) -> float | None:
         """Parse number from string."""

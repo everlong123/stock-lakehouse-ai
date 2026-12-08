@@ -8,6 +8,7 @@
 # container. 3.12-bookworm is fine and we already have it cached locally.
 # PYTHON_VERSION pin is mirrored in backend/.python-version.
 
+# Cài phụ thuộc vào môi trường ảo trong giai đoạn build để chép sang image chạy.
 FROM python:3.12-bookworm AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -29,6 +30,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 # ── Runtime stage ─────────────────────────────────────────────────────────
+# Tạo image chạy với môi trường ảo từ giai đoạn trước và các công cụ cần khi vận hành.
 FROM python:3.12-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -79,5 +81,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
     CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
 
+# Chạy bước chuẩn bị hạ tầng rồi chuyển sang tiến trình Uvicorn mặc định.
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

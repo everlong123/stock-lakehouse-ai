@@ -49,6 +49,7 @@ from app.lakehouse.exchange_timezone import session_day_of
 logger = get_logger(__name__)
 
 
+# Lấy giá đóng cửa tham chiếu cho phiên mới.
 def _reference_close(gold: pd.DataFrame) -> float | None:
     """The last ACTUAL close in the Gold series - the anchor of a forecast."""
     if gold is None or gold.empty or "close" not in gold.columns:
@@ -72,6 +73,7 @@ def session_date(timestamp: Any, symbol: str | None = None) -> Any:
         return None
 
 
+# Đo độ cũ của lịch sử đầu vào theo ngày.
 def staleness_days(gold: pd.DataFrame, target_session: Any) -> int | None:
     """How many trading sessions the newest Gold bar lags behind the target.
 
@@ -156,6 +158,7 @@ def staleness_days(gold: pd.DataFrame, target_session: Any) -> int | None:
     return sessions_seen
 
 
+# Tạo các điểm dự báo theo thứ tự các phiên tương lai.
 def future_series(
     symbol: str,
     model_name: str,
@@ -190,6 +193,7 @@ def future_series(
     return points
 
 
+# Lấy điểm dự báo dành riêng cho phiên giao dịch kế tiếp.
 def next_point(
     symbol: str,
     model_name: str,
@@ -304,6 +308,7 @@ def _arima_future(
     ]
 
 
+# Xác định mốc quan sát cuối đã được đưa vào trạng thái mô hình.
 def _fitted_through(registry: dict[str, Any]) -> pd.Timestamp | None:
     """The last session the ARIMA model was fitted on."""
     value = registry.get("fitted_through") or registry.get("train_end")

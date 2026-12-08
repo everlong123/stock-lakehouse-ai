@@ -17,6 +17,7 @@ writes straight to Bronze, so there were no topics left to create. The
 function that used to do that was deleted rather than left as dead code.
 """
 
+# Chuẩn bị các bucket MinIO để các tầng có nơi ghi dữ liệu.
 from __future__ import annotations
 
 import argparse

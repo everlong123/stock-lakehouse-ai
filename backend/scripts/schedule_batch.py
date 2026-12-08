@@ -6,6 +6,7 @@ Dùng:
     python -m scripts.schedule_batch --watch  # Chạy liên tục với interval
 """
 
+# Điều phối nạp dữ liệu cổ phiếu Việt Nam theo chế độ chạy ngay hoặc theo lịch.
 from __future__ import annotations
 
 import argparse

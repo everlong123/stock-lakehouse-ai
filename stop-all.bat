@@ -10,6 +10,8 @@ REM   stop-all.bat -DockerOnly   just stop the docker containers
 REM
 REM No -All flag is needed. Database and MinIO data are preserved.
 
+REM Đổi thư mục hiện hành về thư mục dự án để tìm đúng script PowerShell.
 cd /d "%~dp0"
+REM Chuyển các tùy chọn dòng lệnh sang script dừng dịch vụ và trả lại mã kết thúc.
 powershell -ExecutionPolicy Bypass -NoProfile -File ".\stop-all.ps1" %*
 exit /b %errorlevel%

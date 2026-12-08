@@ -1,4 +1,5 @@
 /** @type {import('tailwindcss').Config} */
+// Khai báo nơi Tailwind tìm class và các giá trị dùng chung cho màu, chữ, bo góc và chuyển động.
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   // The dark theme is a re-palette of the SAME roles, applied by a
@@ -12,6 +13,7 @@ export default {
   darkMode: ["class", '[data-theme="dark"]'],
   theme: {
     extend: {
+      // Đọc màu từ biến CSS để cùng một lớp có thể theo bảng màu sáng hoặc tối.
       colors: {
         canvas: "hsl(var(--canvas))",
         surface: "hsl(var(--surface))",
@@ -109,6 +111,7 @@ export default {
           to: { opacity: "1", transform: "scale(1)" },
         },
       },
+      // Gắn tên class cho hiệu ứng xuất hiện để các thành phần giao diện dùng chung thông số.
       animation: {
         "fade-up": "fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both",
         "fade-in": "fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both",

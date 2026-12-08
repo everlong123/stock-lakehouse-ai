@@ -50,6 +50,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/measure_lstm_scaler.py
 """
 
+# Đối chiếu tỷ lệ giá sau chuẩn hóa với dữ liệu huấn luyện khi dự báo nằm dưới một.
 from __future__ import annotations
 
 import json

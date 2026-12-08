@@ -1,3 +1,4 @@
+// Hiển thị dữ liệu công cụ mà Agent dùng, để người đọc xem thêm chi tiết của câu trả lời.
 import { ChevronDown, ChevronUp, Wrench, XCircle } from "lucide-react";
 import { useState } from "react";
 import { ToolCallTrace } from "@/types/agent";
@@ -16,6 +17,7 @@ export function ToolCallDisplay({ tools }: { tools: ToolCallTrace[] }) {
 }
 
 function ToolItem({ tool }: { tool: ToolCallTrace }) {
+  // Lưu trạng thái mở chi tiết của từng lần gọi công cụ.
   const [open, setOpen] = useState(false);
   const failed = Boolean(tool.error);
 

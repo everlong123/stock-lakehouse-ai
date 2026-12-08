@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Diagnose the relay: can it reach MySQL, and does it forward correctly?"""
+# Kiểm tra đường chuyển tiếp và khả năng kết nối từ đầu nhận tới MySQL.
 import socket
 import sys
 

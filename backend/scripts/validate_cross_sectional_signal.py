@@ -38,6 +38,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/validate_cross_sectional_signal.py
 """
 
+# Tạo bảng theo mã và phiên rồi tính chuỗi tương quan xếp hạng để đánh giá tín hiệu.
 from __future__ import annotations
 
 import json

@@ -3,6 +3,7 @@
 
 Phong cach dong bo voi gen_figures.py: sang, thoang, nhan dien ro, nhan co don vi.
 """
+# Đọc số liệu thực nghiệm đã lưu và chuyển thành biểu đồ dùng trong khóa luận.
 import os
 import json
 import matplotlib

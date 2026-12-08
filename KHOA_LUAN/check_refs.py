@@ -2,6 +2,7 @@
 """Kiem tra cac tham chieu trong ban: 'Bảng N' / 'Hình N' trong noi dung
 phai tro toi caption co so tuong ung trong body.
 """
+# Tìm các cụm tham chiếu hình và bảng và kiểm tra trường liên kết tới trang đích.
 import os
 import re
 from collections import defaultdict

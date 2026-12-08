@@ -4,6 +4,7 @@ Only calls GET endpoints. It never ingests, trains, publishes or scores.
 Saves complete responses for review and supports resuming a partial scan.
 """
 
+# Rà soát dữ liệu và các loại mô hình đã lưu của từng mã trong danh mục đang phục vụ.
 from __future__ import annotations
 
 import argparse

@@ -11,6 +11,7 @@ process until it finished (measured: a 30s index download froze ``/health``
 for the full 30s).
 """
 
+# Gom truy vấn chỉ số, độ rộng thị trường, sổ lệnh, giao dịch và báo cáo doanh nghiệp theo nhóm đường dẫn.
 from datetime import date, datetime
 from typing import Annotated, Any
 
@@ -23,6 +24,7 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/market", tags=["market"])
 
 
+# Liệt kê dữ liệu các chỉ số thị trường.
 @router.get("/indices")
 def get_all_indices():
     """Get all US market indices (S&P 500, Dow Jones, NASDAQ)."""
@@ -32,6 +34,7 @@ def get_all_indices():
     return provider.get_all_indices()
 
 
+# Đọc dữ liệu của chỉ số theo mã.
 @router.get("/indices/{symbol}")
 def get_index(
     symbol: str,
@@ -44,6 +47,7 @@ def get_index(
     return provider.get_index_data(symbol.upper())
 
 
+# Đọc thông tin tổng hợp của chỉ số.
 @router.get("/indices/{symbol}/summary")
 def get_index_summary(symbol: str):
     """Get current summary for an index."""
@@ -53,6 +57,8 @@ def get_index_summary(symbol: str):
     return provider.get_index_summary(symbol.upper())
 
 
+# Đọc độ rộng thị trường của chỉ số.
+# Đọc số liệu độ rộng để mô tả mức lan tỏa của biến động trong thị trường.
 @router.get("/indices/{symbol}/breadth")
 def get_market_breadth(symbol: str = "^GSPC"):
     """Get market breadth data for US markets."""
@@ -62,6 +68,7 @@ def get_market_breadth(symbol: str = "^GSPC"):
     return provider.get_marketBreadth()
 
 
+# Đọc hiệu suất theo ngành.
 @router.get("/indices/sectors")
 def get_sector_performance():
     """Get sector performance data."""
@@ -75,6 +82,8 @@ def get_sector_performance():
 # ─── Order Book Endpoints ────────────────────────────────────────────────────────
 
 
+# Đọc dữ liệu sổ lệnh theo mã.
+# Đọc các mức giá và khối lượng chờ mua, chờ bán theo mã.
 @router.get("/orderbook/{symbol}")
 def get_orderbook(
     symbol: str,
@@ -107,6 +116,7 @@ def get_orderbook(
     }
 
 
+# Đọc các giao dịch gần đây theo mã.
 @router.get("/trades/{symbol}")
 def get_recent_trades(
     symbol: str,
@@ -120,6 +130,7 @@ def get_recent_trades(
     return df.to_dict("records") if not df.empty else []
 
 
+# Tổng hợp dữ liệu giao dịch theo mã.
 @router.get("/trades/{symbol}/summary")
 def get_trade_summary(symbol: str):
     """Get trade summary statistics."""
@@ -132,6 +143,7 @@ def get_trade_summary(symbol: str):
 # ─── Enhanced Fundamental Endpoints ─────────────────────────────────────────────
 
 
+# Đọc các chỉ số cơ bản theo mã.
 @router.get("/fundamental/{symbol}")
 def get_fundamental_metrics(symbol: str):
     """Get comprehensive fundamental metrics for a symbol."""
@@ -142,6 +154,7 @@ def get_fundamental_metrics(symbol: str):
     return provider.metrics_to_dict(metrics)
 
 
+# Đọc báo cáo kết quả kinh doanh.
 @router.get("/fundamental/{symbol}/income-statement")
 def get_income_statement(
     symbol: str,
@@ -155,6 +168,7 @@ def get_income_statement(
     return df.to_dict("records") if not df.empty else []
 
 
+# Đọc bảng cân đối kế toán.
 @router.get("/fundamental/{symbol}/balance-sheet")
 def get_balance_sheet(
     symbol: str,
@@ -168,6 +182,7 @@ def get_balance_sheet(
     return df.to_dict("records") if not df.empty else []
 
 
+# Đọc báo cáo lưu chuyển tiền tệ.
 @router.get("/fundamental/{symbol}/cash-flow")
 def get_cash_flow(
     symbol: str,
@@ -181,6 +196,8 @@ def get_cash_flow(
     return df.to_dict("records") if not df.empty else []
 
 
+# Đọc dữ liệu cơ bản đã lưu.
+# Đọc dữ liệu tài chính đã được lưu để phía gọi tra cứu lại.
 @router.get("/fundamental/{symbol}/stored")
 def get_stored_fundamentals(symbol: str):
     """Read the fundamentals that were INGESTED into the Silver layer.
@@ -237,6 +254,7 @@ def get_stored_fundamentals(symbol: str):
     }
 
 
+# Đưa giá trị nguồn về dạng có thể gửi trong phản hồi JSON.
 def _jsonable(records: list[dict]) -> list[dict]:
     """Turn pandas/numpy values into plain JSON types.
 

@@ -15,6 +15,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Lấy các dữ liệu vĩ mô như tỷ giá, vàng, dầu, lãi suất và CPI.
 class MacroDataProvider:
     """Fetch macro economic indicators from public sources."""
     
@@ -339,6 +340,7 @@ class MacroDataProvider:
         
         return frame
     
+    # Gom các nhóm số liệu vĩ mô để API trả kết quả tổng hợp.
     def get_macro_summary(self) -> dict:
         """Get summary of all macro indicators."""
         summary = {}
@@ -385,6 +387,7 @@ class MacroDataProvider:
         
         return summary
     
+    # Chuyển số biểu diễn bằng văn bản thành dạng có thể dùng trong phép tính.
     @staticmethod
     def _parse_number(value: str) -> float | None:
         """Parse number from string."""

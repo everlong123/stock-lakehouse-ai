@@ -36,6 +36,7 @@ read it, and falls back to a constructed calendar when the lakehouse is
 unreachable. It never writes to the lakehouse and never writes to MySQL.
 """
 
+# Đo số ngày cách mốc dữ liệu gần nhất để xác minh độ cũ của đầu vào.
 from __future__ import annotations
 
 import sys

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Render cac trang co hinh moi tu PDF de kiem tra truc quan."""
+# Chọn các trang PDF có hình cần kiểm tra và kết xuất thành ảnh.
 import os
 import fitz
 

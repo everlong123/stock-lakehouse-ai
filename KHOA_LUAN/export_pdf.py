@@ -12,6 +12,7 @@ Cac nguyen gon quan trong (xem ghi chu trong file export_pdf.ps1):
 
 Chay:  python export_pdf.py
 """
+# Điều phối xuất PDF bằng Word COM từ dòng lệnh và theo dõi việc hoàn tất.
 import os
 import shutil
 import subprocess

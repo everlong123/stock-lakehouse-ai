@@ -33,6 +33,7 @@ from app.data_sources.yfinance_python_provider import YFinancePythonProvider
 logger = get_logger(__name__)
 
 
+# Đọc cấu hình để chọn bộ lấy dữ liệu cho luồng thu thập.
 def get_data_provider(name: str | None = None) -> StockDataProvider:
     """Return the provider selected by ENV or explicit name.
 

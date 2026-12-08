@@ -77,12 +77,14 @@ interface FieldProblem {
  * between MA and RSI. Keeping it in one function means the form and
  * the server's catalog describe the same rule in the same place.
  */
+// Tổng hợp lỗi tham số để biểu mẫu chỉ rõ trường cần chỉnh.
 export function parameterProblems(
   strategy: StrategySpec | undefined,
   values: Record<string, number>,
   locale: Locale = "vi",
 ): FieldProblem[] {
   if (!strategy) return [];
+  // Gom các lỗi tham số để hiển thị cạnh từng trường.
   const problems: FieldProblem[] = [];
 
   for (const parameter of strategy.parameters) {
@@ -174,6 +176,7 @@ export function BacktestParameterForm({
     () => parameterProblems(strategy, values, locale),
     [strategy, values, locale],
   );
+  // Lập bảng tra cứu lỗi theo tên tham số.
   const problemByKey = useMemo(() => {
     const map = new Map<string, string>();
     for (const problem of problems) {
@@ -293,6 +296,7 @@ export function BacktestParameterForm({
   );
 }
 
+// Dựng điều khiển nhập liệu từ schema của từng tham số chiến lược.
 function ParameterField({
   parameter,
   value,

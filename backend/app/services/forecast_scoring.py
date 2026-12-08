@@ -41,6 +41,8 @@ a new forecast: the forecast was already published, and changing it now
 would destroy the very evidence this module exists to collect.
 """
 
+# Mô-đun chỉ đối chiếu dự báo đã lưu với giá đóng cửa thực tế từ Gold;
+# không huấn luyện mô hình và không tạo hoặc sửa giá dự báo.
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -59,6 +61,8 @@ from app.lakehouse.exchange_timezone import session_day_of
 logger = get_logger(__name__)
 
 
+# Chuyển dấu thời gian thành ngày; giá trị thiếu hoặc không hợp lệ trả về None.
+# Dấu thời gian thiếu múi giờ được gắn UTC, không chuyển đổi giờ địa phương.
 def _session_date(value: Any) -> date | None:
     """The trading day a stored timestamp belongs to.
 
@@ -81,21 +85,28 @@ def _session_date(value: Any) -> date | None:
     return stamp.date()
 
 
+# Tạo bảng tra cứu ngày giao dịch → giá đóng cửa hợp lệ từ dữ liệu Gold.
+# Lập bảng tra giá đóng cửa theo ngày giao dịch để khớp với phiên dự báo.
 def _closes_by_session(frame: pd.DataFrame) -> dict[date, float]:
     """Map each trading day in ``frame`` to its closing price."""
+    # Thiếu dữ liệu hoặc cột close thì không có giá để đối chiếu.
     if frame.empty or "close" not in frame.columns:
         return {}
+    # Chỉ giữ các cột cần dùng; timestamp được giả định có trong dữ liệu đầu vào.
+    # Chuyển dữ liệu lỗi thành NaT/NaN rồi loại giá thiếu, vô hạn hoặc không dương.
     working = frame.loc[:, [c for c in ("timestamp", "close", "symbol") if c in frame.columns]].copy()
     working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
     working["close"] = pd.to_numeric(working["close"], errors="coerce")
     working = working.dropna(subset=["timestamp", "close"])
     working = working[working["close"].map(math.isfinite) & (working["close"] > 0)]
+    # Sắp xếp ổn định theo thời gian để bản ghi cuối ngày ghi đè bản ghi trước.
     working = working.sort_values("timestamp", kind="stable")
     if working.empty:
         return {}
 
     closes: dict[date, float] = {}
     for row in working.itertuples(index=False):
+        # Ngày phiên phụ thuộc múi giờ sàn của mã; bỏ qua ngày không xác định.
         day = session_day_of(row.timestamp, getattr(row, "symbol", None))
         if day is None:
             continue
@@ -105,6 +116,8 @@ def _closes_by_session(frame: pd.DataFrame) -> dict[date, float]:
     return closes
 
 
+# Tính sai số và độ đúng hướng cho một dự báo, chưa tự ghi vào cơ sở dữ liệu.
+# Đối chiếu một dự báo với giá thực tế và suy ra sai số cùng chiều biến động.
 def score_forecast(
     forecast: Any,
     actual_close: float,
@@ -116,17 +129,23 @@ def score_forecast(
     derived from two stored numbers - the forecast and the real close - so
     the result is reproducible by hand from the table itself.
     """
+    # Giá thực tế phải hữu hạn và lớn hơn 0; giá dự báo được chuyển sang số thực.
     actual_close = float(actual_close)
     if not math.isfinite(actual_close) or actual_close <= 0:
         raise ValueError("The actual closing price must be finite and positive.")
     predicted_close = float(forecast.predicted_close)
     reference_close = forecast.reference_close
 
+    # Sai số tuyệt đối dùng đơn vị giá; sai số có dấu chia cho giá tham chiếu,
+    # không chia cho giá thực tế và không nhân 100 dù tên trường là error_pct.
+    # Giá tham chiếu thiếu hoặc bằng 0 để lại hai chỉ số tương ứng là None.
     abs_error = abs(predicted_close - actual_close)
     error_pct: float | None = None
     if reference_close:
         error_pct = (predicted_close - actual_close) / float(reference_close)
 
+    # So sánh với giá tham chiếu: tăng = 1, giảm = -1, không đổi = 0.
+    # Phiên thực tế không đổi không được tính đúng hoặc sai hướng.
     direction_correct: int | None = None
     if reference_close:
         predicted_direction = (predicted_close > float(reference_close)) - (
@@ -140,6 +159,7 @@ def score_forecast(
         if actual_direction != 0:
             direction_correct = 1 if predicted_direction == actual_direction else 0
 
+    # Thời điểm chấm mặc định là UTC hiện tại, lưu dưới dạng datetime không kèm múi giờ.
     return {
         "actual_close": float(actual_close),
         "abs_error": abs_error,
@@ -149,6 +169,7 @@ def score_forecast(
     }
 
 
+# Chấm các dự báo chưa có kết quả của một mã và trả về thống kê.
 def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
     """Score every unscored forecast of one symbol.
 
@@ -170,10 +191,13 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
     The fix is to do the slow I/O FIRST and the database work SECOND, so
     the transaction is open for milliseconds instead of minutes.
     """
+    # Chuẩn hóa mã; chỉ tự commit, rollback và đóng session khi hàm tự tạo.
     symbol = symbol.upper()
     owns_session = db is None
     session = db
 
+    # Đọc Gold trước khi hàm tự mở session để tránh giữ giao dịch trong lúc I/O chậm.
+    # Session được truyền sẵn vẫn do bên gọi quản lý và có thể đã có giao dịch.
     # Step 1: read the prices BEFORE touching the database. This is the
     # slow part, and it must not happen inside a transaction.
     try:
@@ -185,12 +209,14 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
     if frame.empty:
         return {"symbol": symbol, "scored": 0, "reason": "Gold holds no usable bar."}
 
+    # Chuẩn bị giá thực tế theo ngày; không có giá hợp lệ thì dừng.
     closes = _closes_by_session(frame)
     if not closes:
         return {"symbol": symbol, "scored": 0, "reason": "Gold holds no usable bar."}
 
     # Step 2: the database work. The session is opened here, and it stays
     # open only for the duration of the SELECT and the UPDATEs.
+    # Chỉ kiểm tra kết nối và tạo session khi bên gọi không cung cấp session.
     if session is None:
         if not check_database_connection():
             return {
@@ -203,6 +229,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001
             return {"symbol": symbol, "scored": 0, "reason": str(exc)}
 
+    # Lấy dự báo chưa chấm, ghép giá theo phiên mục tiêu rồi cập nhật từng bản ghi.
     try:
         repository = PredictionRepository(session)
         pending = repository.unscored(symbol=symbol)
@@ -212,15 +239,19 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
         scored = 0
         skipped: list[str] = []
         for forecast in pending:
+            # Bỏ dự báo cũ của sàn .AX/.NZ thiếu thời điểm mở phiên:
+            # ngày phiên của các bản ghi này chưa được xác minh.
             if symbol.endswith((".AX", ".NZ")) and forecast.target_open_at is None:
                 skipped.append(f"{forecast.target_session.isoformat()}: legacy exchange session date unverified")
                 continue
+            # Không có giá phiên mục tiêu thì giữ dự báo ở trạng thái chưa chấm.
             actual = closes.get(forecast.target_session)
             if actual is None:
                 # The target session has not been ingested yet. It stays
                 # unscored, and it will be picked up by a later pass.
                 skipped.append(forecast.target_session.isoformat())
                 continue
+            # Bổ sung khóa nhận diện bản ghi trước khi ghi kết quả.
             payload = score_forecast(forecast, actual)
             payload["symbol"] = forecast.symbol
             payload["model_name"] = forecast.model_name
@@ -228,6 +259,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
             repository.score(payload)
             scored += 1
 
+        # Session bên ngoài được bên gọi quyết định thời điểm commit.
         if owns_session:
             session.commit()
 
@@ -236,6 +268,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
             "scored": scored,
             "pending_sessions": skipped,
         }
+    # Khi lỗi, ghi log và chỉ rollback session do hàm sở hữu.
     except Exception as exc:  # noqa: BLE001
         logger.warning("Scoring failed for %s: %s", symbol, exc)
         if owns_session:
@@ -244,6 +277,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
             except Exception:  # noqa: BLE001
                 pass
         return {"symbol": symbol, "scored": 0, "reason": str(exc)}
+    # Luôn thử đóng session do hàm tạo, kể cả khi trả về sớm hoặc gặp lỗi.
     finally:
         if owns_session and session is not None:
             try:
@@ -252,6 +286,8 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
                 pass
 
 
+# Chấm hàng loạt: tìm dự báo, đọc Gold theo mã, sau đó ghi kết quả.
+# Chấm các dự báo đủ dữ liệu thuộc những mã có trong phạm vi.
 def score_all(
     symbols: list[str] | None = None,
     db: Session | None = None,
@@ -278,6 +314,8 @@ def score_all(
     owns_session = db is None
     session = db
 
+    # Giai đoạn 0: lấy danh sách dự báo chưa chấm; mặc định tối đa 200.000 bản ghi.
+    # Khi có danh sách mã, truy vấn riêng từng mã theo giới hạn mặc định của repository.
     # ---- Phase 0: find out what is pending ---------------------------
     # A short read-only transaction. It is committed immediately so it
     # holds no locks while the Gold reads happen.
@@ -301,6 +339,7 @@ def score_all(
         if not pending:
             return {"scored": 0, "symbols": 0, "reason": "Nothing to score."}
 
+        # Bỏ phiên mục tiêu sau ngày UTC hiện tại và gom dự báo theo mã.
         # Group by symbol so each symbol's Gold data is read exactly once.
         by_symbol: dict[str, list] = {}
         for forecast in pending:
@@ -308,6 +347,8 @@ def score_all(
                 continue
             by_symbol.setdefault(forecast.symbol, []).append(forecast)
 
+        # Chỉ session do hàm tạo được commit và đóng trước khi đọc Gold;
+        # giao dịch của session do bên gọi cung cấp không được hàm quản lý.
         # The pending rows are loaded into memory, so the read transaction
         # can be closed before the slow phase starts.
         if owns_session:
@@ -327,6 +368,8 @@ def score_all(
             except Exception:  # noqa: BLE001
                 pass
 
+    # Giai đoạn 1: đọc Gold một lần cho mỗi mã đã gom; lưu lỗi đọc theo mã.
+    # Mã không có giá hợp lệ không được thêm vào bảng tra cứu.
     # ---- Phase 1: read the prices, with NO transaction open ----------
     closes_by_symbol: dict[str, dict[date, float]] = {}
     failed: list[dict[str, str]] = []
@@ -345,6 +388,7 @@ def score_all(
         if closes:
             closes_by_symbol[symbol] = closes
 
+    # Giai đoạn 2: mở lại session tự quản lý hoặc dùng session do bên gọi cung cấp.
     # ---- Phase 2: write the scores ----------------------------------
     session = db
     if session is None:
@@ -365,6 +409,8 @@ def score_all(
                 "reason": str(exc),
             }
 
+    # Chỉ chấm khi có giá thực tế và ngày phiên cũ của .AX/.NZ đã được xác minh.
+    # total đếm dự báo đã cập nhật; symbols đếm mã đã gom, kể cả mã không chấm được.
     try:
         repository = PredictionRepository(session)
         total = 0
@@ -385,6 +431,7 @@ def score_all(
                 repository.score(payload)
                 total += 1
 
+        # Chỉ commit session do hàm tạo; session truyền vào thuộc trách nhiệm bên gọi.
         if owns_session:
             session.commit()
 
@@ -393,6 +440,7 @@ def score_all(
             "symbols": len(by_symbol),
             "failed": failed,
         }
+    # Khi lỗi ghi, rollback session tự quản lý và trả về lý do cùng danh sách lỗi đọc.
     except Exception as exc:  # noqa: BLE001
         logger.warning("Scoring pass failed: %s", exc)
         if owns_session:

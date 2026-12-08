@@ -86,6 +86,7 @@ def _arima_history(
     This is expensive - the walk-forward updates the state-space model once
     per session - so it is capped at the most recent `limit` sessions.
     """
+    # Xác định phiên đầu tiên của tập kiểm thử dựa trên hồ sơ huấn luyện.
     test_start = _arima_test_start(registry)
     if test_start is None:
         return []
@@ -97,7 +98,7 @@ def _arima_history(
     holdout = gold[gold["timestamp"] >= test_start]
     if holdout.empty:
         return []
-    # Cap the walk-forward to the most recent sessions.
+    # Cập nhật trạng thái từ các phiên cũ và chỉ tính điểm dự báo cho các phiên gần nhất.
     if len(holdout) > limit:
         context = holdout.iloc[:-limit]
         model.extend(context["close"].to_numpy(dtype=float))
@@ -193,15 +194,17 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     forecast is generated for the future, and the stored parquet is used
     only as a fallback when the live Gold data cannot serve the request.
     """
+    # Đọc hồ sơ của đúng mã và mô hình để biết khoảng ngoài mẫu và thông số đã lưu.
     registry = load_registry_record(symbol, model_name)
     try:
+        # Dùng bản đánh giá riêng khi dựng đường dự báo lịch sử để tránh chấm trên dữ liệu đã học.
         model = load_evaluation_model(symbol, model_name)
     except Exception as exc:
         logger.warning("No independent historical model for %s/%s: %s", symbol, model_name, exc)
         model = None
     gold = GoldLayer().read(symbol)
     if gold.empty:
-        # Fallback: build Gold from MarketService when Bronze is empty
+        # Tạo đặc trưng từ lịch sử giá của MarketService khi Gold chưa có dữ liệu.
         from app.features.feature_engineering import build_gold_features
         from app.services.market_service import MarketService
         try:
@@ -251,6 +254,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         # of the chart and the batch reporting different numbers.
         future = light_forecast.future_series(symbol, model_name, gold, horizon=horizon)
 
+    # Ẩn các điểm dự báo tương lai nếu dữ liệu đầu vào trễ so với phiên dự báo.
     forecast_reason = None
     if future:
         lag = light_forecast.staleness_days(gold, light_forecast.session_date(future[0]["timestamp"], symbol))
@@ -259,8 +263,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
             future = []
     points: list[dict[str, Any]] = [*history, *future]
 
-    # Fallback: if the live path produced nothing (no usable Gold rows),
-    # serve the parquet written at training time so the chart is not empty.
+    # Dùng các điểm đã lưu lúc huấn luyện nếu lần này không có điểm nào và bản đánh giá vẫn khả dụng.
     if not points and model is not None:
         directory = model_directory(symbol, model_name)
         stored = directory / "predictions.parquet"
@@ -297,6 +300,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     if model is None:
         metrics = {key: None for key in metrics}
         metrics_source = "unavailable_independent_evaluation"
+    # Tính lại chỉ số sai số từ đúng các điểm lịch sử hiển thị trên biểu đồ.
     if history:
         recomputed = _score_history(history)
         if recomputed is not None:
@@ -338,6 +342,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     # The band is NOT a simulated price path and NOT a Gaussian
     # assumption: it is the empirical quantile of the model's real
     # residuals. See `app/forecasting/uncertainty.py`.
+    # Dùng phân vị sai số ngoài mẫu để ước lượng khoảng dao động quanh dự báo.
     uncertainty = _build_uncertainty(history, future, baseline)
 
     return {

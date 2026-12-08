@@ -90,6 +90,7 @@ def _prepare_supervised(frame: pd.DataFrame, feature_cols: list[str]) -> pd.Data
     for col in feature_cols + ["target_close_next", "target_timestamp_next", "timestamp", "close"]:
         if col in frame.columns and col not in needed:
             needed.append(col)
+    # Bỏ các dòng đầu chưa đủ lịch sử tính chỉ báo và các dòng chưa biết giá phiên kế tiếp.
     clean = frame[needed].dropna(subset=feature_cols + ["target_close_next"]).copy()
     if clean.empty:
         raise ModelTrainingError("No supervised rows remain after dropping indicator warmup and target NaNs.")
@@ -106,6 +107,7 @@ def _truncate_to(frame: pd.DataFrame, end_date: Any) -> pd.DataFrame:
     if "timestamp" not in frame.columns:
         raise ModelTrainingError("Cannot truncate: the frame has no 'timestamp' column.")
 
+    # Đưa mốc của dữ liệu và ngày giới hạn về cùng múi giờ UTC để so sánh.
     stamps = pd.to_datetime(frame["timestamp"], errors="coerce", utc=True)
     if stamps.isna().all():
         raise ModelTrainingError("Cannot truncate: every 'timestamp' value is unparseable.")
@@ -152,6 +154,7 @@ def train_model(
     before and after a refit, otherwise the historical accuracy series
     becomes meaningless.
     """
+    # Cố định nguồn ngẫu nhiên để lần chạy lại với cùng cấu hình cho kết quả dễ đối chiếu.
     set_global_seed(settings.random_seed)
     extra_params = extra_params or {}
     gold = GoldLayer().read(symbol)
@@ -168,6 +171,7 @@ def train_model(
                 f"No Gold data for {symbol} at or before {end_date}."
             )
 
+    # Giới hạn số phiên gần nhất nếu có yêu cầu, ví dụ khi chỉ muốn huấn luyện trên một giai đoạn gần đây.
     history_sessions = extra_params.get("history_sessions")
     if history_sessions is not None:
         history_sessions = int(history_sessions)
@@ -175,8 +179,7 @@ def train_model(
             raise ModelTrainingError("history_sessions must be at least 100.")
         gold = gold.sort_values("timestamp").tail(history_sessions).copy()
 
-    # Targets must be derived AFTER truncation: an existing last-row target
-    # can otherwise contain the close of a session beyond end_date.
+    # Tạo nhãn giá phiên kế tiếp sau khi cắt dữ liệu để tránh lấy giá vượt qua end_date.
     gold = gold.sort_values("timestamp").reset_index(drop=True)
     gold = add_target_features(gold)
     gold["target_timestamp_next"] = gold["timestamp"].shift(-1)
@@ -200,6 +203,7 @@ def train_model(
         raise ModelTrainingError(f"Unsupported model: {model_name}")
 
     if model_name == "arima":
+        # ARIMA học từ chuỗi giá đóng cửa, nên chỉ cần giữ các phiên có giá.
         clean = gold.dropna(subset=["close"]).sort_values("timestamp")
         split = chronological_split(clean)
         model = ARIMAForecastModel(order=tuple(extra_params.get("order", settings.arima_order_tuple)))
@@ -227,6 +231,7 @@ def train_model(
             }
         )
     elif model_name == "lstm":
+        # LSTM nhận chuỗi nhiều phiên, với mỗi phiên gồm giá và các đặc trưng có trong Gold.
         feature_cols = [col for col in LSTM_FEATURE_COLUMNS if col in gold.columns]
         clean = _prepare_supervised(gold, feature_cols)
         split = chronological_split(clean)
@@ -239,6 +244,7 @@ def train_model(
         model.fit(split.train[feature_cols], split.train["target_close_next"], split.validation[feature_cols], split.validation["target_close_next"])
         metrics = model.evaluate(split.test[feature_cols], split.test["target_close_next"])
         predicted = model.predict(split.test[feature_cols])
+        # Bỏ phần đầu chưa đủ độ dài chuỗi để giá thực tế và ngày dự báo khớp từng điểm.
         actual = split.test["target_close_next"].to_numpy()[model.sequence_length - 1 :]
         timestamps = split.test["target_timestamp_next"].to_numpy()[model.sequence_length - 1 :]
         n = min(len(predicted), len(actual), len(timestamps))
@@ -250,6 +256,7 @@ def train_model(
             }
         )
     else:
+        # Hồi quy tuyến tính dùng các đặc trưng trên một hàng, gồm chỉ báo và giá quá khứ.
         feature_cols = [col for col in LINEAR_REGRESSION_FEATURES if col in gold.columns]
         clean = _prepare_supervised(gold, feature_cols)
         split = chronological_split(clean)
@@ -266,15 +273,16 @@ def train_model(
         )
 
     directory = model_directory(symbol, model_name)
+    # Lưu bản đang có trước khi ghi mô hình mới để còn đối chiếu được phiên bản cũ.
     if (directory / "registry.json").is_file():
         archive = settings.data_root_path / "model_versions" / symbol.upper() / model_name / uuid4().hex
         archive.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(directory, archive)
-    # Keep the independently evaluated model for historical charts/backfill.
-    # The production refit must never be replayed as if it were out of sample.
+    # Lưu bản dùng để kiểm thử ngoài mẫu trước khi huấn luyện bản dự báo trên toàn bộ dữ liệu.
     evaluation_directory = directory / "evaluation"
     model.save(evaluation_directory)
     fitted_through = split.validation["timestamp"].max() if model_name == "arima" else split.train["timestamp"].max()
+    # Huấn luyện lại trên toàn bộ dữ liệu đã chọn khi cần bản dự báo cập nhật nhất.
     if full_fit:
         if model_name == "arima":
             model = ARIMAForecastModel(order=tuple(extra_params.get("order", settings.arima_order_tuple)))
@@ -295,10 +303,12 @@ def train_model(
     model.save(directory)
     comparison_path = directory / "predictions.parquet"
     comparison.to_parquet(comparison_path, index=False)
+    # Dùng giá đóng cửa phiên trước làm dự báo cơ sở và đo trên đúng các ngày đã chấm mô hình.
     reference_by_target = gold.set_index("timestamp")["close"].shift(1)
     naive_reference = reference_by_target.reindex(pd.to_datetime(comparison["timestamp"], utc=True)).to_numpy(dtype=float)
     naive_metrics = evaluate_forecast(comparison["actual"].to_numpy(dtype=float), naive_reference, naive_reference)
 
+    # Ghi lại phiên bản, dấu vết dữ liệu và phạm vi kiểm thử để có thể đối chiếu kết quả về sau.
     record = {
         "symbol": symbol.upper(),
         "model_name": model_name,

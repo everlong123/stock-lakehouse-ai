@@ -13,6 +13,7 @@ REM
 REM  Script nay dat pagefile system-managed tren D: (o C: chi con 20GB).
 REM  CAN QUYEN ADMINISTRATOR. Can KHOI DONG LAI may de co hieu luc.
 REM ===================================================================
+REM Giới hạn các biến đường dẫn trong script và tìm script PowerShell cùng thư mục.
 setlocal
 
 set "PS1=%~dp0scripts\system\set-pagefile.ps1"
@@ -34,6 +35,7 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+REM Chuyển việc cấu hình pagefile sang PowerShell với ổ D làm đích.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -Drive D:
 
 echo.

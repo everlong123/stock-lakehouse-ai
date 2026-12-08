@@ -15,6 +15,7 @@ The output is designed to make it easy to confirm the project stores REAL
 Vietnamese market data with full historical depth.
 """
 
+# Thu thập lịch sử cổ phiếu Việt Nam và áp dụng kiểm tra chất lượng trước bước lưu.
 from __future__ import annotations
 
 import argparse

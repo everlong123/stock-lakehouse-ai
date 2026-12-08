@@ -168,6 +168,7 @@ def _is_already_one_row_per_day(working: pd.DataFrame, group_keys: list[str]) ->
     return bool(len(sizes) == len(working))
 
 
+# Gộp nhiều nến trong ngày thành một nến đại diện cho phiên.
 def _aggregate_intraday(group: pd.DataFrame) -> dict:
     """Fold a day's intraday rows into one daily bar."""
     ordered = group.sort_values("timestamp")
@@ -262,6 +263,7 @@ def _canonicalize_daily_only(
     return out.reset_index(drop=True), dropped
 
 
+# Chuẩn hóa chuỗi nến ngày để mỗi phiên có mốc và dữ liệu nhất quán.
 def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Collapse a symbol's rows to one bar per trading day.
 
@@ -453,6 +455,7 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
     return out, report
 
 
+# Diễn giải ngày kết thúc để truy vấn lấy cả dữ liệu của ngày đó.
 def inclusive_date_end(value: object) -> object:
     """Expand a calendar date to the end of that day, preserving explicit times."""
     if isinstance(value, str) and len(value) == 10 and value[4] == "-" and value[7] == "-":
@@ -483,6 +486,7 @@ def as_utc_timestamp(value: object) -> pd.Timestamp:
     return stamp.tz_convert("UTC")
 
 
+# Cắt bảng theo khoảng thời gian sau khi chuẩn hóa hai mốc biên.
 def slice_window(
     frame: pd.DataFrame,
     since: date | None = None,
@@ -581,6 +585,7 @@ def session_date(ts: object, symbol: object = None) -> date | None:
         return stamp.date()
 
 
+# Xác định phiên mới nhất đã đóng dựa vào các nến có sẵn.
 def newest_bar_session_close(
     frame: pd.DataFrame, symbol: object = None
 ) -> tuple[date | None, float | None]:

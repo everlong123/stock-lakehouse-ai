@@ -1,5 +1,6 @@
 """Audit stored scores; optionally repair mismatches with a preserved snapshot."""
 
+# Đối chiếu kết quả chấm đã lưu và tạo bản lưu trước khi áp dụng tùy chọn sửa lỗi.
 from __future__ import annotations
 
 import argparse

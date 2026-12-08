@@ -41,6 +41,7 @@ export interface Column<Row> {
  * the affordance for "this column can be ordered". A separate control
  * would double the number of things to look at.
  */
+// Hiển thị bảng theo cấu hình cột và trạng thái sắp xếp được truyền vào.
 export function DataTable<Row extends object>({
   columns,
   rows,
@@ -166,6 +167,8 @@ export function DataTable<Row extends object>({
  * anything unusable sorts LAST in both directions, so a row with a null
  * price never floats to the top pretending to be the biggest.
  */
+// Sắp xếp bản sao của các hàng theo cột và chiều đã chọn, không sửa mảng đầu vào.
+// Sắp bảng theo giá trị cột đang chọn và chiều sắp xếp đã yêu cầu.
 export function sortRows<Row extends object>(
   rows: Row[],
   columns: Column<Row>[],

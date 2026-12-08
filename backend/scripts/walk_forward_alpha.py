@@ -22,6 +22,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/walk_forward_alpha.py
 """
 
+# Đánh giá tín hiệu cổ phiếu Việt Nam qua các giai đoạn kiểm tra liên tiếp.
 from __future__ import annotations
 
 import json

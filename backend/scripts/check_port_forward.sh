@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kiểm tra cổng chuyển tiếp để xác định dịch vụ từ môi trường WSL có thể truy cập được.
 # Diagnose why a published container port is unreachable from Windows.
 #
 # Background: MinIO (network_mode: host) was reachable from Windows, but

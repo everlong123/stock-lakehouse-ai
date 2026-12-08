@@ -12,6 +12,7 @@ Thu thập dữ liệu chứng khoán toàn diện:
 Chạy: python scripts/ingest_all.py [--interval 1d] [--lookback 3650]
 """
 
+# Điều phối nạp dữ liệu theo cấu hình và thống kê kết quả của các nhóm thu thập.
 from __future__ import annotations
 
 import sys

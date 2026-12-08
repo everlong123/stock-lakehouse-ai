@@ -13,6 +13,7 @@ Checks:
   * whether any surviving EOD bar was lost
 """
 
+# Đối chiếu dữ liệu mã Việt Nam sau lần ghi lại để kiểm tra số phiên thật có bị giảm.
 import sys
 
 sys.path.insert(0, ".")

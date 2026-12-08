@@ -28,6 +28,7 @@ is not a source of market numbers, and no number in this file is invented:
 every assertion is about the gate's VERDICT, never about a price.
 """
 
+# Kiểm tra từng phép đo chất lượng và cách báo khi phạm vi dữ liệu chưa được kiểm tra.
 from __future__ import annotations
 
 import sys

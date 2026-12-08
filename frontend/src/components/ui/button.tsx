@@ -1,3 +1,4 @@
+// Gom kích cỡ và kiểu nút để các thao tác của ứng dụng có cách trình bày nhất quán.
 import { cva, type VariantProps } from "class-variance-authority";
 import { ButtonHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ import { cn } from "@/lib/utils";
  *
  * No gradients on the flat variants, one radius (8px).
  */
+// Khai báo các biến thể kiểu dáng dùng chung cho nút.
 const buttonVariants = cva(
   "btn focus-visible:outline-none",
   {

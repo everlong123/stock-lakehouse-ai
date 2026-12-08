@@ -1,3 +1,4 @@
+# Giữ môi trường ảo, cache, log và cấu hình backend riêng ở máy phát triển.
 # Python
 __pycache__/
 *.py[cod]

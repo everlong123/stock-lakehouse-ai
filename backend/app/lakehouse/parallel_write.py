@@ -42,6 +42,7 @@ from app.core.exceptions import StorageError
 WRITE_CONCURRENCY = int(os.getenv("MINIO_WRITE_CONCURRENCY", "5"))
 
 
+# Gửi nhiều phân vùng độc lập để ghi song song và theo dõi kết quả từng phân vùng.
 def write_partitions_concurrently(
     storage,
     layer: str,
@@ -74,14 +75,17 @@ def write_partitions_concurrently(
     the partitions that did not land. The caller can retry; the symbol
     keeps its previous complete state rather than becoming a partial one.
     """
+    # Không có phân vùng thì không cần tạo nhóm luồng ghi.
     if not partitions:
         return []
 
+    # Chuẩn bị danh sách kết quả, giới hạn số luồng và nơi lưu lỗi.
     paths: list[str] = []
     items = list(partitions.items())
     workers = max(1, min(max_workers, len(items)))
     failures: list[tuple[str, Exception]] = []
 
+    # Gửi từng phân vùng đi ghi đồng thời và thu kết quả theo từng tác vụ.
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {
             pool.submit(storage.write_parquet, layer, relative_path, group): relative_path
@@ -94,6 +98,7 @@ def write_partitions_concurrently(
             except Exception as exc:  # noqa: BLE001 - collected and raised below
                 failures.append((relative_path, exc))
 
+    # Báo lỗi tổng hợp thay vì coi dữ liệu chỉ được ghi một phần là thành công.
     if failures:
         detail = "; ".join(f"{path}: {exc}" for path, exc in failures[:5])
         more = f" (+{len(failures) - 5} more)" if len(failures) > 5 else ""
@@ -103,4 +108,5 @@ def write_partitions_concurrently(
             f"failed - re-run the transform to retry."
         )
 
+    # Trả về đường dẫn của các phân vùng đã ghi thành công.
     return paths

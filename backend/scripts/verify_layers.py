@@ -16,6 +16,7 @@ Usage:
     python scripts/verify_layers.py --symbols AAPL MSFT NVDA
 """
 
+# Đếm đối tượng trong các bucket Bronze, Silver và Gold để kiểm tra dữ liệu đã được lưu.
 from __future__ import annotations
 
 import argparse

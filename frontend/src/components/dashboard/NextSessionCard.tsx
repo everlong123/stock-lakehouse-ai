@@ -1,3 +1,4 @@
+// Hiển thị dự báo phiên kế tiếp và thông tin tham chiếu dùng để diễn giải mức thay đổi.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
@@ -39,6 +40,7 @@ interface NextSessionCardProps {
  * the direction colour of its own return — the reader sees "down" before
  * they read the number.
  */
+// Trình bày dự báo phiên tiếp theo cùng thông tin và độ chính xác mô hình.
 export function NextSessionCard({ forecast, currency, modelCount, historicalMae, historicalDirectionalAccuracy }: NextSessionCardProps) {
   const { locale } = useI18n();
   const vi = locale === "vi";

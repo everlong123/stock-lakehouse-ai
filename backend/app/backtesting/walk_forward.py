@@ -117,6 +117,7 @@ class WalkForwardValidator:
         min_train_bars: int = 60,
         min_test_bars: int = 20,
     ):
+        # Cửa sổ được đo bằng ngày lịch. Giới hạn số nến bên dưới kiểm tra lượng dữ liệu giao dịch thực tế.
         self.train_period_days = train_period_days
         self.test_period_days = test_period_days
         self.step_days = step_days
@@ -150,6 +151,7 @@ class WalkForwardValidator:
         Returns:
             Aggregated results and per-window details
         """
+        # Chỉ chạy những chiến lược đã đăng ký và lấy bộ tham số từ cùng danh mục với backtest thường.
         if strategy_name not in STRATEGY_MAP:
             raise BacktestError(f"Unknown strategy: {strategy_name}")
 
@@ -161,6 +163,7 @@ class WalkForwardValidator:
         parameters = collect_parameters(strategy_name, parameters)
 
         # Load data
+        # Đọc và sắp lịch sử theo thời gian trước khi chia thành các cửa sổ liên tiếp.
         frame = self._load_data(symbol, start_date, end_date)
         if frame.empty:
             raise BacktestError(f"No market data available for {symbol}.")
@@ -192,6 +195,7 @@ class WalkForwardValidator:
         excess_returns: list[float] = []
         windows_compared = 0
 
+        # Mỗi cửa sổ có một giai đoạn tham chiếu và một giai đoạn kiểm thử ngay sau đó.
         for i, window in enumerate(windows):
             try:
                 # Extract train and test data
@@ -205,6 +209,7 @@ class WalkForwardValidator:
                     (frame["timestamp"] <= window.test_end)
                 ].copy()
 
+                # Kiểm tra số nến thực tế vì cuối tuần và ngày nghỉ làm số phiên ít hơn số ngày lịch.
                 if len(train_data) < self.min_train_bars or len(test_data) < self.min_test_bars:
                     window.passed = False
                     window.error = "Insufficient bars in window"
@@ -212,6 +217,7 @@ class WalkForwardValidator:
                     continue
 
                 # Reference phase: evaluate the supplied fixed parameters.
+                # Chạy chiến lược với tham số cố định trên giai đoạn tham chiếu để lấy kết quả so sánh.
                 train_result = self._train_on_window(
                     train_data, strategy_name, initial_capital, transaction_fee, slippage, parameters
                 )
@@ -227,6 +233,7 @@ class WalkForwardValidator:
                 # are already defined on the first test session. Without
                 # it a 50-session SMA is NaN for every row of a 22-session
                 # test window and the strategy never trades.
+                # Dùng cùng tham số trên giai đoạn sau. Lịch sử trước đó giúp tính chỉ báo ngay từ phiên đầu.
                 test_result = self._test_on_window(
                     test_data,
                     strategy_name,
@@ -261,12 +268,14 @@ class WalkForwardValidator:
                     # badly in seven is not a strategy that beats the
                     # baseline - it is a strategy whose average hides
                     # its own instability.
+                    # Đo Buy & Hold trên cùng phiên, vốn ban đầu, phí và trượt giá để so sánh công bằng.
                     bench_metrics, _bench_equity, _bench_dd = run_buy_and_hold(
                         test_data,
                         initial_capital=initial_capital,
                         transaction_fee=transaction_fee,
                         slippage=slippage,
                     )
+                    # Ghi chênh lệch lợi nhuận theo từng cửa sổ có đủ hai kết quả.
                     if bench_metrics:
                         window.test_benchmark_return = bench_metrics["total_return"]
                         window.test_benchmark_sharpe = bench_metrics["sharpe_ratio"]
@@ -289,11 +298,12 @@ class WalkForwardValidator:
 
             results.append(window)
 
-        # Compute aggregated metrics
+        # Đếm số cửa sổ chạy thành công và số cửa sổ gặp lỗi để báo cáo độ phủ của kết quả.
         passed = sum(1 for w in results if w.passed)
         failed = len(results) - passed
 
         # Calculate stability
+        # Đo độ nhất quán bằng tỷ lệ cửa sổ kiểm thử có lợi nhuận dương.
         positive_test = sum(1 for r in test_returns if r is not None and r > 0)
         consistency = positive_test / len(test_returns) if test_returns else 0
 
@@ -314,6 +324,7 @@ class WalkForwardValidator:
         avg_train = sum(r for r in train_returns if r is not None) / len(train_returns) if train_returns else 0
         avg_test = sum(r for r in test_returns if r is not None) / len(test_returns) if test_returns else 0
 
+        # Quy đổi tuyến tính về cùng thang 365 ngày trước khi lấy tỷ lệ giữa hai giai đoạn.
         train_factor = 365.0 / max(self.train_period_days, 1)
         test_factor = 365.0 / max(self.test_period_days, 1)
         annualised_train = avg_train * train_factor
@@ -324,6 +335,7 @@ class WalkForwardValidator:
             else None
         )
 
+        # Gom thống kê, kết quả Buy & Hold và chi tiết mỗi cửa sổ. Dùng None khi thiếu số liệu để tổng hợp.
         aggregated = WalkForwardResult(
             symbol=symbol.upper(),
             strategy_name=strategy_name,
@@ -340,10 +352,12 @@ class WalkForwardValidator:
             total_test_trades=test_trades_count,
             return_consistency=consistency,
             overfitting_ratio=overfitting_ratio,
+            # Các số liệu Buy & Hold chỉ tính trên những cửa sổ có số liệu đối chiếu.
             avg_benchmark_return=sum(benchmark_returns) / len(benchmark_returns) if benchmark_returns else None,
             avg_benchmark_sharpe=sum(benchmark_sharpes) / len(benchmark_sharpes) if benchmark_sharpes else None,
             avg_benchmark_max_drawdown=sum(benchmark_drawdowns) / len(benchmark_drawdowns) if benchmark_drawdowns else None,
             avg_excess_return=sum(excess_returns) / len(excess_returns) if excess_returns else None,
+            # Tính tỷ lệ vượt Buy & Hold từ số cửa sổ có chênh lệch lợi nhuận dương.
             excess_return_consistency=(
                 sum(1 for r in excess_returns if r > 0) / len(excess_returns)
                 if excess_returns else None
@@ -383,12 +397,14 @@ class WalkForwardValidator:
         window_id = 0
         current_train_end = start_ts + pd.Timedelta(days=self.train_period_days)
 
+        # Giữ độ dài giai đoạn tham chiếu cố định khi trượt qua lịch sử.
         while current_train_end < end_ts:
             # The train window always covers `train_period_days` and slides
             # forward with the test window.
             train_start = current_train_end - pd.Timedelta(days=self.train_period_days)
             train_end = current_train_end
 
+            # Đặt giai đoạn kiểm thử sau mốc kết thúc tham chiếu một ngày để hai khoảng không chồng nhau.
             test_start = train_end + pd.Timedelta(days=1)
             test_end = test_start + pd.Timedelta(days=self.test_period_days)
 
@@ -412,9 +428,11 @@ class WalkForwardValidator:
             # 19, which is below the 20-bar minimum. Breaking there would
             # discard every window after the first short one - 165 of the
             # 176 windows - leaving only the oldest eleven.
+            # Đếm số nến thật nằm trong khoảng kiểm thử sau khi đã cắt theo ngày cuối có dữ liệu.
             test_bars = int(
                 ((frame["timestamp"] >= test_start) & (frame["timestamp"] <= test_end)).sum()
             )
+            # Bỏ cửa sổ ngắn và tiếp tục trượt. Cửa sổ sau vẫn có thể đủ phiên.
             if test_bars < self.min_test_bars:
                 current_train_end += pd.Timedelta(days=self.step_days)
                 window_id += 1
@@ -445,6 +463,7 @@ class WalkForwardValidator:
         """Run backtest on training data to evaluate strategy."""
         try:
             strategy = STRATEGY_MAP[strategy_name](parameters=parameters or {})
+            # Tạo tín hiệu trên giai đoạn tham chiếu rồi dịch một nến để khớp lệnh ở phiên kế tiếp.
             signals = strategy.generate_signals(train_data)
             execution_signal = signals.shift(1).fillna(0)
 
@@ -500,10 +519,12 @@ class WalkForwardValidator:
         try:
             strategy = STRATEGY_MAP[strategy_name](parameters=parameters or {})
             if warmup is not None and not warmup.empty:
+                # Nối lịch sử trước giai đoạn kiểm thử để SMA, RSI và các chỉ báo có đủ dữ liệu ban đầu.
                 context = pd.concat([warmup, test_data], ignore_index=True)
             else:
                 context = test_data
 
+            # Tính tín hiệu trên toàn phần ngữ cảnh rồi dịch sang phiên khớp lệnh trước khi giữ đoạn kiểm thử.
             signals = strategy.generate_signals(context)
             execution_signal = signals.shift(1).fillna(0)
 
@@ -514,6 +535,7 @@ class WalkForwardValidator:
                 warmup is not None and not warmup.empty
             ) else execution_signal.reset_index(drop=True)
 
+            # Đánh lại chỉ mục để từng tín hiệu khớp nến tương ứng. Mô phỏng chỉ ghi nhận tài sản trong đoạn kiểm thử.
             test_frame = test_data.reset_index(drop=True)
             portfolio, _markers = simulate(
                 test_frame,
@@ -545,13 +567,16 @@ class WalkForwardValidator:
         """
         from app.services.market_service import _load_symbol_frame
 
+        # Dùng chung đường đọc dữ liệu thị trường với các phần khác của API.
         frame, _source_layer = _load_symbol_frame(symbol.upper())
 
+        # Đổi mốc ngày sang UTC. Nếu ngày kết thúc không có giờ thì lấy cả ngày đó.
         if start_date:
             frame = frame[frame["timestamp"] >= as_utc_timestamp(start_date)]
         if end_date:
             frame = frame[frame["timestamp"] <= as_utc_timestamp(inclusive_date_end(end_date))]
 
+        # Loại nến thiếu bất kỳ giá OHLC nào trước khi đưa vào mô phỏng.
         frame = frame.dropna(subset=["open", "high", "low", "close"]).reset_index(drop=True)
         return frame
 

@@ -27,6 +27,7 @@ A third property is that the benchmark must be reproducible: given the
 same bars it must always produce the same numbers.
 """
 
+# Xác nhận mốc mua và giữ dùng cùng dữ liệu và chi phí với chiến lược đem so sánh.
 from __future__ import annotations
 
 import pandas as pd

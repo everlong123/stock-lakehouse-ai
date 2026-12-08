@@ -1,5 +1,6 @@
 """Prevent cross-instrument answers and historical estimates posing as forecasts."""
 
+# Dùng nhiều mã dễ nhầm để kiểm tra Agent bám đúng mã của câu hỏi và trả đúng loại kết quả.
 import pytest
 
 from app.agent import agent

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """So sanh tai lieu hien tai voi ban goc (do lai tu file .docx da sua)."""
+# Đọc các đoạn và tham chiếu trong bản đã sửa để kiểm tra khác biệt với bản gốc.
 import os
 import re
 from docx import Document

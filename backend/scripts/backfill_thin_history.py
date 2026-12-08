@@ -30,6 +30,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/backfill_thin_history.py --dry-run
 """
 
+# Tìm mã có quá ít lịch sử ở Bronze và truy vấn lại khoảng dài hơn.
 from __future__ import annotations
 
 import argparse

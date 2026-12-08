@@ -26,40 +26,50 @@ class LinearRegressionForecastModel(BaseForecastModel):
 
     def __init__(self) -> None:
         super().__init__()
+        # Tạo mô hình hồi quy tuyến tính và bộ chuẩn hóa đặc trưng.
         self.model = LinearRegression()
         self.scaler = StandardScaler()
 
     def fit(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> "LinearRegressionForecastModel":
         frame = pd.DataFrame(X)
+        # Đưa nhãn huấn luyện về mảng số thực.
         target = np.asarray(y, dtype=float)
         if frame.empty:
             raise ModelTrainingError("Linear regression received an empty training set.")
+        # Lưu tên và thứ tự cột để sắp đúng thứ tự khi dự báo.
         self.feature_names = list(frame.columns)
+        # Học trung bình và độ lệch chuẩn từ tập huấn luyện rồi chuẩn hóa đầu vào trước khi khớp mô hình.
         scaled = self.scaler.fit_transform(frame)
         self.model.fit(scaled, target)
+        # Đánh dấu mô hình sẵn sàng sau khi huấn luyện thành công.
         self.is_fitted = True
         self.metadata = {"n_features": len(self.feature_names), "n_samples": int(len(frame))}
         logger.info("Linear regression fitted on %s rows and %s features", len(frame), len(self.feature_names))
         return self
 
     def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
+        # Mô hình phải được huấn luyện hoặc nạp từ tệp trước khi dự báo.
         if not self.is_fitted:
             raise PredictionError("Linear regression model is not trained.")
         frame = pd.DataFrame(X, columns=self.feature_names if self.feature_names else None)
+        # Dùng lại thông số chuẩn hóa đã học để xử lý dữ liệu mới theo cùng thang đo.
         scaled = self.scaler.transform(frame)
         return np.asarray(self.model.predict(scaled), dtype=float)
 
     def evaluate(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> dict[str, float]:
         frame = pd.DataFrame(X)
+        # Giữ cột đầu tiên khi trùng tên trước khi dự báo và đối chiếu nhãn thật.
         frame = frame.loc[:, ~frame.columns.duplicated()]
         y_true = np.asarray(y, dtype=float).reshape(-1)
         y_pred = self.predict(frame)
         previous = None
+        # Nếu có giá đóng cửa hiện tại thì dùng làm mốc để tính độ chính xác dự báo tăng hoặc giảm.
         if "close" in frame.columns:
             previous = np.asarray(frame["close"], dtype=float).reshape(len(frame), -1)[:, 0]
         return evaluate_forecast(y_true, y_pred, previous)
 
     def save(self, directory: Path) -> Path:
+        # Lưu mô hình, bộ chuẩn hóa và danh sách đặc trưng vào cùng thư mục để có thể nạp lại.
         directory.mkdir(parents=True, exist_ok=True)
         joblib.dump(self.model, directory / "model.joblib")
         joblib.dump(self.scaler, directory / "scaler.joblib")
@@ -71,6 +81,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
 
     @classmethod
     def load(cls, directory: Path) -> "LinearRegressionForecastModel":
+        # Tạo đối tượng mô hình rồi khôi phục các thành phần đã lưu.
         instance = cls()
         instance.model = joblib.load(directory / "model.joblib")
         instance.scaler = joblib.load(directory / "scaler.joblib")

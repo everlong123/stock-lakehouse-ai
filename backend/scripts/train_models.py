@@ -1,5 +1,6 @@
 """Train Linear Regression, ARIMA, and LSTM for selected symbols."""
 
+# Điều phối huấn luyện hồi quy tuyến tính, ARIMA và LSTM cho danh sách mã được chọn.
 from __future__ import annotations
 
 import argparse

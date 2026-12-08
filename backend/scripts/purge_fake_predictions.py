@@ -54,6 +54,7 @@ Run:
     python scripts/purge_fake_predictions.py --apply
 """
 
+# Đối chiếu mã dự báo với danh mục Gold để tìm hồ sơ không có dữ liệu thị trường.
 from __future__ import annotations
 
 import argparse

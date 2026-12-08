@@ -1,3 +1,4 @@
+// Hiển thị thông báo lỗi truy vấn và điều khiển thử lại khi màn hình cung cấp thao tác đó.
 import { AlertCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ interface ErrorStateProps {
  * reading flow. A thin band with a red icon says the same thing without
  * shouting.
  */
+// Hiển thị thông báo lỗi và nút thử lại khi có hàm xử lý.
 export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
   return (
     <div

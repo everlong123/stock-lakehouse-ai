@@ -3,6 +3,7 @@
 # Stage 2: runtime - nginx serving the static bundle + proxying /api to backend.
 
 # ── Stage 1: builder ──────────────────────────────────────────────────────
+# Cài thư viện JavaScript và build giao diện Vite thành các tệp tĩnh.
 FROM node:20-alpine AS builder
 
 WORKDIR /app
@@ -21,6 +22,7 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 # ── Stage 2: runtime (nginx) ─────────────────────────────────────────────
+# Lấy thư mục dist từ bước build và dùng Nginx để phục vụ trình duyệt.
 FROM nginx:1.27-alpine AS runtime
 
 # Drop the default config; ship our own.

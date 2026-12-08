@@ -1,3 +1,4 @@
+// Tóm tắt các trạng thái và mốc xử lý gần đây trên Dashboard.
 import { CheckCircle2, FlaskConical, History, XCircle, Zap } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
@@ -42,6 +43,7 @@ function StatusRow({
  * hairlines read as one column of related facts; three separate cards read
  * as three unrelated widgets that happen to be stacked.
  */
+// Tóm tắt trạng thái hoạt động của pipeline, mô hình và backtest.
 export function RecentActivity({ pipeline, model, backtest }: RecentActivityProps) {
   const { locale } = useI18n();
 

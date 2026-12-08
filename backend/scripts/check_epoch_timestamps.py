@@ -10,6 +10,7 @@ across the lakehouse carry a timestamp before 2020 - those are certainly
 corrupt and would silently poison every rolling indicator.
 """
 
+# Kiểm tra bản ghi Việt Nam bị quy về năm 1970 để xác định nguồn gốc mốc thời gian.
 import sys
 
 sys.path.insert(0, ".")

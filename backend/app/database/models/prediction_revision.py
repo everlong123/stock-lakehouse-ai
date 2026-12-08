@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database.base import Base
 
 
+# Lưu bản dự báo trước khi thay thế bản hiện hành để còn lịch sử đối chiếu.
 class PredictionRevision(Base):
     __tablename__ = "prediction_revisions"
 

@@ -1,4 +1,5 @@
 """Print row counts for every MySQL table (used to check app-side data)."""
+# In số hàng theo bảng để kiểm tra dữ liệu metadata đã được ghi vào MySQL.
 from __future__ import annotations
 
 import sys

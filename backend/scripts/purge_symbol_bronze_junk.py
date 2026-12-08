@@ -32,6 +32,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/purge_symbol_bronze_junk.py --symbols AVB WBD --apply
 """
 
+# Áp dụng kiểm tra tính hợp lý cho các mã cụ thể để giới hạn phạm vi dọn Bronze.
 from __future__ import annotations
 
 import argparse

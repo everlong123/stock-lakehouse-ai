@@ -75,6 +75,7 @@ type Marker = {
   text: string;
 };
 
+// Nhận diện dấu đầu dòng và giữ thông tin thụt lề của danh sách.
 function matchMarker(line: string): Marker | null {
   const ordered = ORDERED_RE.exec(line);
   if (ordered) {
@@ -106,6 +107,7 @@ function matchMarker(line: string): Marker | null {
  *    paragraph, which glued two unrelated sentences together with a space
  *    and swallowed the line break.
  */
+// Gom các dòng cùng kiểu danh sách để giữ thứ tự khi hiển thị.
 function parseList(
   lines: string[],
   start: number,
@@ -166,6 +168,8 @@ function parseList(
   };
 }
 
+// Tách văn bản Markdown thành các khối để hiển thị.
+// Chia nội dung thành các khối văn bản, tiêu đề và danh sách để kết xuất bằng React.
 function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
@@ -263,6 +267,7 @@ function parseMarkdown(source: string): Block[] {
  * the next `*` in the paragraph - which produced the giant accidental
  * italics and the "giảm nhẹ khoảng 0.52%" run-ons.
  */
+// Chuyển các định dạng nằm trong cùng dòng thành phần tử React.
 function renderInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let cursor = 0;

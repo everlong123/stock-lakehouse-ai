@@ -27,6 +27,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/test_alpha_vs_beta.py
 """
 
+# So tín hiệu hướng giá với biến động chung của thị trường để kiểm tra nguồn gốc tín hiệu.
 from __future__ import annotations
 
 import json

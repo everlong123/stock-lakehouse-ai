@@ -1,3 +1,5 @@
+// Mô tả tin nhắn, phiên lưu và dữ liệu lời gọi công cụ được trao đổi với AI Agent.
+// Thông tin đầu vào, kết quả và lỗi tùy chọn của một lần gọi công cụ.
 export interface ToolCallTrace {
   tool_name: string;
   tool_arguments: Record<string, unknown>;
@@ -5,6 +7,7 @@ export interface ToolCallTrace {
   error?: string | null;
 }
 
+// Phản hồi hội thoại gồm nội dung, công cụ và câu hỏi gợi ý.
 export interface AgentChatResponse {
   session_id: string;
   assistant_message: string;
@@ -13,6 +16,7 @@ export interface AgentChatResponse {
   tool_count?: number;
 }
 
+// Một lượt hiển thị trong hội thoại, thuộc người dùng hoặc trợ lý.
 export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
@@ -24,6 +28,7 @@ export interface ChatTurn {
 }
 
 /** One stored turn of a session, as the backend returns it. */
+// Một lượt hội thoại được backend lưu và trả về.
 export interface StoredTurn {
   id: number;
   session_id: string;
@@ -36,6 +41,7 @@ export interface StoredTurn {
 }
 
 /** One entry of the "past chats" list. */
+// Thông tin tóm tắt của một phiên trong danh sách lịch sử.
 export interface ChatSession {
   session_id: string;
   /** The first user message, truncated. A real label, not "Chat 1". */

@@ -16,6 +16,7 @@ This script does the same comparison but:
 Usage:
     .venv/Scripts/python.exe scripts/scan_divergence_fast.py [--days 30] [--workers 16]
 """
+# So các phân vùng mới nhất song song để tìm mã có kết quả lệch giữa các tầng.
 from __future__ import annotations
 
 import argparse

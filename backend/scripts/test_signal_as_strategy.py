@@ -27,6 +27,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/test_signal_as_strategy.py
 """
 
+# Chuyển tín hiệu dự báo thành quyết định giao dịch và đo kết quả tài chính mô phỏng.
 from __future__ import annotations
 
 import json

@@ -55,15 +55,18 @@
 # The jobs are logged to /app/logs/scheduled_jobs.log, which is the record
 # of what actually ran.
 
+# Thiết lập shell và đường dẫn dùng chung cho các lệnh lịch chạy. Các giờ bên dưới tính theo UTC.
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 APP_HOME=/app
 
 # ── End-of-day batch (price layers + next-session forecast) ────────────────
 # NYSE: 21:30 UTC (after the 20:00/21:00 UTC close)
+# Lấy giá cuối ngày sau giờ đóng cửa của NYSE, kể cả khi thị trường chuyển giờ mùa hè.
 30 21 * * 1-5 root cd $APP_HOME && /opt/venv/bin/python scripts/run_scheduled_job.py eod >> $APP_HOME/logs/cron.log 2>&1
 
 # HOSE: 08:30 UTC (after the 07:45 UTC close)
+# Lấy giá cuối ngày HOSE sau khoảng chờ để nhà cung cấp cập nhật dữ liệu.
 30 8 * * 1-5 root cd $APP_HOME && /opt/venv/bin/python scripts/run_scheduled_job.py eod >> $APP_HOME/logs/cron.log 2>&1
 
 # ── Universe forecast (predict every symbol + score the old forecasts) ─────
@@ -86,6 +89,7 @@ APP_HOME=/app
 #
 # Measured cost of the whole pass after the LSTM inference fix (17/11/2026,
 # all three families, whole universe): 2.76 minutes of inference.
+# Tạo dự báo bằng các model đã huấn luyện và chấm điểm dự báo cũ đã có giá thực tế.
 30 9 * * 1-5 root cd $APP_HOME && /opt/venv/bin/python scripts/run_scheduled_job.py universe-forecast --model linear_regression,arima,lstm --no-train >> $APP_HOME/logs/cron.log 2>&1
 
 # ── Data quality gate ──────────────────────────────────────────────────────
@@ -96,6 +100,7 @@ APP_HOME=/app
 # runs on its own and its own failure cannot stall the price refresh. Its
 # provider comparison rotates over the universe, so each run checks a slice
 # and a full sweep completes over many runs.
+# Rà chất lượng dữ liệu sau giờ chạy lấy giá và dự báo.
 30 10 * * 1-5 root cd $APP_HOME && /opt/venv/bin/python scripts/run_scheduled_job.py quality-gate >> $APP_HOME/logs/cron.log 2>&1
 
 # ── Multi-symbol walk-forward report ────────────────────────────────────────
@@ -126,5 +131,6 @@ APP_HOME=/app
 # Measured cost: 102 symbols over ~37 windows each took 75.5 s on
 # 18/11/2026 for the MA-crossover report. Two strategies are run, so
 # the pass takes a few minutes.
+# Tạo lại báo cáo walk-forward để API đọc kết quả so sánh chiến lược qua nhiều cửa sổ thời gian.
 30 22 * * 1-5 root cd $APP_HOME && /opt/venv/bin/python scripts/run_scheduled_job.py walk-forward --strategy ma_crossover,rsi_strategy --per-exchange 8 >> $APP_HOME/logs/cron.log 2>&1
 

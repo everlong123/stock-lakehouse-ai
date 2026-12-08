@@ -35,6 +35,7 @@ LAYER_TO_BUCKET = {
 }
 
 
+# Duyệt dữ liệu từng tầng trong kho cục bộ rồi chuyển đối tượng sang bucket tương ứng.
 def migrate(client: Minio, src_dir: Path, bucket: str, layer: str) -> tuple[int, int]:
     if not src_dir.exists():
         print(f"  [{layer}] {src_dir} not found, skip")

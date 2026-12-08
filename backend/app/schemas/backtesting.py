@@ -66,6 +66,7 @@ SLIPPAGE_MIN = 0.0
 SLIPPAGE_MAX = 0.05
 
 
+# Quy định các trường và giới hạn của cấu hình mô phỏng một mã.
 class BacktestRequest(BaseModel):
     """One backtest run.
 
@@ -119,6 +120,7 @@ class BacktestRequest(BaseModel):
     lower_threshold: float | None = Field(default=None)
     upper_threshold: float | None = Field(default=None)
 
+    # Kiểm tra các ràng buộc phụ thuộc nhiều trường sau khi Pydantic đọc đầu vào.
     @model_validator(mode="after")
     def _check_consistency(self) -> "BacktestRequest":
         """Refuse the combinations that are legal field-by-field but meaningless.
@@ -156,6 +158,7 @@ class BacktestRequest(BaseModel):
         }
 
 
+# Mở rộng cấu hình mô phỏng bằng kích thước cửa sổ để đánh giá theo thời gian.
 class WalkForwardRequest(BaseModel):
     """One walk-forward validation run on a single symbol.
 
@@ -192,6 +195,7 @@ class WalkForwardRequest(BaseModel):
     lower_threshold: float | None = Field(default=None)
     upper_threshold: float | None = Field(default=None)
 
+    # Kiểm tra các tham số cửa sổ và chiến lược trước khi chạy Walk-forward.
     @model_validator(mode="after")
     def _check_consistency(self) -> "WalkForwardRequest":
         get_strategy(self.strategy)
@@ -214,6 +218,7 @@ class WalkForwardRequest(BaseModel):
         }
 
 
+# Đóng gói giới hạn theo schema để biểu mẫu có thể hiển thị cùng quy tắc.
 def limits_payload() -> dict[str, Any]:
     """The bounds and rules the frontend form must enforce."""
     from app.backtesting.strategy_catalog import catalog_payload

@@ -44,6 +44,7 @@ Bronze's append deduplicates on (symbol, timestamp), so re-running writes
 nothing extra for a day that is already present.
 """
 
+# Đối chiếu ngày phiên mong đợi với Bronze để bổ sung những ngày bị bỏ qua trong lần cập nhật.
 from __future__ import annotations
 
 import argparse

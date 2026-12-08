@@ -39,6 +39,7 @@ meaningless.
    the ones a reader cares about most.
 """
 
+# Dùng cửa sổ huấn luyện và kiểm tra có kích thước biết trước để đối chiếu cách chia và đánh giá.
 from __future__ import annotations
 
 import pandas as pd

@@ -3,6 +3,7 @@
 Run with:  python3 -m pytest backend/tests/test_session.py -v
 """
 
+# Kiểm tra gộp nến theo ngày, cách chọn hàng đại diện và thứ tự của khung kết quả.
 from __future__ import annotations
 
 import sys

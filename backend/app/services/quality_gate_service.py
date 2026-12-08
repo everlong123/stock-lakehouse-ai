@@ -29,6 +29,7 @@ production, the local filesystem in a demo - so there is no second source
 of truth to keep in sync.
 """
 
+# Dịch vụ lưu kết quả kiểm tra để API đọc lại mà không chạy kiểm tra lần nữa.
 from __future__ import annotations
 
 import json
@@ -42,6 +43,7 @@ from app.core.quality_gate import QualityGateReport, run_gate
 logger = get_logger(__name__)
 
 #: Where the latest snapshot is written inside the quality layer.
+# Khóa ảnh chụp mới nhất trong tầng quality.
 LATEST_KEY = "_gate/latest.json"
 
 #: Where the rotation cursor lives between passes.
@@ -51,12 +53,14 @@ LATEST_KEY = "_gate/latest.json"
 #: is down, the gate must still be able to run and to remember where it
 #: was - otherwise every outage would reset the sweep to the first symbols
 #: and the tail of the universe would never be checked.
+# Khóa trạng thái luân phiên các mã cần kiểm tra.
 ROTATION_KEY = "_gate/rotation.json"
 
 #: How many snapshots the history keeps.
 #:
 #: 30 is enough to show a month of trend on the page, and small enough that
 #: the history directory stays trivial to read.
+# Giới hạn đọc mặc định, không phải giới hạn xóa lịch sử.
 HISTORY_LIMIT = 30
 
 
@@ -69,6 +73,7 @@ def _quality_storage():
     beside it rather than in a bucket of its own that nobody would think
     to back up.
     """
+    # Backend lưu trữ được chọn theo cấu hình lakehouse.
     from app.lakehouse.storage_factory import get_storage_backend
 
     return get_storage_backend()
@@ -84,6 +89,7 @@ def _rotation_path() -> Path:
     """
     from app.core.config import settings
 
+    # Bản cục bộ của con trỏ nằm trong thư mục gốc dữ liệu.
     path = Path(settings.data_root_path) / "quality_gate_rotation.json"
     return path
 
@@ -96,20 +102,24 @@ def load_rotation() -> dict:
     wiped volume - but the storage layer survived.
     """
     path = _rotation_path()
+    # Ưu tiên tệp cục bộ; utf-8-sig chấp nhận cả tệp có dấu BOM.
     if path.is_file():
         try:
             payload = json.loads(path.read_text(encoding="utf-8-sig"))
+            # Chỉ chấp nhận JSON dạng đối tượng làm trạng thái con trỏ.
             if isinstance(payload, dict):
                 return payload
         except Exception:  # noqa: BLE001 - a corrupt cursor restarts the sweep
             logger.warning("Quality gate rotation file is unreadable; restarting the sweep")
 
     try:
+        # Thử bản trên lakehouse khi bản cục bộ không dùng được.
         payload = _quality_storage().read_json("quality", ROTATION_KEY)
         if isinstance(payload, dict):
             return payload
     except Exception:  # noqa: BLE001 - no cursor yet
         pass
+    # Không có trạng thái hợp lệ thì bắt đầu lại từ vị trí đầu tiên.
     return {"cursor": 0}
 
 
@@ -117,16 +127,19 @@ def save_rotation(rotation: dict) -> None:
     """Persist the provider-rotation cursor."""
     path = _rotation_path()
     try:
+        # Tạo thư mục cha khi cần trước khi ghi bản cục bộ.
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(rotation), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001 - the cursor is an optimisation
         logger.warning("Quality gate rotation file could not be written: %s", exc)
     try:
+        # Ghi bản lưu thứ hai độc lập với kết quả ghi cục bộ.
         _quality_storage().write_json("quality", ROTATION_KEY, rotation)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Quality gate rotation could not be written to storage: %s", exc)
 
 
+# Đọc bản đánh giá chất lượng gần nhất dùng cho trang hệ thống.
 def read_latest() -> dict | None:
     """The most recent gate snapshot, or None when the gate has never run.
 
@@ -134,6 +147,7 @@ def read_latest() -> dict | None:
     not run", not "the gate passed". The API renders the two differently.
     """
     try:
+        # Lỗi đọc hoặc dữ liệu sai kiểu được biểu diễn bằng None, không phải đạt.
         payload = _quality_storage().read_json("quality", LATEST_KEY)
     except Exception:  # noqa: BLE001
         return None
@@ -149,6 +163,7 @@ def read_history(limit: int = HISTORY_LIMIT) -> list[dict]:
     """
     storage = _quality_storage()
     try:
+        # Liệt kê các đối tượng JSON trong thư mục lịch sử.
         keys = [
             key
             for key in storage.list_objects("quality", "_gate/history/")
@@ -158,11 +173,13 @@ def read_history(limit: int = HISTORY_LIMIT) -> list[dict]:
         return []
 
     history: list[dict] = []
+    # Tên chứa thời gian: sắp xếp giảm dần để đọc bản mới trước, tối đa limit khóa.
     for key in sorted(keys, reverse=True)[:limit]:
         try:
             payload = storage.read_json("quality", key)
         except Exception:  # noqa: BLE001
             continue
+        # Bỏ qua bản lỗi hoặc JSON không phải đối tượng.
         if isinstance(payload, dict):
             history.append(payload)
     return history
@@ -175,13 +192,16 @@ def _history_key(report: QualityGateReport) -> str:
     key name, and the milliseconds are included so two passes in the same
     second do not overwrite each other.
     """
+    # Tên theo thứ tự năm đến micro giây cho phép sắp xếp theo thời gian.
     stamp = report.checked_at.strftime("%Y%m%dT%H%M%S%f")
     return f"_gate/history/{stamp}.json"
 
 
+# Lưu kết quả của một lần chạy để hỗ trợ cả lần đọc mới nhất và tra cứu lịch sử.
 def persist(report: QualityGateReport) -> None:
     """Write the snapshot to the lakehouse's quality layer."""
     storage = _quality_storage()
+    # Chuyển báo cáo thành đối tượng có thể ghi JSON.
     payload = report.to_dict()
     try:
         storage.write_json("quality", LATEST_KEY, payload)
@@ -189,11 +209,13 @@ def persist(report: QualityGateReport) -> None:
         logger.warning("Quality gate snapshot could not be written: %s", exc)
         return
     try:
+        # Lưu thêm một bản lịch sử với khóa dựa trên thời điểm kiểm tra.
         storage.write_json("quality", _history_key(report), payload)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Quality gate history entry could not be written: %s", exc)
 
 
+# Thực hiện kiểm tra rồi ghi kết quả vào kho chất lượng.
 def run_and_persist(
     symbols: list[str] | None = None,
     provider_batch: int | None = None,
@@ -208,10 +230,12 @@ def run_and_persist(
     """
     from app.core.quality_gate import PROVIDER_CHECK_BATCH, PROVIDER_CHECK_WINDOW
 
+    # Nạp con trỏ và truyền cùng đối tượng trạng thái vào bước kiểm tra.
     rotation = load_rotation()
     try:
         report = run_gate(
             symbols=symbols,
+            # Giá trị không có hoặc có giá trị Boolean là false dùng mặc định.
             provider_batch=provider_batch or PROVIDER_CHECK_BATCH,
             provider_window=provider_window or PROVIDER_CHECK_WINDOW,
             provider_name=provider_name,
@@ -219,6 +243,7 @@ def run_and_persist(
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception("Data quality gate failed")
+        # Tạo kết quả lỗi theo cấu trúc API, với thời điểm UTC dạng ISO 8601.
         payload = {
             "verdict": "failed",
             "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -238,12 +263,14 @@ def run_and_persist(
             "provider_batch": [],
         }
         try:
+            # Cố gắng lưu lỗi làm kết quả mới nhất; lỗi lưu không ngăn trả kết quả.
             storage = _quality_storage()
             storage.write_json("quality", LATEST_KEY, payload)
         except Exception:  # noqa: BLE001
             pass
         return payload
 
+    # Sau lần chạy thành công, lưu con trỏ đã cập nhật rồi lưu báo cáo.
     save_rotation(rotation)
     persist(report)
     return report.to_dict()
@@ -257,6 +284,7 @@ def summary() -> dict[str, Any]:
     improving or degrading.
     """
     latest = read_latest()
+    # Không có ảnh chụp không đồng nghĩa đạt: trạng thái là unknown.
     if latest is None:
         return {
             "verdict": "unknown",
@@ -266,6 +294,7 @@ def summary() -> dict[str, Any]:
             "note": "The quality gate has not run yet.",
         }
 
+    # Lấy tối đa 14 bản gần nhất để trình bày và tính xu hướng.
     history = read_history(limit=14)
     verdicts = [item.get("verdict") for item in history if isinstance(item, dict)]
     return {
@@ -285,6 +314,7 @@ def summary() -> dict[str, Any]:
     }
 
 
+# Tóm tắt xu hướng trạng thái qua các lần kiểm tra gần đây.
 def _trend(verdicts: list[str]) -> str:
     """Whether the verdict is improving, degrading, or flat.
 
@@ -293,9 +323,11 @@ def _trend(verdicts: list[str]) -> str:
     not run is worse than a check that found a problem, because a problem
     is visible.
     """
+    # Điểm càng cao càng xấu; kết quả không nhận diện được xếp như failed.
     order = {"passed": 0, "warning": 1, "failed": 2, "unknown": 3}
     if len(verdicts) < 2:
         return "flat"
+    # Đảo thứ tự thành cũ đến mới, sau đó so sánh kết quả ở hai đầu.
     ranked = [order.get(v, 2) for v in reversed(verdicts)]
     if ranked[-1] < ranked[0]:
         return "improving"

@@ -18,6 +18,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/validate_uncertainty.py
 """
 
+# Dùng sai số đã đo của mô hình để đối chiếu khoảng dự báo và độ bao phủ.
 from __future__ import annotations
 
 import json

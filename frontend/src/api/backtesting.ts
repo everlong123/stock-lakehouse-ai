@@ -6,6 +6,8 @@ import {
   WalkForwardResult,
 } from "@/types/backtesting";
 
+// Gửi cấu hình kiểm thử và lấy kết quả chiến lược.
+// Gửi cấu hình biểu mẫu để bộ mô phỏng chạy trên lịch sử của một mã.
 export async function runBacktest(payload: Record<string, unknown>) {
   const { data } = await api.post<ApiEnvelope<BacktestResult>>("/backtests/run", payload);
   return data.data;
@@ -26,6 +28,8 @@ export async function runBacktest(payload: Record<string, unknown>) {
  * because the response shape is different - the run returns an equity
  * curve, the walk-forward returns a list of windows.
  */
+// Kiểm định từng cửa sổ thời gian của một mã, trả về kết quả theo cửa sổ.
+// Yêu cầu đánh giá cửa sổ liên tiếp trên một mã.
 export async function runWalkForward(payload: Record<string, unknown>) {
   const { data } = await api.post<ApiEnvelope<WalkForwardResult>>(
     "/backtests/walk-forward",
@@ -45,11 +49,14 @@ export async function runWalkForward(payload: Record<string, unknown>) {
  * lets through a value the server rejects (HTTP 422 with no clue which
  * field was wrong) or blocks a value the server would accept.
  */
+// Lấy giới hạn từ máy chủ để biểu mẫu dùng cùng quy tắc kiểm tra.
+// Đọc danh mục và giới hạn tại backend để kiểm tra biểu mẫu đúng phiên bản.
 export async function fetchBacktestLimits(): Promise<BacktestLimits> {
   const { data } = await api.get<ApiEnvelope<BacktestLimits>>("/backtests/limits");
   return data.data;
 }
 
+// Lấy lịch sử kiểm thử, có thể lọc theo mã cổ phiếu.
 export async function fetchBacktestHistory(symbol?: string) {
   const { data } = await api.get<ApiEnvelope<Record<string, unknown>[]>>("/backtests/history", {
     params: { symbol },
@@ -70,6 +77,8 @@ export async function fetchBacktestHistory(symbol?: string) {
  * has not been produced yet, and the page shows that reason instead of
  * a placeholder.
  */
+// Đọc báo cáo nhiều mã đã tính trước; báo cáo có thể chưa sẵn sàng.
+// Lấy báo cáo đã lưu theo chiến lược đang được chọn.
 export async function fetchMultiSymbolReport(strategy: string) {
   const { data } = await api.get<ApiEnvelope<MultiSymbolReport>>(
     "/backtests/multi-symbol-report",

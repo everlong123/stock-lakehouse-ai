@@ -1,4 +1,5 @@
-﻿import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
+﻿// Chuyển chuỗi chỉ báo thành các đường có thể xem cùng các mốc thời gian tương ứng.
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
 import { shortDate } from "@/utils/format";
 
 interface IndicatorChartProps {
@@ -16,6 +17,7 @@ const tooltipStyle = {
   boxShadow: "var(--shadow-lg)",
 };
 
+// Vẽ các chuỗi chỉ báo cùng những đường tham chiếu được cung cấp.
 export function IndicatorChart({ data, lines, referenceLines, height = 220 }: IndicatorChartProps) {
   return (
     <div className="w-full" style={{ height }}>

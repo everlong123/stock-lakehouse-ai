@@ -42,6 +42,7 @@ const HEALTHY_STATUSES = new Set([
   "passed",
 ]);
 
+// Xác định trạng thái hoạt động theo danh sách hợp lệ hoặc chữ ready.
 function isHealthy(status?: string): boolean {
   if (!status) return false;
   return HEALTHY_STATUSES.has(status) || status.includes("ready");
@@ -104,6 +105,7 @@ function ServiceRow({
 
 export function SystemStatusPage() {
   const { locale } = useI18n();
+  // Tải trạng thái hệ thống và tự cập nhật sau mỗi 15 giây.
   const query = useQuery({
     queryKey: ["system-status"],
     queryFn: fetchSystemStatus,
@@ -111,19 +113,18 @@ export function SystemStatusPage() {
     refetchInterval: 15000,
   });
 
+  // Hiển thị màn hình chờ hoặc thông báo lỗi trước nội dung chính.
   if (query.isLoading) return <Loading />;
   if (query.isError)
     return <ErrorState message={errorMessage(query.error, t("dashboard.err_connect", locale))} />;
 
   const data = query.data || {};
   const counts = (data.counts as Record<string, number>) || {};
-  // The backend states, in words, that the lakehouse is a stale snapshot
-  // because MinIO could not be reached. The banner renders it verbatim:
-  // this project never invents a reason, so it must not paraphrase one
-  // either - the backend's wording is the single source of truth.
+  // Hiển thị nguyên văn cảnh báo của máy chủ khi MinIO gián đoạn và dữ liệu đang đọc là bản lưu cục bộ.
   const freshnessWarning = data.data_freshness_warning as string | undefined;
   const lastRun = data.last_pipeline_run as Record<string, unknown> | undefined;
 
+  // Tạo danh sách dịch vụ và trạng thái để hiển thị.
   const services = [
     {
       key: "backend_api",
@@ -178,6 +179,7 @@ export function SystemStatusPage() {
     },
   ];
 
+  // Tổng hợp số lượng theo từng lớp dữ liệu lakehouse.
   const layerCounts = [
     { key: "bronze", label: t("system.bronze", locale) },
     { key: "silver", label: t("system.silver", locale) },

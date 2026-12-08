@@ -82,9 +82,10 @@ class FrameCache:
     """A TTL-bounded, explicitly invalidatable cache of lakehouse frames."""
 
     def __init__(self, max_symbols: int = DEFAULT_MAX_SYMBOLS, ttl_seconds: int = DEFAULT_TTL_SECONDS) -> None:
+        # Giới hạn số khung và thời gian sống tối thiểu là 1.
         self._max_symbols = max(1, max_symbols)
         self._ttl_seconds = max(1, ttl_seconds)
-        # key -> (stored_at, frame)
+        # Khóa (layer, symbol) ánh xạ tới (thời điểm lưu, DataFrame).
         self._store: dict[tuple[str, str], tuple[float, pd.DataFrame]] = {}
         self._lock = threading.Lock()
         self.hits = 0
@@ -92,6 +93,7 @@ class FrameCache:
 
     # ------------------------------------------------------------------ core
 
+    # Lấy khung dữ liệu đang được lưu tạm nếu khóa còn tồn tại.
     def get(self, layer: str, symbol: str) -> pd.DataFrame | None:
         """The cached frame for a symbol, or None when there is none."""
         key = (layer, symbol.upper())
@@ -101,6 +103,7 @@ class FrameCache:
                 self.misses += 1
                 return None
             stored_at, frame = entry
+            # Hết hạn thì xóa mục và tính là miss.
             if time.monotonic() - stored_at > self._ttl_seconds:
                 del self._store[key]
                 self.misses += 1
@@ -108,15 +111,18 @@ class FrameCache:
             self.hits += 1
             return frame
 
+    # Ghi khung dữ liệu để lần đọc cùng khóa có thể tái sử dụng.
     def put(self, layer: str, symbol: str, frame: pd.DataFrame) -> None:
         """Store a frame for a symbol."""
         key = (layer, symbol.upper())
         with self._lock:
+            # Đầy dung lượng thì loại mục cũ nhất trước khi thêm khóa mới.
             if key not in self._store and len(self._store) >= self._max_symbols:
                 oldest = min(self._store.items(), key=lambda kv: kv[1][0])[0]
                 del self._store[oldest]
             self._store[key] = (time.monotonic(), frame)
 
+    # Xóa dữ liệu tạm thuộc phạm vi cần đọc mới.
     def invalidate(self, layer: str, symbol: str) -> None:
         """Drop one symbol's frame."""
         with self._lock:
@@ -128,6 +134,7 @@ class FrameCache:
             if layer is None:
                 self._store.clear()
                 return
+            # Chỉ xóa các mục thuộc một layer được chỉ định.
             for key in [k for k in self._store if k[0] == layer]:
                 del self._store[key]
 
@@ -135,6 +142,7 @@ class FrameCache:
         """Change the bound, evicting the oldest entries if needed."""
         with self._lock:
             self._max_symbols = max(1, max_symbols)
+            # Giảm giới hạn thì loại mục cũ cho đến khi vừa dung lượng.
             while len(self._store) > self._max_symbols:
                 oldest = min(self._store.items(), key=lambda kv: kv[1][0])[0]
                 del self._store[oldest]
@@ -186,6 +194,7 @@ def clear_cached(layer: str | None = None) -> None:
     GLOBAL_CACHE.clear(layer)
 
 
+# Tìm bản đọc trong cache trước khi yêu cầu kho lưu trữ.
 def cached_read(layer: str, symbol: str, reader) -> pd.DataFrame:
     """Read a symbol through the cache.
 
@@ -198,6 +207,7 @@ def cached_read(layer: str, symbol: str, reader) -> pd.DataFrame:
     cached = GLOBAL_CACHE.get(layer, symbol)
     if cached is not None:
         return cached
+    # Miss: gọi reader rồi lưu khung không rỗng để lần sau tái sử dụng.
     frame = reader(symbol)
     if frame is not None and not frame.empty:
         GLOBAL_CACHE.put(layer, symbol, frame)
@@ -224,7 +234,7 @@ def warm_cache(layer: str, symbols: Iterable[str], reader, workers: int = 8) -> 
     if not target:
         return {"requested": 0, "cached": 0, "failed": 0}
 
-    # The frames already in the cache are not re-read.
+    # Bỏ qua mã đã có trong cache để không đọc lại MinIO.
     pending = [symbol for symbol in target if GLOBAL_CACHE.get(layer, symbol) is None]
     failed = 0
 

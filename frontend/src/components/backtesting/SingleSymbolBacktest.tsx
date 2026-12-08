@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿// Kết nối bộ chọn chiến lược và tham số với API mô phỏng, sau đó hiển thị kết quả một mã.
+import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { errorMessage } from "@/api/client";
@@ -58,6 +59,7 @@ export function SingleSymbolBacktest({
   const { locale } = useI18n();
   const { run } = useBacktest(symbol);
   const { reset } = run;
+  // Xóa kết quả cũ khi mã chứng khoán hoặc chiến lược thay đổi.
   useEffect(() => { reset(); }, [symbol, strategy, reset]);
   const [capital, setCapital] = useState(10000);
   const [fee, setFee] = useState(0.001);
@@ -94,6 +96,7 @@ export function SingleSymbolBacktest({
    * would be sending values the run never reads, and a stale one of them
    * would be a request the server has to reason about for no reason.
    */
+  // Tạo dữ liệu gửi kiểm thử từ tham số đang chọn.
   const payload = useMemo(() => {
     const base: Record<string, unknown> = {
       strategy,

@@ -1,4 +1,5 @@
-﻿import {
+﻿// Hiển thị lịch sử giá với các đơn vị và mốc thời gian phù hợp với dữ liệu nhận vào.
+import {
   CartesianGrid,
   Line,
   LineChart,
@@ -56,6 +57,7 @@ const tooltipStyle = {
  * appears.
  */
 export function PriceChart({ data }: PriceChartProps) {
+  // Giảm chi phí hiển thị bằng cách tắt hiệu ứng với nhiều điểm dữ liệu.
   const animate = data.length <= 200;
   return (
     <div className="h-80 w-full">

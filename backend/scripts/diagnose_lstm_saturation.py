@@ -38,6 +38,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/diagnose_lstm_saturation.py
 """
 
+# Xem giá trị đặc trưng sau chuẩn hóa để đánh giá nguyên nhân LSTM dự báo lệch một phía.
 from __future__ import annotations
 
 import json

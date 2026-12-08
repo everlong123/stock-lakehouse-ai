@@ -41,6 +41,7 @@ sys.path.insert(0, str(HERE))
 from deck_builder import DECKS, DeckBuilder  # noqa: E402
 
 
+# Đọc nội dung bộ thẻ từ JSON trước khi tạo gói Anki.
 def load_content(path: Path) -> dict:
     """Load one content file, with a clear error when it is malformed."""
     raw = path.read_text(encoding="utf-8")
@@ -53,6 +54,7 @@ def load_content(path: Path) -> dict:
         ) from exc
 
 
+# Duyệt các tệp nội dung được cấu hình và tạo từng bộ thẻ.
 def main() -> int:
     if not CONTENT_DIR.exists():
         print(f"No content directory at {CONTENT_DIR}")

@@ -37,6 +37,7 @@ services:
   # Profiles: infra, app, all (cần ở app để backend.depends_on resolve)
   # ════════════════════════════════════════════════════════════════════════════
 
+  # MySQL lưu metadata, trạng thái tác vụ và thông tin tài khoản qua volume mysql_data.
   mysql:
     profiles: ["minimal", "infra", "app", "all"]
     image: mirror.gcr.io/library/mysql:8.4
@@ -62,6 +63,7 @@ services:
     networks:
       - app_net
 
+  # MinIO lưu đối tượng cho từng lớp dữ liệu lakehouse và các sản phẩm phân tích.
   minio:
     profiles: ["minimal", "infra", "app", "all"]
     build:
@@ -96,6 +98,7 @@ services:
   # Profile: app | all
   # ════════════════════════════════════════════════════════════════════════════
 
+  # Backend cung cấp API và kết nối các dịch vụ lưu trữ nội bộ qua tên dịch vụ Docker.
   backend:
     profiles: ["minimal", "app", "all"]
     build:
@@ -153,6 +156,7 @@ services:
     networks:
       - app_net
 
+  # Nginx phục vụ ứng dụng web đã build và chuyển tiếp yêu cầu API sang backend.
   frontend:
     profiles: ["minimal", "app", "all"]
     build:
@@ -206,6 +210,7 @@ services:
   # The crontab's times are written in UTC, and this makes that explicit
   # rather than depending on the host's timezone. A VPS deployed in a
   # different zone would otherwise run the EOD batch at the wrong hour.
+  # Container lập lịch đọc crontab để chạy tác vụ dữ liệu và đánh giá tự động.
   scheduler:
     profiles: ["app", "all"]
     image: stock-lakehouse-backend:latest
@@ -285,6 +290,7 @@ services:
   #
   # After it finishes, this container exits 0 and you can start the
   # stock-lakehouse-ai stack normally.
+  # Dịch vụ khôi phục MinIO chạy theo profile riêng khi cần phục hồi volume.
   minio-data-restore:
     profiles: ["restore"]
     image: alpine:3.19
@@ -308,6 +314,7 @@ services:
       - /var/lib/docker-data/minio:/dst
 
 # ── Networks ────────────────────────────────────────────────────────────────
+# Mạng nội bộ cho phép container tìm nhau bằng tên dịch vụ.
 networks:
   app_net:
     driver: bridge
@@ -320,6 +327,7 @@ networks:
 #
 # NOTE: `iceberg_rest_data` and `kafka_data` were removed on 10/11/2026 when
 # the Iceberg catalog and the Kafka broker were deleted from the project.
+# Các volume có tên giữ dữ liệu MySQL và MinIO qua các lần tạo lại container.
 volumes:
   mysql_data:
   minio_data:

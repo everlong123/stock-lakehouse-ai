@@ -1,3 +1,4 @@
+// Khai báo cấu trúc chuỗi OHLCV, báo giá gần nhất và chuỗi chỉ báo của API thị trường.
 /**
  * Shapes for stock/lakehouse API payloads.
  *
@@ -12,6 +13,7 @@
  * and `isUsableNumber`/`toFinite` in `utils/format` are the sanctioned
  * narrowing helpers.
  */
+// Một phiên giá mở cửa, cao nhất, thấp nhất, đóng cửa và khối lượng; dữ liệu có thể null.
 export interface OHLCVPoint {
   symbol: string;
   timestamp: string;
@@ -24,6 +26,7 @@ export interface OHLCVPoint {
   source?: string | null;
 }
 
+// Báo giá mới nhất cùng trạng thái độ mới và đơn vị tiền tùy chọn.
 export interface LatestQuote {
   latest_session?: string | null;
   age_calendar_days?: number | null;
@@ -52,11 +55,13 @@ export interface LatestQuote {
 }
 
 /** One row of the indicator series returned by `/stocks/{symbol}/indicators`. */
+// Một thời điểm và các giá trị chỉ báo có tên linh hoạt.
 export interface IndicatorPoint {
   timestamp: string;
   [indicator: string]: string | number | null;
 }
 
+// Tập chỉ số tổng hợp có khóa linh hoạt và giá trị có thể null.
 export interface IndicatorSummary {
   [key: string]: string | number | null;
 }

@@ -5,6 +5,8 @@ NO synthetic / sample / fallback data. If a symbol has no data in any layer,
 showing fake numbers.
 """
 
+# Dịch vụ chỉ đọc dữ liệu OHLCV thực: giá mở cửa, cao nhất, thấp nhất,
+# đóng cửa và khối lượng; không tạo dữ liệu giả khi thiếu thông tin.
 from __future__ import annotations
 
 import threading
@@ -56,7 +58,9 @@ logger = get_logger(__name__)
 # produced it is already released. Measured: ~3 MB per symbol, so 256
 # symbols is roughly 750 MB - affordable, and it covers the whole stock
 # list of a typical browsing session.
+# Giới hạn số mã lưu trong bộ nhớ; biến môi trường có thể thay giá trị mặc định.
 MAX_CACHE_SYMBOLS = int(os.getenv("MARKET_CACHE_SYMBOLS", "256"))
+# Khóa bảo vệ từ điển cache khi nhiều luồng cùng truy cập.
 _cache_lock = threading.Lock()
 
 # Second-level TTL on top of the LRU, so a symbol that no auto-refresh pass has
@@ -74,23 +78,29 @@ _cache_lock = threading.Lock()
 # the entry for a symbol the moment it rewrites that symbol
 # (`invalidate_symbol_cache`), so newly ingested rows still surface at
 # once. The TTL only governs how long an UNCHANGED symbol is re-read.
+# TTL là thời gian sống tối đa của một mục cache, tính bằng giây.
 CACHE_TTL_SECONDS = 900
 # symbol -> (monotonic_timestamp, frame, source_layer)
+# Mỗi mã ánh xạ tới thời điểm lưu, bảng dữ liệu và tên tầng nguồn.
 _cache_store: dict[str, tuple[float, pd.DataFrame, str]] = {}
 
 
+# Đọc cache theo mã; mục quá hạn bị xóa và được xem như không tồn tại.
+# Đọc bản lưu tạm nếu còn dùng được để giảm số lượt truy vấn kho dữ liệu.
 def _cache_get(symbol: str) -> tuple[pd.DataFrame, str] | None:
     with _cache_lock:
         hit = _cache_store.get(symbol)
         if hit is None:
             return None
         stored_at, frame, layer = hit
+        # Đồng hồ monotonic đo khoảng thời gian mà không phụ thuộc giờ hệ thống.
         if time.monotonic() - stored_at > CACHE_TTL_SECONDS:
             del _cache_store[symbol]
             return None
         return frame, layer
 
 
+# Lưu bảng theo mã; khi đầy, loại mục có thời điểm lưu sớm nhất.
 def _cache_put(symbol: str, frame: pd.DataFrame, layer: str) -> None:
     with _cache_lock:
         if len(_cache_store) >= MAX_CACHE_SYMBOLS:
@@ -99,6 +109,9 @@ def _cache_put(symbol: str, frame: pd.DataFrame, layer: str) -> None:
         _cache_store[symbol] = (time.monotonic(), frame, layer)
 
 
+# Đọc toàn bộ lịch sử theo thứ tự ưu tiên Gold, Silver, Bronze.
+# Chỉ chuyển tầng khi bảng từ tầng trước rỗng.
+# Tìm chuỗi OHLCV của mã theo thứ tự ưu tiên Gold, Silver rồi Bronze.
 def _load_symbol_frame_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
     frame = GoldLayer().read(symbol)
     source_layer = "gold"
@@ -111,6 +124,8 @@ def _load_symbol_frame_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
     return _canonicalize_read_frame(frame), source_layer
 
 
+# Chuẩn hóa các dòng thành một nến cho mỗi phiên giao dịch trước khi trả về.
+# Đưa dữ liệu đã đọc về cấu trúc thời gian và giá mà các chức năng thị trường cần.
 def _canonicalize_read_frame(frame: pd.DataFrame) -> pd.DataFrame:
     """Collapse a stored frame to one bar per trading day before it is served.
 
@@ -124,16 +139,19 @@ def _canonicalize_read_frame(frame: pd.DataFrame) -> pd.DataFrame:
     every symbol immediately, not only after the next backfill. The same
     function is applied on write, so the two paths agree on the result.
     """
+    # Bảng rỗng hoặc thiếu thời gian không có đủ dữ liệu để chuẩn hóa.
     if frame.empty or "timestamp" not in frame.columns:
         return frame
     try:
         canonical, _report = canonicalize_daily_sessions(frame)
+    # Nếu chuẩn hóa lỗi, ghi cảnh báo và giữ dữ liệu gốc thay vì chặn đọc.
     except Exception:  # noqa: BLE001 - never fail a read over a cosmetic issue
         logger.warning("Read-path canonicalisation failed; serving raw rows", exc_info=True)
         return frame
     return canonical if not canonical.empty else frame
 
 
+# Quy đổi thời điểm về UTC; thời điểm không có múi giờ được hiểu là UTC.
 def _as_utc_timestamp(value: datetime) -> pd.Timestamp:
     """A timezone-aware UTC timestamp from whatever the caller passed.
 
@@ -152,6 +170,7 @@ def _as_utc_timestamp(value: datetime) -> pd.Timestamp:
     return as_utc_timestamp(value)
 
 
+# Chỉ đọc phân vùng mới nhất của từng tầng để tránh tải toàn bộ lịch sử.
 def _load_symbol_latest_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
     """The symbol's newest bar, read from the newest partition only.
 
@@ -181,6 +200,7 @@ def _load_symbol_latest_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
     return pd.DataFrame(), "gold"
 
 
+# Ưu tiên bảng đầy đủ trong cache; nếu thiếu thì tải và lưu lại.
 def _load_symbol_frame(symbol: str) -> tuple[pd.DataFrame, str]:
     """Load one symbol from Gold -> Silver -> Bronze, memoised with a short TTL.
 
@@ -196,6 +216,8 @@ def _load_symbol_frame(symbol: str) -> tuple[pd.DataFrame, str]:
     return frame, source_layer
 
 
+# Đọc trong khoảng ngày: cắt bảng đã cache hoặc tải các phân vùng liên quan.
+# Chỉ lấy khoảng lịch sử cần thiết cho yêu cầu.
 def _load_symbol_frame_window(
     symbol: str,
     since: date | None,
@@ -233,6 +255,7 @@ def _load_symbol_frame_window(
     return pd.DataFrame(), "gold"
 
 
+# Xóa cả cache dịch vụ và cache lakehouse sau khi nhiều dữ liệu thay đổi.
 def clear_symbol_cache() -> None:
     """Drop memoised symbol frames (call after a pipeline run writes new data)."""
     with _cache_lock:
@@ -243,6 +266,8 @@ def clear_symbol_cache() -> None:
     frame_cache.clear_cached()
 
 
+# Xóa riêng một mã ở cache dịch vụ và cả ba tầng lakehouse.
+# Xóa dữ liệu tạm của một mã sau khi kho có dữ liệu mới.
 def invalidate_symbol_cache(symbol: str) -> None:
     """Drop only ONE symbol's memoised frame.
 
@@ -266,9 +291,11 @@ def invalidate_symbol_cache(symbol: str) -> None:
     frame_cache.invalidate_cached("bronze", symbol)
 
 
+# Cung cấp lịch sử giá, thông tin phiên mới nhất và dữ liệu dạng bản ghi.
 class MarketService:
     """Read OHLCV from the lakehouse, preferring Gold then Silver then Bronze."""
 
+    # Trả chuỗi giá và thông tin nguồn theo khung thời gian được yêu cầu.
     def get_history(
         self,
         symbol: str,
@@ -276,21 +303,25 @@ class MarketService:
         end: datetime | None = None,
         interval: str = "1d",
     ) -> pd.DataFrame:
+        # Chuẩn hóa mã để tra cứu và dùng cùng khóa cache.
         symbol = symbol.upper()
         # The lakehouse is single-interval: only daily bars are ever written, so
         # there is no interval-keyed partition to read from. Previously the value
         # was echoed back into the `interval` column while actually serving daily
         # bars, which silently mislabelled the payload.
+        # Từ chối chu kỳ không được hỗ trợ để tránh gắn nhãn sai dữ liệu ngày.
         if interval not in SUPPORTED_INTERVALS:
             raise DataValidationError(
                 f"Unsupported interval '{interval}'. This lakehouse ingests "
                 f"{SUPPORTED_INTERVALS} only; no data exists for other intervals."
             )
+        # Chuyển giới hạn sang ngày UTC để chọn phân vùng cần đọc.
         frame, source_layer = _load_symbol_frame_window(
             symbol,
             since=_as_utc_timestamp(start).date() if start is not None else None,
             until=_as_utc_timestamp(end).date() if end is not None else None,
         )
+        # Phân biệt thiếu dữ liệu trong khoảng chọn và thiếu toàn bộ dữ liệu mã.
         if frame.empty:
             if start is not None or end is not None:
                 raise NotFoundError(
@@ -301,6 +332,7 @@ class MarketService:
                 f"No lakehouse data for {symbol}. The auto-refresh service may still "
                 f"be ingesting this symbol, or it is unavailable from the data provider."
             )
+        # Sắp xếp theo thời gian rồi lọc chính xác theo thời điểm bắt đầu/kết thúc.
         frame = frame.sort_values("timestamp")
         if start:
             frame = frame[frame["timestamp"] >= _as_utc_timestamp(start)]
@@ -308,6 +340,8 @@ class MarketService:
             frame = frame[frame["timestamp"] <= _as_utc_timestamp(end)]
         if frame.empty:
             raise NotFoundError("No market data available for the selected range.")
+        # Sao chép trước khi thêm cột để không sửa bảng đang lưu trong cache.
+        # Loại cột trùng tên, thêm nguồn và chu kỳ, rồi đánh lại chỉ số dòng.
         frame = frame.copy()
         frame = frame.loc[:, ~frame.columns.duplicated()]
         frame["layer"] = source_layer
@@ -336,12 +370,14 @@ class MarketService:
         costs nothing, while a partition download costs a round-trip.
         """
         symbol = symbol.upper()
+        # Từ chối chu kỳ không được hỗ trợ để tránh gắn nhãn sai dữ liệu ngày.
         if interval not in SUPPORTED_INTERVALS:
             raise DataValidationError(
                 f"Unsupported interval '{interval}'. This lakehouse ingests "
                 f"{SUPPORTED_INTERVALS} only; no data exists for other intervals."
             )
 
+        # Tận dụng lịch sử đã cache; nếu không có thì chỉ đọc phân vùng mới nhất.
         cached = _cache_get(symbol)
         if cached is not None:
             frame, source_layer = cached
@@ -358,6 +394,7 @@ class MarketService:
         frame["interval"] = interval
         return self.latest_from_frame(symbol, frame, interval=interval)
 
+    # Tóm tắt mốc giá cuối từ bảng lịch sử đã có.
     def latest_from_frame(
         self,
         symbol: str,
@@ -377,11 +414,15 @@ class MarketService:
         The endpoint now loads the frame once and derives both the history
         and the latest bar from it.
         """
+        # Lấy dòng cuối và giá đóng cửa dòng trước; một dòng thì dùng chính giá đó.
         last = frame.iloc[-1]
         prev_close = float(frame.iloc[-2]["close"]) if len(frame) > 1 else float(last["close"])
+        # Mức thay đổi là tỷ lệ thập phân; giá trước bằng 0 cho kết quả 0.
         change_pct = (float(last["close"]) - prev_close) / prev_close if prev_close else 0.0
+        # Xác định ngày phiên theo thị trường, rồi tính độ cũ theo ngày lịch UTC.
         latest_day = session_day_of(last["timestamp"], symbol)
         age = max(0, (pd.Timestamp.now(tz="UTC").date() - latest_day).days) if latest_day else None
+        # Chuyển giá và khối lượng sang số thực để tạo bản tóm tắt phiên.
         return {
             "symbol": symbol.upper(),
             "timestamp": str(last["timestamp"]),
@@ -401,6 +442,7 @@ class MarketService:
             "interval": interval,
             "latest_session": latest_day.isoformat() if latest_day else None,
             "age_calendar_days": age,
+            # Quá 10 ngày lịch được đánh dấu cũ; thiếu ngày phiên vẫn là recent.
             "data_status": "stale" if age is not None and age > 10 else "recent",
             # The unit of the price. Prices here are unitless, and VCB's
             # 53,500 and AAPL's 330 are both "close" - without this the
@@ -408,13 +450,16 @@ class MarketService:
             "currency": currency_for_symbol(symbol),
         }
 
+    # Chuyển DataFrame thành danh sách từ điển phù hợp cho phản hồi JSON.
     def to_records(self, frame: pd.DataFrame, limit: int = 5000) -> list[dict]:
         # Cap payload to avoid huge JSON responses on long histories. Default
         # raised from 1500 → 5000 to cover ~20 years of 1d bars for a single
         # symbol, which is enough for any backtest chart in the UI.
+        # Giới hạn dương chỉ giữ các dòng cuối; None hoặc không dương không giới hạn.
         if limit is not None and limit > 0 and len(frame) > limit:
             frame = frame.tail(limit)
         records = []
+        # Mỗi dòng thành một bản ghi; giá điều chỉnh và nguồn có giá trị dự phòng.
         for row in frame.itertuples(index=False):
             records.append(
                 {

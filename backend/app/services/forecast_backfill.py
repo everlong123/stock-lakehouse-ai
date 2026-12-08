@@ -54,26 +54,32 @@ from app.core.logging_config import get_logger
 from app.forecasting.multistep import holdout_history
 from app.forecasting.model_registry import load_model, load_registry_record
 
+# Bộ ghi nhật ký mang tên mô-đun để nhận biết nguồn thông báo.
 logger = get_logger(__name__)
 
 #: The source tag every backfilled row carries. It is deliberately
 #: different from ``auto_eod_batch`` (a published forecast) and from
 #: ``manual_api`` (a forecast someone triggered by hand).
+# Nhãn nguồn phân biệt dữ liệu phát lại với dự báo đã công bố.
 BACKFILL_SOURCE = "backfill_walk_forward"
 
 
+# Tổng hợp số lượng và thời gian của một lượt xử lý nhiều mã.
 @dataclass
 class BackfillSummary:
     """What one backfill pass did."""
 
+    # symbols đếm mã đã xử lý, rows đếm điểm và stored đếm lần ghi thành công.
     symbols: int = 0
     rows: int = 0
     stored: int = 0
     skipped: int = 0
+    # failed và errors có giá trị mặc định; vòng lặp hiện tại không cập nhật.
     failed: int = 0
     elapsed_seconds: float = 0.0
     errors: list[str] = field(default_factory=list)
 
+    # Làm tròn thời gian và chỉ trả tối đa 20 lỗi đầu tiên.
     def as_dict(self) -> dict[str, Any]:
         return {
             "symbols": self.symbols,
@@ -86,6 +92,7 @@ class BackfillSummary:
         }
 
 
+# Tạo lại các dự báo trên những phiên lịch sử để bổ sung dữ liệu kiểm chứng.
 def backfill_symbol(
     symbol: str,
     model_name: str = "linear_regression",
@@ -102,10 +109,12 @@ def backfill_symbol(
     from app.database.session import check_database_connection, get_session_factory
     from app.lakehouse.gold import GoldLayer
 
+    # Chuẩn hóa mã và xác định quyền quản lý phiên cơ sở dữ liệu.
     symbol = symbol.upper()
     owns_session = db is None
     session = db
 
+    # Chỉ tạo phiên mới khi không có phiên truyền vào và kết nối khả dụng.
     if session is None:
         if not check_database_connection():
             return {"symbol": symbol, "stored": 0, "reason": "The database is unavailable."}
@@ -114,6 +123,7 @@ def backfill_symbol(
     try:
         from app.forecasting.model_registry import load_evaluation_model
 
+        # Nạp mô hình đánh giá, thông tin đăng ký và dữ liệu tầng Gold.
         model = load_evaluation_model(symbol, model_name)
         registry = load_registry_record(symbol, model_name)
         gold = GoldLayer().read(symbol)
@@ -122,11 +132,13 @@ def backfill_symbol(
 
         # The SAME window the metrics were computed on, so the backfilled
         # rows and the reported MAE describe the same sessions.
+        # Phát lại lịch sử trong khoảng kiểm tra, giới hạn số điểm bằng limit.
         window = _holdout_window(registry)
         points = holdout_history(model, gold, model_name, limit=limit, window=window)
         if not points:
             return {"symbol": symbol, "stored": 0, "reason": "The model produced no hold-out history."}
 
+        # Lượt đầu ghi dự báo; điểm thiếu ngày hoặc giá dự báo hay thực tế bị bỏ qua.
         repository = PredictionRepository(session)
         stored = 0
         for point in points:
@@ -136,7 +148,9 @@ def backfill_symbol(
             if target is None or actual is None or predicted is None:
                 continue
 
+            # Giá tham chiếu là giá thực tế của điểm liền trước, nếu có.
             reference = _previous_close(points, point.get("timestamp"))
+            # Tỷ suất dự báo chia cho giá tham chiếu; horizon 1 biểu thị một phiên.
             payload = {
                 "symbol": symbol,
                 "model_name": model_name,
@@ -151,11 +165,13 @@ def backfill_symbol(
                 "source_layer": "gold",
             }
             try:
+                # Upsert ghi mới hoặc cập nhật dự báo theo quy tắc của repository.
                 repository.upsert(payload)
                 stored += 1
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Backfill: cannot store %s/%s (%s)", symbol, target, exc)
 
+        # Lượt thứ hai ghi giá thực tế và kết quả đánh giá cho từng điểm hợp lệ.
         # The outcome columns are written by the scoring pass, not by the
         # forecast upsert, so the backfilled scores are applied explicitly.
         for point in points:
@@ -165,6 +181,7 @@ def backfill_symbol(
             if target is None or actual is None or predicted is None:
                 continue
             reference = _previous_close(points, point.get("timestamp"))
+            # error_pct là sai lệch có dấu chia giá tham chiếu, không nhân 100.
             repository.score(
                 {
                     "symbol": symbol,
@@ -180,10 +197,12 @@ def backfill_symbol(
                 }
             )
 
+        # Chỉ commit phiên tự tạo; phiên truyền vào do bên gọi quản lý.
         if owns_session:
             session.commit()
 
         return {"symbol": symbol, "stored": stored, "points": len(points)}
+    # Báo lỗi toàn lượt và chỉ rollback khi phiên được tạo tại đây.
     except Exception as exc:  # noqa: BLE001
         logger.warning("Backfill failed for %s/%s: %s", symbol, model_name, exc)
         if owns_session:
@@ -192,6 +211,7 @@ def backfill_symbol(
             except Exception:  # noqa: BLE001
                 pass
         return {"symbol": symbol, "stored": 0, "reason": str(exc)}
+    # Luôn thử đóng phiên tự tạo sau khi hoàn tất hoặc gặp lỗi.
     finally:
         if owns_session and session is not None:
             try:
@@ -200,6 +220,7 @@ def backfill_symbol(
                 pass
 
 
+# Lặp qua danh sách mã và tổng hợp kết quả bổ sung dự báo.
 def backfill_universe(
     symbols: list[str] | None = None,
     model_name: str = "linear_regression",
@@ -208,13 +229,16 @@ def backfill_universe(
     """Backfill the ledger for many symbols."""
     from app.forecasting.universe_training import list_gold_symbols
 
+    # Đồng hồ perf_counter đo thời gian trôi qua của toàn lượt.
     summary = BackfillSummary()
     started = time.perf_counter()
 
+    # None chọn các mã có dữ liệu Gold; danh sách rỗng không chọn mã nào.
     target = list(symbols) if symbols is not None else list_gold_symbols()
     for symbol in target:
         symbol = symbol.upper()
         result = backfill_symbol(symbol, model_name=model_name, limit=limit)
+        # Có lý do và không lưu được dòng nào thì tính là một mã bị bỏ qua.
         if result.get("reason") and not result.get("stored"):
             summary.skipped += 1
             continue
@@ -233,9 +257,11 @@ def backfill_universe(
     return summary
 
 
+# Xác định đoạn lịch sử dùng để kiểm chứng tách khỏi dữ liệu huấn luyện.
 def _holdout_window(registry: dict[str, Any]) -> tuple[Any, Any]:
     """The train/test boundaries the trainer recorded."""
 
+    # Chuyển mốc sang UTC; giá trị thiếu hoặc không hợp lệ trở thành None.
     def _parse(value: Any) -> Any:
         if not value:
             return None
@@ -247,16 +273,19 @@ def _holdout_window(registry: dict[str, Any]) -> tuple[Any, Any]:
             return None
         return None if pd.isna(stamp) else stamp
 
+    # Ưu tiên mốc target; dự phòng bằng mốc test khi không có giá trị.
     return (_parse(registry.get("test_target_start") or registry.get("test_start")), _parse(registry.get("test_target_end") or registry.get("test_end")))
 
 
 def _session_date(timestamp: Any, symbol: str | None = None) -> Any:
+    # Quy đổi thời điểm thành ngày phiên theo múi giờ sàn của mã.
     if not timestamp:
         return None
     try:
         import pandas as pd
 
         stamp = pd.Timestamp(timestamp)
+        # Thời điểm không có múi giờ được giả định thuộc UTC.
         if stamp.tzinfo is None:
             stamp = stamp.tz_localize("UTC")
         from app.lakehouse.exchange_timezone import session_day_of
@@ -272,6 +301,7 @@ def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | Non
     the close of the session being predicted - the same convention the
     evaluator uses.
     """
+    # Tìm lần xuất hiện đầu tiên; điểm đầu không có điểm liền trước.
     index = None
     for position, point in enumerate(points):
         if point.get("timestamp") == timestamp:
@@ -279,6 +309,7 @@ def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | Non
             break
     if index is None or index == 0:
         return None
+    # Giá tham chiếu lấy từ giá thực tế của phần tử liền trước trong danh sách.
     previous = points[index - 1].get("actual")
     if previous is None:
         return None
@@ -290,8 +321,10 @@ def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | Non
 
 def _direction(predicted: float, actual: float, reference: float | None) -> int | None:
     """1 when the forecast and the actual move agree, 0 when they do not."""
+    # Không đánh giá khi thiếu giá tham chiếu hoặc giá tham chiếu bằng 0.
     if not reference:
         return None
+    # Hướng tăng là 1, giảm là -1, không đổi là 0; hướng 0 không được chấm.
     predicted_direction = (predicted > reference) - (predicted < reference)
     actual_direction = (actual > reference) - (actual < reference)
     if predicted_direction == 0 or actual_direction == 0:
@@ -302,4 +335,5 @@ def _direction(predicted: float, actual: float, reference: float | None) -> int 
 def _now() -> Any:
     from datetime import datetime, timezone
 
+    # Lấy thời điểm UTC hiện tại và bỏ thông tin múi giờ khỏi datetime.
     return datetime.now(timezone.utc).replace(tzinfo=None)

@@ -58,6 +58,7 @@ Run:
     python scripts/purge_impossible_predictions.py --apply
 """
 
+# Dò các giá dự báo phi thực tế trước khi dọn sổ kiểm chứng.
 from __future__ import annotations
 
 import argparse

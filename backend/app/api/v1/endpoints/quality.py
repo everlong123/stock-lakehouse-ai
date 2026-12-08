@@ -39,6 +39,8 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/quality", tags=["quality"])
 
 
+# Mặc định đọc snapshot chất lượng; chỉ chạy kiểm tra mới khi run=true.
+# Đọc kết quả kiểm tra chất lượng mới nhất để hiển thị trên trang hệ thống.
 @router.get("/gate")
 def quality_gate(
     run: bool = Query(
@@ -69,6 +71,8 @@ def quality_gate(
     return ok(summary())
 
 
+# Trả lịch sử snapshot với giới hạn số bản ghi được kiểm tra bởi Query.
+# Trả các kết quả trước đó để quan sát diễn biến qua nhiều lần kiểm tra.
 @router.get("/gate/history")
 def quality_gate_history(limit: int = Query(default=30, ge=1, le=100)) -> dict:
     """The recent gate snapshots, newest first."""
@@ -77,6 +81,8 @@ def quality_gate_history(limit: int = Query(default=30, ge=1, le=100)) -> dict:
     return ok({"history": read_history(limit=limit)})
 
 
+# Chạy kiểm tra chất lượng thủ công cho danh sách mã hoặc toàn bộ tập mã.
+# Chạy kiểm tra chất lượng và cập nhật kết quả dùng cho các lần đọc sau.
 @router.post("/gate/run")
 def run_quality_gate(
     symbols: str | None = Query(
@@ -92,6 +98,7 @@ def run_quality_gate(
     """
     from app.services.quality_gate_service import run_and_persist
 
+    # Tách và chuẩn hóa mã; None giữ cách chọn tập mã mặc định của dịch vụ.
     targets = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
     payload = run_and_persist(symbols=targets)
     return ok(payload, message="The quality gate ran.")

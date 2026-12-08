@@ -1,3 +1,4 @@
+// Khung trò chuyện xử lý phiên đang mở, gửi câu hỏi và cập nhật các lượt hiển thị.
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -63,6 +64,7 @@ export function ChatBox() {
 
   // The list of past sessions. Refetched whenever a chat is deleted or a
   // new one starts, so the sidebar never shows a stale entry.
+  // Tải danh sách phiên trò chuyện để hiển thị lịch sử.
   const sessionsQuery = useQuery({
     queryKey: ["agent-sessions"],
     queryFn: fetchChatSessions,
@@ -90,6 +92,7 @@ export function ChatBox() {
     setTurns(stored.flatMap(toTurnPair));
   }, [historyQuery.data, sessionId]);
 
+  // Gửi nội dung và cập nhật trạng thái các lượt trò chuyện.
   const submit = async (message: string) => {
     if (!message.trim() || busy) return;
     setTurns((prev) => [...prev, { role: "user", content: message }]);
@@ -352,6 +355,8 @@ export function ChatBox() {
  * is missing (a turn that failed to persist) keeps the transcript honest
  * instead of showing a dangling user bubble.
  */
+// Chuyển một bản ghi lưu trữ thành các lượt hiển thị trong hội thoại.
+// Ghép lượt câu hỏi và câu trả lời từ các bản ghi đã lưu.
 function toTurnPair(row: StoredTurn): ChatTurn[] {
   const turns: ChatTurn[] = [];
   if (row.user_message) {

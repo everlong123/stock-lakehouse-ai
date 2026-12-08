@@ -1,3 +1,4 @@
+// Dựng khung chung và đặt nội dung của đường dẫn hiện hành vào vùng trang.
 import { Outlet, useLocation } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import { NavBar } from "@/components/layout/NavBar";
@@ -29,6 +30,7 @@ import { useI18n, t } from "@/lib/i18n";
  * rather than as a flat sheet of colour — and it is what stops a screen
  * full of tables and charts from looking like a spreadsheet.
  */
+// Ghép các vùng điều hướng, bảng giá và nội dung của tuyến hiện tại.
 export function MainLayout() {
   const location = useLocation();
   const { locale } = useI18n();

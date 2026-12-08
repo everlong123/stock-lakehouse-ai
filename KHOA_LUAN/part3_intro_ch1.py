@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 3: PHAN MO DAU + CHUONG 1 + CHUONG 2."""
 
+# Thêm phần mở đầu và chương giới thiệu vào bản khóa luận.
 import os
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,

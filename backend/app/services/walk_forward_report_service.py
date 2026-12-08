@@ -81,6 +81,7 @@ logger = get_logger(__name__)
 #: ``backend/data/backtests/`` on the local filesystem. It is the layer
 #: that already holds the single-symbol backtest results, so the report
 #: sits beside the results it summarises.
+# Tầng lưu báo cáo; khóa riêng cho từng chiến lược tránh trùng kết quả khác.
 REPORT_LAYER = "backtests"
 
 #: The object key template inside the layer.
@@ -107,6 +108,7 @@ STRATEGIES = tuple(LOCAL_REPORT_FILES)
 # already carried in the symbol is the source of truth. A Vietnamese
 # ticker has no suffix - it comes from SSI iBoard - so it is matched by
 # name against the VN_SYMBOLS list.
+# Ánh xạ hậu tố mã chứng khoán sang sàn hoặc nhóm thị trường.
 _SUFFIX_TO_EXCHANGE: dict[str, str] = {
     "HK": "HKEX",
     "KS": "KRX",
@@ -145,6 +147,7 @@ def classify_exchange(symbol: str) -> str:
     """Map a symbol to the exchange it trades on."""
     from app.core.constants import VN_SYMBOLS
 
+    # Chuẩn hóa mã trước khi phân loại; mã rỗng không xác định được sàn.
     sym = (symbol or "").upper().strip()
     if not sym:
         return "UNKNOWN"
@@ -152,6 +155,7 @@ def classify_exchange(symbol: str) -> str:
         # Bare VN tickers span HOSE, HNX and UPCoM. Without verified listing
         # metadata this is a market group, not a claim that every name is HOSE.
         return "Vietnam"
+    # Mã không có hậu tố còn lại được xếp vào nhóm thị trường Mỹ.
     if "." not in sym:
         return "NYSE/NASDAQ"
     suffix = sym[sym.rindex(".") + 1:]
@@ -164,6 +168,7 @@ def universe_symbols() -> list[str]:
     """Every symbol present in the Bronze bucket, i.e. with real history."""
     from app.lakehouse.bronze import BronzeLayer
 
+    # Liệt kê khóa lưu trữ và tách mã từ thư mục phân vùng symbol=.
     bronze = BronzeLayer()
     symbols: set[str] = set()
     for key in bronze.storage.list_objects("bronze", ""):
@@ -174,6 +179,7 @@ def universe_symbols() -> list[str]:
     return sorted(symbols)
 
 
+# Chọn mã đem đánh giá theo phạm vi yêu cầu của báo cáo.
 def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
     """Pick the symbols to test.
 
@@ -186,10 +192,12 @@ def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
     * ``limit > 0`` - take an evenly spread sample of the whole universe.
       Used for quick runs.
     """
+    # Lấy tập mã có dữ liệu trước khi áp dụng giới hạn lấy mẫu.
     universe = universe_symbols()
     if not universe:
         return []
 
+    # Chia nhóm theo sàn và lấy các vị trí trải đều trong từng nhóm.
     if per_exchange:
         buckets: dict[str, list[str]] = {}
         for sym in universe:
@@ -205,6 +213,7 @@ def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
             picked.extend(group[int(i * step)] for i in range(per_exchange))
         return sorted(set(picked))
 
+    # Không chia theo sàn: lấy mẫu trải đều trên toàn bộ danh sách.
     if limit and limit < len(universe):
         step = len(universe) / limit
         return sorted({universe[int(i * step)] for i in range(limit)})
@@ -214,6 +223,7 @@ def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
 
 # ── Aggregation helpers ───────────────────────────────────────────────────
 
+# Các hàm thống kê bỏ giá trị thiếu; danh sách rỗng cho kết quả None.
 def _median(values) -> float | None:
     clean = [v for v in values if v is not None]
     if not clean:
@@ -235,8 +245,10 @@ def _pct_positive(values) -> float | None:
     return float(sum(1 for v in clean if v > 0) / len(clean) * 100)
 
 
+# Gom thống kê theo sàn để nhìn hiệu quả giữa các nhóm thị trường.
 def _by_exchange(rows: list[dict]) -> dict:
     """Group the per-symbol rows by exchange."""
+    # Gom từng dòng theo sàn, sau đó thống kê chiến lược và mức chuẩn.
     grouped: dict[str, list[dict]] = {}
     for row in rows:
         grouped.setdefault(row["exchange"], []).append(row)
@@ -264,6 +276,7 @@ def _by_exchange(rows: list[dict]) -> dict:
 
 # ── The computation ───────────────────────────────────────────────────────
 
+# Chạy Walk-forward trên danh sách mã và tổng hợp kết quả chiến lược với mốc mua và giữ.
 def run_report(
     strategy: str = "ma_crossover",
     per_exchange: int = 8,
@@ -289,6 +302,7 @@ def run_report(
         if progress is not None:
             progress(message)
 
+    # Chọn mẫu và xác định kích thước toàn bộ tập mã để ghi vào báo cáo.
     symbols = select_symbols(limit, per_exchange)
     # The universe size is reported in the config block, so the reader can
     # see the sample size against the population. When the sample IS the
@@ -305,12 +319,14 @@ def run_report(
         f"universe={universe_size}"
     )
 
+    # Cấu hình độ dài cửa sổ huấn luyện, kiểm tra và bước dịch.
     validator = WalkForwardValidator(
         train_period_days=train_days,
         test_period_days=test_days,
         step_days=step_days,
     )
 
+    # Các danh sách tích lũy chỉ số hợp lệ phục vụ thống kê phân phối.
     per_symbol: list[dict] = []
     strategy_returns: list[float] = []
     strategy_sharpes: list[float] = []
@@ -323,6 +339,7 @@ def run_report(
     errors: list[dict] = []
     started = time.time()
 
+    # Kiểm định từng mã; lỗi của một mã được ghi lại và không dừng các mã khác.
     for index, symbol in enumerate(symbols, start=1):
         try:
             result = validator.run(
@@ -354,6 +371,7 @@ def run_report(
                 "windows": summary.get("windows_compared", 0),
             }
 
+        # Chênh lệch ghép cặp so sánh lợi nhuận trên cùng cửa sổ kiểm tra.
         mean_diff = summary.get("avg_excess_return")
         median_diff = None
         diffs = [
@@ -365,6 +383,7 @@ def run_report(
             median_diff = float(pd.Series(diffs, dtype=float).median())
         all_paired_diffs.extend(diffs)
 
+        # Tạo một dòng kết quả cho mã hiện tại, bao gồm chiến lược và chuẩn.
         row = {
             "symbol": symbol,
             "exchange": classify_exchange(symbol),
@@ -389,6 +408,7 @@ def run_report(
             "beat_buy_hold": bool(mean_diff > 0) if mean_diff is not None else None,
         }
 
+        # Chỉ đưa chỉ số có giá trị vào các danh sách tổng hợp.
         if row["avg_test_return"] is not None:
             strategy_returns.append(row["avg_test_return"])
         if row["avg_test_sharpe"] is not None:
@@ -406,6 +426,7 @@ def run_report(
 
         per_symbol.append(row)
 
+        # Báo tiến độ sau mỗi năm mã hoặc tại mã cuối cùng.
         if index % 5 == 0 or index == len(symbols):
             elapsed = time.time() - started
             say(
@@ -418,6 +439,7 @@ def run_report(
 
     elapsed = time.time() - started
 
+    # Kết hợp cấu hình, phân phối, so sánh ghép cặp, chi tiết và lỗi.
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "config": {
@@ -504,6 +526,7 @@ def report_key(strategy: str) -> str:
     return REPORT_KEY_TEMPLATE.format(strategy=strategy)
 
 
+# Lưu báo cáo để API có thể phục vụ giao diện mà không cần mô phỏng lại.
 def persist_report(strategy: str, payload: dict[str, Any]) -> str:
     """Write the report into the lakehouse's ``backtests`` layer.
 
@@ -520,6 +543,7 @@ def persist_report(strategy: str, payload: dict[str, Any]) -> str:
     """
     from app.lakehouse.storage_factory import get_storage_backend
 
+    # Ghi vào lưu trữ dùng chung trước, sau đó thử ghi thêm bản cục bộ.
     key = report_key(strategy)
     try:
         get_storage_backend().write_json(REPORT_LAYER, key, payload)
@@ -543,6 +567,7 @@ def persist_report(strategy: str, payload: dict[str, Any]) -> str:
     return key
 
 
+# Đọc báo cáo tương ứng với cấu hình được yêu cầu.
 def read_report(strategy: str) -> dict[str, Any] | None:
     """Read the stored report for a strategy, or ``None`` when there is none.
 
@@ -558,6 +583,7 @@ def read_report(strategy: str) -> dict[str, Any] | None:
 
     from app.lakehouse.storage_factory import get_storage_backend
 
+    # Ưu tiên bản lưu chung; nếu không đọc được thì thử bản cục bộ.
     try:
         payload = get_storage_backend().read_json(REPORT_LAYER, report_key(strategy))
         if isinstance(payload, dict):
@@ -584,6 +610,7 @@ def read_report(strategy: str) -> dict[str, Any] | None:
 
 # ── Human-readable summary ────────────────────────────────────────────────
 
+# Định dạng giá trị thiếu và các loại chỉ số cho bản tóm tắt dạng chữ.
 def _fmt(value) -> str:
     if value is None:
         return "   n/a"
@@ -604,6 +631,7 @@ def _fmt_pct(value) -> str:
 
 def format_summary(payload: dict[str, Any]) -> str:
     """Render the report's headline numbers as text."""
+    # Lấy các nhóm thống kê và ghép thành từng dòng văn bản dễ đọc.
     strat = payload["strategy_distribution"]
     bh = payload["buy_and_hold_distribution"]
     head = payload["head_to_head"]

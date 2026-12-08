@@ -1,5 +1,6 @@
 name: Tests and frontend build
 
+# Kích hoạt kiểm tra khi có commit được đẩy lên hoặc khi pull request thay đổi.
 on:
   push:
   pull_request:
@@ -8,6 +9,7 @@ permissions:
   contents: read
 
 jobs:
+  # Cài Python và Torch bản CPU rồi chạy Ruff và pytest với lưu trữ cục bộ.
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -32,6 +34,7 @@ jobs:
       - run: python -m ruff check app scripts --select F821,F822,F823
       - run: python -m pytest
 
+  # Cài phụ thuộc theo lockfile rồi kiểm tra TypeScript và đóng gói frontend.
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

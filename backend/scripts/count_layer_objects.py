@@ -21,6 +21,7 @@ Usage:
     python scripts/count_layer_objects.py
 """
 
+# Đếm đối tượng theo tầng và trả số liệu ở dạng JSON để tiến trình gọi có thể đọc.
 from __future__ import annotations
 
 import json

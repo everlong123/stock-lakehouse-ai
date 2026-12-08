@@ -41,6 +41,7 @@ interface IndicatorSummary {
  * "not enough data" rather than being printed raw — a machine key like
  * `rsi_elevated` appearing on screen would be a bug, not a message.
  */
+// Chuyển thông tin chỉ báo thành mô tả theo ngôn ngữ đang chọn.
 function describeFact(fact: IndicatorFact | undefined, locale: "vi" | "en"): string {
   if (!fact) return t("analysis.not_enough_data", locale);
   switch (fact.code) {
@@ -96,12 +97,14 @@ export function TechnicalAnalysisPage() {
   const { symbol } = useMarket();
   const { locale } = useI18n();
 
+  // Lưu lựa chọn bật chỉ báo và chu kỳ RSI.
   const [sma, setSma] = useState(true);
   const [ema, setEma] = useState(true);
   const [rsiOn, setRsiOn] = useState(true);
   const [macdOn, setMacdOn] = useState(true);
   const [bb, setBb] = useState(true);
   const [rsiPeriod, setRsiPeriod] = useState(14);
+  // Truy vấn lại chỉ báo khi mã hoặc các tùy chọn thay đổi.
   const query = useQuery({
     queryKey: ["indicators", symbol, sma, ema, rsiOn, macdOn, bb, rsiPeriod],
     queryFn: () => fetchIndicators(symbol, {
@@ -110,8 +113,10 @@ export function TechnicalAnalysisPage() {
     retry: 1,
   });
 
+  // Lấy chuỗi dữ liệu từ kết quả; dùng mảng rỗng khi chưa có dữ liệu.
   const series = useMemo(() => (query.data?.series as Array<Record<string, string | number | null>>) || [], [query.data]);
 
+  // Xử lý lần lượt trạng thái đang tải, lỗi và không có dữ liệu.
   if (query.isLoading) return <Loading />;
   if (query.isError)
     return (
@@ -124,9 +129,7 @@ export function TechnicalAnalysisPage() {
 
   const summary = (query.data?.summary as IndicatorSummary) || {};
 
-  // Scan back for the newest usable RSI. `toFinite` is used instead of a bare
-  // `Number.isNaN` check so a string-typed value ("N/A", "") is handled too,
-  // and Infinity can't slip through and blow up the >70 / <30 comparison.
+  // Duyệt từ phiên mới nhất để lấy RSI 14 kỳ hợp lệ gần nhất. toFinite lọc dữ liệu trống hoặc vô cực.
   const latestRSI = (() => {
     for (let i = series.length - 1; i >= 0; i--) {
       const v = toFinite(series[i].rsi_14);
@@ -152,13 +155,7 @@ export function TechnicalAnalysisPage() {
         }
       />
 
-      {/*
-        Indicator toggles
-        --------------------
-        These are filters, not content. They sit in one recessed strip on
-        a single row so they read as a control bar rather than as a
-        panel of settings, and so the chart below owns the page.
-      */}
+      {/* Các ô chọn quyết định chỉ báo nào được tải và vẽ. Ô số đặt chu kỳ RSI. */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded border border-hairline bg-surface-2 px-4 py-3">
         <span className="label">{t("analysis.indicator_label", locale)}</span>
         <Checkbox label="SMA" checked={sma} onChange={(e) => setSma(e.target.checked)} />

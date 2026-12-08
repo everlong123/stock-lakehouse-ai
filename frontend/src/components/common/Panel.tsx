@@ -1,3 +1,4 @@
+// Dùng cùng khung trình bày cho các nhóm dữ liệu và phần điều khiển.
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ interface PanelProps {
  * the difference between "this is a card" and "this is a table pasted
  * onto the screen".
  */
+// Bọc nội dung trong khung với kiểu hiển thị theo thuộc tính tone.
 export function Panel({ children, className, tone = "flat" }: PanelProps) {
   return (
     <div

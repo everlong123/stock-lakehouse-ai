@@ -22,6 +22,7 @@ visible. The exit code is 1 when any symbol disagrees.
 NO DATA IS FABRICATED: every number comes from the lakehouse.
 """
 
+# So lần đọc phân vùng mới nhất với lịch sử đầy đủ để xác minh kết quả báo giá nhanh.
 from __future__ import annotations
 
 import sys

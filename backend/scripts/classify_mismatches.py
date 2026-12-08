@@ -18,6 +18,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe scripts/classify_mismatches.py
 """
 
+# Gom các trường hợp đối chiếu thất bại theo dấu hiệu chênh lệch.
 from __future__ import annotations
 
 import sys

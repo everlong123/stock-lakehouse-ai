@@ -62,6 +62,7 @@ Run:
     python scripts/purge_fabricated_rows.py --apply
 """
 
+# Phân loại và dọn các bản ghi không đại diện cho dữ liệu thị trường trong kho.
 from __future__ import annotations
 
 import argparse

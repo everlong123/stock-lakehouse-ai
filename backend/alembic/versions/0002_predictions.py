@@ -16,6 +16,7 @@ branch_labels = None
 depends_on = None
 
 
+# Thêm bảng dự báo phiên tiếp theo để có thể truy xuất kết quả sau khi lưu.
 def upgrade() -> None:
     op.create_table(
         "predictions",
@@ -47,5 +48,6 @@ def upgrade() -> None:
     )
 
 
+# Gỡ bảng dự báo khi quay lại phiên bản trước.
 def downgrade() -> None:
     op.drop_table("predictions")

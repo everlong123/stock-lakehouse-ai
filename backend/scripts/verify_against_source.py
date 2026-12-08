@@ -63,6 +63,7 @@ EXIT CODES
     2 = the check could not run (provider unreachable, no data, ...)
 """
 
+# Đối chiếu từng nến trong MinIO với dữ liệu nhà cung cấp và tổng hợp kết quả theo mã.
 from __future__ import annotations
 
 import argparse

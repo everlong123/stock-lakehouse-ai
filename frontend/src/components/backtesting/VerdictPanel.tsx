@@ -38,6 +38,7 @@ export function VerdictPanel({
   if (!verdict) return null;
 
   const { locale } = useI18n();
+  // Nhận diện kết quả walk-forward qua trường số cửa sổ so sánh.
   const isWalkForward = "windows_compared" in verdict;
   const headline = buildVerdictHeadline(verdict, locale);
 
@@ -169,6 +170,8 @@ export function VerdictPanel({
  * when a parameter is missing. That way a missing translation degrades
  * to a readable sentence instead of an empty box.
  */
+// Tạo câu kết luận từ khóa thông điệp và các giá trị tương ứng.
+// Tạo câu tóm tắt từ kết luận đánh giá để đọc nhanh trước khi xem các số liệu.
 function buildVerdictHeadline(
   verdict: BacktestVerdict | WalkForwardVerdict,
   locale: Locale,
@@ -229,6 +232,7 @@ function buildVerdictHeadline(
  * The machine key is stable, so the decision no longer depends on the
  * wording at all.
  */
+// Chọn cách định dạng phù hợp với kiểu chỉ số đang hiển thị.
 function formatVerdictValue(
   label: string,
   value: number,

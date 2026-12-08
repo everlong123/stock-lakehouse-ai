@@ -49,6 +49,7 @@ THE JOBS
     schedule is what makes the numbers on the page current.
 """
 
+# Chọn công việc định kỳ cần chạy và ghi log kết quả để theo dõi lịch.
 from __future__ import annotations
 
 import argparse

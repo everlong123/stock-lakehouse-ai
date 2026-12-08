@@ -44,6 +44,7 @@ Run:
     python scripts/purge_epoch_partitions.py --apply --backup stock-bronze-backup-XXX
 """
 
+# Xác định đúng các phân vùng năm 1970 trước khi thao tác dọn dữ liệu lỗi.
 from __future__ import annotations
 
 import argparse

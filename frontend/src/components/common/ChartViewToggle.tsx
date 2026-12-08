@@ -1,3 +1,4 @@
+// Phát lựa chọn kiểu biểu đồ cho phần chứa biểu đồ để đổi cách vẽ.
 import { ChartLine, CandlestickChart as CandlestickIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ interface ChartViewToggleProps {
  * already has the range words with an accent underline. A solid accent
  * block here would be a second, heavier accent on the same line.
  */
+// Chuyển đổi cách thể hiện dữ liệu giá giữa đường và nến.
 export function ChartViewToggle({ value, onChange, className }: ChartViewToggleProps) {
   return (
     <div

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Sinh file khoa luan tot nghiep HCMUTE - He thong Stock Lakehouse AI."""
+# Tạo các trang mở đầu và định dạng những thành phần dùng chung của khóa luận.
 import os
 from docx.shared import Cm, Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH

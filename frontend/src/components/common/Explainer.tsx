@@ -1,3 +1,4 @@
+// Hiển thị các mục giải thích thuật ngữ hoặc chỉ số gần vùng dữ liệu liên quan.
 import { useState } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export interface ExplainerProps {
  * the terms up. It is collapsed by default so it does not crowd the
  * actual results, but it is one click away.
  */
+// Hiển thị phần giải thích thuật ngữ có thể mở hoặc thu gọn.
 export function Explainer({
   title,
   intro,

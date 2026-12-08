@@ -9,6 +9,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_max_trade_date.py
 """
 
+# Đọc cột ngày giao dịch của các phân vùng mới nhất để lấy ngày thực tế thay vì dựa vào tên thư mục.
 from __future__ import annotations
 
 import collections

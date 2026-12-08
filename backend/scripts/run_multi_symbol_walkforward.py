@@ -39,6 +39,7 @@ Usage:
     .venv/Scripts/python.exe scripts/run_multi_symbol_walkforward.py --limit 10
 """
 
+# Chạy Walk-forward trên danh mục mã và so kết quả với chiến lược mua và giữ.
 from __future__ import annotations
 
 import argparse

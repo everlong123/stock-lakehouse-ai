@@ -25,10 +25,13 @@ from app.services.market_service import MarketService
 logger = get_logger(__name__)
 
 
+# Tổng hợp dữ liệu thị trường, mô hình và lịch sử xử lý cho bảng điều khiển.
 class DashboardService:
     def __init__(self) -> None:
+        # Dịch vụ thị trường cung cấp lịch sử giá và giá mới nhất.
         self.market = MarketService()
 
+    # Tổng hợp số liệu theo tầng để Dashboard theo dõi tình trạng dữ liệu.
     @staticmethod
     def _layer_counts(symbol: str) -> dict[str, int]:
         """How many stored objects each layer holds for one symbol.
@@ -49,11 +52,13 @@ class DashboardService:
         of the three instead - about 82 ms. The counts themselves are
         unchanged: the same keys are listed, the same objects are counted.
         """
+        # Ba tầng lưu trữ độc lập có thể được đếm đồng thời.
         layers = (
             ("bronze", BronzeLayer()),
             ("silver", SilverLayer()),
             ("gold", GoldLayer()),
         )
+        # Mỗi tác vụ đếm trả về một future chứa kết quả hoặc ngoại lệ.
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {
                 pool.submit(layer.record_count, symbol): name
@@ -65,9 +70,11 @@ class DashboardService:
                     counts[name] = int(future.result())
                 except Exception as exc:  # noqa: BLE001 - a counter must not blank the page
                     logger.warning("Dashboard count failed for %s: %s", name, exc)
+                    # Lỗi một tầng không ngăn các bộ đếm khác hiển thị.
                     counts[name] = 0
         return counts
 
+    # Kết hợp dữ liệu giá, chỉ báo và trạng thái thành phản hồi dùng cho Dashboard.
     def build(
         self,
         symbol: str,
@@ -89,12 +96,14 @@ class DashboardService:
         rows are the SAME stored rows - the window changes how much is
         transferred, never what is in the lakehouse.
         """
+        # Chỉ đọc lịch sử trong khoảng thời gian được yêu cầu.
         history = self.market.get_history(symbol, start=start, end=end)
         # The latest bar is derived from the frame that was just loaded.
         # Calling `get_latest` would read the symbol's whole history a
         # SECOND time.
         latest = self.market.latest_from_frame(symbol, history)
         last = history.iloc[-1]
+        # Chỉ chuyển RSI thành số khi cột tồn tại và giá trị không bị thiếu.
         rsi_value = None
         if "rsi_14" in history.columns and pd.notna(last["rsi_14"]):
             rsi_value = float(last["rsi_14"])
@@ -104,6 +113,7 @@ class DashboardService:
         # silently trimming the front makes the chart's "All" range false.
         candles = self.market.to_records(history, limit=0)
         prediction = None
+        # Dùng thông tin mô hình đã huấn luyện làm dữ liệu dự phòng ban đầu.
         models = list_trained_models(symbol)
         if models:
             best = models[0]
@@ -124,8 +134,10 @@ class DashboardService:
         # lives on the Models page.
         forecast_model_mae = None
         forecast_model_directional_accuracy = None
+        # Bổ sung siêu dữ liệu khi có phiên và kết nối cơ sở dữ liệu.
         if db is not None and check_database_connection():
             try:
+                # Lấy lần chạy pipeline, mô hình và kiểm thử mới nhất theo mã.
                 latest_pipeline = PipelineRepository(db).latest(symbol)
                 if latest_pipeline:
                     pipeline = {
@@ -173,6 +185,7 @@ class DashboardService:
                 # for the same forecast. The Dashboard shows one row; the
                 # forecasting page shows the table. One source, two levels
                 # of detail - not two sources.
+                # Đọc dự báo đã công bố thay vì tính lại trong lúc mở trang.
                 stored_prediction = PredictionRepository(db).latest_for_symbol(symbol)
                 if stored_prediction:
                     next_session_forecast = {
@@ -202,6 +215,7 @@ class DashboardService:
                     # above. It is looked up from the trained models, NOT
                     # from the `models` table, so the number describes the
                     # model that actually produced the displayed forecast.
+                    # Ghép chỉ số lịch sử đúng với mô hình tạo dự báo đang hiển thị.
                     for record in models:
                         if record.get("model_name") == stored_prediction.model_name:
                             forecast_model_mae = record.get("mae")
@@ -213,6 +227,7 @@ class DashboardService:
                     # The per-model comparison for that same session. The
                     # rows are read with ONE query, not one query per
                     # model.
+                    # Lấy dự báo của các mô hình khác cho cùng phiên giao dịch.
                     target_session = stored_prediction.target_session
                     if target_session is not None:
                         rows = PredictionRepository(db).for_symbol_and_session(
@@ -239,6 +254,7 @@ class DashboardService:
                         ]
             except Exception as exc:
                 logger.warning("Dashboard metadata lookup failed: %s", exc)
+        # Gom dữ liệu thành phản hồi; kết quả đếm tầng được tính khi tạo phản hồi.
         return {
             "symbol": symbol.upper(),
             "current_price": latest["close"],

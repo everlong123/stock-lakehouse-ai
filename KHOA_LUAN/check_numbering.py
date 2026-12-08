@@ -10,6 +10,7 @@ Kiem tra:
   2. Caption trong body danh so lien tuc tu 1, khong trung, khong gap.
   3. Moi danh muc tro toi mot bookmark ton tai.
 """
+# So các mục trong danh sách hình và bảng với cách đánh số trường SEQ của Word.
 import os
 import re
 from docx import Document

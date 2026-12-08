@@ -50,6 +50,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/experiment_cross_sectional.py
 """
 
+# Tính tương quan giữa xếp hạng dự báo và lợi suất quan sát giữa các mã theo từng phiên.
 from __future__ import annotations
 
 import json

@@ -1,3 +1,4 @@
+# Gọi các đường dẫn chính trên máy chủ đang chạy để phát hiện nhanh chức năng không phản hồi.
 $base = "http://127.0.0.1:8000/api/v1"
 $results = @()
 

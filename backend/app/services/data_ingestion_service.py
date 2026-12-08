@@ -1,5 +1,6 @@
 ﻿"""Data ingestion service for all data sources (stocks, fundamental, macro)."""
 
+# Trì hoãn đánh giá chú thích kiểu khi nạp mô-đun.
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -17,12 +18,14 @@ from app.data_sources import (
 from app.lakehouse.bronze import BronzeLayer
 from app.lakehouse.fundamentals_silver import FundamentalsSilverLayer
 
+# Tên mô-đun giúp xác định nguồn thông báo trong nhật ký.
 logger = get_logger(__name__)
 
 
 class DataIngestionService:
     """Centralized service for ingesting data from all sources."""
 
+    # Khởi tạo các nguồn dữ liệu và tầng lưu trữ dùng chung.
     def __init__(self):
         self.stock_provider = get_data_provider()
         self.fundamental_provider = FundamentalDataProvider()
@@ -34,21 +37,27 @@ class DataIngestionService:
     # US Stock Data (OHLCV)
     # =====================
     
+    # Điều phối lấy và lưu chuỗi giá cho nhóm mã cổ phiếu Mỹ.
     def ingest_us_stocks(self, symbols: list[str] | None = None) -> dict[str, int]:
         """Ingest US stock data for given symbols or default symbols."""
+        # Chỉ dùng mã mặc định khi không truyền symbols; danh sách rỗng vẫn hợp lệ.
         if symbols is None:
             symbols = GLOBAL_SYMBOLS
         
+        # Xử lý từng mã độc lập để lỗi của một mã không dừng các mã còn lại.
         results = {}
         for symbol in symbols:
             try:
+                # OHLCV gồm giá mở cửa, cao nhất, thấp nhất, đóng cửa và khối lượng.
                 frame = self.stock_provider.get_historical_data(symbol)
                 if not frame.empty:
+                    # Bronze lưu dữ liệu cùng thông tin nguồn để truy vết.
                     self.bronze.append(frame, lineage={
                         "source": "us_stock",
                         "symbol": symbol,
                         "type": "ohlcv"
                     })
+                    # Kết quả là số dòng; 0 biểu thị không có dữ liệu, -1 biểu thị lỗi.
                     results[symbol] = len(frame)
                     logger.info(f"Ingested {len(frame)} rows for {symbol}")
                 else:
@@ -61,12 +70,14 @@ class DataIngestionService:
     
     def ingest_all_stocks(self) -> dict[str, int]:
         """Ingest all supported US stocks."""
+        # Tái sử dụng quy trình theo mã với toàn bộ danh sách cấu hình.
         return self.ingest_us_stocks(GLOBAL_SYMBOLS)
     
     # =====================
     # Fundamental Data
     # =====================
     
+    # Lấy các chỉ số tài chính doanh nghiệp rồi chuyển vào luồng lưu trữ.
     def ingest_fundamental(self, symbols: list[str]) -> dict[str, Any]:
         """Ingest fundamental data for symbols.
 
@@ -85,10 +96,13 @@ class DataIngestionService:
         exists for, and the provider call is the real one:
         ``get_comprehensive_metrics``.
         """
+        # Lưu trạng thái và số bản ghi theo từng mã gốc.
         results: dict[str, Any] = {}
 
         # The three statements are fetched through the same provider, and
         # each one is stored in its own dataset folder of the Silver layer.
+        # Mỗi cặp gồm tên bộ dữ liệu Silver và hàm lấy báo cáo tương ứng.
+        # Ba báo cáo gồm kết quả kinh doanh, bảng cân đối và lưu chuyển tiền tệ.
         statements = (
             ("income", self.fundamental_provider.get_income_statement),
             ("balance", self.fundamental_provider.get_balance_sheet),
@@ -97,11 +111,14 @@ class DataIngestionService:
 
         for symbol in symbols:
             try:
+                # Chuẩn hóa mã thành chữ hoa trước khi gọi nguồn dữ liệu.
                 metrics = self.fundamental_provider.get_comprehensive_metrics(symbol.upper())
+                # Không có chỉ số tổng hợp thì bỏ qua các báo cáo của mã này.
                 if metrics is None:
                     results[symbol] = {"status": "no_data"}
                     continue
 
+                # Chuyển chỉ số thành từ điển rồi ghi vào Silver kèm thông tin truy vết.
                 payload = self.fundamental_provider.metrics_to_dict(metrics)
                 metadata = self.fundamentals_silver.append_metrics(
                     payload,
@@ -111,8 +128,10 @@ class DataIngestionService:
                         "type": "financial_summary",
                     },
                 )
+                # Dùng 0 khi siêu dữ liệu không chứa số bản ghi đã ghi.
                 written = {"metrics": metadata.get("records_written", 0)}
 
+                # Lấy từng báo cáo độc lập sau khi đã lưu chỉ số tổng hợp.
                 for dataset, fetch in statements:
                     try:
                         frame = fetch(symbol.upper())
@@ -124,9 +143,11 @@ class DataIngestionService:
                         )
                         written[dataset] = 0
                         continue
+                    # Báo cáo vắng mặt hoặc bảng rỗng không tạo lần ghi Silver.
                     if frame is None or frame.empty:
                         written[dataset] = 0
                         continue
+                    # dataset chọn bộ dữ liệu; lineage lưu nguồn, mã và loại báo cáo.
                     statement_metadata = self.fundamentals_silver.append(
                         frame,
                         lineage={
@@ -138,6 +159,7 @@ class DataIngestionService:
                     )
                     written[dataset] = statement_metadata.get("records_written", 0)
 
+                # records_written đếm chỉ số; written phân tách từng bộ dữ liệu.
                 results[symbol] = {
                     "status": "success",
                     "records_written": metadata.get("records_written", 0),
@@ -145,6 +167,7 @@ class DataIngestionService:
                 }
                 logger.info("Ingested fundamental data for %s", symbol)
 
+            # Ghi lỗi theo mã và tiếp tục vòng lặp với mã tiếp theo.
             except Exception as exc:  # noqa: BLE001
                 logger.error("Failed fundamental for %s: %s", symbol, exc)
                 results[symbol] = {"status": "error", "error": str(exc)}
@@ -155,6 +178,8 @@ class DataIngestionService:
     # Macro Data
     # =====================
     
+    # Các hàm vĩ mô chỉ ghi Bronze khi có dòng và trả bảng rỗng khi lỗi.
+    # lineage phân biệt nguồn macro và loại chỉ số để truy vết dữ liệu.
     def ingest_exchange_rates(self) -> pd.DataFrame:
         """Ingest USD/VND and other exchange rates."""
         try:
@@ -170,6 +195,7 @@ class DataIngestionService:
             logger.error(f"Exchange rate ingest failed: {e}")
             return pd.DataFrame()
     
+    # Giá vàng được lưu với loại gold_prices.
     def ingest_gold_prices(self) -> pd.DataFrame:
         """Ingest gold prices."""
         try:
@@ -185,6 +211,7 @@ class DataIngestionService:
             logger.error(f"Gold price ingest failed: {e}")
             return pd.DataFrame()
     
+    # Giá dầu được lưu với loại oil_prices.
     def ingest_oil_prices(self) -> pd.DataFrame:
         """Ingest oil prices (WTI, Brent)."""
         try:
@@ -200,6 +227,7 @@ class DataIngestionService:
             logger.error(f"Oil price ingest failed: {e}")
             return pd.DataFrame()
     
+    # Lãi suất được lưu với loại interest_rates.
     def ingest_interest_rates(self) -> pd.DataFrame:
         """Ingest interest rates."""
         try:
@@ -215,6 +243,7 @@ class DataIngestionService:
             logger.error(f"Interest rate ingest failed: {e}")
             return pd.DataFrame()
     
+    # CPI là chỉ số giá tiêu dùng, được lưu với loại cpi.
     def ingest_cpi(self) -> pd.DataFrame:
         """Ingest CPI data."""
         try:
@@ -230,8 +259,10 @@ class DataIngestionService:
             logger.error(f"CPI ingest failed: {e}")
             return pd.DataFrame()
     
+    # Chạy các nguồn vĩ mô được hỗ trợ và gom trạng thái của từng nguồn.
     def ingest_all_macro(self) -> dict[str, Any]:
         """Ingest all macro indicators."""
+        # Tổng hợp số dòng trả về từ từng chỉ số thay vì trả toàn bộ bảng.
         results = {
             "exchange_rates": 0,
             "gold": 0,
@@ -240,6 +271,7 @@ class DataIngestionService:
             "cpi": 0,
         }
         
+        # Bảng rỗng có độ dài 0, bao gồm trường hợp hàm con đã bắt lỗi.
         fx = self.ingest_exchange_rates()
         results["exchange_rates"] = len(fx)
         
@@ -265,6 +297,7 @@ class DataIngestionService:
         """Run full data ingestion for all sources."""
         logger.info("Starting full data ingestion...")
         
+        # Lưu kết quả theo nguồn và danh sách lỗi ở cấp từng bước của pipeline.
         summary = {
             "us_stocks": {},
             "fundamental": {},
@@ -272,6 +305,7 @@ class DataIngestionService:
             "errors": [],
         }
         
+        # Mỗi bước bắt lỗi riêng để các bước sau vẫn được thực hiện.
         # 1. US Stocks
         try:
             summary["us_stocks"] = self.ingest_all_stocks()
@@ -280,6 +314,7 @@ class DataIngestionService:
         
         # 2. Fundamental
         try:
+            # Chỉ lấy tối đa 10 mã đầu cho dữ liệu cơ bản trong lần chạy tổng.
             symbols = list(GLOBAL_SYMBOLS[:10])  # First 10 for demo
             summary["fundamental"] = self.ingest_fundamental(symbols)
         except Exception as e:
@@ -291,6 +326,7 @@ class DataIngestionService:
         except Exception as e:
             summary["errors"].append(f"Macro: {e}")
         
+        # Ghi thời điểm kết thúc theo UTC dạng ISO 8601, kể cả khi có lỗi.
         summary["completed_at"] = datetime.now(timezone.utc).isoformat()
         logger.info(f"Full ingestion completed. Errors: {len(summary['errors'])}")
         
@@ -298,11 +334,13 @@ class DataIngestionService:
 
 
 # Singleton instance
+# Biến cấp mô-đun giữ phiên bản dịch vụ để các lần gọi sau dùng lại.
 _ingestion_service: DataIngestionService | None = None
 
 
 def get_ingestion_service() -> DataIngestionService:
     """Get or create the ingestion service singleton."""
+    # Khởi tạo khi gọi lần đầu; global cho phép gán lại biến cấp mô-đun.
     global _ingestion_service
     if _ingestion_service is None:
         _ingestion_service = DataIngestionService()

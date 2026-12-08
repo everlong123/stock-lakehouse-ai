@@ -6,6 +6,7 @@ or a partial extra bar) or leftovers the fix should have caught. This dumps
 them in full so the question is answered from data rather than assumption.
 """
 
+# Liệt kê nội dung các ngày có nhiều nến của mã Việt Nam để kiểm tra sau chuẩn hóa.
 import sys
 
 sys.path.insert(0, ".")

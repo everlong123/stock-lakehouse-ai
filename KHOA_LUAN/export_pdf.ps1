@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Điều khiển Word qua PowerShell để cập nhật các trường tài liệu và xuất PDF.
 # Xuat .docx sang .pdf bang Word COM qua PowerShell, cap nhat truong.
 #
 # Cac nguyen gon da xac nhan bang bench (bench_pdf.py, do ngay 24/11/2026):

@@ -28,6 +28,7 @@ because a test that fails because the infrastructure is down teaches
 nothing about the integrity rule.
 """
 
+# Kiểm tra ranh giới giữa dữ liệu thử và hồ sơ dự báo gắn với dữ liệu thị trường.
 from __future__ import annotations
 
 import sys

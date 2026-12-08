@@ -1,3 +1,4 @@
+// Tạo các bộ cung cấp ngữ cảnh và bộ nhớ truy vấn trước khi gắn ứng dụng React vào trang.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -10,12 +11,14 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { I18nProvider } from "@/lib/i18n";
 import "@/index.css";
 
+// Cấu hình bộ nhớ đệm truy vấn chung: dữ liệu được xem là mới trong 15 giây.
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { refetchOnWindowFocus: false, staleTime: 15_000 },
   },
 });
 
+// Gắn ứng dụng vào phần tử root và cung cấp các context dùng chung cùng vùng bắt lỗi.
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>

@@ -51,6 +51,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/experiment_lstm_scalers.py
 """
 
+# Thử các bộ chuẩn hóa khác nhau và đo tỷ lệ đặc trưng vượt phạm vi huấn luyện.
 from __future__ import annotations
 
 import json

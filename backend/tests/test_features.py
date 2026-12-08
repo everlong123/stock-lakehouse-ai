@@ -1,5 +1,6 @@
 """Feature engineering leakage tests."""
 
+# Đối chiếu vị trí cột trễ và mục tiêu để đặc trưng ở mỗi dòng chỉ dùng thông tin đã biết.
 import pandas as pd
 
 from app.features.feature_engineering import build_gold_features

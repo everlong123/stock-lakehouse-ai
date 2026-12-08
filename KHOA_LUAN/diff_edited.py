@@ -3,6 +3,7 @@
 
 Muc dich: biet nguoi da sua gi de giu nguyen phan do, chi sua anh/bang.
 """
+# So đoạn văn của tệp Word đã sửa với kết quả tạo tự động để nhận diện phần thay đổi.
 import os
 import re
 import difflib

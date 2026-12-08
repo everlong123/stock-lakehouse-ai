@@ -15,6 +15,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Mô tả một mức giá và lượng lệnh tương ứng.
 @dataclass
 class OrderBookEntry:
     """Single order book level."""
@@ -23,6 +24,7 @@ class OrderBookEntry:
     orders: int  # number of orders at this level
 
 
+# Gom các mức chờ mua và chờ bán của một mã.
 @dataclass
 class OrderBook:
     """Order book snapshot."""
@@ -36,6 +38,7 @@ class OrderBook:
     mid_price: float
 
 
+# Mô tả một khớp lệnh gồm thời gian, giá và khối lượng.
 @dataclass
 class Trade:
     """Single trade execution."""
@@ -59,6 +62,7 @@ class OrderBookProvider:
             "Accept": "application/json, text/html",
         })
 
+    # Chọn cách lấy sổ lệnh theo mã và nguồn được hỗ trợ.
     def get_order_book(self, symbol: str, depth: int = 10) -> OrderBook | None:
         """
         Get current order book for a symbol.
@@ -215,6 +219,7 @@ class OrderBookProvider:
 
         return frame
 
+    # Tổng hợp các khớp lệnh gần đây để giao diện đọc nhanh.
     def get_trade_summary(self, symbol: str) -> dict[str, Any]:
         """Get trade summary statistics."""
         trades = self.get_recent_trades(symbol, limit=1000)
@@ -244,6 +249,7 @@ class OrderBookProvider:
             "buy_ratio": float(buy_vol / (buy_vol + sell_vol)) if (buy_vol + sell_vol) > 0 else 0.5,
         }
 
+    # Chuyển các mức giá trong sổ lệnh thành bảng.
     def orderbook_to_df(self, orderbook: OrderBook) -> pd.DataFrame:
         """Convert order book to DataFrame format."""
         if orderbook is None:

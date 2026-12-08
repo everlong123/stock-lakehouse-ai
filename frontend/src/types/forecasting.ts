@@ -1,3 +1,5 @@
+// Khai báo cấu trúc dự báo, khoảng bất định, đường cơ sở và số liệu kiểm chứng.
+// Một điểm dự báo và giá thực tế nếu đã có.
 export interface ForecastPoint {
   timestamp: string;
   actual: number | null;
@@ -21,6 +23,7 @@ export interface ForecastPoint {
  * whose MAE equals this baseline has not learned anything, no matter how
  * good its curve looks.
  */
+// Chỉ số đường cơ sở dự báo giá phiên sau bằng giá phiên trước.
 export interface ForecastBaseline {
   available: boolean;
   name?: string;
@@ -42,6 +45,7 @@ export interface ForecastBaseline {
  * also carried, because the frontend needs them to re-anchor the band
  * when the reader switches the chart to the "% change" view.
  */
+// Biên giá tuyệt đối và độ lệch của một mức khoảng dự báo.
 export interface ForecastBandLevel {
   lower_offset: number;
   upper_offset: number;
@@ -51,6 +55,7 @@ export interface ForecastBandLevel {
 }
 
 /** The band for one future session. */
+// Khoảng bất định cho một phiên tương lai ở nhiều mức.
 export interface ForecastBand {
   timestamp: string;
   horizon: number;
@@ -82,6 +87,7 @@ export interface ForecastBand {
  * means the model has added nothing, whatever the curve looks like.
  * Hiding this would make an honest but weak model look strong.
  */
+// So sánh độ phân tán sai số của mô hình với đường cơ sở.
 export interface ForecastBaselineComparison {
   available: boolean;
   model_residual_std?: number | null;
@@ -103,6 +109,7 @@ export interface ForecastBaselineComparison {
  * model's OWN measured hold-out errors. It is NOT a simulated price
  * path and NOT a Gaussian assumption.
  */
+// Khoảng bất định thực nghiệm được xây dựng từ sai số đo được.
 export interface ForecastUncertainty {
   available: boolean;
   reason?: string;
@@ -121,6 +128,7 @@ export interface ForecastUncertainty {
   interpretation?: string;
 }
 
+// Kết quả dự báo, chỉ số đánh giá và khoảng bất định tùy chọn.
 export interface ForecastResponse {
   symbol: string;
   model_name: string;
@@ -143,6 +151,7 @@ export interface ForecastResponse {
   forecast_reason?: string | null;
 }
 
+// Các chỉ số đánh giá và tham số của một mô hình.
 export interface ModelMetrics {
   model_name: string;
   mae?: number | null;
@@ -161,6 +170,7 @@ export interface ModelMetrics {
  * the predicted close was written down before the session, and the actual
  * close was read from the lakehouse after it.
  */
+// Dự báo đã công bố và đối chiếu với giá đóng cửa thực tế.
 export interface VerifiedForecast {
   symbol: string;
   model_name: string;
@@ -181,6 +191,7 @@ export interface VerifiedForecast {
 }
 
 /** The aggregate over the verified forecasts. */
+// Thống kê tổng hợp sai số và độ chính xác hướng dự báo.
 export interface AccuracySummary {
   /** How many forecasts have been verified. */
   verified: number;
@@ -221,6 +232,7 @@ export interface AccuracySummary {
   last_session: string | null;
 }
 
+// Danh sách dự báo đã kiểm chứng và các thống kê tổng hợp.
 export interface AccuracyResponse {
   publication_timing?: { published_scored: number; timing_unknown: number; published_late: number; verified_before_target: number };
   series: VerifiedForecast[];
@@ -245,6 +257,7 @@ export interface AccuracyResponse {
  * carries the model's HISTORICAL accuracy, so a reader can weigh the
  * number before the session happens.
  */
+// Dự báo đã công bố; kết quả thực tế chỉ có sau khi đối chiếu.
 export interface PublishedForecast {
   model_name: string;
   target_session: string | null;
@@ -266,6 +279,7 @@ export interface PublishedForecast {
  * A model that has been trained for a symbol, with the metrics measured
  * on its historical hold-out split.
  */
+// Chỉ số đánh giá lịch sử của một mô hình đã huấn luyện.
 export interface TrainedModelMetric {
   model_name: string;
   mae?: number | null;
@@ -275,6 +289,7 @@ export interface TrainedModelMetric {
   trained_at?: string | null;
 }
 
+// Dự báo công bố và danh sách mô hình đã huấn luyện cho một mã.
 export interface PublishedForecastResponse {
   symbol: string;
   target_session: string | null;

@@ -1,6 +1,10 @@
+// Axios cung cấp công cụ gửi yêu cầu HTTP và nhận diện lỗi từ máy chủ.
 import axios from "axios";
 
+// Tạo một cấu hình dùng chung cho các yêu cầu đến API backend.
+// Dùng một cấu hình Axios chung cho các nhóm API.
 export const api = axios.create({
+  // Ưu tiên địa chỉ từ biến môi trường; dùng đường dẫn tương đối khi chưa cấu hình.
   baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
   // The backend enforces its own deadline (AGENT_REQUEST_TIMEOUT_SECONDS,
   // currently 75s) and returns a 504 with an actionable message when a
@@ -11,20 +15,25 @@ export const api = axios.create({
   timeout: 90000,
 });
 
+// Mô tả cấu trúc phản hồi chung; T là kiểu dữ liệu cụ thể của từng API.
 export interface ApiEnvelope<T> {
   success: boolean;
   data: T;
   message: string | null;
 }
 
+// Không có phản hồi Axios thường biểu thị lỗi kết nối; thời gian chờ được xét riêng.
 export function isBackendOffline(error: unknown): boolean {
   return axios.isAxiosError(error) && !error.response;
 }
 
+// Mã ECONNABORTED cho biết yêu cầu Axios đã vượt thời gian chờ.
 export function isTimeout(error: unknown): boolean {
   return axios.isAxiosError(error) && error.code === "ECONNABORTED";
 }
 
+// Chọn thông báo phù hợp theo loại lỗi, ưu tiên nội dung cụ thể từ backend.
+// Chọn thông báo có thể hiển thị từ lỗi HTTP hoặc thông báo dự phòng.
 export function errorMessage(error: unknown, fallback: string): string {
   // A timeout is NOT an offline backend: the request reached the server but
   // the answer took too long. Reporting it as "cannot connect" sent users
@@ -74,11 +83,15 @@ export function errorMessage(error: unknown, fallback: string): string {
  * The result is the joined set of the messages, so a request that breaks
  * three rules names all three.
  */
+// Chuyển chi tiết lỗi kiểm tra dữ liệu của FastAPI thành chuỗi dễ hiển thị.
+// Gộp thông báo kiểm tra đầu vào thành chuỗi để hiển thị trong biểu mẫu.
 export function validationDetail(detail: unknown): string | null {
+  // Bỏ qua giá trị rỗng, giữ chuỗi hợp lệ và chỉ xử lý tiếp khi là mảng.
   if (!detail) return null;
   if (typeof detail === "string") return detail.trim() || null;
   if (!Array.isArray(detail)) return null;
 
+  // Trích thông báo từ từng phần tử, loại bỏ tiền tố thừa và giá trị không hợp lệ.
   const messages = detail
     .map((item) => {
       if (typeof item === "string") return item;

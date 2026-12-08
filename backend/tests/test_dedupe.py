@@ -15,6 +15,7 @@ Covers the failure modes found in the real lakehouse:
   * Bronze.append no longer writes the re-stamped duplicate to storage.
 """
 
+# Phân biệt bản ghi lặp của cùng một nến với các giao dịch thật trùng giá trong phiên.
 from __future__ import annotations
 
 from pathlib import Path

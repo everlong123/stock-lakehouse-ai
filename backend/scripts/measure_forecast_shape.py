@@ -30,6 +30,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/measure_forecast_shape.py
 """
 
+# Đo hình dạng dự báo trên tập giữ lại và trên các phiên tương lai cho từng mô hình.
 from __future__ import annotations
 
 import json

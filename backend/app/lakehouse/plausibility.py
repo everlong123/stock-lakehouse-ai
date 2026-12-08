@@ -170,6 +170,7 @@ INTRADAY_STREAM_SOURCES = frozenset(
 )
 
 
+# Tập hợp những hàng bị loại cùng nguyên nhân để theo dõi chất lượng đầu vào.
 @dataclass
 class PlausibilityReport:
     """Outcome of a plausibility pass over a candidate Bronze batch."""
@@ -191,6 +192,7 @@ class PlausibilityReport:
         }
 
 
+# Xác định ngưỡng giá thấp nhất dùng để kiểm tra một mã.
 def _effective_floor(
     row: pd.Series,
     reference_prices: ReferenceLevel | dict[str, float] | None,
@@ -359,6 +361,7 @@ def _magnitude_reason(
     return None
 
 
+# Sàng lọc dữ liệu mới trước khi lưu Bronze và lập báo cáo phần không đạt.
 def screen_batch(
     frame: pd.DataFrame,
     now: pd.Timestamp | None = None,

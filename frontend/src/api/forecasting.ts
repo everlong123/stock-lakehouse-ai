@@ -6,11 +6,15 @@ import {
   PublishedForecastResponse,
 } from "@/types/forecasting";
 
+// Gửi cấu hình huấn luyện mô hình tới máy chủ.
+// Gửi cấu hình đã chọn cho tác vụ huấn luyện trên máy chủ.
 export async function trainModel(payload: Record<string, unknown>) {
   const { data } = await api.post<ApiEnvelope<Record<string, unknown>>>("/forecast/train", payload);
   return data.data;
 }
 
+// Tính dự báo mới cho mã và mô hình; mặc định dự báo 5 phiên.
+// Lấy kết quả dự báo theo mã, mô hình và số phiên cần tính.
 export async function predictModel(symbol: string, model_name: string, horizon = 5) {
   const { data } = await api.post<ApiEnvelope<ForecastResponse>>(
     "/forecast/predict",
@@ -19,6 +23,7 @@ export async function predictModel(symbol: string, model_name: string, horizon =
   return data.data;
 }
 
+// Lấy các chỉ số mô hình và đường cơ sở để so sánh.
 export async function compareModels(symbol: string) {
   const { data } = await api.get<ApiEnvelope<{ models: ModelMetrics[]; baseline?: ModelMetrics | null; comparison_scope?: string; note: string }>>(`/forecast/compare/${symbol}`);
   return data.data;
@@ -33,6 +38,8 @@ export async function compareModels(symbol: string) {
  * PUBLISHED and then CHECKED against a real close - the evidence that
  * the system works outside the training set.
  */
+// Lấy dự báo đã đối chiếu thực tế; bộ lọc mã và mô hình là tùy chọn.
+// Tải kết quả đã đối chiếu trong giới hạn mẫu được yêu cầu.
 export async function fetchForecastAccuracy(
   symbol?: string,
   modelName?: string,
@@ -54,6 +61,8 @@ export async function fetchForecastAccuracy(
  * before the session opened - the same rows the accuracy report later
  * scores.
  */
+// Đọc dự báo đã công bố từ đợt xử lý trước, không tính dự báo mới.
+// Tải các dự báo đã công bố để đối chiếu giữa nhiều mô hình.
 export async function fetchPublishedForecasts(
   symbol: string,
 ): Promise<PublishedForecastResponse> {

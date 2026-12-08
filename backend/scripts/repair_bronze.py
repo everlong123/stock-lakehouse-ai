@@ -30,6 +30,7 @@ appending corrected copies. `--dry-run` reports exactly what would change and
 writes nothing.
 """
 
+# Tìm bản ghi Bronze vi phạm điều kiện OHLC mà Silver cần và xử lý phạm vi được chọn.
 from __future__ import annotations
 
 import argparse

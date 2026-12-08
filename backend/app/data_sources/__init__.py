@@ -4,6 +4,7 @@ All providers call live APIs (yfinance, Finnhub, Alpha Vantage, SSI iBoard)
 or scrape public endpoints.  No synthetic/sample data fallback.
 """
 
+# Gói nguồn thị trường chứa hợp đồng chung và các bộ chuyển đổi dữ liệu thật từ từng nhà cung cấp.
 from app.data_sources.alpha_vantage_provider import AlphaVantageProvider
 from app.data_sources.base import StockDataProvider
 from app.data_sources.enhanced_fundamental_provider import EnhancedFundamentalProvider

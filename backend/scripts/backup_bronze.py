@@ -8,6 +8,7 @@ Run order: backup first, migration second. If the migration turns out to have
 deleted something it should not have, the backup bucket is the only way back.
 """
 
+# Tạo bản sao dữ liệu Bronze trước khi thực hiện bảo trì kho.
 import sys
 from datetime import datetime, timezone
 

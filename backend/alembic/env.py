@@ -64,6 +64,7 @@ config.set_main_option("sqlalchemy.url", settings.sqlalchemy_url)
 target_metadata = Base.metadata
 
 
+# Kết xuất câu lệnh migration dựa trên cấu hình mà không cần mở kết nối tới cơ sở dữ liệu.
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
@@ -77,6 +78,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# Mở kết nối để chạy các bước migration trực tiếp trong giao dịch.
 def run_migrations_online() -> None:
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),

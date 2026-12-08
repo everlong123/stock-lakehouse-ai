@@ -36,6 +36,7 @@ STILL fail. That is the defect this check exists for, and the tests below
 make sure the fix did not silence it.
 """
 
+# Phân biệt nến chụp giữa phiên với xung đột giá thật giữa hai nguồn.
 from __future__ import annotations
 
 import sys

@@ -2,6 +2,7 @@
 
 Run:  python backend/scripts/check_agent_name.py
 """
+# Kiểm tra tên sản phẩm mà Agent sử dụng trong câu trả lời.
 import json
 import sys
 import urllib.request

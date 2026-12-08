@@ -1,3 +1,4 @@
+# Loại cache, môi trường Python và dữ liệu cục bộ khỏi dữ liệu gửi vào quá trình build image.
 # ── Backend ──────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]

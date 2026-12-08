@@ -17,6 +17,7 @@ can only expand as the session runs and its volume can only grow, so the
 settled bar always contains the forming one.
 """
 
+# Tạo cặp nến giữa phiên và cuối phiên để kiểm tra dấu hiệu nhận biết dữ liệu chụp dở.
 from __future__ import annotations
 
 import pandas as pd

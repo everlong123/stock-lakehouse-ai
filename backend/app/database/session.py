@@ -18,6 +18,7 @@ _engine: Engine | None = None
 _SessionLocal: sessionmaker[Session] | None = None
 
 
+# Tạo hoặc tái sử dụng kết nối SQLAlchemy để các truy vấn dùng chung cấu hình.
 def get_engine() -> Engine:
     """Create or return the shared SQLAlchemy engine."""
     global _engine
@@ -33,6 +34,7 @@ def get_engine() -> Engine:
     return _engine
 
 
+# Chuẩn bị bộ tạo phiên để từng yêu cầu có vòng đời giao dịch riêng.
 def get_session_factory() -> sessionmaker[Session]:
     """Create or return the session factory."""
     global _SessionLocal
@@ -47,6 +49,7 @@ def get_session_factory() -> sessionmaker[Session]:
     return _SessionLocal
 
 
+# Cung cấp phiên truy vấn và thu hồi tài nguyên khi phía gọi dùng xong.
 def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency that yields a database session."""
     session = get_session_factory()()
@@ -60,6 +63,7 @@ def get_db() -> Generator[Session, None, None]:
         session.close()
 
 
+# Kiểm tra khả năng thực hiện truy vấn trước khi báo cơ sở dữ liệu sẵn sàng.
 def check_database_connection() -> bool:
     """Return True when MySQL is reachable. Cached for 5s to avoid per-request timeouts."""
     import time
@@ -85,6 +89,7 @@ def check_database_connection() -> bool:
 _DB_HEALTH_CACHE: dict[str, float] = {}
 
 
+# Chặn thao tác cần cơ sở dữ liệu khi kết nối chưa khả dụng.
 def require_database() -> None:
     """Raise DatabaseError if MySQL is not reachable."""
     if not check_database_connection():

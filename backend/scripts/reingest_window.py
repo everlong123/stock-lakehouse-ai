@@ -48,6 +48,7 @@ EXIT CODES
     2 = the run could not start
 """
 
+# Tải lại một cửa sổ rồi đối chiếu theo phiên để nhận ra các giá đã được nhà cung cấp sửa.
 from __future__ import annotations
 
 import argparse

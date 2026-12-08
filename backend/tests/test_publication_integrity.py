@@ -1,5 +1,6 @@
 """Publication provenance and alignment must survive retries and data gaps."""
 
+# Kiểm tra việc công bố lại, lưu phiên bản, thời gian mục tiêu và cách xử lý lỗ hổng lịch sử.
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 

@@ -3,6 +3,7 @@
 Single entry point: ``from app.pipelines import run_symbol_pipeline``
 """
 
+# Gói pipeline nối các bước lấy dữ liệu thô, làm sạch và tạo đặc trưng dùng cho phân tích.
 from app.pipelines.orchestrator import (
     assert_quality_passed,
     build_gold_layer,

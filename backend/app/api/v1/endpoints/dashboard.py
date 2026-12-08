@@ -12,6 +12,8 @@ from app.services.dashboard_service import DashboardService
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
+# Tổng hợp dữ liệu dashboard theo mã và khoảng thời gian tùy chọn.
+# Trả gói số liệu Dashboard theo mã để giao diện lấy giá, chỉ báo và các thông tin liên quan trong cùng yêu cầu.
 @router.get("/{symbol}")
 def get_dashboard(
     symbol: str,

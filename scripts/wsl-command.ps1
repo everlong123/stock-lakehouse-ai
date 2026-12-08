@@ -1,3 +1,4 @@
+# Mã hóa lệnh trước khi chuyển qua Windows và WSL, rồi thử lại khi phiên WSL hết thời gian chờ.
 function Invoke-ProjectWsl {
     param(
         [string]$Command,
@@ -81,6 +82,7 @@ function Invoke-ProjectWsl {
     return $lastResult
 }
 
+# Khởi chạy một tiến trình WSL và thu đầu ra để script gọi biết lệnh hoàn tất hay hết thời gian chờ.
 function Invoke-ProjectWslOnce {
     param(
         [string]$Encoded,

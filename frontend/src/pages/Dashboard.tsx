@@ -84,8 +84,10 @@ type ViewId = "overview" | "analysis" | "forecast" | "activity";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function DashboardPage() {
+  // Lấy mã chứng khoán và ngôn ngữ đang chọn.
   const { symbol } = useMarket();
   const { locale } = useI18n();
+  // Lưu khoảng thời gian, độ phân giải và dạng biểu đồ.
   const [range, setRange] = useState<TimeRange>("3M");
   // Granularity of the drawn bars. The lakehouse only stores daily bars, so
   // the weekly and monthly series are folded from the daily ones on the
@@ -110,9 +112,11 @@ export function DashboardPage() {
   // first request, so the first request measures the window from now
   // and the second - triggered by the anchor arriving - asks for the
   // exact window.
+  // Dùng phiên mới nhất làm mốc tính ngày bắt đầu truy vấn.
   const [anchorMs, setAnchorMs] = useState<number | null>(null);
   const startDate = useMemo(() => rangeStartDate(range, anchorMs), [range, anchorMs]);
 
+  // Tải dữ liệu của mã theo khoảng thời gian đã chọn.
   const query = useQuery({
     queryKey: ["dashboard", symbol, startDate ?? "all"],
     queryFn: () => fetchDashboard(symbol, startDate),
@@ -128,6 +132,7 @@ export function DashboardPage() {
    * The backend computes the extremes where the data already is, so this
    * is one cheap request that never changes with the chart's range.
    */
+  // Tải thống kê bổ sung cho trang tổng quan.
   const statsQuery = useQuery({
     queryKey: ["stock-stats", symbol, 365],
     queryFn: () => fetchStats(symbol, 365),
@@ -155,6 +160,7 @@ export function DashboardPage() {
   // the same order on every render, so a `useMemo` below `if (query.isLoading)
   // return <Loading />` would change the hook count between the loading and
   // the loaded render and crash React.
+  // Lọc và chuẩn hóa các phiên hợp lệ; chỉ tính lại khi dữ liệu nguồn đổi.
   const candles = useMemo<SolidBar[]>(() => {
     const rows = (query.data?.candles as OHLCVPoint[]) || [];
     return rows
@@ -171,6 +177,7 @@ export function DashboardPage() {
   // Memoise the range slice: `applyTimeRange` re-parses every timestamp with
   // `Date.parse`, which repeats for every stored session in the "Tất cả"
   // range. Cache that work until the source candles or range changes.
+  // Cắt dữ liệu ngày theo khoảng chọn trước khi gộp theo tuần hoặc tháng.
   const rangedDaily = useMemo(
     () => applyTimeRange(candles, range),
     [candles, range],
@@ -184,6 +191,7 @@ export function DashboardPage() {
   // weekly bars. Resampling first and slicing afterwards would give the
   // wrong answer: a month bucket that straddles the range boundary would
   // be counted in full even though only part of it is inside the window.
+  // Gộp các phiên đã lọc theo độ phân giải biểu đồ.
   const rangedCandles = useMemo(
     () => resampleSolidBars(rangedDaily, barInterval),
     [rangedDaily, barInterval],
@@ -194,6 +202,7 @@ export function DashboardPage() {
     [rangedCandles],
   );
 
+  // Xử lý trạng thái tải và lỗi sau khi các hook đã được gọi.
   if (query.isLoading) return <Loading />;
   if (query.isError)
     return (
@@ -208,15 +217,15 @@ export function DashboardPage() {
 
   const prediction = data.latest_prediction as Record<string, unknown> | null;
 
+  // Lấy phiên mới nhất và phiên trước để tính giá và mức thay đổi.
   const lastBar = candles.at(-1);
   const lastClose = lastBar?.close ?? (isUsableNumber(data.current_price) ? data.current_price : null);
   const prevClose = candles.at(-2)?.close ?? null;
   // The quote currency of this symbol. Prices in the lakehouse are unitless,
   // so the unit has to come from the backend rather than being assumed.
   const currency = (data.currency as string | undefined) ?? null;
-  // Only a real, non-zero previous close yields a change figure. Returning
-  // null (not 0) lets the metric card render "—" instead of a fake "0.00%",
-  // which would read as "flat today" rather than "unknown".
+  // Chỉ tính phần trăm thay đổi khi có giá đóng cửa phiên trước hợp lệ và khác 0.
+  // Giá trị null hiển thị dấu gạch ngang để phân biệt dữ liệu thiếu với mức thay đổi 0%.
   const changePct =
     isUsableNumber(lastClose) && isUsableNumber(prevClose) && prevClose !== 0
       ? (lastClose - prevClose) / prevClose
@@ -234,6 +243,7 @@ export function DashboardPage() {
   // WHY THESE ARE THE STATISTICS A READER ACTUALLY COMPARES: open against
   // the previous close (did it gap?), the close against the year's range
   // (is it near the top?), volume against the average (was the day heavy?).
+  // Tạo danh sách chỉ số để hiển thị trong bảng thống kê.
   const keyStats: KeyStat[] = [
     {
       label: locale === "vi" ? "Mở cửa" : "Open",

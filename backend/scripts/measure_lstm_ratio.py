@@ -26,6 +26,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/measure_lstm_ratio.py
 """
 
+# Kiểm tra tỷ lệ dự báo giữa các bước để giải thích trường hợp đường tương lai phẳng.
 from __future__ import annotations
 
 import json

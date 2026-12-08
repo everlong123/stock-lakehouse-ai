@@ -1,6 +1,8 @@
+// Áp dụng kiểu nhập liệu chung và chuyển các thuộc tính xuống trường HTML.
 import { InputHTMLAttributes, forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
+// Chuyển ref và các thuộc tính nhận được tới phần tử input gốc.
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
     <input

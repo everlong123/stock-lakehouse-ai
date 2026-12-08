@@ -1,3 +1,4 @@
+# Gửi các yêu cầu kiểm tra HTTP theo kịch bản phiên bản 2 và ghi nhận phản hồi.
 $base = "http://127.0.0.1:8000/api/v1"
 
 function Quick-Test {

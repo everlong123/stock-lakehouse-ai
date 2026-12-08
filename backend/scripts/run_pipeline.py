@@ -1,5 +1,6 @@
 """Run the Bronze → Silver → Gold pipeline for one or more symbols."""
 
+# Nhận mã từ dòng lệnh và điều phối các bước Bronze, Silver và Gold.
 from __future__ import annotations
 
 import argparse

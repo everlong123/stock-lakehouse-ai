@@ -17,6 +17,7 @@ semantics are observed rather than assumed.
     python3 scripts/probe_yahoo_period_boundary.py AAPL
 """
 
+# So dữ liệu Yahoo ở các mốc bắt đầu khác nhau để kiểm tra quy ước biên period1.
 from __future__ import annotations
 
 import sys

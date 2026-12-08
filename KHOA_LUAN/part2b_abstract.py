@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 2b: TOM TAT (Abstract) + TU KHOA + ENGLISH ABSTRACT + KEYWORDS."""
 
+# Tạo nội dung tóm tắt và từ khóa theo hai ngôn ngữ.
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,
                     FIG, _set_font, _spacing, _no_autospace, qn, OxmlElement)

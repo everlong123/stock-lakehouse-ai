@@ -50,16 +50,20 @@ _last_request_at = 0.0
 DEFAULT_GRACE_SECONDS = 2.0
 
 
+# Tăng số yêu cầu người dùng đang chạy để tác vụ nền nhận biết tải.
 def request_started() -> None:
     """Mark the beginning of a user-facing request."""
     global _in_flight
+    # Khóa bảo vệ bộ đếm khi nhiều luồng cùng cập nhật.
     with _lock:
         _in_flight += 1
 
 
+# Giảm bộ đếm sau khi xử lý xong một yêu cầu.
 def request_finished() -> None:
     """Mark the end of a user-facing request."""
     global _in_flight, _last_request_at
+    # Không để bộ đếm âm; ghi lại thời điểm kết thúc để tính khoảng nghỉ.
     with _lock:
         _in_flight = max(0, _in_flight - 1)
         _last_request_at = time.monotonic()
@@ -78,14 +82,17 @@ def user_active(grace_seconds: float = DEFAULT_GRACE_SECONDS) -> bool:
     last request, so a burst of page loads does not restart the rebuild
     storm between them.
     """
+    # Còn request đang chạy thì chưa cho tác vụ nền tiếp tục.
     with _lock:
         if _in_flight > 0:
             return True
         if grace_seconds <= 0:
             return False
+        # Đồng hồ monotonic phù hợp đo thời gian trôi qua, không phụ thuộc giờ hệ thống.
         return (time.monotonic() - _last_request_at) < grace_seconds
 
 
+# Cho công việc nền chờ trong lúc luồng phục vụ người dùng đang bận.
 def wait_while_user_active(
     poll_seconds: float = 0.25,
     grace_seconds: float = DEFAULT_GRACE_SECONDS,
@@ -101,8 +108,10 @@ def wait_while_user_active(
         max_wait_seconds: hard cap, so a stuck counter can never wedge the
             background worker forever.
     """
+    # Giới hạn tổng thời gian chờ để tác vụ nền không bị kẹt mãi.
     deadline = time.monotonic() + max_wait_seconds
     while time.monotonic() < deadline:
+        # Kiểm tra tín hiệu dừng và trạng thái request trước mỗi lần ngủ.
         if stop_event is not None and stop_event.is_set():
             return
         if not user_active(grace_seconds):

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phan 5: CHUONG 4 (cai dat) + CHUONG 5 (bo du bao, kiem chung, tro ly AI)."""
 
+# Tạo chương triển khai hệ thống và mô tả dự báo, kiểm chứng, trợ lý.
 import os
 from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
                     KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,

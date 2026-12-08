@@ -1,5 +1,7 @@
 """Tool package."""
 
+# Nhóm công cụ cung cấp dữ liệu cho AI Agent theo từng lĩnh vực.
+# Tập hợp tool truy vấn thị trường, dự báo và kiểm thử chiến lược.
 from app.agent.tools.stock_tools import (
     calculate_indicators,
     compare_models,
@@ -8,6 +10,7 @@ from app.agent.tools.stock_tools import (
     query_stock_data,
     run_backtest,
 )
+# Tập hợp tool cung cấp thông tin mã, mô hình, kiến trúc và lưu trữ.
 from app.agent.tools.system_tools import (
     get_storage_stats,
     get_symbols_info,
@@ -15,6 +18,7 @@ from app.agent.tools.system_tools import (
     get_trained_models,
 )
 
+# Xác định các tên được xuất khi import toàn bộ nội dung package.
 __all__ = [
     "query_stock_data",
     "calculate_indicators",

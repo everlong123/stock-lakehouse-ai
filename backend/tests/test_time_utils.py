@@ -21,6 +21,7 @@ The rule the code now follows: a naive boundary is read as UTC, matching
 how the lakehouse stores and compares every timestamp.
 """
 
+# Đưa nhiều dạng thời gian vào bộ chuyển đổi để xác nhận mốc gửi nhà cung cấp được hiểu nhất quán.
 from __future__ import annotations
 
 import sys

@@ -31,6 +31,7 @@ Run:
     cd backend && .venv/Scripts/python.exe scripts/measure_forecast_bias.py
 """
 
+# Đo xu hướng lệch có hệ thống của dự báo để phân biệt tín hiệu với thiên lệch.
 from __future__ import annotations
 
 import json

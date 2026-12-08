@@ -1,5 +1,6 @@
 """Forecasting tests using a chronological split and offline data."""
 
+# Kiểm tra chia tập theo thời gian và một lần huấn luyện, dự báo hồi quy tuyến tính trên dữ liệu thử.
 import pandas as pd
 
 from app.features.feature_engineering import build_gold_features

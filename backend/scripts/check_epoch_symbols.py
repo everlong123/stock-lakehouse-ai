@@ -11,6 +11,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/check_epoch_symbols.py
 """
 
+# Liệt kê phân vùng bất thường mang mốc năm 1970 qua từng tầng.
 from __future__ import annotations
 
 import sys

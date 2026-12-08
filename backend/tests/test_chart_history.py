@@ -1,5 +1,6 @@
 """Chart ranges preserve all stored sessions, including histories beyond old caps."""
 
+# Dùng cửa sổ dài để phát hiện giới hạn cũ làm mất phiên khi tải dữ liệu biểu đồ.
 import pandas as pd
 import pytest
 

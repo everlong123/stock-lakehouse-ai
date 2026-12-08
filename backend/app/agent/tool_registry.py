@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+# Nhập hàm thực thi cùng model kiểm tra đầu vào theo từng nhóm công cụ.
 from app.agent.tools.fundamental_tools import (
     BalanceSheetInput,
     CashFlowInput,
@@ -52,6 +53,7 @@ from app.agent.tools.system_tools import (
 )
 from app.agent.tools.walkforward_tools import WalkForwardInput, run_walk_forward
 
+# Ánh xạ tên công cụ do mô hình chọn sang hàm Python thực tế.
 TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
     # Stock data
     "query_stock_data": query_stock_data,
@@ -79,6 +81,7 @@ TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
     "get_storage_stats": get_storage_stats,
 }
 
+# Ánh xạ cùng tên sang model dùng để kiểm tra và chuẩn hóa đối số.
 TOOL_MODELS = {
     "query_stock_data": StockQueryInput,
     "get_market_summary": MarketSummaryInput,
@@ -100,6 +103,7 @@ TOOL_MODELS = {
     "get_storage_stats": StorageStatsInput,
 }
 
+# Mô tả chức năng được đưa vào schema để mô hình chọn công cụ phù hợp.
 TOOL_DESCRIPTIONS = {
     "query_stock_data": "Lấy dữ liệu OHLCV thật từ lakehouse, không được bịa giá.",
     "get_market_summary": "Tóm tắt giá, biến động và RSI hiện tại từ dữ liệu lakehouse.",
@@ -122,8 +126,10 @@ TOOL_DESCRIPTIONS = {
 }
 
 
+# Đóng gói tên, mô tả và schema đầu vào để mô hình biết cách chọn công cụ.
 def openai_tools() -> list[dict[str, Any]]:
     """Return JSON schemas for OpenAI function calling."""
+    # Duyệt mô tả theo thứ tự đăng ký và lấy JSON Schema từ model tương ứng.
     specs = []
     for name, description in TOOL_DESCRIPTIONS.items():
         model = TOOL_MODELS.get(name)
@@ -131,6 +137,7 @@ def openai_tools() -> list[dict[str, Any]]:
         if model is not None:
             schema = model.model_json_schema()
 
+        # Đóng gói tên, mô tả và tham số theo định dạng function calling.
         specs.append({
             "type": "function",
             "function": {
@@ -142,16 +149,21 @@ def openai_tools() -> list[dict[str, Any]]:
     return specs
 
 
+# Tìm công cụ theo tên, kiểm tra tham số theo schema và gọi hàm tương ứng.
 def execute_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    # Từ chối tên chưa đăng ký trước khi kiểm tra đối số hoặc thực thi.
     if name not in TOOL_FUNCTIONS:
         return {"error": f"Unknown tool: {name}"}
     try:
+        # Kiểm tra và chuẩn hóa đầu vào bằng model; thiếu model thì giữ nguyên đối số.
         model = TOOL_MODELS.get(name)
         if model is not None:
             payload = model.model_validate(arguments)
             kwargs = payload.model_dump()
         else:
             kwargs = arguments
+        # Gọi hàm đã đăng ký với đối số từ điển được giải nén theo tên.
         return TOOL_FUNCTIONS[name](**kwargs)
+    # Trả lỗi dưới dạng dữ liệu thống nhất cho tầng gọi công cụ.
     except Exception as exc:
         return {"error": str(exc)}

@@ -14,6 +14,8 @@ from app.services.indicator_service import IndicatorService
 from app.services.market_service import MarketService
 
 
+# Các mô hình Pydantic mô tả đầu vào và đầu ra của từng công cụ.
+# Field đặt giá trị mặc định cùng giới hạn kiểm tra khi dữ liệu được xác thực.
 class StockQueryInput(BaseModel):
     symbol: str = Field(description="Ticker symbol, e.g. AAPL")
     lookback_bars: int = Field(default=60, ge=5, le=500)
@@ -28,6 +30,7 @@ class StockQueryOutput(BaseModel):
     last_timestamp: str
 
 
+# Chỉ báo sử dụng số phiên tối thiểu lớn hơn truy vấn giá thông thường.
 class IndicatorInput(BaseModel):
     symbol: str
     lookback_bars: int = Field(default=60, ge=14, le=500)
@@ -45,6 +48,7 @@ class IndicatorOutput(BaseModel):
     summary: dict[str, dict[str, Any]]
 
 
+# Cho phép các trường bắt đầu bằng model_ và giới hạn số phiên dự báo.
 class ForecastInput(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
     symbol: str
@@ -65,6 +69,7 @@ class ForecastOutput(BaseModel):
     disclaimer: str
 
 
+# Kết quả so sánh chứa danh sách mô hình và ghi chú từ dịch vụ dự báo.
 class CompareInput(BaseModel):
     symbol: str
 
@@ -75,6 +80,7 @@ class CompareOutput(BaseModel):
     note: str
 
 
+# Cấu hình chiến lược và vốn ban đầu cho phép thử nghiệm trên dữ liệu quá khứ.
 class BacktestInput(BaseModel):
     symbol: str
     strategy: str = Field(default="ma_crossover")
@@ -103,6 +109,7 @@ class BacktestOutput(BaseModel):
     disclaimer: str
 
 
+# Bản tóm tắt kết hợp dữ liệu giá mới nhất với chỉ báo RSI.
 class MarketSummaryInput(BaseModel):
     symbol: str = Field(default="AAPL")
 
@@ -115,6 +122,7 @@ class MarketSummaryOutput(BaseModel):
     rsi: float | None
 
 
+# Chuẩn hóa mã đầu vào trước khi chuyển xuống các dịch vụ dữ liệu.
 def _normalize_symbol(symbol: str) -> str:
     """Upper-case the ticker.
 
@@ -124,6 +132,7 @@ def _normalize_symbol(symbol: str) -> str:
     that was never added to the curated list — the membership check is a
     sanity signal, not a gate.
     """
+    # Chuẩn hóa chữ hoa và khoảng trắng; mã ngoài danh sách vẫn được chấp nhận.
     value = symbol.upper().strip()
     if value not in ALL_SYMBOLS:
         # Allow unknown tickers if lakehouse already has data.
@@ -131,11 +140,14 @@ def _normalize_symbol(symbol: str) -> str:
     return value
 
 
+# Lấy chuỗi giá và tóm tắt dữ liệu để Agent có cơ sở mô tả mã.
 def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
+    # Lấy lịch sử theo số phiên yêu cầu và bản ghi giá mới nhất từ dịch vụ.
     market = MarketService()
     symbol = _normalize_symbol(symbol)
     history = market.get_history(symbol).tail(lookback_bars)
     latest = market.get_latest(symbol)
+    # Đóng gói các trường cần trả về; số phiên là độ dài lịch sử thực tế.
     payload = StockQueryOutput(
         symbol=symbol,
         last_close=latest["close"],
@@ -147,8 +159,11 @@ def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
     return payload.model_dump()
 
 
+# Trả kết quả chỉ báo kỹ thuật theo yêu cầu đã kiểm tra.
 def calculate_indicators(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
+    # Tính chỉ báo qua dịch vụ; lấy giá trị mới nhất và phần tóm tắt có cấu trúc.
+    # lookback_bars được nhận trong chữ ký nhưng không được truyền vào dịch vụ.
     data = IndicatorService().calculate(symbol)
     latest = data["latest"]
     payload = IndicatorOutput(
@@ -162,16 +177,21 @@ def calculate_indicators(symbol: str, lookback_bars: int = 60) -> dict[str, Any]
     return payload.model_dump()
 
 
+# Gọi luồng dự báo và trả số liệu mô hình cho câu trả lời.
 def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: int = 5) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
+    # Gọi mô hình dự báo với mã đã chuẩn hóa và số phiên cần dự báo.
     result = ForecastingService().predict(symbol, model_name, horizon)
     # Historical holdout points share this array with future points.
     # A historical estimate must never stand in for a rejected forecast.
+    # Chỉ giữ điểm chưa có giá thực tế và có giá dự báo khi dự báo khả dụng.
+    # Điểm cuối cùng trong danh sách là giá trị được đưa vào kết quả.
     future = [
         point for point in result.get("predictions", [])
         if point.get("actual") is None and point.get("predicted") is not None
     ] if result.get("forecast_available") else []
     latest = future[-1] if future else {}
+    # Nếu không có điểm tương lai hợp lệ, trả giá trị rỗng kèm lý do từ dịch vụ.
     payload = ForecastOutput(
         symbol=symbol,
         model_name=model_name,
@@ -186,15 +206,19 @@ def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: 
     return payload.model_dump()
 
 
+# Đọc số liệu so sánh để Agent mô tả các mô hình trên cùng mã.
 def compare_models(symbol: str) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
+    # So sánh các mô hình; dùng danh sách hoặc ghi chú rỗng khi thiếu dữ liệu.
     result = ForecastingService().compare(symbol)
     payload = CompareOutput(symbol=symbol, models=result.get("models") or [], note=result.get("note", ""))
     return payload.model_dump()
 
 
+# Đưa cấu hình đã kiểm tra vào dịch vụ mô phỏng và trả kết quả tóm tắt.
 def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: float = 10000) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
+    # Chuyển cấu hình giao dịch thành từ điển cho dịch vụ backtest.
     result = BacktestService().run(
         {
             "symbol": symbol,
@@ -212,6 +236,7 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
 {GENERAL_DISCLAIMER}
 """
 
+    # Giữ tỷ lệ gốc và bổ sung tỷ lệ phần trăm đã nhân 100, làm tròn hai chữ số.
     payload = BacktestOutput(
         symbol=symbol,
         strategy=strategy,
@@ -230,6 +255,7 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
 
 def get_market_summary(symbol: str = "AAPL") -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
+    # Kết hợp giá mới nhất và RSI từ hai dịch vụ riêng trước khi đóng gói.
     latest = MarketService().get_latest(symbol)
     indicators = IndicatorService().calculate(symbol)
     payload = MarketSummaryOutput(

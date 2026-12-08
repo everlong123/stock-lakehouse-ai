@@ -48,6 +48,7 @@ class FundamentalsSilverLayer:
     def __init__(self, storage: StorageBackend | None = None) -> None:
         self.storage = storage or get_storage_backend()
 
+    # Chuyển các chỉ số doanh nghiệp nhận được thành bản ghi Silver.
     def append_metrics(self, metrics: dict[str, Any], lineage: dict | None = None) -> dict:
         """Append fundamental metrics for a symbol."""
         # Convert to single-row DataFrame
@@ -150,6 +151,7 @@ class FundamentalsSilverLayer:
         )
         return metadata
 
+    # Lấy bản ghi tài chính gần nhất đã lưu cho mã.
     def read_latest(self, symbol: str, dataset: str = METRICS_DIR) -> pd.DataFrame:
         """Read latest fundamental data for a symbol."""
         symbol = symbol.upper()
@@ -163,6 +165,7 @@ class FundamentalsSilverLayer:
         # Get most recent
         return frame.sort_values("timestamp", ascending=False).head(1)
 
+    # Tra cứu các bản ghi tài chính của mã theo lịch sử.
     def read_history(self, symbol: str, years: int = 4, dataset: str = METRICS_DIR) -> pd.DataFrame:
         """Read fundamental history for a symbol."""
         symbol = symbol.upper()

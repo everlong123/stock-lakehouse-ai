@@ -23,6 +23,7 @@ that carry a real source, and the assertions compare the fast path
 against the slow path on the same input.
 """
 
+# So hàng đọc và phân vùng ghi của đường xử lý rút gọn với đường xử lý đầy đủ.
 from __future__ import annotations
 
 import sys

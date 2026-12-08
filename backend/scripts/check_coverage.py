@@ -20,6 +20,7 @@ failed. Those objects are filtered out, so a symbol that only ever produced
 errors is reported as missing rather than as covered.
 """
 
+# Liệt kê mã đã có ở mỗi tầng và báo phần thiếu khi so sánh danh mục.
 from __future__ import annotations
 
 import sys

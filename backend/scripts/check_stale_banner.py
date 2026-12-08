@@ -39,6 +39,7 @@ Run from the project root:
     python backend/scripts/check_stale_banner.py
 """
 
+# Mở giao diện và kiểm tra cảnh báo rằng dữ liệu thị trường đã cũ thực sự xuất hiện.
 from __future__ import annotations
 
 import json

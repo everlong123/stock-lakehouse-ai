@@ -20,6 +20,7 @@ Usage:
     python backend/scripts/e2e_web_check.py
 """
 
+# Mở các đường dẫn giao diện và kiểm tra nội dung kết xuất ở mỗi trang.
 from __future__ import annotations
 
 import json

@@ -14,6 +14,7 @@ one) - and prints any difference.
 NO DATA IS FABRICATED: every number comes from the lakehouse.
 """
 
+# Đối chiếu thống kê tính từ cửa sổ thời gian với kết quả tính từ chuỗi đầy đủ.
 from __future__ import annotations
 
 import sys

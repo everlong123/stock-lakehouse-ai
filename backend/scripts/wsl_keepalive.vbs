@@ -1,3 +1,4 @@
+' Duy trì tiến trình WSL trong nền để các dịch vụ trong môi trường đó có thể tiếp tục chạy.
 ' Hold the Ubuntu-24.04 distro open without flashing a console window.
 '
 ' Why a VBS wrapper instead of calling wsl.exe directly:

@@ -25,6 +25,7 @@ These tests use a TEMPORARY directory and synthetic marker files. They
 assert the LISTING BEHAVIOUR, never a market number.
 """
 
+# Kiểm tra kho cục bộ liệt kê khóa theo tiền tố giống cách các tầng truy vấn MinIO.
 from __future__ import annotations
 
 import sys

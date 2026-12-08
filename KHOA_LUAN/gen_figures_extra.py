@@ -4,6 +4,7 @@ cac vi tri trung hinh (Hinh 6, Hinh 10, Hinh 11).
 
 Tach rieng gen_figures.py de giu file do gon nhung.
 """
+# Tạo các hình bổ sung về triển khai, luồng Agent và so sánh mô hình với đường cơ sở.
 import os
 import matplotlib
 matplotlib.use("Agg")

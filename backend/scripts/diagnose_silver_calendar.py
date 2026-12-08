@@ -8,6 +8,7 @@ directly, with the minio client only.
     python3 scripts/diagnose_silver_calendar.py AAPL MSFT
 """
 
+# Phân tích riêng ngày phiên và nguồn của các hàng Silver để khoanh vùng dữ liệu bất thường.
 from __future__ import annotations
 
 import collections

@@ -1,4 +1,5 @@
 # make.ps1 - Windows wrapper. Usage: .\make.ps1 <target>
+# Điểm chạy các tác vụ Docker Compose trên PowerShell. Đối số đầu tiên chọn tác vụ, mặc định là help.
 $DC = "docker compose"
 $Target = $args[0]; if (-not $Target) { $Target = "help" }
 function Show-Help {

@@ -117,10 +117,12 @@ const tooltipStyle = {
  * is the stored rows. Nothing is smoothed, extrapolated, or filled in.
  */
 export function MarketDataPage() {
+  // Lấy mã đang chọn, chu kỳ dữ liệu và ngôn ngữ hiển thị.
   const { symbol: activeSymbol, interval } = useMarket();
   const { locale } = useI18n();
 
   // The window for the charts and the table.
+  // Lưu lựa chọn cho biểu đồ, danh sách so sánh và bảng phiên.
   const [range, setRange] = useState<TimeRange>("1Y");
   // The granularity of the drawn bars.
   const [barInterval, setBarInterval] = useState<BarInterval>("1d");
@@ -136,6 +138,7 @@ export function MarketDataPage() {
   const [sort, setSort] = useState<SortState<string>>({ key: "timestamp", direction: "desc" });
 
   // The window in calendar days. "ALL" means the entire stored history.
+  // Quy đổi khoảng chọn sang số ngày; null biểu thị toàn bộ lịch sử.
   const windowDays = range === "ALL" ? null : WINDOW_DAYS[range];
 
   // The window, expressed as a START DATE for the server.
@@ -152,12 +155,14 @@ export function MarketDataPage() {
   // first request asks for the window measured from TODAY and the
   // second - triggered by the anchor arriving - asks for the exact
   // window. Both are real requests for real stored rows.
+  // Dùng phiên mới nhất làm mốc tính ngày bắt đầu gửi lên máy chủ.
   const [anchorTs, setAnchorTs] = useState<number | null>(null);
   const startDate = useMemo(
     () => rangeStartDate(range, anchorTs),
     [range, anchorTs],
   );
 
+  // Tải các phiên giao dịch của mã theo khoảng thời gian.
   const query = useStocks(activeSymbol, interval, startDate);
 
   useEffect(() => {
@@ -168,6 +173,7 @@ export function MarketDataPage() {
   }, [query.data?.latest?.timestamp]);
 
   // Statistics for the focused symbol, over the same window.
+  // Tải thống kê của mã đang xem.
   const statsQuery = useQuery({
     queryKey: ["stock-stats", activeSymbol, windowDays ?? "all"],
     queryFn: () => fetchStats(activeSymbol, windowDays ?? 3650),
@@ -176,6 +182,7 @@ export function MarketDataPage() {
   });
 
   // Cross-ticker comparison over the same window.
+  // Tải dữ liệu các mã được chọn để so sánh.
   const compareQuery = useQuery({
     queryKey: ["stock-compare", compareSymbols.join(","), windowDays ?? "all"],
     queryFn: () => fetchCompare(compareSymbols, windowDays ?? 3650),
@@ -210,6 +217,7 @@ export function MarketDataPage() {
   // ────────────────────────────────────────────────────────────────────
   type SessionRow = (typeof rows)[number];
 
+  // Định nghĩa cột dùng chung cho hiển thị và sắp xếp bảng.
   const COLUMNS = useMemo<Column<SessionRow>[]>(
     () => [
       {
@@ -277,6 +285,7 @@ export function MarketDataPage() {
 
   // The window, applied to the stored rows.
   // The rows arrive ascending; the window keeps the tail.
+  // Giữ lại các phiên nằm trong khoảng thời gian đã chọn.
   const windowedRows = useMemo(() => {
     if (windowDays === null || !rows.length) return rows;
     const anchor = Date.parse(rows[rows.length - 1].timestamp);
@@ -287,6 +296,7 @@ export function MarketDataPage() {
 
   // Fold to the requested granularity. Solid bars only — a bar with a null
   // price cannot be drawn, and drawing a gap would misrepresent the series.
+  // Lọc phiên có giá hợp lệ và gộp theo độ phân giải biểu đồ.
   const chartBars = useMemo<SolidBar[]>(() => {
     const solid = windowedRows.filter(
       (r): r is typeof r & { open: number; high: number; low: number; close: number } =>
@@ -298,14 +308,8 @@ export function MarketDataPage() {
     return resampleSolidBars(solid, barInterval);
   }, [windowedRows, barInterval]);
 
-  // The comparison series, folded onto a shared time axis.
-  //
-  // WHY: each ticker has its own trading days (a US ticker has no Saigon
-  // holiday, a VN ticker has no US holiday). Plotting them as separate
-  // recharts would misalign them, so the series are merged on the union of
-  // their timestamps and each ticker's value is carried forward to the day
-  // it was last observed. A day a ticker did not trade keeps its previous
-  // value — that is what "the price was still X on that day" means.
+  // Ghép ngày giao dịch của các mã lên một trục thời gian chung.
+  // Khi một mã nghỉ giao dịch, đường so sánh giữ mức giá gần nhất của mã đó.
   const compareChart = useMemo(() => {
     const series = compareQuery.data?.series ?? [];
     if (!series.length) return [];
@@ -337,11 +341,13 @@ export function MarketDataPage() {
   // ────────────────────────────────────────────────────────────────────
   // The session table's rows, in the reader's chosen order.
   // ────────────────────────────────────────────────────────────────────
+  // Sắp xếp các phiên theo cột và chiều đang chọn.
   const sortedRows = useMemo(
     () => sortRows(windowedRows, COLUMNS, sort),
     [windowedRows, COLUMNS, sort],
   );
 
+  // Xử lý trạng thái tải, lỗi và dữ liệu rỗng trước nội dung chính.
   if (query.isLoading) return <Loading />;
   if (query.isError)
     return (
@@ -362,6 +368,7 @@ export function MarketDataPage() {
   const latest = query.data?.latest;
   const currency = latest?.currency ?? null;
 
+  // Bật hoặc bỏ một mã trong danh sách so sánh.
   const toggleCompare = (symbol: string) => {
     setCompareSymbols((current) =>
       current.includes(symbol)
@@ -370,6 +377,7 @@ export function MarketDataPage() {
     );
   };
 
+  // Thêm mã nhập vào danh sách so sánh sau khi chuẩn hóa.
   const addCompare = () => {
     const symbol = compareInput.trim().toUpperCase();
     if (!symbol) return;

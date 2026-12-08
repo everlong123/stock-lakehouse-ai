@@ -1,4 +1,5 @@
 #!/bin/bash
+# Lặp kiểm tra kết nối cổng để nhận diện lần truy cập bị gián đoạn.
 # Sample Windows-side reachability of the two ports a local uvicorn backend
 # needs, repeated a few times so a flapping forward shows up as flapping.
 #

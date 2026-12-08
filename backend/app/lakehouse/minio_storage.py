@@ -59,6 +59,7 @@ _READ_CONCURRENCY = int(os.getenv("MINIO_READ_CONCURRENCY", "6"))
 _READ_RETRIES = 3
 
 
+# Phân loại lỗi kết nối bị đặt lại để xử lý giao tiếp với MinIO.
 def _is_connection_reset(exc: Exception) -> bool:
     """True when the failure was a dropped connection rather than a real error."""
     text = str(exc).lower()
@@ -129,6 +130,7 @@ class MinioStorageBackend(StorageBackend):
         )
         self._ensure_buckets()
 
+    # Chuẩn bị các bucket cần cho ba tầng trước khi đọc và ghi.
     def _ensure_buckets(self) -> None:
         # Retry briefly: when the backend boots at the same time as the
         # MinIO container, MinIO can still be starting its data drive
@@ -165,6 +167,7 @@ class MinioStorageBackend(StorageBackend):
             raise StorageError(f"Unknown lakehouse layer: {layer}")
         return LAYER_BUCKETS[layer]
 
+    # Chuyển bảng thành Parquet rồi ghi vào bucket của tầng tương ứng.
     def write_parquet(self, layer: str, relative_path: str, frame: pd.DataFrame) -> str:
         payload = dataframe_to_parquet_bytes(frame)
         return self._put_bytes(layer, relative_path, payload, "application/octet-stream")
@@ -179,6 +182,7 @@ class MinioStorageBackend(StorageBackend):
             return pd.DataFrame()
         return self._read_partitions(layer, keys)
 
+    # Giới hạn phân vùng cần đọc theo khoảng thời gian.
     def read_prefix_window(
         self,
         layer: str,
@@ -209,6 +213,7 @@ class MinioStorageBackend(StorageBackend):
             return pd.DataFrame()
         return self._read_partitions(layer, selected)
 
+    # Đọc các đối tượng Parquet đã chọn và ghép thành một bảng.
     def _read_partitions(self, layer: str, keys: list[str]) -> pd.DataFrame:
         """Download a set of partitions CONCURRENTLY and concatenate them."""
         # WHY CONCURRENTLY: a long-history symbol (e.g. AAPL, 2016-2026) is split into ~120
@@ -267,6 +272,7 @@ class MinioStorageBackend(StorageBackend):
     def count_objects(self, layer: str, prefix: str = "") -> int:
         return len(self.list_objects(layer, prefix))
 
+    # Kiểm tra khả năng truy cập kho để báo trạng thái cho hệ thống.
     def health(self) -> dict[str, str | bool]:
         try:
             self.client.list_buckets()

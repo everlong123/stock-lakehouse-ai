@@ -22,6 +22,7 @@ Run:
     cd backend && .venv/Scripts/python.exe -m pytest tests/test_uncertainty.py -q
 """
 
+# Dùng phân phối sai số biết trước để kiểm tra biên dự báo, độ bao phủ và điều kiện đủ mẫu.
 from __future__ import annotations
 
 import numpy as np

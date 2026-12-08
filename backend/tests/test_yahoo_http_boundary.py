@@ -11,6 +11,7 @@ UTC offset - far enough to step over a trading day's session open and
 silently drop that day from the response.
 """
 
+# Thay nguồn HTTP bằng phản hồi kiểm soát để xác minh cách truyền mốc thời gian tới Yahoo.
 from __future__ import annotations
 
 import sys

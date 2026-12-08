@@ -87,11 +87,13 @@ _COLUMNS = (
 )
 
 
+# Thêm các cột giữ giá thực tế và kết quả đối chiếu dự báo.
 def upgrade() -> None:
     for name, column_type in _COLUMNS:
         op.add_column("predictions", sa.Column(name, column_type, nullable=True))
 
 
+# Gỡ các trường dùng cho việc chấm dự báo.
 def downgrade() -> None:
     for name, _column_type in reversed(_COLUMNS):
         op.drop_column("predictions", name)

@@ -36,6 +36,7 @@ Run:
     cd backend && .venv/Scripts/python.exe -m pytest tests/test_backtest_validation.py -q
 """
 
+# Thử biên tham số, quy tắc giữa các trường và dữ liệu thừa khi đổi chiến lược.
 from __future__ import annotations
 
 import pytest

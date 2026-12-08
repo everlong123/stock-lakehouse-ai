@@ -7,6 +7,9 @@ from pydantic import BaseModel, Field
 from app.services.backtest_service import WalkForwardService
 
 
+# Khai báo tham số và giới hạn kiểm tra cho chiến lược walk-forward.
+# Khoảng huấn luyện, kiểm tra và vốn ban đầu có giá trị mặc định riêng.
+# Xác định cấu hình Walk-forward hợp lệ cho lời gọi công cụ.
 class WalkForwardInput(BaseModel):
     symbol: str = Field(description="Ticker symbol, e.g. AAPL, VCB")
     strategy: str = Field(default="ma_crossover", description="Strategy name: ma_crossover, rsi_strategy")
@@ -15,6 +18,7 @@ class WalkForwardInput(BaseModel):
     initial_capital: float = Field(default=10000, gt=0, description="Initial capital")
 
 
+# Gửi cấu hình đánh giá theo cửa sổ sang dịch vụ và trả các số liệu dùng trong hội thoại.
 def run_walk_forward(
     symbol: str,
     strategy: str = "ma_crossover",
@@ -37,8 +41,10 @@ def run_walk_forward(
         test_period_days: Số ngày test (mặc định 30 ngày = 1 tháng)
         initial_capital: Vốn ban đầu
     """
+    # Khởi tạo dịch vụ thực hiện các cửa sổ huấn luyện và kiểm tra.
     service = WalkForwardService()
 
+    # Chuẩn hóa mã thành chữ hoa và chuyển nguyên cấu hình vào dịch vụ.
     result = service.run({
         "symbol": symbol.upper(),
         "strategy": strategy,
@@ -47,4 +53,5 @@ def run_walk_forward(
         "initial_capital": initial_capital,
     })
 
+    # Trả nguyên kết quả dịch vụ, không tính lại hoặc biến đổi các chỉ số.
     return result

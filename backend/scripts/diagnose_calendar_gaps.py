@@ -14,6 +14,7 @@ Run inside the backend container:
     docker exec stock-lakehouse-backend python scripts/diagnose_calendar_gaps.py AAPL MSFT ...
 """
 
+# Tìm ngày trống và ngày lặp trong lịch sử Silver rồi đối chiếu với lịch giao dịch.
 from __future__ import annotations
 
 import collections

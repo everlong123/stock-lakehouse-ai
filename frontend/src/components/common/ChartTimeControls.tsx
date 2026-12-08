@@ -1,3 +1,4 @@
+// Gom các điều khiển thời gian để khung nến và phạm vi lịch sử có thể chọn cùng nơi.
 import { BarIntervalSelector } from "@/components/common/BarIntervalSelector";
 import { TimeRangeSelector, type TimeRange } from "@/components/common/TimeRangeSelector";
 import { useI18n } from "@/lib/i18n";
@@ -34,6 +35,7 @@ interface ChartTimeControlsProps {
  * width. The toolbar is `flex-wrap`, so the readout drops to its own
  * line instead of squeezing the buttons.
  */
+// Kết hợp lựa chọn khoảng thời gian và độ gộp dữ liệu biểu đồ.
 export function ChartTimeControls({
   barInterval,
   onBarIntervalChange,

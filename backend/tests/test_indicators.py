@@ -1,5 +1,6 @@
 """Indicator unit tests."""
 
+# Đối chiếu các chỉ báo với giá trị kỳ vọng hoặc thuộc tính toán học trên dữ liệu ngắn.
 import numpy as np
 import pandas as pd
 

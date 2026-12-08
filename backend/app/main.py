@@ -19,7 +19,7 @@ from fastapi.encoders import jsonable_encoder as _orig_encode
 
 def _np_safe_encode(obj, *args, **kwargs):
     """Numpy/pandas-aware encoder patch for FastAPI."""
-    # pandas DataFrame/Series → list of records (orient=records style)
+    # Chuyển dữ liệu Pandas sang danh sách JSON và đổi ngày giờ thành chuỗi.
     if isinstance(obj, pd.DataFrame):
         df = obj.replace({pd.NA: None, np.nan: None})
         for col in df.columns:
@@ -31,13 +31,14 @@ def _np_safe_encode(obj, *args, **kwargs):
         if pd.api.types.is_datetime64_any_dtype(s):
             s = s.astype(str)
         return s.tolist()
-    # pandas Timestamp scalar (the offender in market indices)
+    # Đưa một mốc thời gian đơn lẻ về chuỗi ISO để JSON đọc được.
     if isinstance(obj, pd.Timestamp):
         return obj.isoformat()
-    # numpy scalar types
+    # Đổi các kiểu số và Boolean của NumPy sang kiểu chuẩn mà JSON hỗ trợ.
     if isinstance(obj, (np.integer,)):
         return int(obj)
     if isinstance(obj, (np.floating,)):
+        # Trả null cho NaN và vô cực vì JSON chuẩn không có các giá trị này.
         if np.isnan(obj) or np.isinf(obj):
             return None
         return float(obj)
@@ -50,9 +51,11 @@ def _np_safe_encode(obj, *args, **kwargs):
         obj, (str, int, float, bool, list, dict, tuple, type(None), bytes, bytearray)
     ):
         return str(obj)
+    # Dùng bộ mã hóa mặc định của FastAPI cho các kiểu phổ thông.
     return _orig_encode(obj, *args, **kwargs)
 
 
+# Dùng cùng bộ mã hóa khi gọi trực tiếp và khi FastAPI tạo phản hồi từ route.
 import fastapi.encoders as _fe
 _fe.jsonable_encoder = _np_safe_encode
 import fastapi.routing as _fr
@@ -70,14 +73,12 @@ from app.schemas.common import fail
 from app.services.auto_refresh import start_auto_refresh, stop_auto_refresh
 from app.services.crawler_service import start_crawler, stop_crawler
 
-# Load .env before anything else so all modules see the same settings
+# Nạp biến môi trường từ tệp .env của backend nếu tệp tồn tại.
 _dotenv = Path(__file__).resolve().parents[1] / ".env"
 if _dotenv.exists():
     load_dotenv(_dotenv, override=True)
 
-# Local dev override (e.g. switch service hostnames to 127.0.0.1:port
-# when running on Windows without Docker). Picked up automatically —
-# no need to copy the example by hand. .env.local is git-ignored.
+# Đọc .env.local sau .env để cấu hình riêng của máy có thể ghi đè biến môi trường cho lần chạy.
 _local = Path(__file__).resolve().parents[1] / ".env.local"
 if _local.exists():
     load_dotenv(_local, override=True)
@@ -100,6 +101,7 @@ async def lifespan(_app: FastAPI):
         run_migrations()
     except Exception as exc:
         logger.warning("DB init skipped: %s", exc)
+    # Khởi động bộ thu thập dữ liệu và thử bật công việc tự cập nhật.
     crawler = start_crawler()
     if crawler:
         logger.info("Stock crawler started successfully")
@@ -128,6 +130,7 @@ async def lifespan(_app: FastAPI):
         restore_layer_counts()
     except Exception as exc:
         logger.warning("layer-count restore failed: %s", exc)
+    # Trước yield là khởi động. Sau yield là dừng dịch vụ khi FastAPI tắt.
     yield
     # ── shutdown ──
     stop_auto_refresh()
@@ -151,6 +154,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Cho phép frontend từ những địa chỉ đã cấu hình gọi API qua trình duyệt.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -159,15 +163,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Compress the JSON responses.
-#
-# WHY: the price-history payload for one symbol is ~567 KB of JSON (2532
-# daily bars x 10 fields). It is highly repetitive numeric text, so gzip
-# shrinks it to roughly 60 KB - a ~10x reduction in what the browser has to
-# pull over the wire for every stock the user clicks through.
-#
-# The minimum size is 1 KB so small responses (health checks, symbol lists)
-# are not worth compressing.
+# Nén phản hồi từ 1 KiB trở lên để giảm dung lượng tải về, nhất là lịch sử giá nhiều phiên.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 
@@ -186,12 +182,15 @@ async def track_inflight_requests(request: Request, call_next):
     fast and predictable - which is the right trade-off for a UI-driven
     research tool.
     """
+    # Báo có yêu cầu đang chạy để công việc cập nhật nền có thể nhường tài nguyên.
     request_started()
     try:
         return await call_next(request)
     finally:
+        # Giảm bộ đếm kể cả khi yêu cầu phát sinh lỗi.
         request_finished()
 
+# Gắn các API nghiệp vụ vào chung một tiền tố đường dẫn.
 app.include_router(api_router, prefix=settings.api_prefix)
 
 
@@ -204,6 +203,7 @@ async def domain_exception_handler(_request: Request, exc: StockLakehouseError) 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error: %s", exc)
+    # Ghi chi tiết lỗi vào nhật ký và chỉ trả thông báo chung cho bên gọi API.
     return JSONResponse(status_code=500, content=fail("Internal server error."))
 
 

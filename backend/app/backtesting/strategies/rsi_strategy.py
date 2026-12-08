@@ -9,12 +9,15 @@ from app.backtesting.strategy_base import BaseStrategy
 from app.indicators.rsi import rsi
 
 
+# Chiến lược tạo tín hiệu theo các ngưỡng quá bán và quá mua của RSI.
 class RSIStrategy(BaseStrategy):
     """Buy when RSI drops below the lower threshold. Sell when RSI exceeds the upper threshold."""
 
     name = "rsi_strategy"
 
+    # So RSI với ngưỡng quá bán và quá mua để xác định tín hiệu theo cấu hình.
     def generate_signals(self, frame: pd.DataFrame) -> pd.Series:
+        # Đọc chu kỳ RSI và hai ngưỡng, sau đó tính RSI từ giá đóng cửa.
         period = int(self.parameters.get("rsi_period", 14))
         lower = float(self.parameters.get("lower_threshold", 30))
         upper = float(self.parameters.get("upper_threshold", 70))
@@ -37,11 +40,13 @@ class RSIStrategy(BaseStrategy):
         # test `scripts/_canonical_golden.py` and the walk-forward golden
         # comparison both verify this) but allocates a handful of arrays
         # instead of a dozen pandas objects.
+        # Chuyển dữ liệu sang mảng NumPy; khung rỗng trả về chuỗi rỗng tương ứng.
         raw = values.to_numpy(dtype=float, copy=False)
         size = raw.shape[0]
         if size == 0:
             return pd.Series([], index=frame.index, dtype=float)
 
+        # Đánh dấu mua dưới ngưỡng thấp và bán trên ngưỡng cao.
         signal = np.zeros(size, dtype=float)
         signal[raw < lower] = 1.0
         signal[raw > upper] = -1.0
@@ -54,6 +59,7 @@ class RSIStrategy(BaseStrategy):
         # row. NaN in `previous` means "no prior position", and pandas' `.ne`
         # treats NaN as different from any number - so a row with no prior
         # signal always counts as a crossing.
+        # Ghi lại tín hiệu khác 0 gần nhất trước mỗi dòng để nhận diện thay đổi.
         previous = np.full(size, np.nan, dtype=float)
         last = np.nan
         for index in range(size):
@@ -63,6 +69,7 @@ class RSIStrategy(BaseStrategy):
                 last = value
 
         # Keep only threshold crossings to avoid repeated orders on every bar.
+        # Bỏ tín hiệu lặp, thay NaN bằng 0 và đưa kết quả về cùng chỉ số đầu vào.
         crossings = np.where(signal != previous, signal, 0.0)
         crossings = np.nan_to_num(crossings, nan=0.0)
         crossings = np.clip(crossings, -1.0, 1.0)

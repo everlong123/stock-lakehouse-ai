@@ -3,6 +3,7 @@ REM start-docker-daemon.bat
 REM Start Docker daemon without Docker Desktop UI (lightweight mode).
 REM Requires: Run as Administrator.
 
+REM Giữ các biến dùng khi khởi động Docker trong phạm vi tệp batch.
 setlocal
 
 echo.
@@ -40,6 +41,7 @@ for /L %%i in (1,1,30) do (
     echo [%%i] still waiting...
 )
 
+REM Kiểm tra kết quả cuối của vòng đợi Docker daemon sẵn sàng.
 :ready
 if %READY%==0 (
     echo [ERROR] Daemon did not start in 60s. Check Event Viewer.

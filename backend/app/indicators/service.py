@@ -14,11 +14,14 @@ from app.indicators.sma import sma
 
 
 def _scalar(value) -> float | None:
+    # Nếu đầu vào là một chuỗi thì dùng phần tử cuối làm giá trị của phiên mới nhất.
     if isinstance(value, pd.Series):
         value = value.iloc[-1] if len(value) else None
+    # Quy các dạng dữ liệu thiếu về None để API có thể trả null trong JSON.
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return None
     try:
+        # Chuẩn hóa số đọc từ pandas hoặc chuỗi biểu diễn số trước khi kiểm tra lần cuối.
         number = float(value)
     except (TypeError, ValueError):
         return None
@@ -28,6 +31,7 @@ def _scalar(value) -> float | None:
 
 
 @dataclass
+# Gom chu kỳ và hệ số mặc định để API và tầng Gold dùng chung cách tính.
 class IndicatorConfig:
     """User-configurable indicator parameters."""
 
@@ -55,17 +59,22 @@ RESERVED_COLUMNS = {
 
 def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None) -> pd.DataFrame:
     """Attach SMA, EMA, RSI, MACD, and Bollinger columns to an OHLCV frame."""
+    # Mọi chỉ báo bên dưới đều cần cột giá đóng cửa.
     if "close" not in frame.columns:
         raise ValueError("Indicator calculation requires a close column.")
     config = config or IndicatorConfig()
     # Drop any pre-existing indicator columns so the function is idempotent.
+    # Xóa các cột chỉ báo cũ trong danh sách dành riêng để tính lại trên dữ liệu hiện tại.
     result = frame.drop(columns=[c for c in RESERVED_COLUMNS if c in frame.columns]).copy()
     close = result["close"]
+    # Tạo một cột cho mỗi kỳ SMA và EMA được yêu cầu.
     for window in config.sma_windows:
         result[f"sma_{window}"] = sma(close, window)
     for window in config.ema_windows:
         result[f"ema_{window}"] = ema(close, window)
+    # Giữ tên cột mà các bên đọc dữ liệu đang dùng. Chu kỳ tính lấy từ cấu hình.
     result["rsi_14"] = rsi(close, config.rsi_period)
+    # Ghép các cột MACD và Bollinger vào bên phải bảng giá theo cùng chỉ mục.
     macd_frame = macd(close, config.macd_fast, config.macd_slow, config.macd_signal)
     result = pd.concat([result, macd_frame], axis=1)
     bands = bollinger_bands(close, config.bb_window, config.bb_std)
@@ -104,6 +113,7 @@ def describe_indicators(latest: pd.Series) -> dict[str, dict]:
     momentum:  ``rsi_elevated`` | ``rsi_depressed`` | ``rsi_mid`` | ``insufficient``
     volatility:``bb_above`` | ``bb_below`` | ``bb_inside`` | ``insufficient``
     """
+    # Bắt đầu từ trạng thái thiếu dữ liệu. Mỗi nhóm tự kiểm tra các giá trị cần dùng.
     insufficient = {"code": "insufficient"}
     close = _scalar(latest.get("close"))
     sma20 = _scalar(latest.get("sma_20"))
@@ -112,6 +122,7 @@ def describe_indicators(latest: pd.Series) -> dict[str, dict]:
     bb_upper = _scalar(latest.get("bb_upper"))
     bb_lower = _scalar(latest.get("bb_lower"))
 
+    # Xếp thứ tự giữa giá, SMA 20 và SMA 50 để mô tả xu hướng.
     trend: dict[str, object] = dict(insufficient)
     if close is not None and sma20 is not None and sma50 is not None:
         if close > sma20 > sma50:
@@ -121,6 +132,7 @@ def describe_indicators(latest: pd.Series) -> dict[str, dict]:
         else:
             trend = {"code": "mixed"}
 
+    # Dùng hai mốc 70 và 30 để mô tả vị trí của RSI trên thang 0–100.
     momentum: dict[str, object] = dict(insufficient)
     if rsi_value is not None:
         if rsi_value >= 70:
@@ -130,6 +142,7 @@ def describe_indicators(latest: pd.Series) -> dict[str, dict]:
         else:
             momentum = {"code": "rsi_mid", "rsi": round(rsi_value, 2)}
 
+    # Đối chiếu giá với hai dải Bollinger. Độ rộng là chênh lệch giữa dải trên và dải dưới.
     volatility: dict[str, object] = dict(insufficient)
     if close is not None and bb_upper is not None and bb_lower is not None:
         width = bb_upper - bb_lower

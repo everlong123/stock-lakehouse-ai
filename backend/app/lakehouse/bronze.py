@@ -23,6 +23,7 @@ from app.lakehouse.storage_factory import get_storage_backend
 
 logger = get_logger(__name__)
 
+# Khai báo kiểu dữ liệu cho giá, khối lượng và thông tin nguồn tại tầng Bronze.
 BRONZE_SCHEMA = {
     "symbol": "string",
     "timestamp": "datetime64[ns, UTC]",
@@ -59,13 +60,16 @@ class BronzeLayer:
 
     def validate_schema(self, frame: pd.DataFrame) -> pd.DataFrame:
         """Ensure required columns exist and types are coercible."""
+        # Kiểm tra các cột bắt buộc ngay lúc nhận dữ liệu để báo rõ cột nào còn thiếu.
         missing = [col for col in OHLCV_COLUMNS if col not in frame.columns]
         if missing:
             raise DataValidationError(f"Bronze schema missing columns: {missing}")
+        # Chuẩn hóa mã sang chữ hoa và mốc thời gian về UTC trên một bản sao.
         result = frame[OHLCV_COLUMNS].copy()
         result["symbol"] = result["symbol"].astype(str).str.upper()
         result["timestamp"] = pd.to_datetime(result["timestamp"], utc=True)
         result["ingestion_time"] = pd.to_datetime(result["ingestion_time"], utc=True)
+        # Chuyển giá và khối lượng sang số. Giá trị không đọc được sẽ thành NaN.
         for col in ["open", "high", "low", "close", "adj_close", "volume"]:
             result[col] = pd.to_numeric(result[col], errors="coerce")
         result["source"] = result["source"].astype(str)
@@ -151,6 +155,7 @@ class BronzeLayer:
                 if len(closes) >= PRICE_REFERENCE_SAMPLE:
                     break
 
+            # Lấy giá thấp nhất làm mốc kiểm tra giá sàn và trung vị làm mốc phát hiện sai đơn vị.
             if not closes:
                 continue
             references[symbol] = {
@@ -181,6 +186,7 @@ class BronzeLayer:
         clean, plausibility = screen_batch(
             clean, reference_prices=self._reference_prices(clean)
         )
+        # Lưu báo cáo và mẫu bị loại để có thể truy lại nguồn gây lỗi.
         if plausibility.has_rejections:
             self.storage.write_json(
                 self.layer_name,
@@ -198,6 +204,7 @@ class BronzeLayer:
                 "All incoming rows failed the plausibility screen; nothing written."
             )
 
+        # Tách dữ liệu theo mã, năm và tháng để khi cập nhật chỉ ghi lại các phần có dữ liệu mới tải.
         partitions = split_by_partition(clean)
         written_paths: list[str] = []
         records_written = 0
@@ -232,6 +239,7 @@ class BronzeLayer:
             # "the stored value for this bar changed", not merely on "a new
             # bar appeared".
             updated_records += _count_restated_rows(existing, group)
+            # Khi mã và thời điểm trùng nhau, giữ dòng cuối để dữ liệu vừa tải thay thế bản cũ.
             combined = combined.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
             # Two providers can describe the SAME session under different
             # timestamps (yfinance_eod stamps 04:00Z, yahoo_http 13:30Z), so
@@ -266,6 +274,7 @@ class BronzeLayer:
                     same_bar_dropped,
                     relative_path,
                 )
+        # Gom số liệu lần nhập và nguồn dữ liệu để ghi vào tệp truy vết của từng mã.
         metadata = {
             "layer": self.layer_name,
             "records_received": int(len(clean)),
@@ -321,6 +330,7 @@ class BronzeLayer:
         """
         if since is None and until is None:
             return self.read(symbol)
+        # Đọc các phân vùng liên quan rồi lọc lại từng dòng theo đúng khoảng ngày yêu cầu.
         frame = self.storage.read_prefix_window(
             self.layer_name, symbol_prefix(symbol), since=since, until=until
         )
@@ -395,6 +405,7 @@ class BronzeLayer:
             return {}
         combined["timestamp"] = pd.to_datetime(combined["timestamp"], utc=True, errors="coerce")
         combined = combined.dropna(subset=["timestamp"])
+        # Sắp xếp theo giờ để lấy dòng cuối của mỗi phiên, theo ngày giao dịch của mã.
         combined = combined.sort_values("timestamp")
         closes: dict[object, float] = {}
         for day, group in combined.groupby(
@@ -521,6 +532,7 @@ class BronzeLayer:
             stamps = pd.to_datetime(frame["timestamp"], utc=True, errors="coerce").dropna()
             if stamps.empty:
                 continue
+            # Chỉ xét mốc trước đầu ngày để bỏ qua cây nến ngày đang hình thành.
             settled = stamps[stamps < today_start]
             if not settled.empty:
                 return settled.max()
@@ -595,6 +607,7 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
     old = old.drop_duplicates(subset=list(_RESTATEMENT_KEY_COLUMNS), keep="last")
     new = new.drop_duplicates(subset=list(_RESTATEMENT_KEY_COLUMNS), keep="last")
 
+    # Ghép những dòng có cùng mã và thời điểm để so giá mới với giá đã lưu.
     merged = new.merge(old, on=list(_RESTATEMENT_KEY_COLUMNS), how="inner",
                        suffixes=("_new", "_old"))
     if merged.empty:

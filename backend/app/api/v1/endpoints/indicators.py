@@ -9,6 +9,8 @@ from app.services.indicator_service import IndicatorService
 router = APIRouter(prefix="/stocks", tags=["indicators"])
 
 
+# Tính các chỉ báo được bật với tham số cửa sổ tương ứng.
+# Chuyển mã, khung thời gian và lựa chọn chỉ báo cho dịch vụ phân tích kỹ thuật.
 @router.get("/{symbol}/indicators")
 def get_indicators(
     symbol: str,
@@ -22,6 +24,7 @@ def get_indicators(
     bb_std: float = 2.0,
     service: IndicatorService = Depends(get_indicator_service),
 ) -> dict:
+    # Chuẩn hóa mã và chuyển cấu hình chỉ báo sang tầng dịch vụ.
     data = service.calculate(
         symbol.upper(),
         sma=sma,

@@ -1,3 +1,4 @@
+# Kiểm tra các đường dẫn API theo kịch bản phiên bản 3 với thông tin trạng thái của từng yêu cầu.
 $base = "http://127.0.0.1:8000/api/v1"
 
 function Quick-Test {

@@ -7,6 +7,7 @@ the rows that actually caused the chart defects.
     python3 scripts/validate_session_fix.py
 """
 
+# So dữ liệu Bronze thật với đầu ra chuẩn hóa phiên để kiểm tra số ngày và giá đại diện.
 from __future__ import annotations
 
 import io

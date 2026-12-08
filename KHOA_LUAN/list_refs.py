@@ -2,6 +2,7 @@
 """In bang ke tham chieu 'Hinh N' / 'Bang N' kem noi dung muc dich,
 de doi chieu thu cong xem co tro dung muc khong.
 """
+# Liệt kê tham chiếu hình và bảng kèm phần văn bản chứa tham chiếu để tiện đối chiếu.
 import os
 import re
 from docx import Document

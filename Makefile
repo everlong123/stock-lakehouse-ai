@@ -18,6 +18,7 @@
 #
 # IMPORTANT: `make down` KHÔNG xóa data. Data chỉ mất khi `make nuke` (cẩn thận!).
 
+# Các profile chọn nhóm container cần bật. Mỗi target ghép profile với lệnh Docker Compose tương ứng.
 PROFILE_MINIMAL := --profile minimal
 PROFILE_INFRA := --profile infra
 PROFILE_APP  := --profile app
@@ -29,6 +30,7 @@ DC_MINIMAL := docker compose -f docker-compose.yml -f docker-compose.minimal.yml
 # Trên Windows PowerShell, dùng `docker compose` (v2). Không cần `-it`.
 DC := docker compose
 
+# Hiển thị hướng dẫn khi gọi make mà chưa chọn tác vụ.
 .DEFAULT_GOAL := help
 
 .PHONY: help up-minimal down-minimal relay relay-stop up-local health-local up-infra up-app up-all down down-infra down-app logs logs-infra logs-app ps health rebuild seed nuke clean-volumes

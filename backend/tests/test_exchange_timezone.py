@@ -28,6 +28,7 @@ closes that were stored; nothing here is invented market data. The values
 are the ones measured in the lakehouse on 15/11/2026.
 """
 
+# Dùng các mốc qua nửa đêm UTC để kiểm tra cách quy mỗi nến về ngày phiên của sàn.
 from __future__ import annotations
 
 import sys

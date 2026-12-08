@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from "react";
+﻿// Đặt chuỗi giá quan sát và các mốc dự báo cùng trục thời gian để theo dõi phần nối tiếp.
+import { useMemo, useState } from "react";
 import {
   Area,
   CartesianGrid,
@@ -68,10 +69,12 @@ export function ForecastChart({
   // "change" = every point re-based to the last known close and shown as
   // a percentage, which is the only way the forecast region is visible
   // when the forecast moves 0.02% on a price that spans two years.
+  // Chọn cách hiển thị dự báo theo giá hoặc mức thay đổi.
   const [view, setView] = useState<"price" | "change">("price");
   // Which confidence level the band is drawn at. The reader picks how
   // much room they want to see; the numbers behind each level are the
   // empirical quantiles of the model's real errors.
+  // Lưu mức khoảng dự báo đang được chọn.
   const [bandLevel, setBandLevel] = useState<"p50" | "p80" | "p95">("p80");
 
   const {

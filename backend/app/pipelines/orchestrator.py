@@ -58,10 +58,12 @@ def ingest_symbol(
     Returns:
         dict with keys: records_received, records_written, duplicate_count, paths, lineage
     """
+    # Chọn nguồn giá theo yêu cầu. Nếu không chỉ định thì dùng nguồn mặc định của ứng dụng.
     provider = get_data_provider(source_name)
     frame = provider.get_historical_data(
         symbol=symbol, start=start, end=end, interval=interval
     )
+    # Lưu dữ liệu thô vào Bronze kèm nguồn, mã và khoảng thời gian để truy vết.
     bronze = BronzeLayer()
     metadata = bronze.append(
         frame,
@@ -92,13 +94,16 @@ def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
 
     Raises DataValidationError if required columns are absent.
     """
+    # Kiểm tra cấu trúc của bảng trước khi đếm các lỗi trong từng dòng.
     required = ["symbol", "timestamp", "open", "high", "low", "close", "volume"]
     missing_cols = [col for col in required if col not in frame.columns]
     if missing_cols:
         raise DataValidationError(f"Validation missing columns: {missing_cols}")
 
+    # Đếm dòng có ít nhất một ô bắt buộc bị thiếu. Xác định dòng trùng theo mã và thời điểm.
     missing_count = int(frame[required].isna().any(axis=1).sum())
     duplicate_count = int(frame.duplicated(subset=["symbol", "timestamp"]).sum())
+    # Đỉnh phải bao phủ giá mở và đóng, đáy phải nằm dưới hai giá đó, và đỉnh không thấp hơn đáy.
     invalid_ohlc_count = int(
         (
             ~(
@@ -110,6 +115,7 @@ def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
             )
         ).sum()
     )
+    # Đếm các dòng có khối lượng âm để báo cáo.
     invalid_volume_count = int((frame["volume"] < 0).sum())
     return {
         "row_count": int(len(frame)),
@@ -146,12 +152,14 @@ def transform_to_silver(
     Returns:
         {"quality": quality_report, "write": write_info}
     """
+    # Đọc lịch sử Bronze của mã. Nếu chưa nạp dữ liệu thì dừng và trả lý do.
     bronze_frame = BronzeLayer().read(symbol)
     if bronze_frame.empty:
         raise DataValidationError(
             f"No Bronze data for {symbol}. Run ingest_symbol first."
         )
     silver = SilverLayer()
+    # Làm sạch dữ liệu và lấy báo cáo chất lượng trước khi ghi các phân vùng Silver.
     silver_frame, quality = silver.transform(bronze_frame)
     write_info = silver.write(silver_frame, quality, changed_since=changed_since)
     logger.info("Silver transform for %s: %s", symbol, quality)
@@ -165,6 +173,7 @@ def transform_to_silver(
 
 def build_quality_report(symbol: str) -> dict:
     """Produce a quality report from Silver data for *symbol*."""
+    # Kiểm định trên dữ liệu Silver đã lưu. Bảng rỗng nhận trạng thái failed và không có mốc thời gian.
     frame = SilverLayer().read(symbol)
     if frame.empty:
         report = {
@@ -182,6 +191,7 @@ def build_quality_report(symbol: str) -> dict:
         return report
 
     counts = validate_ohlc_frame(frame)
+    # Chặn khi có nến OHLC sai hoặc bảng không có dòng. Các số đếm khác vẫn được đưa vào báo cáo.
     critical = counts["invalid_ohlc_count"] > 0 or counts["row_count"] == 0
     report = {
         "symbol": symbol.upper(),
@@ -203,6 +213,7 @@ def assert_quality_passed(report: dict) -> None:
 
     Call after build_quality_report before building Gold.
     """
+    # Dừng pipeline trước khi tạo Gold nếu báo cáo đánh dấu lỗi nghiêm trọng.
     if report.get("quality_status") == "failed":
         raise DataValidationError(
             f"Critical data quality failure for {report.get('symbol')}: {report}"
@@ -229,12 +240,14 @@ def build_gold_layer(symbol: str, changed_since: date | None = None) -> dict:
     Returns:
         {"paths": [...], "records": int}
     """
+    # Gold cần dữ liệu Silver đã được chuẩn hóa nên khâu dựng Gold dừng nếu thiếu đầu vào.
     silver_frame = SilverLayer().read(symbol)
     if silver_frame.empty:
         raise DataValidationError(
             f"No Silver data for {symbol}. Run transform_to_silver first."
         )
     gold = GoldLayer()
+    # Tạo đặc trưng phân tích rồi ghi xuống kho. Mốc changed_since giới hạn các phân vùng được ghi lại.
     gold_frame = gold.transform(silver_frame)
     write_info = gold.write(gold_frame, changed_since=changed_since)
     logger.info("Gold build for %s: %s rows", symbol, write_info["records"])
@@ -274,15 +287,18 @@ def run_symbol_pipeline(
         Dict with keys: pipeline_name, symbol, status, start_time, end_time,
         records_processed, error_count, message, silver, quality, gold.
     """
+    # Ghi thời gian UTC để đo lần chạy và so sánh nhật ký giữa các môi trường.
     started = datetime.now(timezone.utc)
 
     # Stage 1: ingest to Bronze
+    # Có thể dùng Bronze sẵn có khi chỉ cần chạy lại các bước sau khi nạp.
     if ingest:
         ingest_symbol(
             symbol, interval=interval, start=start, end=end, source_name=source_name
         )
 
     # Stage 3: Bronze → Silver
+    # Có thể tái sử dụng Silver đã lưu nếu lần chạy này không cần làm sạch lại.
     if not skip_silver:
         silver_meta = transform_to_silver(
             symbol, interval=interval, start=start, end=end, source_name=source_name
@@ -291,10 +307,12 @@ def run_symbol_pipeline(
         silver_meta = {}
 
     # Stage 4: quality gate
+    # Luôn kiểm tra Silver trước khi quyết định ghi Gold, kể cả khi tái sử dụng dữ liệu cũ.
     quality = build_quality_report(symbol)
     assert_quality_passed(quality)
 
     # Stage 5: Silver → Gold
+    # Chỉ tính và ghi đặc trưng khi lần chạy yêu cầu tạo Gold.
     if not skip_gold:
         gold_meta = build_gold_layer(symbol)
     else:
@@ -311,9 +329,11 @@ def run_symbol_pipeline(
     # symbols in the auto-refresh pass, that meant every page the user had
     # open had to re-download its symbol's ~120 parquet partitions from MinIO
     # on the next request.
+    # Xóa dữ liệu đọc đã lưu trong bộ nhớ của đúng mã này để lần đọc tiếp theo thấy dữ liệu vừa ghi.
     invalidate_symbol_cache(symbol)
 
     return {
+        # Gom thời gian chạy, số dòng xử lý và kết quả từng tầng để bên gọi theo dõi.
         "pipeline_name": "stock_lakehouse_pipeline",
         "symbol": symbol.upper(),
         "source": source_name or "auto",

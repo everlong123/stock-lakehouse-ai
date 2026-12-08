@@ -1,5 +1,6 @@
 """Create the MySQL database and apply migrations."""
 
+# Tạo cơ sở dữ liệu nếu cần rồi áp dụng các phiên bản schema bằng migration.
 from __future__ import annotations
 
 import sys

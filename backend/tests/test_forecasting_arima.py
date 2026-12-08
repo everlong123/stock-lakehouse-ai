@@ -21,6 +21,7 @@ The previous close is the close of the session BEFORE the one being
 predicted, so it has to be the close shifted by one row.
 """
 
+# Kiểm tra hướng biến động và việc dự báo từng bước trước khi cập nhật quan sát mới.
 from __future__ import annotations
 
 import numpy as np

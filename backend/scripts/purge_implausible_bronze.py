@@ -28,6 +28,7 @@ Run:
     python scripts/purge_implausible_bronze.py --apply
 """
 
+# Đọc giá tham chiếu để xác định các hàng Bronze không đạt điều kiện hợp lý.
 from __future__ import annotations
 
 import argparse

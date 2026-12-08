@@ -21,6 +21,7 @@ Run from the backend directory:
     .venv/Scripts/python.exe tests/test_status_freshness_warning.py
 """
 
+# Kiểm tra thông báo giao diện hệ thống nhận được khi lịch sử thị trường đã cũ.
 from __future__ import annotations
 
 import sys

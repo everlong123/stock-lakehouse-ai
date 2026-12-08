@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Chạy nhiều chế độ xuất PDF và so thời gian, số trang cùng dung lượng để khoanh nguyên nhân chậm.
 # Do bench: xuat PDF Word COM tren cac bien theo de tim nguyen gon lam chay.
 # Tieu chi: thoi gian tao PDF + so trang + dung luong.
 import os

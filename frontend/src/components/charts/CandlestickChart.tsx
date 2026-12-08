@@ -1,4 +1,5 @@
-﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+﻿// Dựng nến từ giá mở, cao, thấp và đóng cửa để xem biên độ trong từng phiên.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OHLCVPoint } from "@/types/stock";
 import { isUsableNumber, formatPrice, formatVolume, tradingDay } from "@/utils/format";
 import { barPeriodLabel, type BarInterval } from "@/utils/resample";
@@ -62,6 +63,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
   // bar per trading day; this second key keeps the chart correct even if a
   // stale row is still in flight. Both keys are kept, because the same
   // instant can legitimately carry a re-stamped copy.
+  // Lọc và chuẩn hóa dữ liệu nến trước khi vẽ.
   const bars = useMemo<ValidBar[]>(() => {
     const seen = new Set<string>();
     const seenDays = new Set<string>();
@@ -96,6 +98,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     return () => observer.disconnect();
   }, [hasBars]);
 
+  // Tính kích thước và vị trí các phần tử trong biểu đồ.
   const layout = useMemo(() => {
     if (!bars.length) return null;
     // Match the visible container for short series and scroll long series.
@@ -139,6 +142,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
   const tickStep = Math.max(1, Math.ceil(110 / slot));
 
   // Snap hover index to nearest bar.
+  // Xác định cây nến đang trỏ tới để cập nhật chú giải.
   const handleMove = (event: React.MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     // domX is the actual cursor position in the SVG's DOM pixel space.

@@ -25,6 +25,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 
+# Đưa thời gian về UTC để các nguồn cùng diễn giải một mốc.
 def as_utc(value: datetime | None) -> datetime | None:
     """Return ``value`` as an aware UTC datetime, treating naive input as UTC.
 
@@ -37,12 +38,14 @@ def as_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(timezone.utc)
 
 
+# Đổi sang số giây Unix cho API nhận thời gian kiểu số.
 def to_unix(value: datetime | None) -> int | None:
     """Return the Unix timestamp of ``value``, treating naive input as UTC."""
     coerced = as_utc(value)
     return None if coerced is None else int(coerced.timestamp())
 
 
+# Định dạng ngày thành chuỗi cho API nhận ngày theo văn bản.
 def to_date_str(value: datetime | None, fmt: str = "%Y-%m-%d") -> str | None:
     """Format ``value`` as a calendar date string, treating naive input as UTC.
 
@@ -53,11 +56,13 @@ def to_date_str(value: datetime | None, fmt: str = "%Y-%m-%d") -> str | None:
     return None if coerced is None else coerced.strftime(fmt)
 
 
+# Tách năm, tháng và ngày cho định dạng tham số của nguồn.
 def to_ymd(value: datetime | None) -> str | None:
     """Return ``value`` as ``YYYYMMDD`` (Stooq's format), naive input = UTC."""
     return to_date_str(value, "%Y%m%d")
 
 
+# Lấy ngày hiện tại theo múi giờ UTC.
 def utc_today() -> date:
     """Today's date in UTC."""
     return datetime.now(timezone.utc).date()

@@ -4,6 +4,7 @@ Raw Bronze is preserved. Old model directories are archived by the trainer.
 Symbols with obsolete data or inconsistent scales are reported, not fabricated.
 """
 
+# Dựng lại đặc trưng Gold và đo lại mô hình lưu sẵn trên danh mục đang dùng.
 from __future__ import annotations
 
 import argparse

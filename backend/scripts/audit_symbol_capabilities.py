@@ -6,6 +6,7 @@ provider fetch, training, publication, backtest persistence or chat persistence.
 This measures functional coverage, not prospective profitability or LLM quality.
 """
 
+# Đối chiếu khả năng đọc lịch sử, mô phỏng và tra cứu qua Agent trên từng mã.
 from __future__ import annotations
 
 import argparse

@@ -13,6 +13,7 @@ from app.forecasting.arima import ARIMAForecastModel
 from app.forecasting.base import BaseForecastModel
 from app.forecasting.linear_regression import LinearRegressionForecastModel
 
+# Ánh xạ tên mô hình sang lớp Python để dùng đúng hàm nạp.
 MODEL_CLASSES: dict[str, type[BaseForecastModel]] = {
     "linear_regression": LinearRegressionForecastModel,
     "arima": ARIMAForecastModel,
@@ -28,8 +29,7 @@ def _lazy_load_lstm():
 
 
 def model_directory(symbol: str, model_name: str) -> Path:
-    # Query parameters must never become filesystem traversal paths, and
-    # reading a missing model must not create empty registry directories.
+    # Kiểm tra mã và tên mô hình trước khi ghép đường dẫn. Chỉ tạo thư mục lúc lưu.
     symbol = str(symbol).strip().upper()
     if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=_-]{0,31}", symbol):
         raise NotFoundError(f"Invalid stock symbol: {symbol!r}")
@@ -42,6 +42,7 @@ def save_registry_record(symbol: str, model_name: str, record: dict[str, Any]) -
     directory = model_directory(symbol, model_name)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "registry.json"
+    # Ghi cấu hình, phạm vi huấn luyện và kết quả đánh giá thành JSON đọc được.
     path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
     return path
 
@@ -51,10 +52,12 @@ def load_registry_record(symbol: str, model_name: str) -> dict[str, Any]:
     if not path.exists():
         raise NotFoundError(f"No trained model found for {symbol} / {model_name}. Please train the model first.")
     record = json.loads(path.read_text(encoding="utf-8"))
+    # Ẩn chỉ số của mô hình đang bị chặn để giao diện không dùng điểm của bản có vấn đề dữ liệu.
     if record.get("status") == "blocked":
         for metric in ("mae", "rmse", "mape", "directional_accuracy"):
             record[metric] = None
         record["metrics_source"] = "unavailable_blocked_model"
+    # Bản cũ học trên toàn bộ lịch sử cần có bản đánh giá riêng để công bố điểm ngoài mẫu.
     if record.get("fit_mode") == "full" and not record.get("evaluation_model_path"):
         for metric in ("mae", "rmse", "mape", "directional_accuracy"):
             record[metric] = None
@@ -93,10 +96,12 @@ def load_evaluation_model(symbol: str, model_name: str) -> BaseForecastModel:
     if model_name not in MODEL_CLASSES:
         raise NotFoundError(f"Unknown model: {model_name}")
     directory = model_directory(symbol, model_name) / "evaluation"
+    # Ưu tiên bản chỉ học đến thời điểm trước tập kiểm thử khi cần dự báo lại các phiên cũ.
     if record.get("evaluation_model_path") and directory.is_dir():
         return MODEL_CLASSES[model_name].load(directory)
     if record.get("fit_mode") == "full":
         raise NotFoundError("This legacy full-fit model has no independent evaluation model. Retrain before historical evaluation.")
+    # Bản cũ huấn luyện theo phần chia thời gian có thể dùng trực tiếp cho đánh giá.
     return load_model(symbol, model_name)
 
 
@@ -105,6 +110,7 @@ def list_trained_models(symbol: str) -> list[dict[str, Any]]:
     if not root.exists():
         return []
     records = []
+    # Đọc hồ sơ của từng mô hình theo mã. Hồ sơ không đọc được sẽ bị bỏ qua.
     for child in root.iterdir():
         registry = child / "registry.json"
         if registry.exists():

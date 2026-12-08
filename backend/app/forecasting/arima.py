@@ -29,6 +29,7 @@ class ARIMAForecastModel(BaseForecastModel):
         self.result: ARIMAResults | None = None
         self.history: np.ndarray = np.array([])
 
+    # Ước lượng tham số chuỗi thời gian từ chuỗi giá đầu vào.
     def fit(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> "ARIMAForecastModel":
         target = np.asarray(y, dtype=float)
         if len(target) < 20:
@@ -61,6 +62,7 @@ class ARIMAForecastModel(BaseForecastModel):
         forecast = self.result.forecast(steps=horizon)
         return np.asarray(forecast, dtype=float)
 
+    # Bổ sung các quan sát mới vào trạng thái của mô hình đã khớp.
     def extend(self, observations: np.ndarray | list[float]) -> "ARIMAForecastModel":
         """Append new observations to the fitted series without refitting.
 
@@ -80,6 +82,7 @@ class ARIMAForecastModel(BaseForecastModel):
         self.history = np.concatenate([self.history, new_values])
         return self
 
+    # Dự báo theo tiến trình thời gian để các phiên kiểm tra chỉ dùng lịch sử sẵn có.
     def walk_forward(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """One-step-ahead predictions for each session in `X`.
 
@@ -117,6 +120,7 @@ class ARIMAForecastModel(BaseForecastModel):
             predictions.append(float(forecast))
         return np.asarray(predictions, dtype=float)
 
+    # Lấy giá trị mô hình khớp trên chính giai đoạn huấn luyện.
     def in_sample_predict(self) -> np.ndarray:
         if self.result is None:
             raise PredictionError("ARIMA model is not trained.")
@@ -159,6 +163,7 @@ class ARIMAForecastModel(BaseForecastModel):
                 y_pred = y_pred[usable]
         return evaluate_forecast(y_true, y_pred, previous)
 
+    # Lưu trạng thái đã khớp để lần dự báo sau có thể mở lại.
     def save(self, directory: Path) -> Path:
         if self.result is None:
             raise ModelTrainingError("Cannot save an unfitted ARIMA model.")
