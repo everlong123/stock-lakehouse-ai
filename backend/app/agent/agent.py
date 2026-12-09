@@ -706,7 +706,7 @@ def _has_finance_intent(text: str) -> bool:
         "open", "close", "high", "low", "volume",
         # Indicators / models / strategies
         "rsi", "macd", "sma", "ema", "bollinger", "atr", "adx", "obv", "vwap", "stoch",
-        "lstm", "arima", "linear", "regression", "xgboost", "model",
+        "lstm", "arima", "linear", "regression", "model",
         "ma crossover", "crossover", "rsi strategy",
         # English verbs
         "analyze", "analyse", "price", "chart", "forecast",

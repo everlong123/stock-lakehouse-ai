@@ -40,7 +40,7 @@ CHROME_CANDIDATES = [
 
 # The path data of each shape, in the order they appear in the component.
 # The dot is a <circle>, not a <path>, so it is handled separately.
-SHAPE_ORDER = ["price line", "shank", "arms"]
+SHAPE_ORDER = ["price line", "stem", "baseline"]
 
 
 def find_chrome() -> Path | None:
@@ -92,7 +92,7 @@ def check_geometry() -> list[str]:
     fav = favicon_paths()
     if len(comp) != 3:
         problems.append(
-            f"expected 3 paths in the component (line, shank, arms), found {len(comp)}"
+            f"expected 3 paths in the component (line, stem, baseline), found {len(comp)}"
         )
     if len(fav) != 3:
         problems.append(f"expected 3 paths in the favicon, found {len(fav)}")

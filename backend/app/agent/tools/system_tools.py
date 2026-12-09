@@ -200,7 +200,7 @@ def get_symbols_info(region: str = "all") -> dict[str, Any]:
 
 
 def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
-    """Liệt kê các mô hình đã train (LR / ARIMA / LSTM / XGBoost) trong hệ thống.
+    """Liệt kê các mô hình đã train (LR / ARIMA / LSTM) trong hệ thống.
 
     Trả về cả metrics (MAE/RMSE/MAPE/DA) cho mỗi model đã lưu. Khi user hỏi
     "mô hình nào đã train cho VCB?" hoặc "đã có bao nhiêu model?", agent
@@ -259,7 +259,6 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
         "linear_regression",
         "arima",
         "lstm",
-        "xgboost",
     ]
     return out
 
@@ -311,7 +310,7 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
             "web_scraper",
             "multi_source (failover chain)",
         ],
-        "models": ["linear_regression", "arima", "lstm", "xgboost"],
+        "models": ["linear_regression", "arima", "lstm"],
         "backtesting": {
             "strategies": ["ma_crossover", "rsi_strategy"],
             "validation": "walk-forward (train_period_days, test_period_days)",

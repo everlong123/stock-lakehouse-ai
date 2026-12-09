@@ -2,8 +2,9 @@
 
 > **Đính chính 19/11/2026:** xem [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md) về mô hình đánh giá độc lập, cutoff nhãn, dự báo không hợp lệ, cập nhật dữ liệu và phạm vi lakehouse. Số đo ghi trước thời điểm này là snapshot lịch sử, không thay cho kết quả kiểm tra lại.
 
-> **Ngày cập nhật:** 10/11/2026
+> **Ngày cập nhật:** 10/12/2026
 > **File này:** Mô tả tổ chức code, vai trò từng thư mục/file, và luồng dữ liệu end-to-end.
+> Logo / watchlist / heading luận văn: xem README gốc và `KHOA_LUAN/`.
 >
 > **Thay đổi lớn ngày 10/11/2026:** Apache Kafka và Apache Iceberg đã bị **gỡ khỏi
 > dự án**. Kiến trúc chuyển sang **brokerless**: Parquet trên MinIO + MySQL + một
@@ -62,13 +63,13 @@ stock-lakehouse-ai/
 │   │   ├── pipelines/               # Pipeline orchestrator
 │   │   ├── schemas/                 # Pydantic models
 │   │   ├── services/                 # Application services
-│   │   └── streaming/                # WebSocket client
 │   ├── scripts/                     # CLI scripts (ingest, train, backtest, agent, cron jobs)
 │   ├── crontab                      # Lịch cron cho container `scheduler`
 │   └── tests/                       # pytest tests
 ├── frontend/                         # React 18 + Vite + TypeScript + TailwindCSS
-├── docs/                            # Tài liệu (HUONG_DAN_NGUOI_MOI.md, architecture.md, ...)
-├── docker-compose.yml               # 5 service: MySQL, MinIO, backend, frontend, scheduler
+├── docs/                            # Bắt đầu từ docs/README.md
+├── KHOA_LUAN/                       # Bản Word khóa luận HCMUTE
+├── docker-compose.yml               # mysql, minio, backend, frontend, scheduler (profile)
 └── .env                            # Config runtime
 ```
 

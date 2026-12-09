@@ -11,9 +11,7 @@ from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
 #  PHAN MO DAU
 # =====================================================================
 def build_introduction():
-    T.page_break()
-    center("PHẦN MỞ ĐẦU", size=14, bold=True)
-    blank(1)
+    T.part_title("PHẦN MỞ ĐẦU")
 
     T.h1("1. Tính cấp thiết của đề tài")
     T.p(

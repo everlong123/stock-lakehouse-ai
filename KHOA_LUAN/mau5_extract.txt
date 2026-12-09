@@ -1,0 +1,117 @@
+Trường Đại học Sư Phạm Kỹ Thuật TP.HCM
+Khoa Công Nghệ Thông Tin
+MỘT SỐ QUI ĐỊNH VỀ BỐ CỤC, NỘI DUNG, HÌNH THỨC TRÌNH BÀY TLCN & KHÓA LUẬN TỐT NGHIỆP
+CẤU TRÚC CỦA KHOÁ LUẬN
+Bìa chính khóa luận (theo mẫu).
+Bìa phụ khóa luận (theo mẫu).
+Trang nhận xét của GVHD (theo mẫu).
+Trang nhận xét GVPB (theo mẫu).
+Lời cám ơn.
+Đề cương chi tiết có chữ kí của giáo viên hướng dẫn (theo mẫu).
+Mục lục.
+Danh mục các hình vẽ, bảng biểu, ký hiệu, chữ viết tắt (nếu có) xếp theo thứ tự bảng chữ cái. Không lạm dụng chữ viết tắt, các từ tiếng Anh thông dụng. Không viết tắt những cụm từ dài hoặc cụm từ ít xuất hiện trong khóa luận/ đồ án.
+Nội dung của khóa luận (xem phần Bố cục)
+BỐ CỤC CỦA KHÓA LUẬN
+Tóm tắt khóa luận: trình bày tóm tắt vấn đề nghiên cứu, các hướng tiếp cận, cách giải quyết vấn đề và một số kết quả đạt được.
+Nội dung khoá luận trình bày tối thiểu 50 trang khổ A4 và không nên vượt quá 100 trang (không kể các trang bìa, lời cám ơn, mục lục, tài liệu tham khảo…) theo trình tự như sau:
+Phần 1 : MỞ ĐẦU: Trình bày tính cấp thiết của đề tài, mục đích của đề tài, đối tượng và phạm vi nghiên cứu, phân tích đánh giá các công trình, các hướng nghiên cứu có liên quan của các tác giả trước đó, kết quả dự kiến đạt được (xem trong mẫu đề cương.)
+Phần 2 : NỘI DUNG : Chia ra các chương : Trình bày cơ sở lí thuyết, lí luận, giả thiết khoa học và phương pháp nghiên cứu, giải pháp để giải quyết vấn đề đã được sử dụng trong khoá luận. Đối với các đề tài ứng dụng có kết quả là sản phẩm phần mềm phải có mô hình, hồ sơ thiết kế, cài đặt, ... theo một trong các mô hình đã học (UML, ...)
+Phần 3 : KẾT LUẬN : Trình bày những kết quả đạt được, những đóng góp mới và những đề xuất mới. Ưu nhược điểm và hướng phát triển của đề tài. Phần kết luận cần ngắn gọn, không có lời bàn và bình luận thêm.
+DANH MỤC TÀI LIỆU THAM KHẢO: Chỉ bao gồm các tài liệu được trích dẫn, sử dụng và đề cập tới để bàn luận trong khoá luận .
+PHỤ LỤC.
+HÌNH THỨC TRÌNH BÀY
+Khóa luận phải được trình bày ngắn gọn, rõ ràng, mạch lạc, sạch sẽ, không được tẩy xóa, có đánh số trang, đánh số bảng biểu, hình vẽ, đồ thị. Phần Nội dung phân thành các chương.
+Khổ giấy A4, kiểu trang đứng
+Font chữ Unicode: Times New Roman
+Dãn dòng (line spacing) đặt ở chế độ 1.5 lines.
+Lề trên 2 cm, lề dưới 2 cm, lề trái 3 cm, lề phải 2 cm. Đánh số trang ở giữa bên dưới.
+Kích thước Font chữ
+Lưu ý :
+Số thứ tự của các chương, mục được đánh số bằng hệ thống số Ả-rập, không dùng số La mã. Các mục và tiểu mục được đánh số bằng các nhóm hai hoặc ba chữ số, cách nhau một dấu chấm: Số thứ nhất chỉ số chương, chỉ số thứ hai chỉ số mục, số thứ ba chỉ số tiểu mục. Ví dụ:
+Chương 2: LÝ THUYẾT LIÊN QUAN
+ADC
+Phương pháp xấp xỉ liên tiếp
+…
+…
+…
+Qui ước ghi tài liệu tham khảo:
+Đánh số thứ tự tài liệu tham khảo theo thứ tự từ điển.
+Bài đăng tạp chí: Tên tác giả, tên bài báo, tên tạp chí, tập, số, năm và các trang.
+Ví dụ: Kumar S, Superconvergence of a ..., IMA Journal of Numerial Analysis (7), 1987, pp. 313 - 325.
+Bài báo cáo hội nghị: Tên tác giả, Tên bài báo, Tên hội nghị, tên tuyển tập các báo cáo, nơi và thời gian tổ chức các trang. Ví dụ: B.K. Paradopop, Fuzzy sets and fuzzy realational structures as Chu spaces, Proceedings of the First International Workshop on ..., Thessaloniki, Greece, Oct. 16-20, 1998, pp….
+Sách: Tên tác giả, tên sách, lần xuất bản, nhà xuất bản, nơi xuất bản, năm xuất bản. Ví dụ: A.N.Tikhonov, Solutions of Ill-Posed Problems, Willey, NewYork, 1997.
+NỘP KHOÁ LUẬN
+Mỗi khoá luận sẽ nộp 02 cuốn báo cáo bìa mềm, bao phim, (Sinh viên nộp theo thời gian thông báo của Khoa) kèm theo :
+02 đĩa CD ROM hoặc DVD (phải dán vào bìa sau của cuốn khóa luận), nội dung đĩa theo qui định bên dưới. Đĩa CD phải để trong bìa CD mềm, nộp kèm với Khóa luận.
+Đề cương chi tiết phải có chữ ký của GVHD (theo mẫu, có thể là bảng photocopy) và được đóng trực tiếp vào cuốn khóa luận.
+Khoá luận được trình bày theo qui định như trên.
+Sau trang Lời cám ơn, phải có trang “Đề cương chi tiết của khoá luận” có chữ ký của GVHD (chấp nhận bản Đề cương chi tiết photo).
+Sau khi bảo vệ xong, sinh viên phải chỉnh sửa theo yêu cầu của hội đồng, in lại cuốn báo cáo đã chỉnh sửa, sau trang bìa phụ phải có trang “Nhận xét của GVHD” và trang "Nhận xét của GVPB" (có chữ ký của GVPB xác nhận sinh viên đã chỉnh sửa báo cáo lại theo đúng yêu cầu của Hội đồng). Nếu không có yêu cầu chỉnh sửa vẫn phải có chữ ký của GVPB xác nhận Khóa luận đã đạt yêu cầu.
+NỘI DUNG VÀ CẤU TRÚC CỦA ĐĨA CD NỘP
+Đĩa CD ghi nhãn gồm các thông tin: Tên đề tài, tên SV thực hiện, tên GV hướng dẫn, Bộ môn, năm thực hiện.
+Tổ chức tập tin trên đĩa theo hướng dẫn sau :
+Hướng dẫn tổ chức cây thư mục trên đĩa:
+Thư mục <Tên phần mềm>: gồm hai thư mục
+SETUP: chứa các tập tin dùng để install chương trình thi hành, các tập tin chứa dữ liệu thử tương ứng với kết quả đã báo cáo trong khóa luận trước Hội đồng. Trong trường hợp vì lý do chính đáng, không thể lưu tất cả các thành phần cần thiết để có thể cài đặt, sinh viên cần có hướng dẫn cụ thể, có sơ đồ triển khai, để có thể setup được hệ thống khi cần thiết
+SOURCE: chứa các tập tin nguồn, các tập tin dữ liệu thử
+Thư mục THESIS: chứa các tập tin tài liệu văn bản của khóa luận /đồ án, với các thư mục con được tổ chức như sau:
+DOC: chứa tài liệu dạng .DOCX.
+PDF: chứa tài liệu dạng .PDF.
+Thư mục REF: chứa các tài liệu, văn bản dùng để tham khảo khi thực hiện khóa luận. Tên các tập tin tài liệu tham khảo được đặt theo qui ước ghi tài liệu tham khảo hoặc tên gợi nhớ.
+Thư mục SOFT: chứa các phần mềm liên quan trong quá trình thực hiện khóa luận.
+Ngoài thư mục gốc phải có tập tin hướng dẫn sử dụng cho việc sử dụng đĩa CD, có đầy đủ thông tin liên lạc với nhóm tác giả (email, điện thoại).
+Kết quả bảo vệ của Sinh viên chỉ  được công nhận khi sinh viên thực hiện đầy đủ các yêu cầu và nộp đúng hạn quy định. Sau thời hạn nộp, Khoa sẽ tiến hành kiểm tra và ra quyết định hủy kết quả bảo vệ, đề nghị Trường không công nhận tốt nghiệp đối với các sinh viên vi phạm những qui định này.
+MẪU VÍ DỤ TRANG BÌA KHÓA LUẬN
+MẪU BÌA CD
+PHIẾU NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN
+Họ và tên Sinh viên 1 :........................ 	MSSV 1:
+Họ và tên Sinh viên 2 :........................	MSSV 2:
+Ngành: Công nghệ Thông tin
+Tên đề tài:
+Họ và tên Giáo viên hướng dẫn:
+NHẬN XÉT
+Về nội dung đề tài & khối lượng thực hiện:
+Ưu điểm:
+Khuyết điểm
+Đề nghị cho bảo vệ hay không ?
+Đánh giá loại :
+Điểm :
+Tp. Hồ Chí Minh, ngày    tháng    năm 201
+Giáo viên hướng dẫn
+(Ký & ghi rõ họ tên)
+PHIẾU NHẬN XÉT CỦA GIÁO VIÊN PHẢN BIỆN
+Họ và tên Sinh viên 1 :........................ 	MSSV 1:
+Họ và tên Sinh viên 2 :........................	MSSV 2:
+Ngành: Công nghệ Thông tin
+Tên đề tài:
+Họ và tên Giáo viên  phản biện:
+NHẬN XÉT
+Về nội dung đề tài & khối lượng thực hiện:
+Ưu điểm:
+Khuyết điểm
+Đề nghị cho bảo vệ hay không ?
+Đánh giá loại :
+Điểm :
+Tp. Hồ Chí Minh, ngày    tháng    năm 201
+Giáo viên phản biện
+(Ký & ghi rõ họ tên)
+KIỂM TRA KHÓA LUẬN TỐT NGHIỆP
+(SV kiểm tra các mục bên dưới trước khi nộp KLTN )
+Tên Khóa luận
+SV thực hiện
+Tên Bộ môn trên bìa Khóa luận ( là Hội đồng bảo vệ của Khóa luận)
+Số lượng Khóa luận, số lượng đĩa CD: 2 cuốn bìa mềm, 2 đĩa CD
+Bìa Khóa luận (theo mẫu)
+Lời cảm ơn
+Đề cương chi tiết của Khóa luận (theo mẫu), có chữ ký của GVHD và SV thực hiện (chấp nhận bảng photo)
+Mục lục
+Bảng các hình vẽ, ký hiệu, chữ viết tắt,… (nếu có)
+Tóm tắt Khóa luận
+Nội dung Khóa luận (50 ≤ số trang ≤ 100)
+Phần Mở đầu
+Phần Nội dung
+Phần kết luận
+Danh mục tài liệu tham khảo
+Phụ lục
+Hình thức trình bày
+Bìa CD (theo mẫu), mỗi CD dán vào bìa sau của mỗi cuối của Khóa luận

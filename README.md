@@ -7,10 +7,10 @@ trợ lý AI.
 
 Tên sản phẩm là **Anchor** — điểm neo mà mọi tính toán bám vào: bar đóng cửa
 gần nhất là mốc, và mọi cửa sổ dự báo, chỉ báo hay backtest đều đo lùi từ đó.
-Logo là hình **vẽ riêng cho dự án này**: một đường giá kết thúc ở chấm bar
-đóng cửa, đặt trên một chiếc neo. Nó không dùng lại icon neo hàng hải của
-thư viện icon, vì đó đúng là hình mà nhiều sản phẩm tên "Anchor" khác đang
-dùng. Mọi nơi tên hiện ra một mình đều kèm mô tả ngành nghề.
+Logo là hình **vẽ riêng**: đường giá → chấm đóng cửa → chân ghim xuống đường
+nền phiên. Không dùng icon neo hàng hải. Header và `frontend/public/favicon.svg`
+cùng hình (`backend/scripts/check_brand_mark.py`). Mọi nơi tên hiện một mình
+đều kèm mô tả ngành nghề.
 
 Kiểm tra logo không bị lệch giữa favicon và header:
 `.\backend\.venv\Scripts\python.exe backend\scripts\check_brand_mark.py`
@@ -198,7 +198,7 @@ pip install -r requirements.txt
 # tạo database + chạy Alembic migrations (idempotent)
 python scripts\init_database.py
 
-# (optional) tạo MinIO buckets + Kafka topics
+# (tùy chọn) tạo các bucket MinIO
 python scripts\bootstrap_infrastructure.py
 
 # (optional) ingest dữ liệu lịch sử thật (5-10 năm)
@@ -269,7 +269,7 @@ Mỗi layer được giải thích chi tiết trong [`docs/lakehouse.md`](docs/l
 
 ```bash
 docker compose ps                    # trạng thái container
-docker compose logs -f kafka         # log real-time của 1 service
+docker compose logs -f backend       # theo dõi log của backend
 docker compose restart minio         # restart 1 service
 docker compose down                  # dừng tất cả (giữ volume)
 docker compose down -v               # dừng + XÓA data (cẩn thận)
@@ -284,7 +284,7 @@ cd backend
 # Migration MySQL
 python scripts\init_database.py
 
-# Tạo MinIO buckets + Kafka topics
+# Tạo các bucket MinIO
 python scripts\bootstrap_infrastructure.py
 
 # Ingest dữ liệu thật
@@ -294,10 +294,8 @@ python scripts\ingest_vn.py --years 10
 # Chạy pipeline Bronze -> Silver -> Gold cho 1 symbol
 python scripts\run_pipeline.py --symbol AAPL
 
-# Train + backtest + walk-forward
+# Huấn luyện mô hình dự báo cho AAPL
 python scripts\train_models.py --symbol AAPL --models linear_regression,arima,lstm
-python scripts\run_backtest.py --symbol AAPL --strategy ma_crossover
-python scripts\run_walk_forward.py --symbol AAPL --model lstm --folds 5
 
 # Test AI Agent headless
 python scripts\run_agent.py --symbol AAPL --question "RSI hiện tại bao nhiêu?"
@@ -305,6 +303,8 @@ python scripts\run_agent.py --symbol AAPL --question "RSI hiện tại bao nhiê
 # API server
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+Mở trang **Backtest** (`/backtesting`) trên giao diện để chạy mô phỏng MA Crossover hoặc RSI. Trang này cũng hiển thị báo cáo Walk-forward đa mã khi dữ liệu báo cáo đã được tạo.
 
 ### Frontend
 

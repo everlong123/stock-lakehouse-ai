@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useI18n, t, Locale } from "@/lib/i18n";
+import { currencyForSymbol } from "@/utils/format";
 import {
   parameterHelp,
   parameterLabel,
@@ -188,6 +189,7 @@ export function BacktestParameterForm({
   const capitalBounds = limits?.initial_capital ?? { min: 1, max: 1e9 };
   const feeBounds = limits?.transaction_fee ?? { min: 0, max: 0.05 };
   const slippageBounds = limits?.slippage ?? { min: 0, max: 0.05 };
+  const currency = currencyForSymbol(symbol);
 
   return (
     <section className="rounded-lg border border-hairline bg-surface-2 p-4">
@@ -212,7 +214,9 @@ export function BacktestParameterForm({
 
       <div className="mt-4 grid gap-4 md:grid-cols-4">
         <label className="block text-small">
-          <span className="label mb-1 block">{t("backtest.capital", locale)}</span>
+          <span className="label mb-1 block">
+            {t("backtest.capital", locale)} · {currency}
+          </span>
           <Input
             type="number"
             value={capital}
@@ -220,9 +224,14 @@ export function BacktestParameterForm({
             max={capitalBounds.max}
             onChange={(e) => onCapitalChange(Number(e.target.value))}
           />
+          <span className="mt-1 block text-label leading-snug text-muted">
+            {t("backtest.capital_hint", locale)}
+          </span>
         </label>
         <label className="block text-small">
-          <span className="label mb-1 block">{t("backtest.fee", locale)}</span>
+          <span className="label mb-1 block">
+            {t("backtest.fee", locale)} · {t("backtest.unit_ratio", locale)}
+          </span>
           <Input
             type="number"
             step="0.0001"
@@ -231,9 +240,15 @@ export function BacktestParameterForm({
             max={feeBounds.max}
             onChange={(e) => onFeeChange(Number(e.target.value))}
           />
+          <span className="mt-1 block text-label leading-snug text-muted">
+            {t("backtest.fee_hint", locale)}{" "}
+            {Number.isFinite(fee) ? `(${t("backtest.ratio_equals", locale)} ${(fee * 100).toFixed(2)}%)` : ""}
+          </span>
         </label>
         <label className="block text-small">
-          <span className="label mb-1 block">{t("backtest.slippage", locale)}</span>
+          <span className="label mb-1 block">
+            {t("backtest.slippage", locale)} · {t("backtest.unit_ratio", locale)}
+          </span>
           <Input
             type="number"
             step="0.0001"
@@ -242,6 +257,12 @@ export function BacktestParameterForm({
             max={slippageBounds.max}
             onChange={(e) => onSlippageChange(Number(e.target.value))}
           />
+          <span className="mt-1 block text-label leading-snug text-muted">
+            {t("backtest.slippage_hint", locale)}{" "}
+            {Number.isFinite(slippage)
+              ? `(${t("backtest.ratio_equals", locale)} ${(slippage * 100).toFixed(2)}%)`
+              : ""}
+          </span>
         </label>
 
         {strategy?.parameters.map((parameter) => (
@@ -309,9 +330,18 @@ function ParameterField({
   onChange: (value: number) => void;
 }) {
   const { locale } = useI18n();
+  const unitKey =
+    parameter.key === "short_window" || parameter.key === "long_window" || parameter.key === "rsi_period"
+      ? "backtest.unit_sessions"
+      : parameter.key === "lower_threshold" || parameter.key === "upper_threshold"
+        ? "backtest.unit_rsi"
+        : null;
   return (
     <label className="block text-small">
-      <span className="label mb-1 block">{parameterLabel(parameter.key, parameter.label, locale)}</span>
+      <span className="label mb-1 block">
+        {parameterLabel(parameter.key, parameter.label, locale)}
+        {unitKey ? ` · ${t(unitKey, locale)}` : ""}
+      </span>
       <Input
         type="number"
         value={value}

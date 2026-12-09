@@ -1,0 +1,36 @@
+002 [Normal] BỘ GIÁO DỤC VÀ ĐÀO TẠO
+003 [Normal] TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HCM
+004 [Normal] KHOA CÔNG NGHỆ THÔNG TIN
+005 [Normal] BỘ MÔN CÔNG NGHỆ PHẦN MỀM
+009 [Normal] HỌ VÀ TÊN SINH VIÊN – MSSV
+012 [Normal] ĐỀ TÀI
+014 [Normal] XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN ỨNG D
+017 [Normal] KHÓA LUẬN TỐT NGHIỆP
+021 [Normal] GIÁO VIÊN HƯỚNG DẪN:
+023 [Normal] TS. ……………………
+027 [Normal] TP. Hồ Chí Minh, tháng 6 năm 2026
+030 [Normal] BỘ GIÁO DỤC VÀ ĐÀO TẠO
+031 [Normal] TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HCM
+032 [Normal] KHOA CÔNG NGHỆ THÔNG TIN
+033 [Normal] BỘ MÔN CÔNG NGHỆ PHẦN MỀM
+037 [Normal] HỌ VÀ TÊN SINH VIÊN – MSSV
+040 [Normal] ĐỀ TÀI
+042 [Normal] XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN ỨNG D
+045 [Normal] KHÓA LUẬN TỐT NGHIỆP
+049 [Normal] GIÁO VIÊN HƯỚNG DẪN:
+051 [Normal] TS. ……………………
+055 [Normal] TP. Hồ Chí Minh, tháng 6 năm 2026
+059 [Normal] ĐH SƯ PHẠM KỸ THUẬT TP.HCM
+060 [Normal] KHOA CNTT
+061 [Normal] *******
+062 [Normal] CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+063 [Normal] Độc lập – Tự do – Hạnh phúc
+064 [Normal] *******
+066 [Normal] PHIẾU NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN
+068 [Normal] Họ và tên sinh viên: Họ và tên sinh viên          MSSV: MSSV
+069 [Normal] Ngành: Công nghệ Thông tin
+070 [Normal] Tên đề tài: Xây dựng Nền Tảng Data Lakehouse Phân Tích Và Dự Báo Chứng
+071 [Normal] Giáo viên hướng dẫn: TS. ……………………
+073 [Normal] NHẬN XÉT
+074 [Normal] 1. Về nội dung đề tài và khối lượng thực hiện:
+077 [Normal] 2. Ưu điểm:

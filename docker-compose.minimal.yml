@@ -28,8 +28,3 @@ services:
       CRAWL_ENABLED: "false"
       AUTO_REFRESH_ENABLED: "false"
       WARM_LAYER_COUNTS_ON_START: "false"
-    # Kafka is not running in this profile, so don't wait for a healthy broker.
-    depends_on:
-      kafka:
-        condition: service_healthy
-        required: false

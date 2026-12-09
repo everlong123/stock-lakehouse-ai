@@ -1,0 +1,149 @@
+{
+  "deck": "13-bao-ve",
+  "notes": [
+    {
+      "term": "[Một hơi] Lakehouse khác CSV chỗ nào?",
+      "answer": "CSV là một file phẳng. Lakehouse ở đây là **ba tầng**: Bronze giữ nguyên + lineage, Silver rửa (UTC, trùng, plausibility), Gold tính chỉ báo/nhãn. Lưu **Parquet** trên MinIO, partition `symbol/year/month`. MySQL chỉ metadata. Không Iceberg, không time-travel.",
+      "code": "backend/app/lakehouse/",
+      "tags": "bao-ve mot-hoi lakehouse"
+    },
+    {
+      "term": "[Một hơi] Vì sao split theo thời gian, không shuffle?",
+      "answer": "Giá là chuỗi. Shuffle làm phiên sau lọt vào train → look-ahead. Train / validation / test cắt **theo thời gian**. Scaler fit trên train, transform hold-out.",
+      "code": "backend/app/forecasting/preprocessing.py",
+      "tags": "bao-ve mot-hoi split"
+    },
+    {
+      "term": "[Một hơi] Look-ahead là gì, code chặn ở đâu?",
+      "answer": "Dùng thông tin chưa có tại thời điểm quyết định. Chặn: nhãn `shift(-1)` sau khi cắt cutoff; backtest `signals.shift(1)` khớp nến **sau**; chỉ báo Gold không dùng nến tương lai.",
+      "code": "backend/app/backtesting/engine.py signals.shift(1)",
+      "tags": "bao-ve look-ahead"
+    },
+    {
+      "term": "[Một hơi] LSTM hay hơn LR không?",
+      "answer": "Không khẳng định. Nhìn MAE + % đúng hướng **cùng phiên hold-out** cạnh **persistence** (mai = hôm nay). Trên AAPL live, directional ~49% — gần random. LSTM gần persistence là kết luận, không phải thất bại marketing.",
+      "code": "POST /api/v1/forecast/compare/AAPL",
+      "tags": "bao-ve lstm persistence"
+    },
+    {
+      "term": "[Bẫy] Đường dự báo 30 phiên thẳng = thị trường đi ngang?",
+      "answer": "**Sai.** Giá lịch sử vẫn răng cưa. Đường 30 phiên là **kỳ vọng** lặp nhiều bước (LR/LSTM recursive; ARIMA native). Random walk → neo sát close hiện tại. Biến động nằm trong **band sai số**, không trên nét vẽ.",
+      "code": "backend/app/forecasting/multistep.py",
+      "tags": "bao-ve bay 30-phien"
+    },
+    {
+      "term": "[Bẫy] Thua buy-and-hold thì đồ án fail?",
+      "answer": "**Không.** Fail là không đo được hoặc giấu benchmark. Walk-forward đa mã: MA/RSI **không** vượt hold trên phần lớn mã; đổi lại drawdown nhỏ hơn. Báo cáo nguyên văn.",
+      "code": "docs/NGHIEN_CUU_DA_MA_WALK_FORWARD.md",
+      "tags": "bao-ve bay benchmark"
+    },
+    {
+      "term": "[Bẫy] Có XGBoost / Kafka / Iceberg không?",
+      "answer": "**Không còn.** Ba mô hình: LR, ARIMA, LSTM. Kafka, Iceberg, tin tức đã gỡ. Batch Parquet + MinIO + MySQL đủ prototype.",
+      "code": "docs/architecture.md",
+      "tags": "bao-ve bay stack"
+    },
+    {
+      "term": "[So sánh] 1 bước hold-out vs 30 phiên tương lai",
+      "answer": "**Metric chính = 1 phiên hold-out** (MAE, hướng, persistence). 30 phiên = minh họa lặp, sai số cộng dồn. Demo horizon **5**, không 30.",
+      "code": "frontend Forecasting horizon",
+      "tags": "bao-ve so-sanh horizon"
+    },
+    {
+      "term": "[So sánh] Model đánh giá vs model phục vụ",
+      "answer": "Đánh giá: fit train, chấm test độc lập. Phục vụ: có thể refit full lịch sử để đoán phiên tới. **Không** lấy MAE full-fit làm bằng chứng. Registry tách hai bản.",
+      "code": "backend/app/forecasting/trainer.py",
+      "tags": "bao-ve so-sanh fit"
+    },
+    {
+      "term": "[Code] Next-bar execution nằm dòng nào?",
+      "answer": "`execution_signal = signals.shift(1).fillna(0)` trong `BacktestEngine.run`. Tín hiệu đóng cửa t, khớp open (fallback close) t+1.",
+      "code": "backend/app/backtesting/engine.py",
+      "tags": "bao-ve code backtest"
+    },
+    {
+      "term": "[Code] Persistence baseline là gì?",
+      "answer": "Naive: dự báo close phiên sau = close phiên này. Mọi mô hình phải so MAE/hướng với nó. Ôm baseline = chưa học được gì ngoài random walk.",
+      "code": "backend/app/forecasting/predictor.py _score_baseline",
+      "tags": "bao-ve code baseline"
+    },
+    {
+      "term": "[Số] Walk-forward đa mã nhớ 3 con",
+      "answer": "102 mã / 14 nhóm / ~3722 cửa sổ cặp. Trung vị excess MA ≈ −2,45%, RSI ≈ −0,56%. Hold thắng phần lớn mã. Drawdown chiến lược nhỏ hơn hold.",
+      "code": "backend/data/multi_symbol_walkforward.json",
+      "tags": "bao-ve so walk-forward"
+    },
+    {
+      "term": "[Demo] 4 màn bảo vệ theo thứ tự",
+      "answer": "1 Dashboard (Gold còn dữ liệu) → 2 Thị trường/kỹ thuật → 3 Dự báo horizon 5 + hold-out → 4 Backtest tab một mã MA 20/50 vs hold. Không mở Agent, population, horizon 30, train LSTM live.",
+      "code": "frontend/src/pages/",
+      "tags": "bao-ve demo"
+    },
+    {
+      "term": "[Demo] Quality gate đỏ thì nói gì?",
+      "answer": "Cổng **đúng khi từ chối**. Live từng `failed` vì `layer_agreement` mã ACH; freshness/forming warning. Demo không dùng ACH. Không pretent mọi mã sạch.",
+      "code": "GET /api/v1/quality/gate",
+      "tags": "bao-ve demo quality"
+    },
+    {
+      "term": "[Đóng góp] Một câu slide",
+      "answer": "Nền tảng ingest–lakehouse–dự báo–backtest **kiểm chứng được**: tách mô hình đánh giá/phục vụ, sổ dự báo bất biến, đối chứng naive và mua-và-giữ; thực nghiệm cho thấy chiến lược kỹ thuật naive **không** vượt hold trên mẫu đã chạy.",
+      "code": "docs/README.md",
+      "tags": "bao-ve dong-gop"
+    },
+    {
+      "term": "MinIO vs MySQL phân vai?",
+      "answer": "MinIO: file lớn Parquet (OHLCV các tầng, model, backtest). MySQL: lần chạy, registry, sổ `predictions`, hội thoại agent. Không nhét 10 năm nến vào MySQL.",
+      "code": "backend/app/database/",
+      "tags": "bao-ve minio mysql"
+    },
+    {
+      "term": "Phí 0,1% và slippage 0,05% lấy đâu?",
+      "answer": "Tham số mô phỏng mặc định, **cùng hai phía** so sánh (chiến lược và hold). Không phải phí sàn thật. Form web ghi tỉ lệ + % quy đổi.",
+      "code": "frontend BacktestParameterForm",
+      "tags": "bao-ve phi"
+    },
+    {
+      "term": "Walk-forward ở đây có tối ưu MA trên train không?",
+      "answer": "**Không.** Đoạn train = warmup chỉ báo. Luật 20/50 cố định, lăn thời gian. Không phải WFO Pardo, không PBO/CPCV Lopez de Prado.",
+      "code": "backend/app/backtesting/walk_forward.py",
+      "tags": "bao-ve wfo"
+    },
+    {
+      "term": "Agent trả được mọi câu không?",
+      "answer": "Không. Chỉ tool: giá, chỉ báo, forecast, backtest, fundamental, vài số hệ thống. Horizon 1–30, lookback ≤500. Không login. Không diễn Agent lúc bảo vệ.",
+      "code": "backend/app/agent/",
+      "tags": "bao-ve agent"
+    },
+    {
+      "term": "Tên Anchor nghĩa là gì trên logo?",
+      "answer": "Bar đóng cửa gần nhất là mốc. Logo: đường giá → chấm close → chân xuống đường nền phiên. Mọi cửa sổ đo lùi từ đó. Không dùng icon neo hàng hải.",
+      "code": "frontend/src/components/common/BrandMark.tsx",
+      "tags": "bao-ve brand"
+    },
+    {
+      "term": "[Đúng/Sai] Sổ dự báo được upsert đổi số rồi giữ abs_error cũ?",
+      "answer": "**Sai (đã sửa).** Dự báo đã chấm thì giá/sai số bất biến; bản chưa chấm đổi được ghi `prediction_revisions`. Backfill không đè bản phát hành.",
+      "code": "backend/app/database/repositories/prediction_repository.py",
+      "tags": "bao-ve ledger"
+    },
+    {
+      "term": "Vốn backtest 10000 trên AAPL và FPT cùng nghĩa không?",
+      "answer": "Không. Theo **tiền niêm yết của mã** (USD vs VND), không theo quốc gia người dùng, không FX.",
+      "code": "currencyForSymbol",
+      "tags": "bao-ve currency"
+    },
+    {
+      "term": "Watchlist còn 12 mã cứng không?",
+      "answer": "Không. Người dùng thêm/gỡ mã đã có Bronze; lưu localStorage. Mỗi dòng: %, sparkline 30 phiên, close, ngày bar. Tape dùng cùng list.",
+      "code": "frontend/src/hooks/useWatchlist.ts",
+      "tags": "bao-ve watchlist"
+    },
+    {
+      "term": "Luận văn Heading 1–4 và chú thích hình/bảng?",
+      "answer": "Nội dung: Heading 1 chương, 2 mục, 3 tiểu mục, 4 mức 3 (nghiêng). Hình style **TenHinh**, bảng **TenBang**. TOC Word `\\o 1-4`, hình `\\t TenHinh`, bảng `\\t TenBang`. Ctrl+A rồi F9.",
+      "code": "KHOA_LUAN/docx_kit.py",
+      "tags": "bao-ve luan-van"
+    }
+  ]
+}

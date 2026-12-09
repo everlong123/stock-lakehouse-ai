@@ -1,0 +1,3 @@
+Caption=46
+TOC=TOC \o "1-3" \h \z \u | TOC \h \z \c "Hinh" | TOC \h \z \c "Bang"
+SEQ_n=44 unique=['SEQ Bang \\* ARABIC', 'SEQ Hinh \\* ARABIC']

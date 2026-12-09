@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchTape, type TapeQuote } from "@/api/stocks";
 import { useMarket } from "@/hooks/useMarket";
 import { changeClass, formatPercent, formatPrice } from "@/utils/format";
-import { WATCHLIST_SYMBOLS } from "@/utils/constants";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { useWatchlist } from "@/hooks/useWatchlist";
 
 /**
  * The market tape: a horizontal strip of real closes that scrolls under
@@ -49,13 +49,12 @@ import { useI18n } from "@/lib/i18n";
 export function MarketTape() {
   const { locale } = useI18n();
   const { symbol, setSymbol } = useMarket();
+  const { symbols: watched } = useWatchlist();
+  const tapeSymbols = [...new Set([...watched, symbol])];
 
   const tape = useQuery({
-    queryKey: ["tape", WATCHLIST_SYMBOLS.join(","), symbol],
-    // The selected symbol is appended to the watchlist so the market
-    // clock at the right of the band always has a session to report,
-    // even for a ticker that is not on the watchlist.
-    queryFn: () => fetchTape([...new Set([...WATCHLIST_SYMBOLS, symbol])]),
+    queryKey: ["tape", tapeSymbols.join(",")],
+    queryFn: () => fetchTape(tapeSymbols),
     refetchInterval: 60_000,
     staleTime: 30_000,
     retry: 1,

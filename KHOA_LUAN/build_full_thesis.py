@@ -67,12 +67,15 @@ def build_all():
     # --- Front matter (phan danh muc se duoc chen lai sau)
     build_cover()
     build_cover_sub()
+    T.new_section(bordered=False)
     build_review_form("Giáo viên hướng dẫn")
     build_review_form("Giáo viên phản biện")
     build_acknowledgement()
     build_abstract()
     build_outline()
-    build_toc()
+
+    toc_anchor = doc.add_paragraph()
+    toc_anchor.add_run("[[MUC_LUC]]")
 
     # --- Muc vi tri danh muc hinh/bang (placeholder)
     anchor = _insert_placeholder()
@@ -93,6 +96,10 @@ def build_all():
     build_appendix()
 
     # --- Sinh danh muc hinh/bang tu noi dung that (dat them vao cuoi)
+    toc_start = len(list(doc.element.body))
+    build_toc()
+    _move_list_block(doc, "[[MUC_LUC]]", toc_anchor, toc_start)
+
     list_start = len(list(doc.element.body))
     build_list_of_figures()
     _move_list_block(doc, "[[DANH_MUC_HINH_BANG]]", anchor, list_start)
@@ -100,7 +107,11 @@ def build_all():
     T.add_page_numbers()
 
     out = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.docx")
-    T.save(out)
+    try:
+        T.save(out)
+    except PermissionError:
+        out = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE_MOI.docx")
+        T.save(out)
     return out
 
 

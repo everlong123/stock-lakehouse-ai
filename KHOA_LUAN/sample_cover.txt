@@ -1,0 +1,28 @@
+2|CENTER (1)|TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+3|CENTER (1)|KHOA CÔNG NGHỆ THÔNG TIN
+10|CENTER (1)|PHẠM TUẤN MINH - 21110840
+11|CENTER (1)|LÊ QUỐC VĂN - 21110862
+13|CENTER (1)|ĐỀ TÀI
+14|CENTER (1)|XÂY DỰNG WEBSITE KINH DOANH THỜI TRANG TÍCH HỢP PHÒNG THỬ ĐỒ ẢO
+16|CENTER (1)|KHÓA LUẬN TỐT NGHIỆP
+20|CENTER (1)|GIÁO VIÊN HƯỚNG DẪN:
+21|CENTER (1)|TS. NGUYỄN THÀNH SƠN
+25|JUSTIFY (3)|TP. Hồ Chí Minh, tháng 6 năm 2026
+26|CENTER (1)|TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+27|CENTER (1)|KHOA CÔNG NGHỆ THÔNG TIN
+34|CENTER (1)|PHẠM TUẤN MINH - 21110840
+35|CENTER (1)|LÊ QUỐC VĂN - 21110862
+37|CENTER (1)|ĐỀ TÀI
+38|CENTER (1)|XÂY DỰNG WEBSITE KINH DOANH THỜI TRANG TÍCH HỢP PHÒNG THỬ ĐỒ ẢO
+40|CENTER (1)|KHÓA LUẬN TỐT NGHIỆP
+45|CENTER (1)|GIÁO VIÊN HƯỚNG DẪN:
+46|CENTER (1)|TS. NGUYỄN THÀNH SƠN
+50|JUSTIFY (3)|TP. Hồ Chí Minh, tháng 6 năm 2026
+51|CENTER (1)|PHIẾU NHẬN XÉT CỦA GIÁO VIÊN PHẢN BIỆN
+52|JUSTIFY (3)|Họ và tên sinh viên 1: Phạm Tuấn Minh			MSSV: 21110840
+53|JUSTIFY (3)|Họ và tên sinh viên 2: Lê Quốc Văn			MSSV: 21110862
+54|JUSTIFY (3)|Ngành: Công nghệ thông tin
+55|JUSTIFY (3)|Tên đề tài: Xây dựng Website kinh doanh thời trang tích hợp phòng thử đồ ảo
+56|JUSTIFY (3)|Giảng viên phản biện: TS. Nguyễn Thành Sơn
+57|CENTER (1)|NHẬN XÉT
+58|JUSTIFY (3)|1. Về nội dung đề tài và khối lượng thực hiện:

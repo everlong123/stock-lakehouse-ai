@@ -239,6 +239,10 @@ DECKS: dict[str, dict[str, str]] = {
         "title": "Stock Lakehouse :: 12 - Fundamental, Macro & Order book",
         "deck_id": 1740110012,
     },
+    "13-bao-ve": {
+        "title": "Stock Lakehouse :: 13 - Bao ve hoi dong (bay cau + bay bay)",
+        "deck_id": 1740110013,
+    },
 }
 
 

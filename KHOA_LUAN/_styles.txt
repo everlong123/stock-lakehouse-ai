@@ -1,0 +1,2 @@
+H1=12 H2=53 H3=98 H4=8 TenHinh=16 TenBang=28
+TOC=TOC \o "1-4" \h \z \u | TOC \h \z \t "TenHinh,1" | TOC \h \z \t "TenBang,1"

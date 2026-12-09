@@ -127,9 +127,7 @@ def _abstract_body(lang="vi"):
 def build_abstract():
     """Trang TOM TAT (tieng Viet) + ABSTRACT (English) + tu khoa."""
     for lang, title in (("vi", "TÓM TẮT"), ("en", "ABSTRACT")):
-        T.page_break()
-        center(title, size=14, bold=True)
-        blank(1)
+        T.part_title(title)
         paras, keywords = _abstract_body(lang)
         for para in paras:
             T.p(para)

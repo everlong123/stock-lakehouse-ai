@@ -1,0 +1,8 @@
+H1_text=TÓM TẮT
+H1_child_order=bookmarkStart,pPr,r,bookmarkEnd
+H1_pPr=pStyle,spacing,jc,autoSpaceDE,autoSpaceDN,outlineLvl
+pStyle=Heading1
+outlineLvl=0
+INSTR=[TOC \o "1-4" \h \z \u]
+TOC_p_children=pPr,r,r,r,r,r
+TenHinh_ok

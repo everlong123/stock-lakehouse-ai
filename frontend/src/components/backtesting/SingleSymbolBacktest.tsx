@@ -212,26 +212,21 @@ export function SingleSymbolBacktest({
               </h2>
             </div>
             <div className="mt-4 max-h-[480px] overflow-auto rounded border border-hairline bg-surface shadow-sm">
-              <table className="table">
-                <thead className="sticky top-0">
+              <table className="table min-w-[56rem] table-fixed">
+                <colgroup>
+                  <col className="w-[11rem]" />
+                  <col className="w-[11rem]" />
+                  <col />
+                  <col />
+                  <col />
+                  <col />
+                  <col />
+                  <col className="w-[7.5rem]" />
+                </colgroup>
+                <thead className="sticky top-0 z-10">
                   <tr>
-                    {/*
-                      THE COLUMN HEADERS ARE TRANSLATED, NOT HARD-CODED.
-
-                      The trade table is the last block on the page, and its
-                      headers used to be English literals ("Entry", "Exit",
-                      "Qty", ...) while every other label on the page
-                      followed the active locale. Switching to English left
-                      the table in English anyway; switching to Vietnamese
-                      left it in English too - the one block that never
-                      changed.
-
-                      The header cells are also RIGHT-ALIGNED as numbers
-                      (they hold prices, quantities and money), which is why
-                      they do not use the usual left-aligned label style.
-                    */}
-                    <th>{t("backtest.col_entry_date", locale)}</th>
-                    <th>{t("backtest.col_exit_date", locale)}</th>
+                    <th className="text-left">{t("backtest.col_entry_date", locale)}</th>
+                    <th className="text-left">{t("backtest.col_exit_date", locale)}</th>
                     <th className="text-right">{t("backtest.col_entry_price", locale)}</th>
                     <th className="text-right">{t("backtest.col_exit_price", locale)}</th>
                     <th className="text-right">{t("backtest.col_quantity", locale)}</th>
@@ -243,19 +238,17 @@ export function SingleSymbolBacktest({
                 <tbody>
                   {result.trades.map((trade, index) => (
                     <tr key={index}>
-                      <td className="font-mono whitespace-nowrap text-muted">{shortDate(trade.entry_time)}</td>
-                      <td className="font-mono whitespace-nowrap text-muted">{shortDate(trade.exit_time)}</td>
-                      <td className="font-mono tabular-nums">{formatNumber(trade.entry_price)}</td>
-                      <td className="font-mono tabular-nums">{formatNumber(trade.exit_price)}</td>
-                      <td className="font-mono tabular-nums">{formatNumber(trade.quantity, 4)}</td>
-                      <td className="font-mono tabular-nums text-muted">{formatNumber(trade.fees)}</td>
-                      <td className="font-mono font-semibold tabular-nums">
-                        <span className={trade.pnl >= 0 ? "text-up" : "text-negative"}>
-                          {formatNumber(trade.pnl)}
-                        </span>
+                      <td className="whitespace-nowrap text-left font-mono tabular-nums text-muted">{shortDate(trade.entry_time)}</td>
+                      <td className="whitespace-nowrap text-left font-mono tabular-nums text-muted">{shortDate(trade.exit_time)}</td>
+                      <td className="text-right font-mono tabular-nums">{formatNumber(trade.entry_price)}</td>
+                      <td className="text-right font-mono tabular-nums">{formatNumber(trade.exit_price)}</td>
+                      <td className="text-right font-mono tabular-nums">{formatNumber(trade.quantity, 4)}</td>
+                      <td className="text-right font-mono tabular-nums text-muted">{formatNumber(trade.fees)}</td>
+                      <td className={`text-right font-mono font-semibold tabular-nums ${trade.pnl >= 0 ? "text-up" : "text-negative"}`}>
+                        {formatNumber(trade.pnl)}
                       </td>
-                      <td>
-                        <Badge variant={trade.return_pct >= 0 ? "up" : "negative"}>
+                      <td className="text-right">
+                        <Badge variant={trade.return_pct >= 0 ? "up" : "negative"} className="ml-auto">
                           {trade.return_pct >= 0 ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
                           {formatPercent(trade.return_pct)}
                         </Badge>

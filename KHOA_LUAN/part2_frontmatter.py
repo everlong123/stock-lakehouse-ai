@@ -15,9 +15,8 @@ def build_outline():
     T.page_break()
     center("ĐỀ CƯƠNG CHI TIẾT KHÓA LUẬN TỐT NGHIỆP", size=14, bold=True)
     blank(1)
-    for i, (name, mssv) in enumerate(SV, 1):
-        left(f"Họ và tên sinh viên {i}: {name}", size=13)
-        left(f"Mã số sinh viên {i}: {mssv}", size=13)
+    left(f"Họ và tên sinh viên: {SV[0][0]}", size=13)
+    left(f"Mã số sinh viên: {SV[0][1]}", size=13)
     left("Thời gian làm khóa luận tốt nghiệp: Học kỳ 2, năm học 2025 – 2026", size=13)
     left(f"Chuyên ngành: {CHUYEN_NGANH}", size=13)
     left(f"Tên đề tài: {DE_TAI.title()}", size=13)
@@ -132,15 +131,18 @@ def build_outline():
 #  MUC LUC
 # =====================================================================
 def build_toc():
+    """Muc luc chuong: chi truong TOC Word theo Heading 1-4 (Mau-5)."""
     T.page_break()
     center("MỤC LỤC", size=14, bold=True)
-    blank(1)
-
-    # Muc luc su dung truong TOC (complex field -> Word giu nguyen khi save)
     p = doc.add_paragraph()
     _spacing(p, line=1.5)
     _no_autospace(p)
-    add_complex_field(p, r'TOC \o "1-3" \h \z \u', placeholder="", size=13)
+    add_complex_field(
+        p,
+        r'TOC \o "1-4" \h \z \u',
+        placeholder="Mở Word → cho phép cập nhật trường (F9) để hiện mục lục.",
+        size=13,
+    )
 
 
 # =====================================================================
@@ -152,35 +154,29 @@ def build_list_of_figures():
     Ham nay duoc goi SAU khi da build xong phan noi dung, va cac trang
     danh muc duoc di chuyen (move) ve truoc danh muc tu viet tat.
     """
-    # --- Danh muc hinh
     T.page_break()
     center("DANH MỤC CÁC HÌNH ẢNH", size=14, bold=True)
-    blank(1)
-    for no, cap, bm in T.fig_list:
-        p = doc.add_paragraph()
-        _spacing(p, line=1.4, before=0, after=2)
-        _no_autospace(p)
-        pf = p.paragraph_format
-        pf.left_indent = Cm(1.0)
-        pf.first_line_indent = Cm(-1.0)
-        _set_font(p.add_run(f"Hình {no}. "), size=13, bold=True)
-        _set_font(p.add_run(cap), size=13)
-        T.pageref(p, bm, size=13)
+    p = doc.add_paragraph()
+    _spacing(p, line=1.5)
+    _no_autospace(p)
+    add_complex_field(
+        p,
+        r'TOC \h \z \t "TenHinh,1"',
+        placeholder="Mở Word → F9 để hiện danh mục hình (style TenHinh).",
+        size=13,
+    )
 
-    # --- Danh muc bang
     T.page_break()
     center("DANH MỤC CÁC BẢNG BIỂU", size=14, bold=True)
-    blank(1)
-    for no, cap, bm in T.tab_list:
-        p = doc.add_paragraph()
-        _spacing(p, line=1.4, before=0, after=2)
-        _no_autospace(p)
-        pf = p.paragraph_format
-        pf.left_indent = Cm(1.0)
-        pf.first_line_indent = Cm(-1.0)
-        _set_font(p.add_run(f"Bảng {no}. "), size=13, bold=True)
-        _set_font(p.add_run(cap), size=13)
-        T.pageref(p, bm, size=13)
+    p = doc.add_paragraph()
+    _spacing(p, line=1.5)
+    _no_autospace(p)
+    add_complex_field(
+        p,
+        r'TOC \h \z \t "TenBang,1"',
+        placeholder="Mở Word → F9 để hiện danh mục bảng (style TenBang).",
+        size=13,
+    )
 
 
 def _add_pageref(p):

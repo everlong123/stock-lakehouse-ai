@@ -9,7 +9,7 @@ Agent dùng tool calling. LLM không được bịa dữ liệu - mọi con số
 | `query_stock_data` | Lịch sử OHLCV theo khoảng thời gian |
 | `get_market_summary` | Tổng quan thị trường (symbol, giá mới nhất, % thay đổi) |
 | `calculate_indicators` | SMA / EMA / RSI / MACD / Bollinger Bands |
-| `forecast_stock` | Dự báo N-day bằng Linear Regression / ARIMA / LSTM |
+| `forecast_stock` | Dự báo N phiên (horizon 1–30) bằng Linear Regression / ARIMA / LSTM — **không có XGBoost** |
 | `compare_models` | So sánh 3 model trên cùng 1 symbol |
 | `run_backtest` | Chạy MA Crossover hoặc RSI Strategy |
 | `run_walk_forward` | Walk-forward validation cho model |
@@ -30,6 +30,8 @@ Agent dùng tool calling. LLM không được bịa dữ liệu - mọi con số
 
 Mỗi tool có Pydantic input/output schema riêng.
 
+**Không trả lời mọi câu.** Chỉ số liệu từ tool (OHLCV, chỉ báo, forecast, backtest, fundamental, vài số hệ thống). Chat tối đa 4000 ký tự. Không login trên API — đủ prototype local, không phải production. Prompt cấm bịa số và cấm lệnh mua bán.
+
 ## System prompt
 
 ```
@@ -49,6 +51,7 @@ Các kết quả phân tích và dự báo không phải khuyến nghị đầu 
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=<free-key-from-aistudio.google.com>
 GEMINI_MODEL=gemini-2.0-flash-exp
+# Nếu hết key: local keyword router, vẫn gọi tool backend.
 ```
 
 ## Local Tool Router (fallback)

@@ -23,9 +23,10 @@ Quy tac dinh dang (theo Mau-5-TrinhBay-KLTN.docx):
 import os
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_BREAK
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.enum.section import WD_SECTION, WD_ORIENT
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
@@ -136,6 +137,7 @@ def add_complex_field(paragraph, instr, placeholder="1", size=13, bold=False,
     r.append(_field_rpr(size, bold, italic))
     fc = OxmlElement("w:fldChar")
     fc.set(qn("w:fldCharType"), "begin")
+    fc.set(qn("w:dirty"), "true")
     r.append(fc)
     p.append(r)
 
@@ -144,7 +146,7 @@ def add_complex_field(paragraph, instr, placeholder="1", size=13, bold=False,
     r.append(_field_rpr(size, bold, italic))
     it = OxmlElement("w:instrText")
     it.set(qn("xml:space"), "preserve")
-    it.text = instr
+    it.text = f" {instr.strip()} "
     r.append(it)
     p.append(r)
 
@@ -185,6 +187,7 @@ class Thesis:
         self.tab_no = 0
         self.fig_list = []   # (so, ten)
         self.tab_list = []
+        self.toc_list = []   # (level, text, bookmark)
 
     # ---- page setup
     def _setup_page(self):
@@ -211,6 +214,8 @@ class Thesis:
         pf.space_after = Pt(0)
         pf.space_before = Pt(0)
         self._setup_toc_styles()
+        self._setup_heading_styles()
+        self._enable_update_fields()
 
     def _setup_toc_styles(self):
         """Ep font Times New Roman cho cac style muc luc (TOC1..TOC3, TOC Heading).
@@ -239,14 +244,135 @@ class Thesis:
             spf.space_after = Pt(0)
             spf.space_before = Pt(0)
 
+    def _setup_heading_styles(self):
+        """Mau-5: H1 chuong; H2 muc 1; H3 muc 2; H4 muc 3. TenHinh/TenBang rieng, khong vao muc luc chuong."""
+        specs = [
+            ("Heading 1", 14, True, False, WD_ALIGN_PARAGRAPH.CENTER, 6, 12),
+            ("Heading 2", 13, True, False, WD_ALIGN_PARAGRAPH.LEFT, 10, 6),
+            ("Heading 3", 13, True, False, WD_ALIGN_PARAGRAPH.LEFT, 8, 4),
+            ("Heading 4", 13, False, True, WD_ALIGN_PARAGRAPH.LEFT, 6, 3),
+        ]
+        for name, size, bold, italic, align, before, after in specs:
+            try:
+                s = self.doc.styles[name]
+            except KeyError:
+                continue
+            s.font.name = FONT
+            s.font.size = Pt(size)
+            s.font.bold = bold
+            s.font.italic = italic
+            s.font.color.rgb = RGBColor(0, 0, 0)
+            rpr = s.element.get_or_add_rPr()
+            rf = rpr.find(qn("w:rFonts"))
+            if rf is None:
+                rf = OxmlElement("w:rFonts")
+                rpr.insert(0, rf)
+            for a in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+                rf.set(qn(a), FONT)
+            pf = s.paragraph_format
+            pf.alignment = align
+            pf.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
+            pf.line_spacing = 1.5
+            pf.space_before = Pt(before)
+            pf.space_after = Pt(after)
+            ppr = s.element.get_or_add_pPr()
+            for old in ppr.findall(qn("w:outlineLvl")):
+                ppr.remove(old)
+            ol = OxmlElement("w:outlineLvl")
+            ol.set(qn("w:val"), str(["Heading 1", "Heading 2", "Heading 3", "Heading 4"].index(name)))
+            ppr.append(ol)
+        self._add_named_style("TenHinh", 11, True, False, WD_ALIGN_PARAGRAPH.CENTER, 3, 8)
+        self._add_named_style("TenBang", 11, True, False, WD_ALIGN_PARAGRAPH.CENTER, 8, 3)
+
+    def _add_named_style(self, name, size, bold, italic, align, before, after):
+        styles = self.doc.styles
+        try:
+            s = styles[name]
+        except KeyError:
+            s = styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
+        s.font.name = FONT
+        s.font.size = Pt(size)
+        s.font.bold = bold
+        s.font.italic = italic
+        s.font.color.rgb = RGBColor(0, 0, 0)
+        rpr = s.element.get_or_add_rPr()
+        rf = rpr.find(qn("w:rFonts"))
+        if rf is None:
+            rf = OxmlElement("w:rFonts")
+            rpr.insert(0, rf)
+        for a in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+            rf.set(qn(a), FONT)
+        pf = s.paragraph_format
+        pf.alignment = align
+        pf.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
+        pf.line_spacing = 1.15
+        pf.space_before = Pt(before)
+        pf.space_after = Pt(after)
+        ppr = s.element.get_or_add_pPr()
+        for old in ppr.findall(qn("w:outlineLvl")):
+            ppr.remove(old)
+        lvl = OxmlElement("w:outlineLvl")
+        lvl.set(qn("w:val"), "9")
+        ppr.append(lvl)
+
+    def _enable_update_fields(self):
+        """Word cap nhat TOC/PAGEREF khi mo file."""
+        settings = self.doc.settings.element
+        for old in settings.findall(qn("w:updateFields")):
+            settings.remove(old)
+        el = OxmlElement("w:updateFields")
+        el.set(qn("w:val"), "true")
+        settings.append(el)
+
+    def set_page_border(self, section=None, on=True):
+        """Khung bia: vien kep quanh trang (Mau bìa HCMUTE)."""
+        sec = section or self.doc.sections[0]
+        sect_pr = sec._sectPr
+        for old in sect_pr.findall(qn("w:pgBorders")):
+            sect_pr.remove(old)
+        if not on:
+            return
+        borders = OxmlElement("w:pgBorders")
+        borders.set(qn("w:offsetFrom"), "page")
+        for edge in ("top", "left", "bottom", "right"):
+            el = OxmlElement(f"w:{edge}")
+            el.set(qn("w:val"), "triple")
+            el.set(qn("w:sz"), "24")
+            el.set(qn("w:space"), "18")
+            el.set(qn("w:color"), "1F4E79")
+            borders.append(el)
+        sect_pr.append(borders)
+
+    def new_section(self, bordered=False):
+        """Ngat phan: het khung bia, bat dau than bai (so trang)."""
+        p = self.doc.add_paragraph()
+        _spacing(p, line=1.0)
+        run = p.add_run()
+        br = OxmlElement("w:br")
+        br.set(qn("w:type"), "page")
+        run._r.append(br)
+        self.doc.add_section()
+        sec = self.doc.sections[-1]
+        sec.page_width = Cm(21.0)
+        sec.page_height = Cm(29.7)
+        sec.orientation = WD_ORIENT.PORTRAIT
+        sec.top_margin = Cm(2.0)
+        sec.bottom_margin = Cm(2.0)
+        sec.left_margin = Cm(3.0)
+        sec.right_margin = Cm(2.0)
+        self.set_page_border(sec, on=bordered)
+        return sec
+
     # ---- page number in footer (centered)
     def add_page_numbers(self, start=1, fmt="decimal"):
-        sec = self.doc.sections[0]
-        sec.footer.is_linked_to_previous = False
-        p = sec.footer.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        _spacing(p, line=1.0)
-        add_complex_field(p, "PAGE", placeholder="1", size=11)
+        for i, sec in enumerate(self.doc.sections):
+            sec.footer.is_linked_to_previous = False
+            p = sec.footer.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            _spacing(p, line=1.0)
+            if i == 0:
+                continue
+            add_complex_field(p, "PAGE", placeholder="1", size=11)
 
     # ---- page break
     def page_break(self):
@@ -266,7 +392,8 @@ class Thesis:
         start.set(qn("w:name"), name)
         end = OxmlElement("w:bookmarkEnd")
         end.set(qn("w:id"), bid)
-        p._p.insert(0, start)
+        ppr = p._p.get_or_add_pPr()
+        ppr.addnext(start)
         p._p.append(end)
         return name
 
@@ -277,48 +404,58 @@ class Thesis:
         return p
 
     # ---- headings
+    def _register_toc(self, p, text, level):
+        bm = f"_Toc{len(self.toc_list) + 1}"
+        self._add_bookmark(p, bm)
+        self.toc_list.append((level, text, bm))
+        return p
+
     def chapter(self, text, page_break=True):
-        """Ten chuong: 14 - in hoa - dam - canh giua."""
+        """Ten chuong: 14 - in hoa - dam - canh giua. Heading 1 de muc luc bat."""
         if page_break:
             self.page_break()
-        p = self.doc.add_paragraph()
+        p = self.doc.add_paragraph(text, style="Heading 1")
         _spacing(p, line=1.5, before=6, after=12, align=WD_ALIGN_PARAGRAPH.CENTER)
         _no_autospace(p)
-        _set_font(p.add_run(text), size=14, bold=True)
-        set_outline_level(p, 0)          # muc 1 trong muc luc
+        for run in p.runs:
+            _set_font(run, size=14, bold=True)
+        set_outline_level(p, 0)
         return p
 
     def h1(self, text):
-        """Tien muc muc 1: 13 - in hoa - dam - canh trai."""
-        p = self.doc.add_paragraph()
+        """Tien muc muc 1: 13 - in hoa - dam - canh trai. Heading 2."""
+        p = self.doc.add_paragraph(text, style="Heading 2")
         _spacing(p, line=1.5, before=10, after=6, align=WD_ALIGN_PARAGRAPH.LEFT)
         _no_autospace(p)
-        _set_font(p.add_run(text), size=13, bold=True)
-        set_outline_level(p, 1)          # muc 2 trong muc luc
+        for run in p.runs:
+            _set_font(run, size=13, bold=True)
+        set_outline_level(p, 1)
         return p
 
     def h2(self, text, outline=True):
-        """Tien muc muc 2: 13 - chu thuong - dam - canh trai.
-
-        outline=False: dung cho muc phu trong phan danh muc, khong dua
-        vao muc luc chinh (tranh bi "Nhien vu cua KLTN" lot vao muc luc).
-        """
-        p = self.doc.add_paragraph()
+        """Tien muc muc 2: 13 - chu thuong - dam - canh trai. Heading 3."""
+        p = self.doc.add_paragraph(text, style="Heading 3" if outline else "Normal")
         _spacing(p, line=1.5, before=8, after=4, align=WD_ALIGN_PARAGRAPH.LEFT)
         _no_autospace(p)
-        _set_font(p.add_run(text), size=13, bold=True)
+        for run in p.runs:
+            _set_font(run, size=13, bold=True)
         if outline:
-            set_outline_level(p, 2)      # muc 3 trong muc luc
+            set_outline_level(p, 2)
         return p
 
     def h3(self, text):
-        """Tien muc muc 3: 13 - chu thuong - nghieng - canh trai."""
-        p = self.doc.add_paragraph()
+        """Tien muc muc 3 (Mau-5): 13 nghieng, Heading 4."""
+        p = self.doc.add_paragraph(text, style="Heading 4")
         _spacing(p, line=1.5, before=6, after=3, align=WD_ALIGN_PARAGRAPH.LEFT)
         _no_autospace(p)
-        _set_font(p.add_run(text), size=13, italic=True)
-        set_outline_level(p, 3)          # muc 4 (TOC \o "1-3" se bo qua)
+        for run in p.runs:
+            _set_font(run, size=13, italic=True, bold=False)
+        set_outline_level(p, 3)
         return p
+
+    def part_title(self, text, page_break=True):
+        """Tieu de phan (Mo dau, Tom tat, Ket luan) — Heading 1, vao muc luc."""
+        return self.chapter(text, page_break=page_break)
 
     # ---- body
     def p(self, text, indent=1.0, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=13, bold=False,
@@ -370,21 +507,41 @@ class Thesis:
         _set_font(para.add_run(text), size=size)
         return para
 
-    def caption_above(self, text):
-        """Ten bang: 11 - dam - canh giua - tren bang."""
-        p = self.doc.add_paragraph()
-        _spacing(p, line=1.15, before=8, after=3, align=WD_ALIGN_PARAGRAPH.CENTER)
+    def _caption_para(self, text, before, after):
+        try:
+            p = self.doc.add_paragraph(style="Caption")
+        except KeyError:
+            p = self.doc.add_paragraph()
+        _spacing(p, line=1.15, before=before, after=after, align=WD_ALIGN_PARAGRAPH.CENTER)
         _no_autospace(p)
+        for run in p.runs:
+            run.text = ""
         _set_font(p.add_run(text), size=11, bold=True)
         return p
 
-    def caption_below(self, text):
-        """Chu thich / ten hinh: 11 - dam - canh giua - duoi hinh."""
-        p = self.doc.add_paragraph()
-        _spacing(p, line=1.15, before=3, after=8, align=WD_ALIGN_PARAGRAPH.CENTER)
+    def _seq_caption(self, prefix, seq_name, number, body, before, after):
+        """Chu thich: style TenHinh hoac TenBang — muc luc hinh/bang lay tu style nay."""
+        style_name = "TenHinh" if seq_name == "Hinh" else "TenBang"
+        try:
+            p = self.doc.add_paragraph(style=style_name)
+        except KeyError:
+            p = self.doc.add_paragraph()
+        _spacing(p, line=1.15, before=before, after=after, align=WD_ALIGN_PARAGRAPH.CENTER)
         _no_autospace(p)
-        _set_font(p.add_run(text), size=11, bold=True)
+        for run in p.runs:
+            run.text = ""
+        _set_font(p.add_run(f"{prefix} "), size=11, bold=True)
+        add_complex_field(p, f"SEQ {seq_name} \\* ARABIC", placeholder=str(number), size=11, bold=True)
+        _set_font(p.add_run(f". {body}"), size=11, bold=True)
         return p
+
+    def caption_above(self, text):
+        """Ten bang khong SEQ (bang phu luc / ke hoach)."""
+        return self._caption_para(text, 8, 3)
+
+    def caption_below(self, text):
+        """Ten hinh khong SEQ."""
+        return self._caption_para(text, 3, 8)
 
     def note_below(self, text):
         """Chu thich bang: 10 - nghieng - canh giua - duoi bang."""
@@ -404,7 +561,7 @@ class Thesis:
         p.add_run().add_picture(path, width=Cm(width_cm))
         if note:
             self.note_below(note)
-        cp = self.caption_below(f"{label}. {body}")
+        cp = self._seq_caption("Hình", "Hinh", self.fig_no, body, 3, 8)
         bm = f"_Fig{self.fig_no}"
         self._add_bookmark(cp, bm)
         self.fig_list.append((self.fig_no, body, bm))
@@ -421,7 +578,7 @@ class Thesis:
             self.tab_no += 1
             label = f"Bảng {self.tab_no}"
             body = caption.split(". ", 1)[1] if ". " in caption else caption
-            cp = self.caption_above(f"{label}. {body}")
+            cp = self._seq_caption("Bảng", "Bang", self.tab_no, body, 8, 3)
             bm = f"_Tab{self.tab_no}"
             self._add_bookmark(cp, bm)
             self.tab_list.append((self.tab_no, body, bm))
@@ -447,10 +604,30 @@ class Thesis:
                          align=WD_ALIGN_PARAGRAPH.CENTER if i > 0 else WD_ALIGN_PARAGRAPH.LEFT)
                 _no_autospace(para)
                 _set_font(para.add_run(str(val)), size=size)
+        usable = 16.0
         if widths:
-            for r in t.rows:
-                for i, w in enumerate(widths):
-                    r.cells[i].width = Cm(w)
+            total = float(sum(widths))
+            if total <= 0:
+                widths = [usable / len(headers)] * len(headers)
+            elif abs(total - usable) > 0.05:
+                scale = usable / total
+                widths = [round(w * scale, 2) for w in widths]
+        else:
+            widths = [round(usable / len(headers), 2)] * len(headers)
+        tbl = t._tbl
+        tbl_pr = tbl.tblPr
+        if tbl_pr is None:
+            tbl_pr = OxmlElement("w:tblPr")
+            tbl.insert(0, tbl_pr)
+        tbl_w = tbl_pr.find(qn("w:tblW"))
+        if tbl_w is None:
+            tbl_w = OxmlElement("w:tblW")
+            tbl_pr.append(tbl_w)
+        tbl_w.set(qn("w:w"), str(int(usable * 567)))
+        tbl_w.set(qn("w:type"), "dxa")
+        for r in t.rows:
+            for i, w in enumerate(widths):
+                r.cells[i].width = Cm(w)
         if note:
             self.note_below(note)
         else:

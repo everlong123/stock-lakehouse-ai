@@ -1,96 +1,42 @@
-// Hiển thị các mã theo dõi cùng thông tin đã đọc từ kho dữ liệu.
-import { RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+// Danh sách theo dõi do người dùng chọn; mỗi dòng hiện đủ giá, %, ngày và sparkline từ lakehouse.
+import { Plus, RefreshCw, X } from "lucide-react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchCompare, fetchTape, type TapeQuote } from "@/api/stocks";
+import { fetchCompare, fetchSymbols, fetchTape, type TapeQuote } from "@/api/stocks";
 import { Sparkline } from "@/components/common/Sparkline";
+import { SymbolSearch } from "@/components/common/SymbolSearch";
 import { useMarket } from "@/hooks/useMarket";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import { currencyForSymbol, formatPrice } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { WATCHLIST_SYMBOLS } from "@/utils/constants";
 
-/**
- * The tickers carried by the watchlist.
- *
- * WHY THE SAME LIST AS THE NAV TAPE: the tape across the top and the
- * watchlist in the sidebar are two views of one decision - "which names am
- * I actually looking at". Picking different sets would make the two panels
- * disagree about what the user is tracking. The list itself lives in
- * `utils/constants` so the two components cannot drift apart.
- */
-
-/**
- * Lakehouse watchlist.
- *
- * WHY IT READS THE LAKEHOUSE AND NOT A LIVE TICK FEED
- * ----------------------------------------------------
- * This panel used to read the in-memory stream cache, which was fed by
- * WebSocket clients. That path was removed on 11/11/2026: the project is
- * a batch pipeline, so the only prices that exist are the closing bars
- * that the cron jobs wrote to Bronze and rebuilt into Gold.
- *
- * So the watchlist now reads `GET /api/v1/stocks/tape` — the same
- * endpoint that draws the navigation tape. Every number on it is a real
- * stored close with a real timestamp, and a symbol with no lakehouse data
- * is simply absent rather than shown as zero.
- *
- * WHY IT IS A LIST, NOT A GRID OF CARDS
- * -------------------------------------
- * A watchlist is a ranked set of rows. Rendering it as a grid of tiles
- * forces the eye to hunt across three columns to compare two tickers, when
- * the whole point of a watchlist is comparing them down a single column.
- *
- * Each row is a plain row separated by a hairline. The symbol is the
- * anchor (left, mono), the price is right-aligned in mono so the decimal
- * points line up, and the change sits under the price. Everything a
- * trader scans for is in a predictable column.
- *
- * WHY THERE IS A SPARKLINE AND WHERE ITS NUMBERS COME FROM
- * -------------------------------------------------------
- * A watchlist row without a shape only tells you where the price is now;
- * a row with a 30-session line also tells you which way it has been
- * going, which is the other half of the comparison a watchlist exists
- * for.
- *
- * The line is drawn from `GET /api/v1/stocks/compare?days=30`, which
- * returns the real stored closes of every ticker in ONE request. It is
- * not a second copy of the tape (which has only the last close) and it
- * is not a synthetic series - the closes are the lakehouse's own.
- */
-// Tải giá và dữ liệu biểu đồ thu nhỏ cho danh sách mã theo dõi.
 export function LakehouseWatchlist() {
   const { symbol, setSymbol } = useMarket();
   const { locale } = useI18n();
-  const [expanded, setExpanded] = useState(false);
+  const { symbols: watched, add, remove } = useWatchlist();
 
-  // Tải dữ liệu giá cho các mã thuộc danh sách theo dõi.
+  const catalogQuery = useQuery({
+    queryKey: ["symbols"],
+    queryFn: fetchSymbols,
+    staleTime: 5 * 60 * 1000,
+  });
+  const catalog = catalogQuery.data?.symbols ?? [];
+
   const query = useQuery({
-    // WHY THE KEY MATCHES THE TAPE'S KEY EXACTLY: the tape in the top
-    // band and this panel read the same endpoint for the same list. Two
-    // different cache keys would mean two identical requests, and the
-    // numbers on the two panels could differ by the time they landed.
-    queryKey: ["tape", WATCHLIST_SYMBOLS.join(","), symbol],
-    queryFn: () => fetchTape([...new Set([...WATCHLIST_SYMBOLS, symbol])]),
+    queryKey: ["tape", watched.join(",")],
+    queryFn: () => fetchTape(watched),
+    enabled: watched.length > 0,
     refetchInterval: 60_000,
     staleTime: 30_000,
     retry: 1,
   });
 
-  /**
-   * The 30-session closes behind each sparkline.
-   *
-   * WHY A SEPARATE REQUEST AND NOT THE TAPE: the tape endpoint returns one
-   * row per symbol - the last close and the change. A sparkline needs the
-   * whole series. The compare endpoint already serves exactly that for
-   * many symbols in one round trip, so the watchlist adds one request
-   * instead of twelve.
-   */
-  // Tải dữ liệu lịch sử phục vụ biểu đồ thu nhỏ.
   const sparkQuery = useQuery({
-    queryKey: ["watchlist-spark", WATCHLIST_SYMBOLS.join(",")],
-    queryFn: () => fetchCompare([...WATCHLIST_SYMBOLS], 30),
+    queryKey: ["watchlist-spark", watched.join(",")],
+    queryFn: () => fetchCompare([...watched], 30),
+    enabled: watched.length > 0,
     staleTime: 5 * 60_000,
     retry: 1,
   });
@@ -106,13 +52,13 @@ export function LakehouseWatchlist() {
     return map;
   }, [sparkQuery.data]);
 
-  const rows = (query.data ?? [])
-    // The selected symbol may not be on the watchlist; it is still
-    // shown, because it is the ticker the page is about.
-    .filter((row) => row.symbol !== symbol)
-    .sort((a, b) => a.symbol.localeCompare(b.symbol));
-  // Giới hạn số dòng khi danh sách đang thu gọn.
-  const visible = expanded ? rows : rows.slice(0, 6);
+  const quoteBySymbol = useMemo(() => {
+    const map = new Map<string, TapeQuote>();
+    for (const row of query.data ?? []) map.set(row.symbol, row);
+    return map;
+  }, [query.data]);
+
+  const rows = watched;
 
   return (
     <section className="rounded-lg border border-hairline bg-surface shadow-sm">
@@ -136,30 +82,40 @@ export function LakehouseWatchlist() {
         </Button>
       </div>
 
+      <div className="border-b border-hairline px-5 py-3">
+        <div className="flex items-center gap-2">
+          <Plus size={14} className="shrink-0 text-muted" aria-hidden="true" />
+          <SymbolSearch
+            value=""
+            symbols={catalog.filter((item) => !watched.includes(item))}
+            onSelect={(picked) => add(picked)}
+            placeholder={locale === "vi" ? "Thêm mã từ lakehouse" : "Add a lakehouse symbol"}
+            className="min-w-0 flex-1"
+          />
+        </div>
+      </div>
+
       {rows.length === 0 ? (
         <p className="px-5 py-5 text-small text-muted">
-          {query.isError
-            ? (locale === "vi"
-                ? "Không đọc được dữ liệu từ lakehouse."
-                : "Cannot read the lakehouse.")
-            : (locale === "vi"
-                ? "Chưa có mã nào trong danh sách. Chạy auto-refresh để nạp bar từ provider."
-                : "No symbols in the watchlist. Run auto-refresh to load bars from the provider.")}
+          {locale === "vi"
+            ? "Chưa chọn mã. Gõ ticker ở trên — chỉ mã đã có trong Bronze mới thêm được. Mỗi dòng hiện giá đóng cửa, % so với phiên trước, ngày bar và sparkline 30 phiên."
+            : "No symbols yet. Type a ticker above — only names already in Bronze can be added. Each row shows close, session change, bar date and a 30-session sparkline."}
         </p>
       ) : (
         <ul>
-          {visible.map((row: TapeQuote) => {
-            const active = row.symbol === symbol;
-            const currency = row.currency || currencyForSymbol(row.symbol);
-            const up = row.change_pct >= 0;
-            const spark = sparkBySymbol.get(row.symbol);
+          {rows.map((ticker) => {
+            const row = quoteBySymbol.get(ticker);
+            const active = ticker === symbol;
+            const currency = row?.currency || currencyForSymbol(ticker);
+            const up = (row?.change_pct ?? 0) >= 0;
+            const spark = sparkBySymbol.get(ticker);
             return (
-              <li key={row.symbol}>
+              <li key={ticker} className="flex items-stretch border-b border-hairline last:border-b-0">
                 <button
                   type="button"
-                  onClick={() => setSymbol(row.symbol)}
+                  onClick={() => setSymbol(ticker)}
                   className={cn(
-                    "pressable flex min-h-16 w-full items-center gap-3 border-b border-hairline px-5 py-2.5 text-left last:border-b-0",
+                    "pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-left",
                     active ? "bg-primary/10" : "hover:bg-surface-2",
                   )}
                 >
@@ -170,21 +126,24 @@ export function LakehouseWatchlist() {
                         active ? "text-primary" : "text-ink",
                       )}
                     >
-                      {row.symbol}
+                      {ticker}
                     </span>
                     <span
                       className={cn(
                         "block font-mono text-small font-medium tabular-nums",
-                        up ? "text-up" : "text-negative",
+                        row ? (up ? "text-up" : "text-negative") : "text-muted",
                       )}
                     >
-                      {up ? "+" : ""}
-                      {(row.change_pct * 100).toFixed(2)}%
+                      {row
+                        ? `${up ? "+" : ""}${(row.change_pct * 100).toFixed(2)}%`
+                        : query.isFetching
+                          ? "…"
+                          : locale === "vi"
+                            ? "Chưa có bar"
+                            : "No bar"}
                     </span>
                   </span>
 
-                  {/* The 30-session shape. Decorative: the number beside
-                      it already carries the meaning for a screen reader. */}
                   <Sparkline
                     values={spark ?? []}
                     width={56}
@@ -194,29 +153,26 @@ export function LakehouseWatchlist() {
 
                   <span className="shrink-0 text-right">
                     <span className="block font-mono text-body font-semibold tabular-nums text-ink">
-                      {formatPrice(row.close, currency)}
+                      {row ? formatPrice(row.close, currency) : "—"}
                     </span>
                     <span className="block font-mono text-label text-muted">
-                      {row.timestamp?.slice(0, 10) ?? "—"}
+                      {row?.timestamp?.slice(0, 10) ?? "—"}
                     </span>
                   </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(ticker)}
+                  className="flex w-10 shrink-0 items-center justify-center text-muted hover:bg-surface-2 hover:text-ink"
+                  aria-label={locale === "vi" ? `Gỡ ${ticker}` : `Remove ${ticker}`}
+                >
+                  <X size={14} />
                 </button>
               </li>
             );
           })}
         </ul>
       )}
-      {rows.length > 6 ? (
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          className="min-h-12 w-full px-5 text-left text-small font-semibold text-primary transition-colors hover:bg-surface-2"
-        >
-          {expanded
-            ? (locale === "vi" ? "Thu gọn" : "Show less")
-            : (locale === "vi" ? `Xem tất cả ${rows.length} mã` : `Show all ${rows.length} stocks`)}
-        </button>
-      ) : null}
     </section>
   );
 }
