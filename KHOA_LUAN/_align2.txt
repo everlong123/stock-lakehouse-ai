@@ -1,0 +1,39 @@
+pages 109
+COVER p1 shift=+0.053cm  x=[3.08,18.03] page_cx=10.50
+  line -0.008cm  'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+  line -0.006cm  'KHOA CÔNG NGHỆ THÔNG TIN'
+  line -0.004cm  'BỘ MÔN HỆ THỐNG THÔNG TIN'
+  line -0.002cm  'PHAN HOÀNG AN – 22110095'
+  line -0.002cm  'ĐỀ TÀI'
+  line +0.053cm  'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ B'
+COVER p2 shift=+0.053cm  x=[3.08,18.03] page_cx=10.50
+  line -0.008cm  'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+  line -0.006cm  'KHOA CÔNG NGHỆ THÔNG TIN'
+  line -0.004cm  'BỘ MÔN HỆ THỐNG THÔNG TIN'
+  line -0.002cm  'PHAN HOÀNG AN – 22110095'
+  line -0.002cm  'ĐỀ TÀI'
+  line +0.053cm  'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ B'
+
+overflow 0
+
+heading geometric shift (body 3/2 expect +0.50)
+  p10 -5.846cm PHẦN MỞ ĐẦU
+  p10 -5.628cm PHẦN NỘI DUNG
+  p10 -5.603cm PHẦN KẾT LUẬN
+  p11 -4.946cm TÀI LIỆU THAM KHẢO
+  p11 -6.474cm PHỤ LỤC
+  p12 +0.493cm CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU 
+  p13 +0.493cm CHƯƠNG 2: CƠ SỞ LÝ THUYẾT ........................
+  p14 +0.493cm CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG .........
+  p15 +0.493cm CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG ...........
+  p16 +0.331cm CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢ
+  p17 +0.493cm CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ ...........
+  p24 +0.505cm TÓM TẮT
+  p26 +0.503cm ABSTRACT
+  p28 +0.501cm PHẦN MỞ ĐẦU
+  p36 +0.501cm PHẦN NỘI DUNG
+  p36 +0.499cm CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU
+  p41 +0.504cm CHƯƠNG 2: CƠ SỞ LÝ THUYẾT
+  p51 +0.500cm CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
+  p64 +0.498cm CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG
+  p77 +0.560cm CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢ

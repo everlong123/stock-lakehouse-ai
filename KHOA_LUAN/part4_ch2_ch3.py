@@ -253,7 +253,7 @@ def build_chapter2():
         "bằng test tự động thay vì bằng mắt: các con số nhìn vẫn đúng, chỉ có "
         "mối quan hệ giữa chúng là sai.")
 
-    T.h2("2.4.2.1. Sai số cộng của số thực và dung sai khi so tiền mặt")
+    T.h3("2.4.2.1. Sai số cộng của số thực và dung sai khi so tiền mặt")
     T.p(
         "Trong toán học lý tưởng, tổng chi phí mua bằng đúng số tiền có thể dùng, "
         "không vượt quá số dư. Trên máy tính, với số thực dấu phẩy, hai vế lệch "
@@ -747,39 +747,16 @@ def build_chapter3():
 
     T.h1("3.7. Thiết kế giao diện người dùng")
     T.p(
-        "Giao diện gồm bảy trang, mỗi trang phục vụ một nhóm nhu cầu: trang tổng "
-        "quan, trang dữ liệu thị trường, trang phân tích kỹ thuật, trang huấn luyện "
-        "và so sánh mô hình, trang đánh giá chiến lược, trang trợ lý AI và trang "
-        "trạng thái hệ thống.")
+        "Giao diện gồm bảy trang: tổng quan, dữ liệu thị trường, phân tích kỹ thuật, "
+        "huấn luyện và so sánh mô hình, đánh giá chiến lược, trợ lý AI và trạng thái "
+        "hệ thống. Giao diện chỉ biểu diễn; quyết định thuộc tầng nghiệp vụ [27]. "
+        "Danh mục trang và thành phần cài đặt được trình bày tại mục 4.8.")
     T.p(
-        "Quản lý dữ liệu từ máy chủ do TanStack Query đảm nhiệm thay vì một thư viện "
-        "quản lý trạng thái toàn cục thông thường. Lý do là nhu cầu thực tế của bài "
-        "toán này là quản lý trạng thái tải dữ liệu, không phải trạng thái giao diện: "
-        "bộ thư viện chuyên biệt cung cấp sẵn khoá định danh cache theo mã cổ "
-        "phiếu, bốn trạng thái tải, thành công, lỗi và dữ liệu, cơ chế thử lại một "
-        "lần, vô hiệu hoá cache khi huấn luyện xong, và tự động bỏ qua các yêu cầu "
-        "trùng lặp.")
-    T.p(
-        "Chi tiết đáng lưu ý là khoá định danh cache phải chứa mã cổ phiếu. Nếu "
-        "khoá chỉ chứa tên tác vụ thì khi đổi mã, thư viện sẽ trả về cache của mã cũ "
-        "và không bao giờ tải lại. Lỗi biểu đồ không đổi khi đổi mã có nguyên nhân "
-        "chính xác là thiếu mã cổ phiếu trong khoá, và cách sửa đúng bản chất là bổ "
-        "sung mã vào khoá chứ không phải vá triệu chứng.")
-    T.p(
-        "Giao diện còn phân biệt rõ ba trường hợp lỗi: hết thời gian chờ, mất kết "
-        "nối và lỗi máy chủ, với thông báo tương ứng. Biểu đồ dự báo vẽ ba đường "
-        "tách bạch là giá thực tế, giá dự báo trên tập kiểm tra và giá dự báo tương "
-        "lai; việc vẽ chung một đường liên tục giữa dữ liệu đã xảy ra và dự báo "
-        "tương lai sẽ là một tuyên bố không có cơ sở.")
-    T.p(
-        "Toàn bộ giao diện được thiết kế theo các nguyên tắc khả năng tiếp cận của "
-        "W3C, bao gồm đủ tương phản màu, hỗ trợ điều hướng bằng bàn phím và thông "
-        "báo cho trình đọc màn hình, để giao diện dùng được với người khiếm thị và "
-        "để việc kiểm tra tự động không trở thành gánh nặng [44]. Về mặt kiến trúc, "
-        "giao diện được chia thành các thành phần dùng chung để tránh lặp lại logic "
-        "hiển thị, và mọi quyết định về ranh giới giữa tầng giao diện với tầng "
-        "nghiệp vụ đều dựa trên nguyên tắc chung của các hệ thống dữ liệu lớn: "
-        "giao diện chỉ biểu diễn, quyết định thuộc về tầng nghiệp vụ [27].")
+        "Dữ liệu từ máy chủ được quản lý bằng TanStack Query. Khoá định danh cache "
+        "phải chứa mã cổ phiếu: nếu chỉ chứa tên tác vụ, đổi mã sẽ trả về cache cũ "
+        "và biểu đồ không đổi. Ba đường trên biểu đồ dự báo (giá thật, dự báo trên "
+        "tập kiểm tra, dự báo tương lai) được vẽ tách bạch, không nối thành một "
+        "đường liên tục.")
 
     T.h1("3.8. Tổng hợp các quyết định thiết kế")
     T.p(

@@ -125,11 +125,8 @@ def build_chapter6():
         "dự báo có thể kiểm chứng được với một hệ thống chỉ tự chấm điểm cho chính "
         "mình.")
     T.p(
-        "Một sai sót đã được phát hiện và sửa trong quá trình xây dựng sổ này: một "
-        "phiên bản sớm chứa hai trăm dòng dự báo không có dữ liệu thực tế đối chiếu, "
-        "tức các dòng được ghi vào một cách máy móc. Từ đó, hệ thống chỉ chấm điểm "
-        "những dòng có giá thực tế đọc được từ tầng Gold, và mọi báo cáo kiểm chứng "
-        "phải sinh ra từ dữ liệu thật.")
+        "Sổ này chỉ chấm những dòng có giá thật từ tầng Gold. Sai sót hai trăm dòng "
+        "bịa đã nêu ở mục 5.1.2 được sửa theo đúng nguyên tắc đó.")
 
     T.h1("6.3. Đánh giá chiến lược trên một mã")
     T.h2("6.3.1. Kết quả backtest trên AAPL")
@@ -476,7 +473,7 @@ def build_conclusion():
         "chéo.",
         "Tính khoa học trong báo cáo: các kết quả bất lợi được trình bày nguyên văn, "
         "kèm giới hạn của phép đo và hướng mở rộng.",
-        "Tính thực tiễn của sản phẩm: hệ thống vận hành tự động theo lịch, có bộ "
+        "Tính thực tiễn của sản phẩm: hệ thống làm mới dữ liệu theo cấu hình, có bộ "
         "kiểm thử tự động, đồng bộ dữ liệu giữa kho và giao diện, và có đường dự phòng "
         "khi nhà cung cấp dữ liệu hoặc mô hình ngôn ngữ không khả dụng.",
         "Trợ lý AI có tính xác thực: mọi con số trong câu trả lời đến từ phép tính thật "
@@ -879,39 +876,3 @@ def build_appendix():
     for i, (q, a) in enumerate(qa, 1):
         T.p(f"Câu hỏi {i}. {q}", indent=0.0, bold=True, before=6, after=0)
         T.p(f"Trả lời: {a}", indent=0.0, after=4)
-
-    T.h1("Phụ lục D. Danh mục hình và bảng")
-    T.p(
-        "Danh mục đầy đủ các hình và bảng đã được trình bày ở phần Danh mục các hình "
-        "ảnh và Danh mục các bảng biểu trong phần đầu tài liệu, với số thứ tự và "
-        "số trang được sinh tự động từ nội dung thực tế của tài liệu. Phụ lục này "
-        "ghi lại định mốc bố cục để thuận tiện tra cứu khi đọc từng chương.")
-
-    T.table(
-        ["Chương", "Nội dung", "Số hình", "Số bảng"],
-        [
-            ["Phần Mở đầu", "Tính cấp thiết, mục đích, đối tượng và phạm vi nghiên "
-             "cứu, công trình liên quan, phương pháp, kết quả dự kiến", "—", "—"],
-            ["Chương 1", "Khảo sát thực trạng, hệ thống tương tự, xác định yêu cầu và "
-             "phân tích yêu cầu", "1", "2"],
-            ["Chương 2", "Cơ sở lý thuyết: kiến trúc kho dữ liệu, quản lý chất lượng, "
-             "mô hình dự báo, kiểm thử chiến lược, kiểm định walk-forward, trợ lý AI",
-             "1", "—"],
-            ["Chương 3", "Phân tích và thiết kế hệ thống: mô tả, kiến trúc, thiết kế "
-             "kho dữ liệu, thiết kế dự báo, thiết kế khung kiểm thử, thiết kế trợ lý "
-             "AI, thiết kế giao diện, tổng hợp quyết định thiết kế", "3", "8"],
-            ["Chương 4", "Cài đặt và xây dựng hệ thống: môi trường, tầng Bronze, tầng "
-             "Silver và Gold, bộ dự báo, khung backtest, kiểm định, trợ lý AI, giao diện, "
-             "tối ưu hiệu năng", "1", "6"],
-            ["Chương 5", "Bộ dự báo, khung kiểm thử chiến lược, phương pháp kiểm định "
-             "walk-forward, trợ lý AI", "4", "2"],
-            ["Chương 6", "Kiểm thử tự động, đánh giá bộ dự báo, đánh giá chiến lược trên "
-             "một mã và đa mã, đánh giá chất lượng dữ liệu, trợ lý AI, hiệu năng, đánh giá "
-             "tổng hợp", "6", "6"],
-            ["Phần Kết luận", "Kết quả đạt được, ưu điểm và hạn chế, hướng phát triển",
-             "—", "1"],
-            ["Phụ lục", "Bản đồ mã nguồn, ma trận truy vết, câu hỏi phản biện, định mốc "
-             "hình và bảng", "—", "3"],
-        ],
-        "Bảng 28. Định mốc phân bố hình ảnh và bảng biểu theo từng chương",
-        widths=[2.8, 8.0, 2.4, 2.4], size=12)

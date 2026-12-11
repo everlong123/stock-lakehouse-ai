@@ -94,7 +94,7 @@ def save(fig, name, dpi=220):
 def fig_deployment():
     fig, ax = newfig(13.4, 7.2)
     title(ax, "Kiến trúc triển khai trên môi trường vận hành",
-          sub="Sơ đồ các thành phần hạ tầng và chu kỳ xử lý tự động của hệ thống")
+          sub="Launcher: MySQL và MinIO trong WSL; FastAPI và Vite trên Windows")
 
     # Ha tang
     band(ax, 2.5, 60, 95, 28, "TẦNG HẠ TẦNG", C_SKY)
@@ -112,7 +112,7 @@ def fig_deployment():
     # Xu ly
     band(ax, 2.5, 26, 95, 30, "TẦNG XỬ LÝ", C_PURPLE)
     steps = [
-        ("1 · Nạp dữ liệu", "Batch EOD\n2 lần/ngày"),
+        ("1 · Nạp dữ liệu", "Refresh theo\ncấu hình"),
         ("2 · Làm sạch", "Bronze → Silver\n→ Gold"),
         ("3 · Chấm chất lượng", "7 lớp kiểm tra\nghi vào _quality.json"),
         ("4 · Dự báo", "3 mô hình\ncho phiên kế tiếp"),
@@ -140,7 +140,7 @@ def fig_deployment():
     arrow(ax, (63.5, 14), (67.5, 14), color=C_ORANGE)
 
     label(ax, 50, 2.6,
-          "Mỗi vòng chạy đều ghi log có mốc thời gian UTC vào backend/logs/scheduled_jobs.log",
+          "Launcher dừng scheduler container; cron là phương án tùy chọn, không tự áp dụng",
           fs=7.8, color=C_MUTED)
     save(fig, "fig15_kien_truc_trien_khai.png")
 
@@ -281,7 +281,6 @@ def fig_models_vs_baseline():
 
 
 if __name__ == "__main__":
-    fig_deployment()
     fig_agent_detail()
     fig_models_vs_baseline()
     print("OK")

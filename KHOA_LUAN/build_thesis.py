@@ -14,19 +14,24 @@ from docx_kit import (Thesis, _set_font, _spacing, _no_autospace, FONT,
 BASE = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(BASE, "figures")
 
-# ---- Thong tin sinh vien (MOT THANH VIEN — dien dung truoc khi in nop)
+# ---- Thong tin sinh vien (MOT THANH VIEN)
 SV = [
-    ("Họ và tên sinh viên", "MSSV"),
+    ("Phan Hoàng An", "22110095"),
 ]
-GVHD = "TS. ……………………"
-BOMON = "BỘ MÔN CÔNG NGHỆ PHẦN MỀM"
+GVHD = "ThS. Trần Quang Khải"
+GVPB = "TS. Nguyễn Thành Sơn"
+BOMON = "BỘ MÔN HỆ THỐNG THÔNG TIN"
 KHOA = "KHOA CÔNG NGHỆ THÔNG TIN"
-TRUONG = "TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HCM"
+TRUONG = "TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM"
+NGANH = "Công nghệ Thông tin"
 DE_TAI = ("XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO "
-          "CHỨNG KHOÁN ỨNG DỤNG HỌC SÂU VÀ TRỢ LÝ AI")
-THOI_GIAN = "TP. Hồ Chí Minh, tháng 6 năm 2026"
+          "CHỨNG KHOÁN THỜI GIAN THỰC ỨNG DỤNG HỌC SÂU VÀ AI AGENT")
+DE_TAI_CACH = ("Xây dựng nền tảng Data Lakehouse phân tích và dự báo "
+               "chứng khoán thời gian thực ứng dụng học sâu và AI Agent")
+THOI_GIAN = "TP. Hồ Chí Minh, tháng 12 năm 2026"
+NGAY_KY = "TP. Hồ Chí Minh, ngày 11 tháng 12 năm 2026"
 KHOA_LUAN = "KHÓA LUẬN TỐT NGHIỆP"
-CHUYEN_NGANH = "Công nghệ Phần mềm"
+CHUYEN_NGANH = "Hệ thống thông tin"
 
 T = Thesis()
 doc = T.doc
@@ -91,17 +96,29 @@ def blank(n=1, size=13):
         _spacing(p, line=1.5)
 
 
+LOGO = os.path.join(FIG, "logo_truong.png")
+
+
+def _cover_logo(width_cm=3.2):
+    """Logo truong canh giua, dung tren bia chinh va bia phu (theo bai mau)."""
+    p = doc.add_paragraph()
+    _spacing(p, line=1.0, before=10, after=6, align=WD_ALIGN_PARAGRAPH.CENTER)
+    _no_autospace(p)
+    p.add_run().add_picture(LOGO, width=Cm(width_cm))
+    return p
+
+
 # =====================================================================
 #  TRANG BIA CHINH
 # =====================================================================
 def build_cover():
     T.set_page_border(on=True)
-    center("BỘ GIÁO DỤC VÀ ĐÀO TẠO", size=13, bold=True, before=12)
-    center(TRUONG, size=13, bold=True)
+    center(TRUONG, size=13, bold=True, before=12)
     center(KHOA, size=13, bold=True)
     center(BOMON, size=13, bold=True)
+    _cover_logo()
     for name, mssv in SV:
-        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=18)
+        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=12)
     center("ĐỀ TÀI", size=13, bold=True, before=18)
     center(DE_TAI, size=13, bold=True, before=6)
     center(KHOA_LUAN, size=16, bold=True, before=18)
@@ -115,12 +132,12 @@ def build_cover():
 # =====================================================================
 def build_cover_sub():
     T.page_break()
-    center("BỘ GIÁO DỤC VÀ ĐÀO TẠO", size=13, bold=True, before=12)
-    center(TRUONG, size=13, bold=True)
+    center(TRUONG, size=13, bold=True, before=12)
     center(KHOA, size=13, bold=True)
     center(BOMON, size=13, bold=True)
+    _cover_logo()
     for name, mssv in SV:
-        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=18)
+        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=12)
     center("ĐỀ TÀI", size=13, bold=True, before=18)
     center(DE_TAI, size=13, bold=True, before=6)
     center(KHOA_LUAN, size=16, bold=True, before=18)
@@ -134,7 +151,8 @@ def build_cover_sub():
 # =====================================================================
 def build_review_form(kind="Giáo viên hướng dẫn"):
     T.page_break()
-    center("ĐH SƯ PHẠM KỸ THUẬT TP.HCM", size=12, bold=True)
+    teacher = GVPB if "phản biện" in kind.lower() else GVHD
+    center(TRUONG, size=12, bold=True)
     center("KHOA CNTT", size=12, bold=True)
     center("*******", size=12)
     center("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", size=12, bold=True)
@@ -153,17 +171,17 @@ def build_review_form(kind="Giáo viên hướng dẫn"):
     _spacing(p, line=1.5)
     _no_autospace(p)
     _set_font(p.add_run("Ngành: "), size=13)
-    _set_font(p.add_run("Công nghệ Thông tin"), size=13)
+    _set_font(p.add_run(NGANH), size=13)
     p = doc.add_paragraph()
     _spacing(p, line=1.5)
     _no_autospace(p)
     _set_font(p.add_run("Tên đề tài: "), size=13)
-    _set_font(p.add_run(DE_TAI.title().replace("Xây Dựng", "Xây dựng").replace("Data Lakehouse", "Data Lakehouse")), size=13)
+    _set_font(p.add_run(DE_TAI_CACH), size=13)
     p = doc.add_paragraph()
     _spacing(p, line=1.5)
     _no_autospace(p)
     _set_font(p.add_run(f"{kind}: "), size=13)
-    _set_font(p.add_run(GVHD), size=13)
+    _set_font(p.add_run(teacher), size=13)
     blank(1)
     left("NHẬN XÉT", size=13, bold=True)
     left("1. Về nội dung đề tài và khối lượng thực hiện:", size=13)
@@ -176,7 +194,7 @@ def build_review_form(kind="Giáo viên hướng dẫn"):
     left("5. Đánh giá loại:", size=13)
     left("6. Điểm:", size=13)
     blank(1)
-    right("TP. Hồ Chí Minh, ngày …… tháng …… năm 2026")
+    right(NGAY_KY)
     blank(2)
     right(kind)
     right("(Ký & ghi rõ họ tên)")
@@ -212,7 +230,7 @@ def build_acknowledgement():
         "dẫn dắt em trong suốt thời gian học tập.")
     blank(1)
     right("Trân trọng,")
-    right("Thành phố Hồ Chí Minh, tháng 6 năm 2026")
+    right("Thành phố Hồ Chí Minh, tháng 12 năm 2026")
     right("Sinh viên thực hiện")
     right("")
     right(SV[0][0])

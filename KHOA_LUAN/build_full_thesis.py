@@ -71,7 +71,6 @@ def build_all():
     build_review_form("Giáo viên hướng dẫn")
     build_review_form("Giáo viên phản biện")
     build_acknowledgement()
-    build_abstract()
     build_outline()
 
     toc_anchor = doc.add_paragraph()
@@ -82,6 +81,9 @@ def build_all():
 
     # --- Danh muc tu viet tat (nam sau danh muc hinh/bang)
     build_abbreviations()
+
+    # --- Tom tat nam sau danh muc, truoc Phan mo dau (Mau-5)
+    build_abstract()
 
     # --- Main content
     build_introduction()

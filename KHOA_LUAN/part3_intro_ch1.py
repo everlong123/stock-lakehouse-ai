@@ -301,7 +301,8 @@ def build_introduction():
 #  CHUONG 1
 # =====================================================================
 def build_chapter1():
-    T.chapter("CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU")
+    T.part_title("PHẦN NỘI DUNG")
+    T.chapter("CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU", page_break=False)
 
     T.h1("1.1. Khảo sát thực trạng")
     T.p(
@@ -455,9 +456,9 @@ def build_chapter1():
             ["Trợ lý AI", "Gemini Free API (gemini-2.0-flash-exp)",
              "Cơ chế gọi công cụ với 17 công cụ; có đường dự phòng cục bộ khi hết "
              "khoá API"],
-            ["Hạ tầng", "Docker Compose, cron",
-             "Đóng gói và khởi động dịch vụ; lịch chạy tác vụ nền nằm trong quản "
-             "lý phiên bản"],
+            ["Hạ tầng", "Docker Compose, PowerShell, cron",
+             "Launcher chạy MySQL và MinIO trong WSL, FastAPI và Vite trên Windows; "
+             "cron là phương án tùy chọn"],
         ],
         "Bảng 2. Danh mục công nghệ sử dụng trong hệ thống", widths=[2.8, 4.6, 8.6],
         size=12)

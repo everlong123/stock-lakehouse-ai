@@ -195,10 +195,12 @@ class Thesis:
         s.page_width = Cm(21.0)
         s.page_height = Cm(29.7)
         s.orientation = WD_ORIENT.PORTRAIT
+        # Bia (section 0): le trai = le phai de chu nam giua khung vien.
+        # Than bai (new_section) van dung 3cm/2cm theo Mau-5.
         s.top_margin = Cm(2.0)
         s.bottom_margin = Cm(2.0)
-        s.left_margin = Cm(3.0)
-        s.right_margin = Cm(2.0)
+        s.left_margin = Cm(2.5)
+        s.right_margin = Cm(2.5)
         s.header_distance = Cm(1.2)
         s.footer_distance = Cm(1.2)
 
@@ -370,6 +372,10 @@ class Thesis:
             p = sec.footer.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             _spacing(p, line=1.0)
+            # Le than bai 3/2 cm: dich footer 0,5 cm de so trang dung giua kho giay.
+            if i != 0:
+                p.paragraph_format.left_indent = Cm(-0.5)
+                p.paragraph_format.right_indent = Cm(0.5)
             if i == 0:
                 continue
             add_complex_field(p, "PAGE", placeholder="1", size=11)
@@ -443,14 +449,15 @@ class Thesis:
             set_outline_level(p, 2)
         return p
 
-    def h3(self, text):
+    def h3(self, text, outline=True):
         """Tien muc muc 3 (Mau-5): 13 nghieng, Heading 4."""
-        p = self.doc.add_paragraph(text, style="Heading 4")
+        p = self.doc.add_paragraph(text, style="Heading 4" if outline else "Normal")
         _spacing(p, line=1.5, before=6, after=3, align=WD_ALIGN_PARAGRAPH.LEFT)
         _no_autospace(p)
         for run in p.runs:
             _set_font(run, size=13, italic=True, bold=False)
-        set_outline_level(p, 3)
+        if outline:
+            set_outline_level(p, 3)
         return p
 
     def part_title(self, text, page_break=True):

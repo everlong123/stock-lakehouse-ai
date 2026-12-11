@@ -1,0 +1,11 @@
+TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+Khoa Công nghệ Thông tin
+BẢO VỆ KHÓA LUẬN TỐT NGHIỆP
+Xây dựng nền tảng Data Lakehouse
+phân tích và dự báo chứng khoán thời gian thực
+ứng dụng học sâu và AI Agent
+SINH VIÊN THỰC HIỆN
+Phan Hoàng An
+MSSV 22110095   /   Ngành Hệ thống thông tin
+GIẢNG VIÊN HƯỚNG DẪN
+ThS. Trần Quang Khải

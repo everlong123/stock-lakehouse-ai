@@ -106,7 +106,7 @@ def fig_equity():
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12.6, 7.4), sharex=True,
                                    gridspec_kw={"height_ratios": [2.15, 1]},
                                    constrained_layout=False)
-    fig.subplots_adjust(top=0.86, bottom=0.13, hspace=0.18, left=0.085, right=0.975)
+    fig.subplots_adjust(top=0.84, bottom=0.13, hspace=0.20, left=0.085, right=0.78)
 
     ax1.plot(ts, eq, color=BLUE, lw=1.9,
              label=f"Chiến lược MA Crossover ({int(d['parameters']['short_window'])}, "
@@ -128,20 +128,18 @@ def fig_equity():
                      edgecolor="#C7D2DC", borderpad=0.7)
     leg.get_frame().set_linewidth(0.9)
 
-    # Hai the so sanh dat trong khung, dat tach hai ben
-    ax1.text(0.985, 0.955,
-             f"CHIẾN LƯỢC   +{d['total_return']*100:.2f}%\n"
-             f"Sharpe {d['sharpe_ratio']:.3f}   ·   MDD {d['maximum_drawdown']*100:.2f}%\n"
+    fig.text(0.795, 0.78,
+             f"CHIẾN LƯỢC\n+{d['total_return']*100:.2f}%\n"
+             f"Sharpe {d['sharpe_ratio']:.3f}\nMDD {d['maximum_drawdown']*100:.2f}%\n"
              f"{d['number_of_trades']} giao dịch",
-             transform=ax1.transAxes, ha="right", va="top", fontsize=8.8,
-             color=BLUE, linespacing=1.6,
-             bbox=dict(boxstyle="round,pad=0.55", fc="#EDF3FA", ec=BLUE, lw=1.2))
-    ax1.text(0.985, 0.62,
-             f"MUA VÀ GIỮ   +{d['benchmark']['total_return']*100:.2f}%\n"
-             f"Sharpe {d['benchmark']['sharpe_ratio']:.3f}   ·   MDD {d['benchmark']['maximum_drawdown']*100:.2f}%",
-             transform=ax1.transAxes, ha="right", va="top", fontsize=8.8,
-             color="#8A5A10", linespacing=1.6,
-             bbox=dict(boxstyle="round,pad=0.55", fc="#FFF6E8", ec=ORANGE, lw=1.2))
+             ha="left", va="top", fontsize=8.6, color=BLUE, linespacing=1.45,
+             bbox=dict(boxstyle="round,pad=0.5", fc="#EDF3FA", ec=BLUE, lw=1.1))
+    fig.text(0.795, 0.54,
+             f"MUA VÀ GIỮ\n+{d['benchmark']['total_return']*100:.2f}%\n"
+             f"Sharpe {d['benchmark']['sharpe_ratio']:.3f}\n"
+             f"MDD {d['benchmark']['maximum_drawdown']*100:.2f}%",
+             ha="left", va="top", fontsize=8.6, color="#8A5A10", linespacing=1.45,
+             bbox=dict(boxstyle="round,pad=0.5", fc="#FFF6E8", ec=ORANGE, lw=1.1))
     style_ax(ax1)
     ax1.yaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v:,.0f}"))
 
@@ -356,8 +354,8 @@ def fig_by_exchange():
     ax.set_title(f"Phân bố lợi nhuận ngoài mẫu theo {len(ex)} nhóm thị trường\n"
                  "Ở mọi nhóm, lợi nhuận trung vị của cả hai chiến lược đều thấp hơn đường cơ sở mua và giữ",
                  fontsize=12, fontweight="bold", color=INK, pad=14, loc="left")
-    leg = ax.legend(fontsize=9.6, frameon=True, edgecolor="#C7D2DC", loc="upper right",
-                    ncol=3, borderpad=0.65)
+    leg = ax.legend(fontsize=9.4, frameon=True, edgecolor="#C7D2DC",
+                    loc="upper left", ncol=1, borderpad=0.55, framealpha=0.95)
     leg.get_frame().set_linewidth(0.9)
     style_ax(ax)
     pct(ax, 0)

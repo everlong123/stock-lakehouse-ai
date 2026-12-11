@@ -1,0 +1,30 @@
+pages 109 page0 Rect(0.0, 0.0, 595.3200073242188, 841.9199829101562)
+p1 text_x=[3.58,18.53]cm  block_cx=11.06 page_cx=10.50 shift_right=0.56cm
+  +0.50cm  'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HC'
+  +0.50cm  'KHOA CÔNG NGHỆ THÔNG TIN'
+  +0.50cm  'BỘ MÔN HỆ THỐNG THÔNG TIN'
+  +0.50cm  'PHAN HOÀNG AN – 22110095'
+  +0.50cm  'ĐỀ TÀI'
+  +0.56cm  'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍ'
+  +0.50cm  'CHỨNG KHOÁN ỨNG DỤNG HỌC SÂU VÀ TRỢ LÝ A'
+  +0.50cm  'KHÓA LUẬN TỐT NGHIỆP'
+p2 text_x=[3.58,18.53]cm  block_cx=11.06 page_cx=10.50 shift_right=0.56cm
+  +0.50cm  'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HC'
+  +0.50cm  'KHOA CÔNG NGHỆ THÔNG TIN'
+  +0.50cm  'BỘ MÔN HỆ THỐNG THÔNG TIN'
+  +0.50cm  'PHAN HOÀNG AN – 22110095'
+  +0.50cm  'ĐỀ TÀI'
+  +0.56cm  'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍ'
+  +0.50cm  'CHỨNG KHOÁN ỨNG DỤNG HỌC SÂU VÀ TRỢ LÝ A'
+  +0.50cm  'KHÓA LUẬN TỐT NGHIỆP'
+p3 text_x=[10.91,11.10]cm  block_cx=11.00 page_cx=10.50 shift_right=0.50cm
+  +0.50cm  '3'
+p4 text_x=[3.00,19.12]cm  block_cx=11.06 page_cx=10.50 shift_right=0.56cm
+  +0.50cm  '4'
+  +0.50cm  'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HC'
+  +0.50cm  'KHOA CNTT'
+  +0.50cm  '*******'
+  +0.50cm  'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'
+  +0.50cm  'Độc lập – Tự do – Hạnh phúc'
+  +0.50cm  '*******'
+  +0.50cm  'PHIẾU NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN'

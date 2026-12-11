@@ -76,11 +76,11 @@ def newfig(w=12, h=7.2):
     return fig, ax
 
 
-def title(ax, text, y=95, fs=13.5, sub=None):
+def title(ax, text, y=96.5, fs=13.5, sub=None):
     ax.text(50, y, text, ha="center", va="center", fontsize=fs,
             fontweight="bold", color=C_TEXT, zorder=6)
     if sub:
-        ax.text(50, y - 5.4, sub, ha="center", va="center", fontsize=8.6,
+        ax.text(50, y - 4.6, sub, ha="center", va="center", fontsize=8.4,
                 color=C_MUTED, zorder=6)
 
 
@@ -97,12 +97,12 @@ def save(fig, name, dpi=220):
     print("saved", os.path.basename(path))
 
 
-def band(ax, x, y, w, h, text, color, sub=None):
-    """Khung nhom: vien mau dac, dai chu nho mau ben trong."""
+def band(ax, x, y, w, h, text, color, sub=None, strip=4.0):
+    """Khung nhom: tieu de nam TREN dai mau, noi dung ben trong khong de len dai."""
     box(ax, x, y, w, h, "", fc=C_BG, ec=color, lw=1.5)
-    ax.add_patch(Rectangle((x, y + h - 1.4), w, 1.4, color=color, zorder=3))
-    label(ax, x + 1.6, y + h - 3.2, text, fs=9.6, bold=True, color=color,
-          ha="left")
+    ax.add_patch(Rectangle((x, y + h - strip), w, strip, color=color, zorder=3))
+    label(ax, x + w / 2, y + h - strip / 2, text, fs=8.8, bold=True,
+          color="white", ha="center")
 
 
 # ================================================================ Hinh 1
@@ -114,30 +114,30 @@ def fig_architecture():
 
     # ================= TRINH DUYET =================
     band(ax, 2.5, 20, 21, 68, "TRÌNH DUYỆT", C_BLUE)
-    box(ax, 4.5, 68, 17, 15.5,
+    box(ax, 4.5, 64, 17, 15.5,
         "React 18 + Vite 5\nTypeScript · TailwindCSS\nTanStack Query · Recharts",
         fc=C_WHITE, ec=C_BLUE, fs=7.8)
-    label(ax, 13, 65, "7 trang người dùng", fs=7.8, bold=True, color=C_BLUE)
+    label(ax, 13, 61, "7 trang người dùng", fs=7.8, bold=True, color=C_BLUE)
 
     pages = ["Tổng quan", "Dữ liệu thị trường", "Phân tích kỹ thuật",
              "Huấn luyện & so sánh mô hình", "Đánh giá chiến lược",
              "Trợ lý AI", "Trạng thái hệ thống"]
-    box(ax, 4.5, 24, 17, 39, "", fc=C_WHITE, ec=C_BORDER)
-    label(ax, 13, 60.5, "Danh sách trang", fs=7.4, bold=True, color=C_MUTED)
+    box(ax, 4.5, 24, 17, 34, "", fc=C_WHITE, ec=C_BORDER)
+    label(ax, 13, 54.5, "Danh sách trang", fs=7.4, bold=True, color=C_MUTED)
     for i, pg in enumerate(pages):
-        yy = 56.5 - i * 4.3
+        yy = 50.5 - i * 3.7
         ax.add_patch(Rectangle((5.6, yy - 1.5), 1.1, 1.1, color=C_BLUE,
                                zorder=4, alpha=0.75))
         label(ax, 14.2, yy - 1.0, pg, fs=7.3, ha="left", color=C_TEXT)
 
     # ================= MAY CHU UNG DUNG =================
-    band(ax, 26, 8, 42, 80, "MÁY CHỦ ỨNG DỤNG · PYTHON 3.11", C_GREEN)
+    band(ax, 26, 8, 42, 80, "MÁY CHỦ ỨNG DỤNG  ·  PYTHON 3.11", C_GREEN)
 
-    box(ax, 27.5, 72.5, 12.5, 11, "FastAPI\n77 route\n12 nhóm API",
+    box(ax, 27.5, 68.5, 12.5, 11, "FastAPI\n71 route\n12 nhóm API",
         fc="#E8F5E9", ec=C_GREEN, fs=7.8, bold=True)
-    box(ax, 41.5, 72.5, 12.5, 11, "Lớp nghiệp vụ\n12 module\nservice",
+    box(ax, 41.5, 68.5, 12.5, 11, "Lớp nghiệp vụ\n12 module\nservice",
         fc="#E8F5E9", ec=C_GREEN, fs=7.8)
-    box(ax, 55.5, 72.5, 11, 11, "AI Agent\n17 tool\n4 nhóm",
+    box(ax, 55.5, 68.5, 11, 11, "AI Agent\n17 tool\n4 nhóm",
         fc="#FFF4E5", ec=C_ORANGE, fs=7.6, bold=True)
 
     # 3 nhom chuc nang
@@ -147,17 +147,17 @@ def fig_architecture():
         (55.5, "Chỉ báo", "SMA · EMA · RSI\nMACD · Bollinger\nATR · ADX", C_TEAL),
     ]
     for x0, t, s, c in fn:
-        box(ax, x0, 57, 12.5, 12, "", fc=C_WHITE, ec=c, lw=1.3)
-        label(ax, x0 + 6.25, 66.3, t, fs=8.2, bold=True, color=c)
-        label(ax, x0 + 6.25, 61.6, s, fs=7.1, color=C_TEXT)
+        box(ax, x0, 53, 12.5, 12, "", fc=C_WHITE, ec=c, lw=1.3)
+        label(ax, x0 + 6.25, 62.3, t, fs=8.2, bold=True, color=c)
+        label(ax, x0 + 6.25, 57.6, s, fs=7.1, color=C_TEXT)
 
-    box(ax, 27.5, 42, 39, 11.5,
+    box(ax, 27.5, 37, 39, 11.5,
         "Lakehouse Medallion  ·  Bronze → Silver → Gold   |   "
         "Cổng chất lượng 7 lớp",
         fc="#F3E9FB", ec=C_PURPLE, fs=7.9, bold=True)
 
-    box(ax, 27.5, 28, 39, 10.5,
-        "Hàng đợi nền & điều phối\nCron scheduler · Request Gate · Process Pool · Cache LRU",
+    box(ax, 27.5, 22, 39, 10.5,
+        "Tác vụ nền & điều phối\nRefresh theo cấu hình · Request Gate · Process Pool · Cache LRU",
         fc="#FFF8E1", ec=C_ORANGE, fs=7.6)
 
     # ================= NOI LUU TRU =================
@@ -194,17 +194,14 @@ def fig_architecture():
 
     # noi luu <-> nguon du lieu
     arrow(ax, (84.2, 26), (84.2, 34), color=C_ORANGE)
-    label(ax, 87.5, 30, "nạp EOD", fs=6.8, color=C_ORANGE, ha="left")
+    label(ax, 91.5, 31.8, "nạp EOD", fs=6.8, color=C_ORANGE, ha="left")
 
     # trong may chu: xuong
-    arrow(ax, (33.7, 72.5), (33.7, 69.5), color="#9AAABD")
-    arrow(ax, (47.7, 72.5), (47.7, 69.5), color="#9AAABD")
-    arrow(ax, (61.0, 72.5), (61.0, 69.5), color="#9AAABD")
-    arrow(ax, (47.0, 57), (47.0, 53.5), color="#9AAABD")
-    arrow(ax, (47.0, 42), (47.0, 38.5), color="#9AAABD")
-    arrow(ax, (47.0, 28), (47.0, 24.5), color="#9AAABD")
-    arrow(ax, (40.0, 47.8), (52.0, 47.8), color=C_PURPLE)
-    label(ax, 46.0, 49.6, "chấm chất lượng", fs=6.6, color=C_PURPLE)
+    arrow(ax, (33.7, 68.5), (33.7, 65.5), color="#9AAABD")
+    arrow(ax, (47.7, 68.5), (47.7, 65.5), color="#9AAABD")
+    arrow(ax, (61.0, 68.5), (61.0, 65.5), color="#9AAABD")
+    arrow(ax, (47.0, 53), (47.0, 48.8), color="#9AAABD")
+    arrow(ax, (47.0, 37), (47.0, 32.8), color="#9AAABD")
 
     caption(ax, "Mũi tên xám: luồng nội bộ trong máy chủ  ·  Mũi tên màu: giao tiếp giữa các khối",
             y=3.0)
@@ -216,53 +213,47 @@ def fig_architecture():
 def fig_deployment():
     fig, ax = newfig(13.4, 7.2)
     title(ax, "Kiến trúc triển khai trên môi trường vận hành",
-          sub="Sơ đồ thành phần hạ tầng và luồng xử lý theo chu kỳ ngày")
+          sub="Launcher: MySQL và MinIO trong WSL; FastAPI và Vite trên Windows")
 
-    # Hang 1: ha tang
-    band(ax, 2.5, 62, 95, 26, "TẦNG HẠ TẦNG", "#0277BD")
+    # Hang 1: ha tang (tieu de tren dai mau, hop con nam duoi dai)
+    band(ax, 2.5, 60, 95, 26, "TẦNG HẠ TẦNG", "#0277BD")
     infra = [
-        (4.5,  "Máy chủ ứng dụng", "FastAPI + Uvicorn\nPython 3.11", C_GREEN),
+        (5.0,  "Máy chủ ứng dụng", "FastAPI + Uvicorn\nPython 3.11", C_GREEN),
         (28.5, "Kho đối tượng", "MinIO\nS3-compatible", "#0277BD"),
-        (52.5, "Cơ sở dữ liệu", "MySQL 8\nMetadata + dự báo", "#0277BD"),
-        (76.5, "Bộ nhớ đệm", "Cache LRU\ntrong bộ nhớ", C_ORANGE),
+        (52.0, "Cơ sở dữ liệu", "MySQL 8\nMetadata + dự báo", "#0277BD"),
+        (75.5, "Bộ nhớ đệm", "Cache LRU\ntrong bộ nhớ", C_ORANGE),
     ]
     for x0, t, s, c in infra:
-        box(ax, x0, 65.5, 21, 19, "", fc=C_WHITE, ec=c, lw=1.3)
-        label(ax, x0 + 10.5, 81.5, t, fs=9.0, bold=True, color=c)
-        label(ax, x0 + 10.5, 71.5, s, fs=7.8, color=C_TEXT)
+        box(ax, x0, 62.0, 20.5, 18, "", fc=C_WHITE, ec=c, lw=1.3)
+        label(ax, x0 + 10.25, 75.5, t, fs=8.8, bold=True, color=c)
+        label(ax, x0 + 10.25, 67.0, s, fs=7.6, color=C_TEXT)
 
-    # Hang 2: xu ly
-    band(ax, 2.5, 28, 95, 30, "TẦNG XỬ LÝ", C_PURPLE)
+    band(ax, 2.5, 28, 95, 28, "TẦNG XỬ LÝ", C_PURPLE)
     steps = [
-        ("1 · Nạp dữ liệu", "Batch EOD\n2 lần/ngày"),
+        ("1 · Nạp dữ liệu", "Refresh theo\ncấu hình"),
         ("2 · Làm sạch", "Bronze → Silver\n→ Gold"),
-        ("3 · Chấm chất lượng", "7 lớp kiểm tra\nghi vào _quality.json"),
-        ("4 · Dự báo", "3 mô hình\ncho phiên kế tiếp"),
+        ("3 · Chấm chất lượng", "7 lớp kiểm tra\n_quality.json"),
+        ("4 · Dự báo", "3 mô hình\nphiên kế tiếp"),
         ("5 · Kiểm chứng", "Chấm điểm bằng\ngiá đóng cửa thật"),
     ]
-    w = 17.2
+    w = 16.0
     for i, (t, s) in enumerate(steps):
-        x0 = 5.5 + i * (w + 2.2)
-        box(ax, x0, 32, w, 21, "", fc=C_WHITE, ec=C_PURPLE, lw=1.3)
-        ax.add_patch(Rectangle((x0, 32), w, 1.3, color=C_PURPLE, zorder=4))
-        label(ax, x0 + w / 2, 49.5, t, fs=8.4, bold=True, color=C_PURPLE)
-        label(ax, x0 + w / 2, 39.5, s, fs=7.5, color=C_TEXT)
+        x0 = 5.0 + i * (w + 2.4)
+        box(ax, x0, 30.5, w, 19.5, "", fc=C_WHITE, ec=C_PURPLE, lw=1.3)
+        label(ax, x0 + w / 2, 45.5, t, fs=8.0, bold=True, color=C_PURPLE)
+        label(ax, x0 + w / 2, 36.5, s, fs=7.2, color=C_TEXT)
         if i < len(steps) - 1:
-            arrow(ax, (x0 + w + 0.2, 42.5), (x0 + w + 2.0, 42.5), color=C_PURPLE)
+            arrow(ax, (x0 + w + 0.2, 40.0), (x0 + w + 2.2, 40.0), color=C_PURPLE)
 
-    # Hang 3: dich vu ngoai
-    band(ax, 2.5, 8, 95, 16, "DỊCH VỤ NGOÀI & GIAO DIỆN", C_ORANGE)
-    box(ax, 5.5, 11, 27, 10, "8 nhà cung cấp dữ liệu EOD",
+    band(ax, 2.5, 7, 95, 17, "DỊCH VỤ NGOÀI & GIAO DIỆN", C_ORANGE)
+    box(ax, 5.5, 8.5, 27, 10, "8 nhà cung cấp dữ liệu EOD",
         fc="#FFF4E5", ec=C_ORANGE, fs=7.8)
-    box(ax, 36.5, 11, 27, 10, "Gemini API (tool calling)\n+ đường dự phòng cục bộ",
+    box(ax, 36.5, 8.5, 27, 10, "Gemini API (tool calling)\n+ đường dự phòng cục bộ",
         fc="#FFF4E5", ec=C_ORANGE, fs=7.8)
-    box(ax, 67.5, 11, 27, 10, "Giao diện React 18\n7 trang · Tiếng Việt & English",
+    box(ax, 67.5, 8.5, 27, 10, "Giao diện React 18\n7 trang · Tiếng Việt & English",
         fc="#E8F5E9", ec=C_GREEN, fs=7.8)
 
-    arrow(ax, (32, 16), (36.5, 16), color=C_ORANGE)
-    arrow(ax, (63.5, 16), (67.5, 16), color=C_ORANGE)
-
-    caption(ax, "Mỗi vòng chạy đều ghi log có mốc thời gian UTC vào backend/logs/scheduled_jobs.log",
+    caption(ax, "Launcher dừng scheduler container; cron là phương án tùy chọn, không tự áp dụng",
             y=3.6)
     save(fig, "fig15_kien_truc_trien_khai.png")
 
@@ -320,11 +311,9 @@ def fig_dataflow():
     arrow(ax, (63.0, 52), (66.5, 52), color=C_GREEN)
     label(ax, 64.7, 55, "đặc\ntrưng", fs=6.6, color=C_GREEN, bold=True)
 
-    # Vong quay truy vet nguoc
-    arrow(ax, (78, 12), (28, 12), color=C_ORANGE, rad=0.16)
-    label(ax, 53, 6.0,
-          "Truy vết ngược: từ một dòng dữ liệu ở tầng Gold về đúng bản ghi ở tầng Bronze đã tạo ra nó",
-          fs=8.0, color="#8A5A10", bold=True)
+    caption(ax,
+            "Truy vết ngược: từ một dòng dữ liệu ở tầng Gold về đúng bản ghi ở tầng Bronze đã tạo ra nó",
+            y=4.5, fs=8.2, color="#8A5A10")
 
     save(fig, "fig02_luong_du_lieu_3_tang.png")
 
@@ -340,7 +329,7 @@ def fig_usecase():
     actors = [
         (2.5, 70, "NGƯỜI DÙNG", "Khách hàng", C_ORANGE),
         (2.5, 48, "QUẢN TRỊ VIÊN", "Admin", C_ORANGE),
-        (2.5, 26, "BỘ ĐẾM THỜI GIAN", "Cron scheduler", C_BLUE),
+        (2.5, 26, "BỘ ĐIỀU PHỐI", "Refresh tùy cấu hình", C_BLUE),
         (2.5, 8, "TRỢ LÝ AI", "Gemini + tool calling", C_PURPLE),
     ]
     for x0, y0, t, s, c in actors:
@@ -349,30 +338,30 @@ def fig_usecase():
         label(ax, x0 + 7.5, y0 + 11.5, t, fs=8.2, bold=True, color=c)
         label(ax, x0 + 7.5, y0 + 5.5, s, fs=7.4, color=C_MUTED)
 
-    # ---- He thong
-    box(ax, 26, 4, 71, 90, "", fc="#FBFCFD", ec="#4A6B8A", lw=1.6)
-    label(ax, 61.5, 89.5, "HỆ THỐNG STOCK LAKEHOUSE AI", fs=11.5, bold=True, color=C_TEXT)
+    # ---- He thong (nam duoi tieu de/phu de, khong de chu chong)
+    box(ax, 22, 3, 75, 82, "", fc="#FBFCFD", ec="#4A6B8A", lw=1.6)
+    label(ax, 59.5, 80.5, "HỆ THỐNG STOCK LAKEHOUSE AI", fs=10.5, bold=True, color=C_TEXT)
 
     # ---- Nhom chuc nang
     groups = [
-        (30, 60, 31, 25, "CHỨC NĂNG NGƯỜI DÙNG", C_BLUE, [
+        (26, 48, 33, 28, "CHỨC NĂNG NGƯỜI DÙNG", C_BLUE, [
             "Xem bảng giá & dữ liệu thị trường",
             "Phân tích kỹ thuật (SMA/EMA/RSI/MACD)",
             "Huấn luyện & so sánh 3 mô hình dự báo",
             "Chạy backtest & walk-forward",
             "Hỏi đáp qua trợ lý AI (17 công cụ)",
         ]),
-        (64, 60, 29, 25, "CHỨC NĂNG QUẢN TRỊ", C_PURPLE, [
+        (62, 48, 32, 28, "CHỨC NĂNG QUẢN TRỊ", C_PURPLE, [
             "Quản lý pipeline nạp dữ liệu",
             "Giám sát cổng chất lượng 7 lớp",
             "Theo dõi trạng thái & tài nguyên hệ thống",
         ]),
-        (30, 32, 31, 24, "TÁC VỤ TỰ ĐỘNG", C_BLUE, [
-            "Nạp dữ liệu EOD 2 lần/ngày",
+        (26, 10, 33, 32, "TÁC VỤ TỰ ĐỘNG", C_BLUE, [
+            "Làm mới dữ liệu theo cấu hình",
             "Dự báo phiên kế tiếp → MySQL",
             "Chấm điểm dự báo bằng giá thật",
         ]),
-        (64, 32, 29, 24, "TRUY VẾT & KIỂM CHỨNG", C_PURPLE, [
+        (62, 10, 32, 32, "TRUY VẾT & KIỂM CHỨNG", C_PURPLE, [
             "Sổ dự báo đã công bố",
             "Sổ kiểm chứng dự báo",
             "Ma trận truy vết yêu cầu",
@@ -388,15 +377,10 @@ def fig_usecase():
                                    zorder=4, alpha=0.7))
             label(ax, x0 + 3.6, yy - 0.5, it, fs=7.2, ha="left", color=C_TEXT)
 
-    # ---- Mu i ten
-    arrow(ax, (17.5, 78), (30, 78), color=C_ORANGE)
-    arrow(ax, (17.5, 74), (30, 71), color=C_ORANGE)
-    arrow(ax, (17.5, 56), (64, 74), color=C_PURPLE, rad=-0.12)
-    arrow(ax, (17.5, 34), (30, 46), color=C_BLUE)
-    arrow(ax, (17.5, 30), (30, 40), color=C_BLUE)
-    arrow(ax, (17.5, 16), (64, 40), color=C_PURPLE, rad=-0.14)
-    arrow(ax, (61, 60), (61, 56), color="#9AAABD")
-    arrow(ax, (93, 56), (93, 60), color="#9AAABD")
+    arrow(ax, (17.5, 78), (26, 68), color=C_ORANGE)
+    arrow(ax, (17.5, 56), (26, 62), color=C_ORANGE)
+    arrow(ax, (17.5, 34), (26, 26), color=C_BLUE)
+    arrow(ax, (17.5, 16), (62, 26), color=C_PURPLE)
 
     caption(ax, "Đường nét màu cam: thao tác của con người  ·  màu xanh: tác vụ tự động theo lịch  ·  màu tím: trợ lý AI",
             y=1.4)
@@ -425,8 +409,8 @@ def fig_backtest_timeline():
     xs = x0 + 5 * w
     box(ax, xs, 43, w, 8, "tín hiệu\nMUA", fc="#E8F5E9", ec=C_GREEN, fs=7.4, bold=True)
     arrow(ax, (xs + w / 2, 58), (xs + w / 2, 51.5), color=C_GREEN)
-    label(ax, xs + w / 2 + 13, 55.5,
-          "Tín hiệu sinh ra khi bar t đã đóng cửa\nchỉ biết dữ liệu tới đúng bar t",
+    label(ax, 72, 51.5,
+          "Tín hiệu sinh ra khi bar t đã đóng cửa;\nchỉ biết dữ liệu tới đúng bar t",
           fs=8.0, color=C_GREEN, ha="left", bold=True)
 
     # Khanh lenh
@@ -437,14 +421,13 @@ def fig_backtest_timeline():
           "Lệnh khớp ở giá MỞ CỬA của bar t+1\nkhi đó giá bar t+1 chưa thể biết",
           fs=8.0, color="#8A5A10", ha="left", bold=True)
 
-    # Cach lam sai
-    box(ax, xs - 4, 6, w + 8, 14, "", fc="#FDE7E9", ec=C_RED, lw=1.5)
-    label(ax, xs - 4 + (w + 8) / 2, 16.2, "Cách làm sai — look-ahead bias", fs=8.6,
+    box(ax, 8, 6, 84, 16, "", fc="#FDE7E9", ec=C_RED, lw=1.5)
+    label(ax, 50, 17.8, "Cách làm sai — look-ahead bias", fs=9.0,
           bold=True, color=C_RED)
-    label(ax, xs - 4 + (w + 8) / 2, 11.0,
+    label(ax, 50, 11.5,
           "Tín hiệu ở bar t nhưng khớp lệnh vào giá đóng cửa của chính bar t\n"
           "→ đã biết chiều đi thị trường trước khi đưa ra quyết định",
-          fs=7.2, color="#9B2C2C")
+          fs=8.0, color="#9B2C2C")
 
     caption(ax, "Áp dụng bằng cách dịch tín hiệu đúng một bước: signals.shift(1) trước khi mô phỏng",
             y=2.2)
@@ -457,8 +440,6 @@ def fig_walkforward():
     fig, ax = newfig(13.2, 6.8)
     title(ax, "Cơ chế kiểm định walk-forward: huấn luyện rồi kiểm tra trên dữ liệu chưa từng thấy",
           sub="Cửa sổ trượt dọc theo trục thời gian; tham số chỉ được chọn trên cửa sổ huấn luyện")
-
-    label(ax, 50, 90, "Cửa sổ trượt dọc theo thời gian", fs=9, bold=True, color=C_MUTED)
 
     wins = [(3, 20, 24, 11, 0), (30, 20, 51, 11, 1), (57, 20, 78, 11, 2)]
     for k, (tr_x, tr_w, te_x, te_w, idx) in enumerate(wins):
@@ -591,14 +572,14 @@ def fig_agent():
 # Lich chay tu dong
 def fig_scheduler():
     fig, ax = newfig(13.2, 6.6)
-    title(ax, "Lịch chạy tự động của hệ thống và vòng lặp đóng kiểm chứng dự báo",
-          sub="Mọi điểm chấm dự báo chỉ dùng giá đóng cửa THẬT đọc từ tầng Gold")
+    title(ax, "Lịch cron tùy chọn và vòng lặp đóng kiểm chứng dự báo",
+          sub="Lịch này không tự áp dụng khi chạy start-all.ps1")
 
     # Timeline
     ax.plot([8, 92], [68, 68], color="#C7D2DC", lw=2.4, zorder=1)
     marks = [
         (14, "21:30 UTC", "Batch EOD\nsàn NYSE"),
-        (36, "03:30 UTC", "Batch EOD\nsàn HOSE"),
+        (36, "08:30 UTC", "Batch EOD\nsàn HOSE"),
         (58, "Sau mỗi phiên", "Dự báo phiên kế tiếp\n→ ghi vào MySQL"),
         (80, "Khi phiên đóng", "Chấm điểm bằng\ngiá đóng cửa thật"),
     ]
@@ -634,7 +615,7 @@ def fig_scheduler():
           "Ngày 15/11/2026 hệ thống phát hiện 200 dòng dự báo bịa trong sổ tay kiểm chứng và đã xoá, ghi nhận cụ thể trong báo cáo QA.",
           fs=7.9, color=C_MUTED)
     label(ax, 50, 6.0,
-          "Lịch cron nằm trong file backend/crontab thuộc version control · mỗi lần chạy đều ghi log có mốc thời gian UTC vào backend/logs/scheduled_jobs.log",
+          "Lịch tùy chọn trong backend/crontab · scheduler container bị dừng bởi start-all.ps1",
           fs=7.6, color=C_MUTED)
 
     save(fig, "fig13_lich_chay_tu_dong.png")

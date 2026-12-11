@@ -1,0 +1,115 @@
+paras 1010 tables 26
+ 125 [Normal] MỤC LỤC
+ 126 [Normal] PHẦN MỞ ĐẦU
+ 131 [Normal] PHẦN NỘI DUNG
+ 132 [Normal] Chương 1: Cơ sở lý thuyết
+ 133 [Normal] Chương 2: Khảo sát thực trạng và xác định yêu cầu
+ 134 [Normal] Chương 3: Phân tích thiết kế hệ thống
+ 135 [Normal] Chương 4: Cài đặt và thiết kế giao diện
+ 136 [Normal] Chương 5: Kiểm thử
+ 137 [Normal] PHẦN KẾT LUẬN
+ 141 [Normal] TÀI LIỆU THAM KHẢO
+ 150 [Title] DANH SÁCH SINH VIÊN THAM GIA VÀ NHIỆM VỤ
+ 155 [Normal] LỜI CẢM ƠN
+ 167 [Normal] MỤC LỤC
+ 170 [Normal] DANH MỤC HÌNH ẢNH
+ 272 [Normal] DANH MỤC BẢNG
+ 294 [Normal] DANH MỤC CÁC TỪ VIẾT TẮT
+ 297 [Heading 1] PHẦN MỞ ĐẦU
+ 298 [Heading 2] Tính cấp thiết của đề tài
+ 302 [Heading 2] Mục tiêu của đề tài
+ 311 [Heading 2] Nội dung nghiên cứu
+ 315 [Heading 2] Phương pháp nghiên cứu
+ 321 [Normal] TÓM TẮT
+ 326 [Heading 1] PHẦN NỘI DUNG
+ 327 [Heading 1] CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG
+ 328 [Heading 3] Khảo sát thực trạng
+ 336 [Heading 3] Trang web tương tự của đề tài và ưu nhược điểm của các ứng dụng đó
+ 386 [Heading 1] CHƯƠNG 2:  CƠ SỞ LÝ THUYẾT
+ 387 [Heading 3] 2.1. Node.js
+ 389 [Heading 3] 2.2. MongoDB và Mongoose
+ 391 [Heading 3] 2.3. HonoJS
+ 393 [Heading 3] 2.4. Next.js
+ 395 [Heading 3] 2.5. Three.js và React Three Fiber
+ 396 [Normal] Three.js là một thư viện JavaScript mã nguồn mở cho phép tạo và hiển thị đồ họa 3D trên trình duyệt thông qua WebGL mà không cần cài đặt plugin. Three.js cung c
+ 397 [Heading 3] 2.6. FastAPI
+ 399 [Heading 3] 2.7. SMPL (Skinned Multi-Person Linear Model)
+ 401 [Heading 3] 2.8. TailorNet
+ 404 [Heading 1] CHƯƠNG 3:  PHÂN TÍCH THIẾT KẾ HỆ THỐNG
+ 405 [Heading 3] 3.1. MÔ TẢ HỆ THỐNG
+ 455 [Heading 3] Kiến trúc hệ thống:
+ 462 [Heading 4] XÂY DỰNG DATABASE
+ 463 [Heading 5] Sơ đồ của cơ sở dữ liệu
+ 464 [Heading 5] Mô tả các thuộc tính trong các bảng
+ 477 [Heading 4] BIỂU ĐỒ HOẠT ĐỘNG CHO HỆ THỐNG WEBSITE
+ 478 [Heading 4] BIỂU ĐỒ USE CASE VÀ BẢNG MÔ TẢ USE CASE
+ 479 [Heading 5] Biểu đồ Use Case
+ 506 [Heading 4] MÔ TẢ USE CASE
+ 529 [Heading 4] BIỂU ĐỒ TUẦN TỰ (SEQUENCE DIAGRAM)
+ 530 [Heading 5] Các biểu đồ tuần tự tương ứng với quy trình nghiệp vụ
+ 556 [Heading 4] BIỂU ĐỒ CỘNG TÁC (COLLABRATION DIAGRAM)
+ 557 [Heading 5] Các biểu đồ cộng tác tương ứng với quy trình nghiệp
+ 574 [Heading 4] BIỂU ĐỒ TRẠNG THÁI
+ 575 [Heading 5] Các biểu đồ trạng thái ứng với quy trình nghiệp vụ
+ 591 [Heading 1] CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG WEBSITE
+ 592 [Heading 3] 4.1. Yêu cầu môi trường
+ 593 [Heading 4] 4.1.1. Yêu cầu chung
+ 597 [Heading 4] 4.1.2. Yêu cầu cho Frontend (Next.js)
+ 602 [Heading 4] 4.1.3. Yêu cầu cho Backend (HonoJS/Node.js)
+ 607 [Heading 3] 4.2. Các bước cài đặt và chạy ứng dụng
+ 608 [Heading 4] 4.2.1. Cài đặt Frontend (Next.js)
+ 615 [Heading 4] 4.2.2. Cài đặt Backend (HonoJS/Node.js)
+ 622 [Heading 3] 4.3. Thiết kế giao diện
+ 623 [Heading 4] 4.3.1. Trang chủ và danh mục sản phẩm
+ 625 [Heading 4] 4.3.2. Trang chi tiết sản phẩm
+ 627 [Heading 4] 4.3.3. Phòng thử đồ ảo 3D
+ 629 [Heading 4] 4.3.4. Trang giỏ hàng và thanh toán
+ 631 [Heading 4] 4.3.5. Trang đăng nhập và đăng ký
+ 633 [Heading 3] 4.4. GIAO DIỆN VÀ CÁC TRANG CHÍNH
+ 634 [Heading 4] 4.4.1 Trang chủ
+ 639 [Heading 4] 4.4.2 Trang shop (danh sách sản phẩm + lọc + tìm kiếm)
+ 644 [Heading 4] 4.4.3 Trang giỏ hàng
+ 647 [Heading 4] 4.4.4 Trang thanh toán
+ 650 [Heading 4] 4.4.5 Trang chi tiết sản phẩm
+ 653 [Heading 4] 4.4.6 Trang thông tin tài khoản
+ 656 [Heading 4] 4.4.7 Trang lịch sử đơn hàng
+ 657 [Heading 4] 4.4.8 Trang xác thực
+ 662 [Heading 4] 4.4.9 Trang thương hiệu
+ 665 [Heading 4] 4.4.10 Trang admin
+ 668 [Heading 4] 4.4.11 Trang quản lý sản phẩm của admin
+ 671 [Heading 4] 4.4.12. Trang quản lý danh mục của admin
+ 674 [Heading 4] 4.4.13 Trang quản lý thương hiệu của admin
+ 677 [Heading 4] 4.4.14 Trang quản lý đơn hàng của admin
+ 680 [Heading 4] 4.4.15. Trang quản lý tài khoản của admin
+ 683 [Heading 4] 4.4.16 Trang quản lý bài báo của admin
+ 686 [Heading 4] 4.4.17 Trang phòng thử đồ
+ 690 [Heading 3] 4.5. CÁC CHỨC NĂNG
+ 691 [Heading 4] 4.5.1 Cho khách hàng
+ 812 [Heading 1] CHƯƠNG 5. XÂY DỰNG PHÒNG THỬ ĐỒ ẢO
+ 813 [Heading 2] 5.1. Giới thiệu về SMPL và TailorNet
+ 814 [Heading 3] 5.1.1 SMPL
+ 820 [Heading 3] 5.1.2 TailorNet
+ 828 [Heading 2] 5.2. Yêu cầu môi trường dành cho AI Engine (FastAPI/Python)
+ 835 [Heading 2] 5.3. Dataset
+ 836 [Heading 3] 5.3.1 Data SMPL
+ 840 [Heading 3] 5.3.2 Data gốc
+ 846 [Heading 3] 5.3.3 Data weight
+ 852 [Heading 2] 5.4. Cài đặt và chạy AI Engine (FastAPI + SMPL + TailorNet)
+ 860 [Heading 2] 5.5. Thiết kế giao diện
+ 874 [Heading 1] CHƯƠNG 6. KIỂM THỬ PHÒNG THỬ ĐỒ ẢO
+ 875 [Heading 2] 6.1. Thể hiện sự rộng chật của áo ở model nam
+ 907 [Heading 2] 6.2. Thể hiện sự rộng chật của quần ở model nam
+ 919 [Heading 2] 6.3. Mặc cả áo và quần ở model nam
+ 941 [Heading 2] 6.4. Kiểm thử model nữ
+ 946 [Heading 2] 6.5. Kiểm thử xử lý ngoài lề
+ 950 [Heading 2] Kiểm thử AI tư vấn
+ 959 [Heading 1] PHẦN KẾT LUẬN
+ 960 [Heading 2] Kết quả đạt được
+ 961 [Heading 3] Về mặt kiến thức
+ 966 [Heading 3] Về mặt kỹ năng
+ 970 [Heading 3] Về mặt sản phẩm
+ 974 [Heading 2] Ưu điểm và Hạn chế của đề tài
+ 975 [Heading 3] Ưu điểm
+ 981 [Heading 3] Hạn chế
+ 985 [Heading 2] HƯỚNG PHÁT TRIỂN
+ 991 [Heading 1] TÀI LIỆU THAM KHẢO

@@ -50,7 +50,7 @@ Trang `/system` cho biết cảnh báo chất lượng dữ liệu và nguồn c
 
 Nền tảng phân tích thị trường, dự báo chứng khoán và đánh giá chiến lược với trợ lý AI, được phát triển trong khuôn khổ khóa luận tốt nghiệp:
 
-**Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán ứng dụng học sâu và AI Agent.**
+**Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán thời gian thực ứng dụng học sâu và AI Agent.**
 
 OHLCV được nạp từ các nhà cung cấp thị trường (Yahoo Finance, Finnhub, Alpha Vantage, SSI iBoard). Pipeline Bronze - Silver - Gold lưu Parquet trên MinIO (S3-compatible); metadata nghiệp vụ lưu trong MySQL. Iceberg đã được gỡ khỏi triển khai hiện tại. Backend FastAPI phục vụ dữ liệu, mô hình và backtest; frontend React/Vite hiển thị dashboard và AI Agent gọi công cụ backend.
 

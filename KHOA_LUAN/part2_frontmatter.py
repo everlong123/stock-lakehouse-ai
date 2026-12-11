@@ -2,8 +2,8 @@
 """Phan 2: De cuong chi tiet + Muc luc + Danh muc hinh/bang/chu viet tat."""
 
 # Sinh đề cương, mục lục, danh mục hình, bảng và danh sách chữ viết tắt.
-from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
-                    KHOA, TRUONG, DE_TAI, THOI_GIAN, KHOA_LUAN, CHUYEN_NGANH,
+from shared import (T, doc, center, left, right, blank, field, SV, GVHD, GVPB, BOMON,
+                    KHOA, TRUONG, NGANH, DE_TAI, DE_TAI_CACH, THOI_GIAN, NGAY_KY, KHOA_LUAN, CHUYEN_NGANH,
                     FIG, _set_font, _spacing, _no_autospace, add_complex_field,
                     qn, OxmlElement)
 from docx.shared import Cm, Pt
@@ -17,9 +17,10 @@ def build_outline():
     blank(1)
     left(f"Họ và tên sinh viên: {SV[0][0]}", size=13)
     left(f"Mã số sinh viên: {SV[0][1]}", size=13)
-    left("Thời gian làm khóa luận tốt nghiệp: Học kỳ 2, năm học 2025 – 2026", size=13)
+    left("Thời gian làm khóa luận tốt nghiệp: Học kỳ 1, năm học 2026 – 2027", size=13)
+    left(f"Ngành: {NGANH}", size=13)
     left(f"Chuyên ngành: {CHUYEN_NGANH}", size=13)
-    left(f"Tên đề tài: {DE_TAI.title()}", size=13)
+    left(f"Tên đề tài: {DE_TAI_CACH}", size=13)
     left(f"Giáo viên hướng dẫn: {GVHD}", size=13)
 
     T.h2("Nhiệm vụ của khóa luận tốt nghiệp", outline=False)
@@ -29,7 +30,7 @@ def build_outline():
         "tập trung thiết kế và cài đặt một nền tảng hoàn chỉnh xử lý dữ liệu chứng "
         "khoán, dự báo giá và kiểm định chiến lược giao dịch.")
 
-    T.h3("a) Phần lý thuyết")
+    T.h3("a) Phần lý thuyết", outline=False)
     for txt in [
         "Kiến trúc kho dữ liệu: mô hình Medallion ba tầng Bronze – Silver – Gold, "
         "định dạng Parquet phân vùng theo mã cổ phiếu, năm và tháng; nguyên tắc "
@@ -48,11 +49,11 @@ def build_outline():
     ]:
         T.bullet(txt, level=0)
 
-    T.h3("b) Phần thực hành")
+    T.h3("b) Phần thực hành", outline=False)
     for txt in [
         "Xây dựng backend FastAPI gồm 71 đường dẫn API thuộc 12 nhóm nghiệp vụ, "
         "lớp nghiệp vụ và lớp truy cập dữ liệu trên hệ quản trị MySQL.",
-        "Xây dựng pipeline Bronze → Silver → Gold chạy tự động theo lịch cron, "
+        "Xây dựng pipeline Bronze → Silver → Gold, hỗ trợ cập nhật tự động tùy cấu hình, "
         "kết nối tám nhà cung cấp dữ liệu thật với cơ chế chuyển đổi dự phòng và "
         "mạch bảo vệ khi nhà cung cấp lỗi.",
         "Xây dựng bộ phân tích gồm ba mô hình dự báo, hai chiến lược giao dịch, "
@@ -90,34 +91,34 @@ def build_outline():
 
     T.h2("Kế hoạch thực hiện", outline=False)
     plan = [
-        ["1", "02/02 – 15/02", "Nghiên cứu đề tài, khảo sát các nền tảng tương tự "
+        ["1", "01/09 – 14/09", "Nghiên cứu đề tài, khảo sát nền tảng tương tự "
          "và xác định bộ nguồn dữ liệu thật", ""],
-        ["2", "16/02 – 01/03", "Thiết kế kiến trúc tổng thể và mô hình kho dữ liệu "
-         "ba tầng; dựng môi trường phát triển", ""],
-        ["3", "02/03 – 15/03", "Cài đặt tầng Bronze: kết nối nhà cung cấp dữ liệu, "
-         "bộ lọc hợp lý, ghi Parquet phân vùng", ""],
-        ["4", "16/03 – 05/04", "Cài đặt tầng Silver: làm sạch, chuẩn hoá múi giờ, "
-         "sửa lỗi gãy thang giá, loại bỏ bản ghi trùng lặp", ""],
-        ["5", "06/04 – 19/04", "Cài đặt tầng Gold: tính chỉ báo kỹ thuật, đặc trưng "
-         "giá, đặc trưng macro và cột đáp án không rò rỉ", ""],
-        ["6", "20/04 – 03/05", "Xây dựng hệ quản trị metadata MySQL, cơ chế di trú "
+        ["2", "15/09 – 28/09", "Thiết kế kiến trúc Medallion ba tầng và cấu trúc "
+         "chương trình; dựng môi trường phát triển", "Báo cáo đợt 15–18/09"],
+        ["3", "29/09 – 12/10", "Cài đặt tầng Bronze: kết nối nhà cung cấp, bộ lọc "
+         "hợp lý, ghi Parquet phân vùng", "Khó lấy dữ liệu chứng khoán trực tiếp"],
+        ["4", "13/10 – 26/10", "Cài đặt tầng Silver: làm sạch, chuẩn hoá múi giờ, "
+         "sửa gãy thang giá, loại bản ghi trùng", ""],
+        ["5", "27/10 – 09/11", "Cài đặt tầng Gold: chỉ báo kỹ thuật, đặc trưng giá, "
+         "đặc trưng macro và cột đáp án không rò rỉ", "Báo cáo đợt 03–07/11"],
+        ["6", "10/11 – 16/11", "Xây dựng hệ quản trị metadata MySQL, cơ chế di trú "
          "và bộ kiểm thử tự động", ""],
-        ["7", "04/05 – 17/05", "Cài đặt bộ dự báo: hồi quy tuyến tính, ARIMA và LSTM; "
-         "xây dựng bộ đánh giá trên tập hold-out", ""],
-        ["8", "18/05 – 31/05", "Cài đặt khung backtest, hai chiến lược giao dịch và "
+        ["7", "17/11 – 23/11", "Cài đặt bộ dự báo: hồi quy tuyến tính, ARIMA và LSTM; "
+         "đánh giá trên tập hold-out", ""],
+        ["8", "24/11 – 30/11", "Cài đặt khung backtest, hai chiến lược giao dịch và "
          "đường cơ sở mua và giữ", ""],
-        ["9", "01/06 – 14/06", "Cài đặt phương pháp kiểm định walk-forward và chạy "
-         "phép đo đa mã trên 102 mã thuộc 14 nhóm thị trường", ""],
-        ["10", "15/06 – 21/06", "Xây dựng trợ lý AI với 17 công cụ và cơ chế gọi "
-         "công cụ; hoàn thiện giao diện bảy trang", ""],
-        ["11", "22/06 – 28/06", "Kiểm thử toàn hệ thống, đo hiệu năng, rà soát "
-         "chất lượng dữ liệu và viết báo cáo", ""],
+        ["9", "01/12 – 04/12", "Cài đặt kiểm định walk-forward và phép đo đa mã "
+         "trên 102 mã thuộc 14 nhóm thị trường", ""],
+        ["10", "05/12 – 08/12", "Xây dựng trợ lý AI với 17 công cụ; hoàn thiện "
+         "giao diện bảy trang", ""],
+        ["11", "09/12 – 11/12", "Kiểm thử toàn hệ thống, đo hiệu năng, rà soát "
+         "chất lượng dữ liệu và hoàn thiện báo cáo", "Kết thúc 11/12/2026"],
     ]
     T.table(["STT", "Thời gian", "Công việc", "Ghi chú"], plan,
             "Kế hoạch thực hiện khóa luận tốt nghiệp",
             widths=[1.3, 3.0, 8.6, 3.1], size=12, numbered=False)
     blank(1)
-    left("TP. Hồ Chí Minh, ngày …… tháng …… năm 2026")
+    left(NGAY_KY)
     right("Người viết đề cương")
     blank(1)
     right(SV[0][0])

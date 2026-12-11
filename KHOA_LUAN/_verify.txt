@@ -1,0 +1,106 @@
+   0 [Normal] TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+   1 [Normal] KHOA CÔNG NGHỆ THÔNG TIN
+   2 [Normal] BỘ MÔN HỆ THỐNG THÔNG TIN
+   3 [Normal] PHAN HOÀNG AN – 22110095
+   4 [Normal] ĐỀ TÀI
+   5 [Normal] XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN ỨNG DỤNG HỌC SÂU VÀ TRỢ LÝ AI
+   6 [Normal] KHÓA LUẬN TỐT NGHIỆP
+   7 [Normal] GIÁO VIÊN HƯỚNG DẪN:
+   8 [Normal] ThS. Trần Quang Khải
+   9 [Normal] TP. Hồ Chí Minh, tháng 12 năm 2026
+  11 [Normal] TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+  12 [Normal] KHOA CÔNG NGHỆ THÔNG TIN
+  13 [Normal] BỘ MÔN HỆ THỐNG THÔNG TIN
+  14 [Normal] PHAN HOÀNG AN – 22110095
+  15 [Normal] ĐỀ TÀI
+  16 [Normal] XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN ỨNG DỤNG HỌC SÂU VÀ TRỢ LÝ AI
+  17 [Normal] KHÓA LUẬN TỐT NGHIỆP
+  18 [Normal] GIÁO VIÊN HƯỚNG DẪN:
+  19 [Normal] ThS. Trần Quang Khải
+  20 [Normal] TP. Hồ Chí Minh, tháng 12 năm 2026
+  24 [Normal] TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+  25 [Normal] KHOA CNTT
+  26 [Normal] *******
+  27 [Normal] CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+  28 [Normal] Độc lập – Tự do – Hạnh phúc
+  29 [Normal] *******
+  31 [Normal] PHIẾU NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN
+  33 [Normal] Họ và tên sinh viên: Phan Hoàng An          MSSV: 22110095
+  34 [Normal] Ngành: Công nghệ Thông tin
+  35 [Normal] Tên đề tài: Xây dựng Nền Tảng Data Lakehouse Phân Tích Và Dự Báo Chứng Khoán Ứng Dụng Học Sâu Và Trợ Lý Ai
+  36 [Normal] Giáo viên hướng dẫn: ThS. Trần Quang Khải
+  38 [Normal] NHẬN XÉT
+  39 [Normal] 1. Về nội dung đề tài và khối lượng thực hiện:
+  42 [Normal] 2. Ưu điểm:
+  45 [Normal] 3. Khuyết điểm:
+  48 [Normal] 4. Đề nghị cho bảo vệ hay không?
+  49 [Normal] 5. Đánh giá loại:
+  58 [Normal] TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM
+  67 [Normal] Họ và tên sinh viên: Phan Hoàng An          MSSV: 22110095
+  70 [Normal] Giáo viên phản biện: TS. Nguyễn Thành Sơn
+  94 [Normal] Em xin gửi lời cảm ơn chân thành đến giáo viên hướng dẫn ThS. Trần Quang Khải. Khóa luận tốt nghiệp này là phần quan trọng cuối cùng trong chương trình học và l
+ 103 [Normal] Phan Hoàng An
+ 107 [Normal] Họ và tên sinh viên: Phan Hoàng An
+ 111 [Normal] Chuyên ngành: Hệ thống thông tin
+ 113 [Normal] Giáo viên hướng dẫn: ThS. Trần Quang Khải
+ 130 [Normal] PHẦN MỞ ĐẦU
+ 137 [Normal] PHẦN NỘI DUNG
+ 144 [Normal] PHẦN KẾT LUẬN
+ 157 [Normal] Phan Hoàng An
+ 163 [Normal] MỤC LỤC
+ 164 [toc 1] TÓM TẮT	24
+ 165 [toc 1] ABSTRACT	26
+ 166 [toc 1] PHẦN MỞ ĐẦU	28
+ 167 [toc 2] 1. Tính cấp thiết của đề tài	28
+ 168 [toc 2] 2. Mục đích của đề tài	29
+ 169 [toc 2] 3. Đối tượng và phạm vi nghiên cứu	30
+ 170 [toc 3] 3.1. Đối tượng nghiên cứu	30
+ 171 [toc 3] 3.2. Phạm vi nghiên cứu	31
+ 172 [toc 2] 4. Phân tích các công trình có liên quan	31
+ 173 [toc 3] 4.1. Hướng tiếp cận dự báo giá chứng khoán	31
+ 174 [toc 3] 4.2. Hướng tiếp cận kiểm thử chiến lược giao dịch	32
+ 175 [toc 3] 4.3. Hướng tiếp cận kiến trúc kho dữ liệu và trợ lý AI	33
+ 176 [toc 2] 5. Phương pháp nghiên cứu	33
+ 177 [toc 2] 6. Kết quả dự kiến đạt được	34
+ 178 [toc 1] PHẦN NỘI DUNG	36
+ 179 [toc 1] CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU	36
+ 180 [toc 2] 1.1. Khảo sát thực trạng	36
+ 181 [toc 2] 1.2. Hệ thống tương tự và ưu nhược điểm	37
+ 182 [toc 2] 1.3. Xác định yêu cầu của hệ thống	38
+ 183 [toc 3] 1.3.1. Yêu cầu chức năng	38
+ 184 [toc 3] 1.3.2. Yêu cầu phi chức năng	38
+ 185 [toc 3] 1.3.3. Yêu cầu về công nghệ	39
+ 186 [toc 2] 1.4. Phân tích yêu cầu	39
+ 187 [toc 1] CHƯƠNG 2: CƠ SỞ LÝ THUYẾT	41
+ 188 [toc 2] 2.1. Kiến trúc kho dữ liệu và mô hình Medallion	41
+ 189 [toc 3] 2.1.1. Kho dữ liệu và kiến trúc Lakehouse	41
+ 190 [toc 3] 2.1.2. Định dạng Parquet và kho đối tượng	42
+ 191 [toc 2] 2.2. Quản lý chất lượng dữ liệu	42
+ 192 [toc 3] 2.2.1. Bộ lọc hợp lý và hai mốc tham chiếu	42
+ 193 [toc 3] 2.2.2. Xử lý lỗi gãy thang giá	43
+ 194 [toc 3] 2.2.3. Chuẩn hoá phiên giao dịch theo sàn	43
+ 195 [toc 3] 2.2.4. Cổng chất lượng dữ liệu	43
+ 196 [toc 2] 2.3. Học máy và dự báo chuỗi thời gian	44
+ 197 [toc 3] 2.3.1. Hồi quy tuyến tính	44
+ 198 [toc 3] 2.3.2. Mô hình ARIMA	44
+ 199 [toc 3] 2.3.3. Mạng nơ-ron hồi quy LSTM	44
+ 200 [toc 3] 2.3.4. Nguyên tắc chia tập dữ liệu theo thời gian	45
+ 201 [toc 3] 2.3.5. Cột đáp án không rò rỉ	45
+ 202 [toc 2] 2.4. Kiểm thử chiến lược giao dịch	46
+ 203 [toc 3] 2.4.1. Nguyên tắc thực thi ở bar kế tiếp	46
+ 204 [toc 3] 2.4.2. Mô phỏng phí giao dịch và trượt giá	46
+ 205 [toc 4] 2.4.2.1. Sai số cộng của số thực và dung sai khi so tiền mặt	46
+ 206 [toc 3] 2.4.3. Năm bộ chỉ số đánh giá chiến lược	47
+ 207 [toc 3] 2.4.4. Đường cơ sở mua và giữ	47
+ 208 [toc 2] 2.5. Phương pháp kiểm định walk-forward	48
+ 209 [toc 3] 2.5.1. Vấn đề với phép đo trên toàn bộ lịch sử	48
+ 210 [toc 3] 2.5.2. Ngữ cảnh khởi động và cửa sổ trượt	48
+ 211 [toc 2] 2.6. Trợ lý AI và cơ chế gọi công cụ	49
+ 212 [toc 3] 2.6.1. Vì sao không huấn luyện lại mô hình	49
+ 213 [toc 3] 2.6.2. Ngân sách thời gian và cắt tỉa kết quả	49
+ 214 [toc 2] 2.7. Ngăn chặn rò rỉ dữ liệu	49
+ 215 [toc 1] CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG	51
+ 216 [toc 2] 3.1. Mô tả hệ thống	51
+ 217 [toc 3] 3.1.1. Thành phần chính của hệ thống	51
+ 218 [toc 3] 3.1.2. Luồng hoạt động chính	52
+ 219 [toc 3] 3.1.3. Sơ đồ use case	52

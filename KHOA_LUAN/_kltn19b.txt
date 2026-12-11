@@ -1,0 +1,65 @@
+ 
+ĐH SƯ PHẠM KỸ THUẬT TP.HCM 
+KHOA CNTT 
+******* 
+   XÃ HỘI CHỦ NGHĨA VIỆT NAM  
+   Độc lập – Tự do – Hạnh Phúc  
+******* 
+ĐỀ CƯƠNG TIỂU LUẬN CHUYÊN NGÀNH 
+ 
+Họ và tên Sinh viên 2 : Nguyễn Công Danh​
+MSSV 2: 24810055 
+Thời gian làm luận văn : từ : ​
+         Đến :  
+Chuyên ngành: Công nghệ Thông tin  ​
+  
+Tên luận văn: Shop quần áo Quỳnh Nhi 
+GV hướng dẫn : Trần Quang Khải​
+​
+ 
+Nhiệm Vụ Của Khoá luận : 
+1.​ Nghiên cứu và phân tích yêu cầu: Khảo sát nghiệp vụ kinh doanh thời trang, 
+quản lý tài chính, bán hàng trực tuyến, khách hàng và quản trị cửa hàng. 
+2.​ Thiết kế cơ sở dữ liệu: Phân tích và xây dựng cơ sở dữ liệu PostgreSQL bằng 
+Prisma, bao gồm người dùng, sản phẩm, danh mục, biến thể, tồn kho, giỏ hàng, 
+đơn hàng, thanh toán, hóa đơn, khuyến mãi, membership, đánh giá và dữ liệu tài 
+chính. 
+3.​ Phát triển giao diện bán hàng trực tuyến: Xây dựng storefront bằng Next.js 
+và React, cung cấp các chức năng xem sản phẩm, tìm kiếm, lọc, xem chi tiết, 
+yêu thích, giỏ hàng và đặt hàng. 
+4.​ Phát triển chức năng quản lý sản phẩm: Xây dựng hệ thống quản lý sản 
+phẩm, danh mục, thương hiệu, hình ảnh, biến thể màu sắc/kích thước, trạng thái 
+sản phẩm và nhập sản phẩm hàng loạt từ tệp Excel. 
+5.​ Phát triển chức năng quản lý đơn hàng: Xây dựng quy trình đặt hàng, quản 
+lý trạng thái đơn hàng, sản phẩm đã bán, tồn kho, hủy đơn và theo dõi lịch sử 
+thay đổi đơn hàng. 
+6.​ Phát triển hệ thống quản lý tài chính: Xây dựng chức năng ghi nhận doanh 
+thu, chi phí, vốn, đơn hàng trực tiếp, lợi nhuận theo ngày/tháng và cung cấp 
+dashboard thống kê doanh thu, chi phí, lợi nhuận và sản phẩm bán chạy. 
+ 
+
+---
+ 
+7.​ Phát triển hệ thống tài khoản và phân quyền: Xây dựng đăng ký, đăng nhập, 
+đăng nhập bằng Google, xác thực OTP, quên mật khẩu, đổi mật khẩu, quản lý 
+hồ sơ, địa chỉ giao hàng và phân quyền khách hàng/quản trị viên. 
+8.​ Tích hợp thanh toán và hóa đơn: Tích hợp thanh toán trực tuyến qua VietQR 
+và chuyển khoản ngân hàng; xử lý callback/IPN, cập nhật trạng thái thanh toán, 
+tạo và tra cứu hóa đơn điện tử. 
+9.​ Phát triển chức năng vận chuyển: Tích hợp Geoapify để tìm kiếm địa chỉ và 
+tính khoảng cách giao hàng; xây dựng cơ chế tính phí vận chuyển, khuyến mãi 
+vận chuyển và quản lý trạng thái giao hàng. 
+10.​Phát triển khuyến mãi và chương trình thành viên: Xây dựng voucher, mã 
+giảm giá, giảm giá theo sản phẩm/danh mục, ưu đãi sinh nhật, cấp thành viên, 
+quyền lợi thành viên và lịch sử sử dụng ưu đãi. 
+11.​Phát triển nội dung và chăm sóc khách hàng: Xây dựng hệ thống quản lý 
+banner, chính sách cửa hàng, nội dung rich text, đánh giá sản phẩm, yêu thích 
+sản phẩm và thông báo cho khách hàng/quản trị viên. 
+12.​Phát triển chức năng AI và cá nhân hóa: Xây dựng trợ lý tư vấn mua sắm 
+bằng Gemini, hỗ trợ tìm kiếm sản phẩm, tư vấn giá, màu sắc, kích thước, tồn 
+kho và chính sách; đồng thời xây dựng hệ thống gợi ý sản phẩm dựa trên lịch sử 
+xem và hành vi khách hàng. 
+13.​Phát triển chức năng thử đồ ảo: Tích hợp dịch vụ thử đồ ảo thông qua Gradio, 
+phân loại sản phẩm theo nhóm phù hợp và xây dựng giao diện để khách hàng tải 
+ảnh, chọn sản phẩm và xem kết quả thử đồ. 
+14.​Bảo mật

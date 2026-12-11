@@ -1,0 +1,11 @@
+TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH
+Khoa Công nghệ Thông tin
+BẢO VỆ KHÓA LUẬN TỐT NGHIỆP
+Xây dựng nền tảng Data Lakehouse
+phân tích và dự báo chứng khoán
+ứng dụng học sâu và trợ lý AI
+SINH VIÊN THỰC HIỆN
+Phan Hoàng An
+MSSV 22110095   /   Ngành Hệ thống thông tin
+GIẢNG VIÊN HƯỚNG DẪN
+Trần Quang Khải

@@ -1,5 +1,5 @@
 ﻿# BÀI THUYẾT TRÌNH KHÓA LUẬN TỐT NGHIỆP
-## "Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán ứng dụng học sâu và AI Agent"
+## "Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán thời gian thực ứng dụng học sâu và AI Agent"
 
 ---
 
@@ -44,7 +44,7 @@
 
 Kính thưa thầy cô, em xin tự giới thiệu. Em là sinh viên ngành Công nghệ thông tin, hôm nay em xin được bảo vệ khóa luận tốt nghiệp với đề tài:
 
-> **"Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán ứng dụng học sâu và AI Agent."**
+> **"Xây dựng nền tảng Data Lakehouse phân tích và dự báo chứng khoán thời gian thực ứng dụng học sâu và AI Agent."**
 
 Trước khi thầy cô cảm thấy "trời ơi toàn từ lạ", em xin phép tóm tắt bằng một câu đời thường:
 

@@ -23,11 +23,12 @@ def build_chapter4():
     T.h1("4.1. Môi trường vận hành và tổ chức mã nguồn")
     T.h2("4.1.1. Thành phần hạ tầng")
     T.p(
-        "Toàn bộ hệ thống được đóng gói bằng Docker Compose gồm bốn dịch vụ: "
-        "MinIO cung cấp kho đối tượng tương thích S3, MySQL lưu siêu dữ liệu, "
-        "máy chủ FastAPI phục vụ 71 đường dẫn API và máy chủ Vite phục vụ giao diện "
-        "web. Cách khởi động được gói trong hai kịch bản PowerShell giúp việc dựng "
-        "môi trường cho giám khảo chỉ còn một lệnh.")
+        "Trong chế độ start-all.ps1, MySQL và MinIO chạy bằng Docker Compose trong "
+        "WSL; FastAPI phục vụ 71 đường dẫn API và Vite phục vụ giao diện web chạy "
+        "trực tiếp trên Windows. Launcher dừng container scheduler. Backend có thể "
+        "tự làm mới dữ liệu tùy cấu hình; tác vụ Windows Stock-LH-DailyRefresh chỉ "
+        "được kích hoạt nếu đã tồn tại. Lịch cron là phương án triển khai riêng, "
+        "không tự áp dụng trong chế độ launcher.")
     T.table(
         ["Thành phần", "Công nghệ", "Phiên bản", "Vai trò"],
         [
@@ -35,12 +36,12 @@ def build_chapter4():
              "nghiệp vụ, truy cập kho dữ liệu, phục vụ 71 đường dẫn API"],
             ["Kho đối tượng", "MinIO", "Bản cộng hồ 2024", "Lưu tệp Parquet của ba "
              "tầng, có phương án dự phòng lưu tệp cục bộ"],
-            ["Cơ sở dữ liệu quan hệ", "MySQL", "8.0", "Siêu dữ liệu người dùng, lịch sử "
+            ["Cơ sở dữ liệu quan hệ", "MySQL", "8.4", "Siêu dữ liệu người dùng, lịch sử "
              "huấn luyện, lịch sử kiểm thử, sổ đăng ký dự báo"],
             ["Giao diện web", "React + Vite + TypeScript", "React 18, Vite 5",
              "Bảy trang tra cứu, trực quan hoá kết quả và trợ lý AI"],
-            ["Hàng đợi tác vụ", "APScheduler", "—", "Chạy tác vụ cuối phiên theo lịch "
-             "cron khai báo trong tệp cấu hình"],
+            ["Làm mới dữ liệu", "Backend refresh; cron tùy chọn", "—", "Refresh theo "
+             "cấu hình backend; launcher dừng scheduler container"],
         ],
         "Bảng 11. Các thành phần hạ tầng của hệ thống", widths=[3.6, 3.8, 3.0, 5.6],
         size=12)
@@ -430,19 +431,9 @@ def build_chapter4():
 
     T.h2("4.8.2. Quản lý dữ liệu từ máy chủ")
     T.p(
-        "Lớp quản lý dữ liệu của giao diện dựa trên TanStack Query thay vì một thư "
-        "viện quản lý trạng thái toàn cục thông thường, vì nhu cầu thực tế của bài "
-        "toán này là quản lý trạng thái tải dữ liệu chứ không phải trạng thái giao "
-        "diện. Bộ thư viện cung cấp sẵn khoá định danh cache theo mã cổ phiếu, bốn "
-        "trạng thái tải, thành công, lỗi và dữ liệu, cơ chế thử lại một lần, vô hiệu "
-        "hoá cache khi huấn luyện xong và tự động bỏ qua các yêu cầu trùng lặp.")
-    T.p(
-        "Một lỗi được ghi nhận trong quá trình phát triển đã cho thấy tầm quan trọng "
-        "của chi tiết này: khoá định danh cache ban đầu chỉ chứa tên tác vụ mà "
-        "không chứa mã cổ phiếu, nên khi người dùng đổi mã, thư viện trả về cache "
-        "của mã cũ và không bao giờ tải lại. Biểu đồ không đổi khi đổi mã, và "
-        "nguyên nhân thật là thiếu mã cổ phiếu trong khoá. Cách sửa đúng bản chất là "
-        "bổ sung mã vào khoá chứ không phải vá triệu chứng.")
+        "TanStack Query quản lý trạng thái tải theo khoá có mã cổ phiếu, như đã nêu "
+        "ở mục 3.7. Cài đặt gồm thử lại một lần, vô hiệu hoá cache khi huấn luyện "
+        "xong và bỏ qua yêu cầu trùng.")
 
     T.h2("4.8.3. Xử lý lỗi và đa ngôn ngữ")
     T.p(
@@ -576,13 +567,10 @@ def build_chapter5():
 
     T.h2("5.1.3. Kết quả đánh giá trên tập kiểm tra")
     T.p(
-        "Bảng 17 trình bày kết quả đo được trên tập kiểm tra của AAPL. Ba mô hình "
-        "đều được huấn luyện và đánh giá theo cùng một nguyên tắc chia tập theo thời "
-        "gian, nhưng do khác biệt về cấu trúc đặc trưng đầu vào và về thời điểm chạy "
-        "huấn luyện, cửa sổ kiểm tra của mỗi mô hình có độ dài khác nhau. Vì vậy "
-        "số điểm kiểm tra trong bảng không giống nhau, và đây là hệ quả trực tiếp "
-        "của thiết kế tách bạch, chứ không phải dấu hiệu của một phép so sánh thiếu "
-        "công bằng.")
+        "Bảng 17 ghi số đo trên tập kiểm tra của AAPL, cùng nguyên tắc chia tập theo "
+        "thời gian. Số điểm kiểm tra khác nhau vì cửa sổ chạy huấn luyện khác nhau. "
+        "Cách đọc bảng — sai số gần nhau, tỷ lệ đúng hướng quanh 50% — được phân "
+        "tích ở mục 6.2.")
     T.table(
         ["Mô hình", "Sai số tuyệt đối TB", "Sai số bình phương TB căn bậc hai",
          "Sai số phần trăm TB", "Tỷ lệ đúng hướng", "Số điểm kiểm tra"],
@@ -595,22 +583,6 @@ def build_chapter5():
         widths=[3.4, 3.0, 3.2, 2.6, 2.3, 1.5], size=12,
         note="Nguồn: sổ đăng ký mô hình `backend/data/models/AAPL/*/registry.json`, "
              "đo trên tập kiểm tra theo thứ tự thời gian.")
-    T.p(
-        "Cách đọc đúng bảng này cần thận trọng, và đây là điểm mà đề tài muốn nhấn "
-        "mạnh. Sai số tuyệt đối trung bình thấp nhất thuộc về ARIMA, nhưng chênh "
-        "lệch với hồi quy tuyến tính chỉ khoảng 0,024 đơn vị – quá nhỏ để coi là "
-        "khác biệt có ý nghĩa trên tập kiểm tra khoảng ba trăm tám mươi điểm. Điểm "
-        "đáng chú ý hơn nhiều là tỷ lệ đúng hướng của cả ba mô hình đều quanh năm "
-        "mươi phần trăm, tức gần như không có kỹ năng dự đoán chiều đi thị trường "
-        "vượt quá mức ngẫu nhiên trên dữ liệu bar ngày.")
-    T.p(
-        "Điều này không phải là khiếm khuyết của hệ thống mà là đặc điểm đã được "
-        "nghiên cứu rộng rãi của bài toán dự báo giá chứng khoán ở tần suất ngày. "
-        "Hệ quả thực tiễn là giá trị của một mô hình dự báo giá nằm ở sai số tuyệt "
-        "đối nhỏ và ở khả năng cung cấp một ước lượng có khoảng tin sai số, chứ "
-        "không nằm ở khả năng đoán đúng hướng. Chính vì vậy, hệ thống báo cáo đủ bốn "
-        "chỉ số cho cả ba mô hình, để người đọc tự đánh giá thay vì phải tin vào "
-        "một kết luận được chọn lọc.")
 
     T.figure(os.path.join(FIG, "fig09_so_sanh_3_mo_hinh.png"),
               "Hình 7. So sánh chỉ số của ba mô hình trên tập kiểm tra của AAPL",
@@ -628,22 +600,10 @@ def build_chapter5():
 
     T.h2("5.2.2. Sai lệch cộng của số thực và dung sai tiền mặt")
     T.p(
-        "Một lỗi tinh vi đã được phát hiện khi kiểm tra hạch toán: tổng chi phí mua "
-        "lớn hơn số dư tiền mặt một lượng cực nhỏ, khoảng 1,8 nhân 10 mũ âm mười "
-        "hai trên tài khoản mười nghìn đơn vị. Với điều kiện so sánh nghiêm ngặt, mọi "
-        "lệnh hợp lệ đều bị từ chối.")
-    T.p(
-        "Triệu chứng nhìn thấy được đặc biệt đáng chú ý: phép kiểm thử chiến lược báo "
-        "chỉ một giao dịch cho một chiến lược bắn mười một tín hiệu trên cùng lịch "
-        "sử. Chiến lược trông hỏng trong khi thực tế chưa bao giờ được phép giao "
-        "dịch. Nguyên nhân là do lỗi toán học, không phải lỗi chiến lược.")
-    T.p(
-        "Cách sửa là dùng một dung sai tương đối, nhân với số dư tiền mặt, để dung "
-        "sai thay đổi theo quy mô tài khoản. Kết quả là số giao dịch tăng từ một lên "
-        "hai mươi chín. Bài học rút ra là kiểm chứng bằng bất biến thay vì kiểm tra "
-        "bằng mắt: bất biến ở đây là “một lệnh hợp lệ phải luôn được chấp nhận”, và "
-        "kiểm tra bằng mắt sẽ không bao giờ phát hiện ra lỗi này vì các con số vẫn "
-        "nhìn đúng.")
+        "Lỗi dung sai số thực khi so tiền mặt và cách sửa bằng dung sai tương đối "
+        "đã trình bày ở mục 2.4.2.1. Phần cài đặt chỉ việc áp dụng dung sai đó trong "
+        "bộ mô phỏng; sau sửa, số giao dịch trên cùng lịch sử tăng từ một lên hai "
+        "mươi chín.")
 
     T.h2("5.2.3. Lỗi hạch toán thiếu phí mua")
     T.p(
@@ -738,23 +698,9 @@ def build_chapter5():
         widths=[3.3, 2.6, 2.6, 2.4, 2.2, 1.45, 1.45], size=12,
         note="Nguồn: kết quả chạy thật trên dữ liệu AAPL trong kho đối tượng.")
     T.p(
-        "Kết quả này cho thấy hai điều. Thứ nhất, tỷ lệ quá khớp bốn nghĩa là chiến "
-        "lược kiếm được bốn lần nhiều hơn trên kỳ huấn luyện so với kỳ kiểm tra – "
-        "nói cách khác, chiến lược không tổng quát hoá tốt ở cấu hình này. Thứ hai, "
-        "khi đoạn kiểm tra dài lên, tỷ lệ quá khớp giảm xuống 1,73. Hiện tượng này "
-        "có hai lời giải thích hợp lý: đoạn kiểm tra dài hơn làm trung bình bớt nhiễu, "
-        "và khi đánh giá trên cửa sổ ba tháng, phần lớn khả năng sinh lời đến từ xu "
-        "hướng dài hạn của AAPL mà chiến lược bắt được một phần. Điều thứ hai không "
-        "phải bằng chứng chiến lược tốt.")
-    T.p(
-        "Tính nhất quán chỉ ở mức mười ba đến ba mươi lăm phần trăm nghĩa là phần "
-        "lớn các cửa sổ kiểm tra không sinh lời. Với một chiến lược giao dịch ngắn "
-        "hạn trên một cổ phiếu có xu hướng mạnh, đây là con số bình thường – và "
-        "chính là lý do ngành nghiên cứu sử dụng phương pháp này.")
-    T.p(
-        "Nhưng chính vì kết quả trên một mã có tính minh hoạ cao – phần lớn lợi nhuận "
-        "đo được có thể đến từ việc cổ phiếu đó tăng chứ không phải từ việc chiến "
-        "lược đúng – đề tài xây dựng tầng đo đa mã ở chương 6.")
+        "Trên một mã, tỷ lệ quá khớp giảm khi cửa sổ kiểm tra dài hơn, và tính nhất "
+        "quán chỉ 13–35%. Kết quả này mang tính minh hoạ: lợi nhuận có thể đến từ "
+        "xu hướng của AAPL. Phép đo đa mã và cách đọc được trình bày ở mục 6.3–6.4.")
 
     T.figure(os.path.join(FIG, "fig05_walk_forward.png"),
               "Hình 5. Phương pháp kiểm định walk-forward với cửa sổ trượt",

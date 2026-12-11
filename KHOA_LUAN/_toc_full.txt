@@ -1,0 +1,217 @@
+ 182 [Normal] MỤC LỤC
+ 183 [toc 1] TÓM TẮT	9
+ 184 [toc 1] ABSTRACT	11
+ 185 [toc 4] a) Phần lý thuyết	13
+ 186 [toc 4] b) Phần thực hành	14
+ 187 [toc 1] PHẦN MỞ ĐẦU	26
+ 188 [toc 2] 1. Tính cấp thiết của đề tài	26
+ 189 [toc 2] 2. Mục đích của đề tài	27
+ 190 [toc 2] 3. Đối tượng và phạm vi nghiên cứu	28
+ 191 [toc 3] 3.1. Đối tượng nghiên cứu	28
+ 192 [toc 3] 3.2. Phạm vi nghiên cứu	29
+ 193 [toc 2] 4. Phân tích các công trình có liên quan	29
+ 194 [toc 3] 4.1. Hướng tiếp cận dự báo giá chứng khoán	29
+ 195 [toc 3] 4.2. Hướng tiếp cận kiểm thử chiến lược giao dịch	30
+ 196 [toc 3] 4.3. Hướng tiếp cận kiến trúc kho dữ liệu và trợ lý AI	31
+ 197 [toc 2] 5. Phương pháp nghiên cứu	31
+ 198 [toc 2] 6. Kết quả dự kiến đạt được	32
+ 199 [toc 1] CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU	34
+ 200 [toc 2] 1.1. Khảo sát thực trạng	34
+ 201 [toc 2] 1.2. Hệ thống tương tự và ưu nhược điểm	34
+ 202 [toc 2] 1.3. Xác định yêu cầu của hệ thống	35
+ 203 [toc 3] 1.3.1. Yêu cầu chức năng	35
+ 204 [toc 3] 1.3.2. Yêu cầu phi chức năng	36
+ 205 [toc 3] 1.3.3. Yêu cầu về công nghệ	37
+ 206 [toc 2] 1.4. Phân tích yêu cầu	37
+ 207 [toc 1] CHƯƠNG 2: CƠ SỞ LÝ THUYẾT	39
+ 208 [toc 2] 2.1. Kiến trúc kho dữ liệu và mô hình Medallion	39
+ 209 [toc 3] 2.1.1. Kho dữ liệu và kiến trúc Lakehouse	39
+ 210 [toc 3] 2.1.2. Định dạng Parquet và kho đối tượng	40
+ 211 [toc 2] 2.2. Quản lý chất lượng dữ liệu	40
+ 212 [toc 3] 2.2.1. Bộ lọc hợp lý và hai mốc tham chiếu	40
+ 213 [toc 3] 2.2.2. Xử lý lỗi gãy thang giá	41
+ 214 [toc 3] 2.2.3. Chuẩn hoá phiên giao dịch theo sàn	41
+ 215 [toc 3] 2.2.4. Cổng chất lượng dữ liệu	41
+ 216 [toc 2] 2.3. Học máy và dự báo chuỗi thời gian	42
+ 217 [toc 3] 2.3.1. Hồi quy tuyến tính	42
+ 218 [toc 3] 2.3.2. Mô hình ARIMA	42
+ 219 [toc 3] 2.3.3. Mạng nơ-ron hồi quy LSTM	42
+ 220 [toc 3] 2.3.4. Nguyên tắc chia tập dữ liệu theo thời gian	43
+ 221 [toc 3] 2.3.5. Cột đáp án không rò rỉ	43
+ 222 [toc 2] 2.4. Kiểm thử chiến lược giao dịch	44
+ 223 [toc 3] 2.4.1. Nguyên tắc thực thi ở bar kế tiếp	44
+ 224 [toc 3] 2.4.2. Mô phỏng phí giao dịch và trượt giá	44
+ 225 [toc 3] 2.4.2.1. Sai số cộng của số thực và dung sai khi so tiền mặt	44
+ 226 [toc 3] 2.4.3. Năm bộ chỉ số đánh giá chiến lược	45
+ 227 [toc 3] 2.4.4. Đường cơ sở mua và giữ	45
+ 228 [toc 2] 2.5. Phương pháp kiểm định walk-forward	46
+ 229 [toc 3] 2.5.1. Vấn đề với phép đo trên toàn bộ lịch sử	46
+ 230 [toc 3] 2.5.2. Ngữ cảnh khởi động và cửa sổ trượt	46
+ 231 [toc 2] 2.6. Trợ lý AI và cơ chế gọi công cụ	47
+ 232 [toc 3] 2.6.1. Vì sao không huấn luyện lại mô hình	47
+ 233 [toc 3] 2.6.2. Ngân sách thời gian và cắt tỉa kết quả	47
+ 234 [toc 2] 2.7. Ngăn chặn rò rỉ dữ liệu	47
+ 235 [toc 1] CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG	49
+ 236 [toc 2] 3.1. Mô tả hệ thống	49
+ 237 [toc 3] 3.1.1. Thành phần chính của hệ thống	49
+ 238 [toc 3] 3.1.2. Luồng hoạt động chính	50
+ 239 [toc 3] 3.1.3. Sơ đồ use case	50
+ 240 [toc 2] 3.2. Kiến trúc hệ thống	51
+ 241 [toc 3] 3.2.1. Kiến trúc phân tầng	51
+ 242 [toc 3] 3.2.2. Quản lý tải và tách tác vụ nặng	51
+ 243 [toc 3] 3.2.3. Bộ nhớ đệm và tối ưu truy vấn	52
+ 244 [toc 2] 3.3. Thiết kế kho dữ liệu	52
+ 245 [toc 3] 3.3.1. Nguyên tắc thiết kế và truy vết	52
+ 246 [toc 3] 3.3.2. Mô hình dữ liệu cơ sở dữ liệu quan hệ	53
+ 247 [toc 3] 3.3.3. Luồng dữ liệu ba tầng	54
+ 248 [toc 2] 3.4. Thiết kế hệ thống dự báo	55
+ 249 [toc 3] 3.4.1. Tập đặc trưng đầu vào	55
+ 250 [toc 3] 3.4.2. Bốn bộ chỉ số đánh giá	55
+ 251 [toc 3] 3.4.3. Đăng ký mô hình và dự báo phiên kế tiếp	56
+ 252 [toc 2] 3.5. Thiết kế khung kiểm thử chiến lược	56
+ 253 [toc 3] 3.5.1. Cấu trúc và nguyên tắc thực thi	56
+ 254 [toc 3] 3.5.2. Công thức tính chỉ số	57
+ 255 [toc 3] 3.5.3. Kiểm định walk-forward đa mã	57
+ 256 [toc 2] 3.6. Thiết kế trợ lý AI	57
+ 257 [toc 2] 3.7. Thiết kế giao diện người dùng	59
+ 258 [toc 2] 3.8. Tổng hợp các quyết định thiết kế	59
+ 259 [toc 1] CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG	62
+ 260 [toc 2] 4.1. Môi trường vận hành và tổ chức mã nguồn	62
+ 261 [toc 3] 4.1.1. Thành phần hạ tầng	62
+ 262 [toc 3] 4.1.2. Cấu trúc mã nguồn	62
+ 263 [toc 3] 4.1.3. Cơ chế chuyển đổi nhà cung cấp dữ liệu	63
+ 264 [toc 2] 4.2. Cài đặt tầng Bronze	64
+ 265 [toc 3] 4.2.1. Ghi bổ sung và bất biến	64
+ 266 [toc 3] 4.2.2. Bộ lọc hợp lý và nhận diện gãy thang giá	64
+ 267 [toc 3] 4.2.3. Phát hiện bar đóng băng giữa phiên	65
+ 268 [toc 2] 4.3. Cài đặt tầng Silver và tầng Gold	65
+ 269 [toc 3] 4.3.1. Tầng Silver: làm sạch và chuẩn hoá	65
+ 270 [toc 3] 4.3.2. Tầng Gold: đặc trưng và cột đáp án	65
+ 271 [toc 3] 4.3.3. Cổng chất lượng bảy lớp	66
+ 272 [toc 2] 4.4. Cài đặt bộ dự báo	66
+ 273 [toc 3] 4.4.1. Tiền xử lý và chia tập theo thời gian	66
+ 274 [toc 3] 4.4.2. Hồi quy tuyến tính	67
+ 275 [toc 3] 4.4.3. Mô hình ARIMA	67
+ 276 [toc 3] 4.4.4. Mạng LSTM	67
+ 277 [toc 3] 4.4.5. Dự báo đa bước bằng cơ chế đệ quy	68
+ 278 [toc 3] 4.4.6. Sổ đăng ký mô hình	68
+ 279 [toc 2] 4.5. Cài đặt khung backtest	69
+ 280 [toc 3] 4.5.1. Cấu trúc khung	69
+ 281 [toc 3] 4.5.2. Hạch toán danh mục	69
+ 282 [toc 3] 4.5.3. Kiểm thử bất biến kế toán	69
+ 283 [toc 3] 4.5.4. Chiến lược giao cắt đường trung bình động và chiến lược chỉ số sức mạnh tương đối	69
+ 284 [toc 2] 4.6. Cài đặt phương pháp kiểm định walk-forward	70
+ 285 [toc 2] 4.7. Cài đặt trợ lý AI	70
+ 286 [toc 3] 4.7.1. Danh mục công cụ và lược đồ hàm	70
+ 287 [toc 3] 4.7.2. Quản lý ngân sách thời gian và cắt tỉa kết quả	70
+ 288 [toc 3] 4.7.3. Đường dự phòng tất định	71
+ 289 [toc 2] 4.8. Cài đặt giao diện người dùng	71
+ 290 [toc 3] 4.8.1. Bảy trang và các thành phần dùng chung	71
+ 291 [toc 3] 4.8.2. Quản lý dữ liệu từ máy chủ	72
+ 292 [toc 3] 4.8.3. Xử lý lỗi và đa ngôn ngữ	72
+ 293 [toc 2] 4.9. Tối ưu hiệu năng	72
+ 294 [toc 3] 4.9.1. Xử lý tình huống tài nguyên bị giới hạn	73
+ 295 [toc 3] 4.9.2. Giới hạn số tiến trình con theo bộ nhớ thực tế	74
+ 296 [toc 1] CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢC VÀ TRỢ LÝ AI	75
+ 297 [toc 2] 5.1. Bộ dự báo	75
+ 298 [toc 3] 5.1.1. Ba nhóm mô hình và đặc trưng đầu vào	75
+ 299 [toc 3] 5.1.2. Chấm điểm dự báo ngoài tập huấn luyện	75
+ 300 [toc 3] 5.1.3. Kết quả đánh giá trên tập kiểm tra	76
+ 301 [toc 2] 5.2. Khung kiểm thử chiến lược	77
+ 302 [toc 3] 5.2.1. Nguyên tắc thực thi tại bar kế tiếp	77
+ 303 [toc 3] 5.2.2. Sai lệch cộng của số thực và dung sai tiền mặt	78
+ 304 [toc 3] 5.2.3. Lỗi hạch toán thiếu phí mua	78
+ 305 [toc 3] 5.2.4. Đường cơ sở mua và giữ	78
+ 306 [toc 2] 5.3. Phương pháp kiểm định walk-forward	79
+ 307 [toc 3] 5.3.1. Ba lỗi đã tìm và sửa	79
+ 308 [toc 4] a) Mọi cửa sổ đều báo không có giao dịch	79
+ 309 [toc 4] b) Cửa sổ huấn luyện lớn dần vô hạn	79
+ 310 [toc 4] c) Các cửa sổ gần nhất bị đánh dấu không đánh giá được	80
+ 311 [toc 3] 5.3.2. Kết quả trên một mã và sự cần thiết của tầng đo đa mã	80
+ 312 [toc 2] 5.4. Trợ lý AI	81
+ 313 [toc 3] 5.4.1. Vì sao dùng cơ chế gọi công cụ thay vì huấn luyện lại mô hình	81
+ 314 [toc 3] 5.4.2. Quy trình xử lý một câu hỏi	82
+ 315 [toc 3] 5.4.3. Đường dự phòng và nhật ký công cụ	82
+ 316 [toc 1] CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ	83
+ 317 [toc 2] 6.1. Kiểm thử tự động	83
+ 318 [toc 3] 6.1.1. Phạm vi và kết quả	83
+ 319 [toc 3] 6.1.2. Ba bài kiểm thử then chốt	84
+ 320 [toc 4] a) Bất biến hạch toán giao dịch	84
+ 321 [toc 4] b) Bất biến ngữ cảnh khởi động trong kiểm định walk-forward	84
+ 322 [toc 4] c) Bất biến công bằng của đường cơ sở	85
+ 323 [toc 2] 6.2. Đánh giá bộ dự báo	85
+ 324 [toc 3] 6.2.1. Kết quả trên tập kiểm tra	85
+ 325 [toc 3] 6.2.2. Sổ kiểm chứng dự báo đã công bố	85
+ 326 [toc 2] 6.3. Đánh giá chiến lược trên một mã	86
+ 327 [toc 3] 6.3.1. Kết quả backtest trên AAPL	86
+ 328 [toc 3] 6.3.2. Đối chiếu giữa backtest một mã và kiểm định đa mã	87
+ 329 [toc 2] 6.4. Đánh giá chiến lược trên nhiều mã	88
+ 330 [toc 3] 6.4.1. Thiết kế phép đo	88
+ 331 [toc 3] 6.4.2. Kết quả đo được	88
+ 332 [toc 3] 6.4.3. Phân tích kết quả	89
+ 333 [toc 3] 6.4.4. Phân bố theo nhóm thị trường	89
+ 334 [toc 3] 6.4.5. Giới hạn của phép đo	90
+ 335 [toc 2] 6.5. Đánh giá chất lượng dữ liệu	91
+ 336 [toc 2] 6.6. Đánh giá trợ lý AI	92
+ 337 [toc 2] 6.7. Đánh giá hiệu năng và khả năng vận hành	92
+ 338 [toc 2] 6.8. Đánh giá tổng hợp	92
+ 339 [toc 1] PHẦN KẾT LUẬN	94
+ 340 [toc 2] 1. Kết quả đạt được	94
+ 341 [toc 3] 1.1. Về kiến thức chuyên môn	94
+ 342 [toc 3] 1.2. Về kỹ năng	94
+ 343 [toc 3] 1.3. Về sản phẩm	95
+ 344 [toc 2] 2. Ưu điểm và hạn chế của đề tài	95
+ 345 [toc 3] 2.1. Ưu điểm	95
+ 346 [toc 3] 2.2. Hạn chế	96
+ 347 [toc 2] 3. Hướng phát triển	96
+ 348 [toc 1] TÀI LIỆU THAM KHẢO	98
+ 349 [toc 1] PHỤ LỤC	101
+ 350 [toc 2] Phụ lục A. Bản đồ mã nguồn theo chương	101
+ 351 [toc 2] Phụ lục B. Ma trận truy vết yêu cầu đề tài	102
+ 352 [toc 2] Phụ lục C. Câu hỏi phản biện thường gặp khi bảo vệ	102
+ 353 [toc 2] Phụ lục D. Danh mục hình và bảng	104
+ 354 [Normal] 
+ 356 [toc 1] Hình 1. Kiến trúc tổng thể của hệ thống Stock Lakehouse AI	39
+ 357 [toc 1] Hình 2. Ba lớp bảo vệ chống rò rỉ dữ liệu	49
+ 358 [toc 1] Hình 3. Sơ đồ Use Case tổng quát của hệ thống	51
+ 359 [toc 1] Hình 4. Luồng dữ liệu ba tầng theo kiến trúc Medallion	55
+ 360 [toc 1] Hình 5. Luồng xử lý của trợ lý AI từ câu hỏi đến số liệu truy vết được	59
+ 361 [toc 1] Hình 6. Kiến trúc triển khai trên môi trường vận hành	75
+ 362 [toc 1] Hình 7. So sánh chỉ số của ba mô hình trên tập kiểm tra của AAPL	78
+ 363 [toc 1] Hình 8. Dòng thời gian thực thi lệnh ở bar kế tiếp	78
+ 364 [toc 1] Hình 9. Phương pháp kiểm định walk-forward với cửa sổ trượt	82
+ 365 [toc 1] Hình 10. Cơ chế gọi công cụ của trợ lý AI và vòng lặp truy vết kết quả	83
+ 366 [toc 1] Hình 11. Đối chiếu kết quả ba mô hình dự báo với đường cơ sở ngẫu nhiên	86
+ 367 [toc 1] Hình 12. Đường giá trị danh mục của chiến lược so với đường cơ sở mua và giữ	88
+ 368 [toc 1] Hình 13. Đối chiếu phép kiểm thử một mã với phép kiểm định đa mã	88
+ 369 [toc 1] Hình 14. Phân phối kết quả kiểm định đa mã trên 102 mã thuộc 14 nhóm thị trường	90
+ 370 [toc 1] Hình 15. Chênh lệch lợi nhuận so với đường cơ sở theo từng nhóm thị trường	91
+ 371 [toc 1] Hình 16. Bảy lớp kiểm tra chất lượng dữ liệu và trạng thái tức thời	93
+ 375 [toc 1] Bảng 1. So sánh hệ thống tương tự và ưu nhược điểm	37
+ 376 [toc 1] Bảng 2. Danh mục công nghệ sử dụng trong hệ thống	39
+ 377 [toc 1] Bảng 3. Cấu trúc bảng dữ liệu người dùng trong cơ sở dữ liệu MySQL	55
+ 378 [toc 1] Bảng 4. Cấu trúc bảng dữ liệu lịch sử huấn luyện mô hình	55
+ 379 [toc 1] Bảng 5. Cấu trúc bảng dữ liệu kết quả kiểm định chiến lược	56
+ 380 [toc 1] Bảng 6. Đặc trưng đầu vào của các mô hình dự báo	57
+ 381 [toc 1] Bảng 7. Bốn bộ chỉ số đánh giá kết quả dự báo	58
+ 382 [toc 1] Bảng 8. Công thức tính năm chỉ số đánh giá chiến lược	59
+ 383 [toc 1] Bảng 9. Danh mục 17 công cụ của trợ lý AI	59
+ 384 [toc 1] Bảng 10. Các quyết định thiết kế trọng yếu và bằng chứng kèm theo	62
+ 385 [toc 1] Bảng 11. Các thành phần hạ tầng của hệ thống	64
+ 386 [toc 1] Bảng 12. Cấu trúc mã nguồn và trách nhiệm của từng gói	65
+ 387 [toc 1] Bảng 13. Bảy lớp kiểm tra của cổng chất lượng dữ liệu	68
+ 388 [toc 1] Bảng 14. Danh mục bảy trang của giao diện người dùng	73
+ 389 [toc 1] Bảng 15. Các biện pháp tối ưu hiệu năng và số đo kèm theo	74
+ 390 [toc 1] Bảng 16. Thời gian thực thi đo được của các tác vụ chính	75
+ 391 [toc 1] Bảng 17. Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL	78
+ 392 [toc 1] Bảng 18. Kết quả kiểm định walk-forward trên AAPL theo ba cấu hình cửa sổ	82
+ 393 [toc 1] Bảng 19. Cơ cấu bộ kiểm thử theo nhóm nội dung được phủ	85
+ 394 [toc 1] Bảng 20. Kết quả kiểm thử chiến lược giao cắt đường trung bình động trên AAPL	88
+ 395 [toc 1] Bảng 21. Kết quả kiểm định walk-forward đa mã trên 102 mã thuộc 14 nhóm thị trường	90
+ 396 [toc 1] Bảng 22. Giới hạn của phép đo đa mã và hướng mở rộng	92
+ 397 [toc 1] Bảng 23. Bảy lớp kiểm tra chất lượng và hành động tương ứng	93
+ 398 [toc 1] Bảng 24. Tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài	94
+ 399 [toc 1] Bảng 25. Bốn hướng phát triển tiếp theo của đề tài	98
+ 400 [toc 1] Bảng 26. Bản đồ từ nội dung đồ án tới mã nguồn hiện thực	103
+ 401 [toc 1] Bảng 27. Ma trận truy vết giữa mục tiêu, phần thực hiện và bằng chứng	104
+ 402 [toc 1] Bảng 28. Định mốc phân bố hình ảnh và bảng biểu theo từng chương	107
