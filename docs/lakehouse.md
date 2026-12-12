@@ -110,9 +110,9 @@ python -c "from minio import Minio; c=Minio('127.0.0.1:19000',access_key='minioa
 
 ---
 
-## Universe & Coverage (cập nhật 06/10/2026)
+## Universe & Coverage (cập nhật 12/12/2026)
 
-Project ingest **958 tickers** trên **GLOBAL_SYMBOLS** (US + EU + JP + HK + KR + TW + CN + IN + BR + CA + AU + VN), 5 năm daily history qua Yahoo Finance v8 chart API (không cần `yfinance` package).
+Universe sản phẩm là **`configured_universe()` = 966 mã** (GLOBAL Yahoo + VN SSI + crypto + 3 chỉ số, đã loại trùng và 13 mã nguồn không còn nến ổn định). Nến daily qua Yahoo HTTP v8 và SSI iBoard.
 
 | Khu vực | Số mã | Ví dụ |
 |---------|-------|--------|
@@ -130,7 +130,7 @@ Project ingest **958 tickers** trên **GLOBAL_SYMBOLS** (US + EU + JP + HK + KR 
 | Vietnam (HOSE/HNX/UPCOM) | ~50 | VCB, FPT, HPG, VNM |
 | Sector / Thematic ETFs (US) | ~85 | XLK, XLE, XLV, GLD, TLT, ARKK, SOXL |
 
-**Tổng: 958 ticker trong `GLOBAL_SYMBOLS`. Hiện có 917 ticker với 5 năm daily history thật trong Bronze (còn ~40 ticker delisted/renamed không có data trên Yahoo). ~1.1M daily rows qua 3 tầng. API `/stocks/symbols` enumerate từ MinIO bucket (fallback `GLOBAL_SYMBOLS` nếu bucket trống).**
+**Tổng hỗ trợ: 966 mã.** `GET /stocks/symbols` trả `configured_universe()` (không cộng trùng ALL_SYMBOLS=1005). Trang Thị trường liệt kê đủ 966. Parquet của 13 mã đã gỡ đã xóa khỏi MinIO (12/12/2026).
 
 ---
 

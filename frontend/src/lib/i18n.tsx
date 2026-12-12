@@ -65,7 +65,7 @@ const DICT: Record<Locale, Record<string, string>> = {
 
     // Market data
     "market.title": "Dữ liệu thị trường",
-    "market.subtitle": "Theo dõi giá, so sánh cổ phiếu và xem lịch sử giao dịch.",
+    "market.subtitle": "Danh sách 966 mã đang hỗ trợ, so sánh cổ phiếu và lịch sử giao dịch.",
     "market.source": "Nguồn",
     "market.rows": "Số phiên",
     "market.last_close": "Giá đóng cuối",
@@ -571,7 +571,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "dashboard.last_update": "Updated",
 
     "market.title": "Market Data",
-    "market.subtitle": "Track prices, compare stocks and explore trading history.",
+    "market.subtitle": "966 supported tickers, price comparison and trading history.",
     "market.source": "Source",
     "market.rows": "Rows",
     "market.last_close": "Last close",

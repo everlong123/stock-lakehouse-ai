@@ -7426,7 +7426,7 @@ docs/                     tài liệu
 | Đánh giá mô hình | `forecasting/evaluator.py` | MAE/RMSE/MAPE/DA |
 | Backtest | `backtesting/` | 29 trades, khớp PnL |
 | Kiểm định ngoài mẫu | `backtesting/walk_forward.py` | 159/159 windows (AAPL); 3.722 windows / 102 mã (đa mã) |
-| Dự báo tự động cuối ngày | `services/next_session_forecast.py`, `services/universe_forecast.py` | 973 mã được dự báo trong 1 lượt (13/11/2026) |
+| Dự báo tự động cuối ngày | `services/next_session_forecast.py`, `services/universe_forecast.py` | Universe **966 mã** (12/12/2026); lượt 13/11/2026 từng ghi 973 mã trước khi gỡ mã nguồn chết |
 | **Kiểm chứng dự báo ngoài tập huấn luyện** | `services/forecast_scoring.py`, `forecasting/light_forecast.py` | **46.487 dòng đã chấm**, sai số tương đối trung vị **1,15%**, đúng hướng **50,60%** |
 | **Định lượng bất định** | `forecasting/uncertainty.py`, `frontend/src/components/forecasting/ForecastUncertaintyPanel.tsx` | Dải 80% bọc trọn **80,00%** sai số thật; dải 95% bọc trọn **95,00%** (đo 23/11/2026) |
 | Giao diện web | `frontend/` | 7 trang |

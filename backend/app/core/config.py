@@ -151,7 +151,7 @@ class Settings(BaseSettings):
     warm_layer_counts_on_start: bool = True
     #   crawl_enabled -> continuous background fetch every crawl_interval_seconds.
     #   auto_refresh_enabled -> incremental Bronze->Silver->Gold refresh pass
-    #     (958 symbols by default) on startup, then every 6h.
+    #     (966 symbols) once per day; keep AUTO_REFRESH_ON_START=0 so boot stays fast.
     # Bật làm mới dữ liệu tự động trong nền.
     auto_refresh_enabled: bool = True
 

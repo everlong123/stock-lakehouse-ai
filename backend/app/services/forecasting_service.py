@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 # Nhập bộ ghi nhật ký, kho lưu mô hình và các hàm huấn luyện, dự báo.
+from app.core.constants import require_supported_symbol
 from app.core.logging_config import get_logger
 from app.database.repositories.model_repository import ModelRepository
 from app.database.session import check_database_connection
@@ -47,7 +48,12 @@ class ForecastingService:
                 payload.get("arima_q") or 0,
             )
         # Huấn luyện theo mã chứng khoán, tên mô hình và số phiên dự báo; mặc định một phiên.
-        result = train_model(payload["symbol"], payload["model_name"], payload.get("horizon", 1), extra)
+        result = train_model(
+            require_supported_symbol(payload["symbol"]),
+            payload["model_name"],
+            payload.get("horizon", 1),
+            extra,
+        )
         # Thử lưu kết quả vào cơ sở dữ liệu rồi trả lại kết quả huấn luyện.
         self._persist(result, db)
         return result
@@ -55,11 +61,12 @@ class ForecastingService:
     # Chuyển yêu cầu dự báo cho bộ dự đoán; mặc định dự báo năm phiên.
     # Chuyển yêu cầu sang luồng tải mô hình và dự báo.
     def predict(self, symbol: str, model_name: str, horizon: int = 5) -> dict[str, Any]:
-        return predict_symbol(symbol, model_name, horizon)
+        return predict_symbol(require_supported_symbol(symbol), model_name, horizon)
 
     # Ưu tiên đọc thông tin mô hình đã huấn luyện từ bộ lưu trữ artifact.
     # Đọc và tổng hợp số liệu để đối chiếu giữa các mô hình.
     def compare(self, symbol: str, db: Session | None = None) -> dict[str, Any]:
+        symbol = require_supported_symbol(symbol)
         records = list_trained_models(symbol)
         # Khi chưa có bản ghi artifact, thử lấy dữ liệu so sánh từ cơ sở dữ liệu đang kết nối.
         if not records and db is not None and check_database_connection():

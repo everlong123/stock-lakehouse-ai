@@ -369,7 +369,7 @@ Em xin trình bày câu trả lời qua các chương sau ạ.
 |---|---|---|
 | 1 | Xây pipeline dữ liệu chạy ổn định | 28/28 health check pass |
 | 2 | Hỗ trợ nhiều nguồn dữ liệu | 6 providers (yfinance, Finnhub, Alpha Vantage, SSI, web scraper, multi-source failover) |
-| 3 | Hỗ trợ đa quốc gia | 958 ticker định nghĩa, ~917 ticker ingest thật |
+| 3 | Hỗ trợ đa quốc gia | 966 mã duy nhất (Yahoo + SSI VN + crypto + chỉ số), đã rà soát nến gần đây |
 | 4 | Tính 94 chỉ báo kỹ thuật | Đếm cột trong Gold = 94 |
 | 5 | Huấn luyện 3 mô hình dự báo | Linear Regression, ARIMA, LSTM cùng so sánh |
 | 6 | Backtest engine tự viết | MA Crossover, RSI Strategy + Walk-Forward |
@@ -1280,7 +1280,7 @@ Hai dòng "Streaming" và "TCP" ở bảng trên **không còn áp dụng** — 
 | Úc | ~20 | BHP.AX, CBA.AX |
 | Việt Nam | ~50 | VCB, FPT, HPG |
 | ETF (quỹ chỉ số) | ~85 | XLK, GLD, TLT |
-| **Tổng** | **958** | trong đó 917 mã đã ingest thật |
+| **Tổng** | **966** | `configured_universe()` 12/12/2026; 13 mã nguồn chết đã gỡ |
 
 **Tổng dữ liệu**: ~1,1 triệu dòng OHLCV × 3 tầng = ~3,3 triệu file Parquet trên MinIO.
 

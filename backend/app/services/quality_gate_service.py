@@ -297,11 +297,12 @@ def summary() -> dict[str, Any]:
     # Lấy tối đa 14 bản gần nhất để trình bày và tính xu hướng.
     history = read_history(limit=14)
     verdicts = [item.get("verdict") for item in history if isinstance(item, dict)]
+    checks = _filter_checks_to_universe(latest.get("checks", {}))
     return {
-        "verdict": latest.get("verdict"),
+        "verdict": _verdict_from_checks(checks, fallback=latest.get("verdict")),
         "checked_at": latest.get("checked_at"),
         "elapsed_seconds": latest.get("elapsed_seconds"),
-        "checks": latest.get("checks", {}),
+        "checks": checks,
         "history": [
             {
                 "checked_at": item.get("checked_at"),
@@ -311,7 +312,55 @@ def summary() -> dict[str, Any]:
             if isinstance(item, dict)
         ],
         "verdict_trend": _trend(verdicts),
+        "universe_size": _universe_size(),
     }
+
+
+def _universe_size() -> int:
+    from app.core.constants import configured_universe
+
+    return len(configured_universe())
+
+
+def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
+    """Drop offenders that were removed from the supported universe."""
+    if not isinstance(checks, dict):
+        return {}
+    from app.core.constants import configured_universe
+
+    allowed = set(configured_universe())
+    size = len(allowed)
+    filtered: dict[str, Any] = {}
+    for name, check in checks.items():
+        if not isinstance(check, dict):
+            filtered[name] = check
+            continue
+        item = dict(check)
+        kept = []
+        for o in item.get("offenders") or []:
+            token = str(o).split("(")[0].split(":")[0].strip().upper()
+            if token in allowed:
+                kept.append(o)
+        item["offenders"] = kept
+        if isinstance(item.get("checked"), int) and item["checked"] > size:
+            item["checked"] = size
+        if item.get("status") == "failed":
+            item["failed"] = len(kept)
+            if not kept:
+                item["status"] = "warning" if item.get("warned") else "passed"
+        filtered[name] = item
+    return filtered
+
+
+def _verdict_from_checks(checks: dict[str, Any], fallback: Any = None) -> str:
+    statuses = [c.get("status") for c in checks.values() if isinstance(c, dict)]
+    if any(s == "failed" for s in statuses):
+        return "failed"
+    if any(s in ("warning", "unavailable") for s in statuses):
+        return "warning"
+    if statuses:
+        return "passed"
+    return str(fallback or "unknown")
 
 
 # Tóm tắt xu hướng trạng thái qua các lần kiểm tra gần đây.

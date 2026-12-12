@@ -16,6 +16,7 @@ import { csvUrl, fetchCompare, fetchStats } from "@/api/stocks";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { VolumeChart } from "@/components/charts/DashboardCharts";
 import { EmptyState } from "@/components/common/EmptyState";
+import { SymbolUniverse } from "@/components/market/SymbolUniverse";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Loading } from "@/components/common/Loading";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -347,22 +348,36 @@ export function MarketDataPage() {
     [windowedRows, COLUMNS, sort],
   );
 
-  // Xử lý trạng thái tải, lỗi và dữ liệu rỗng trước nội dung chính.
-  if (query.isLoading) return <Loading />;
+  const catalog = <SymbolUniverse />;
+
+  if (query.isLoading) {
+    return (
+      <div className="space-y-10">
+        {catalog}
+        <Loading />
+      </div>
+    );
+  }
   if (query.isError)
     return (
-      <ErrorState
-        message={errorMessage(query.error, t("dashboard.err_connect", locale))}
-        onRetry={() => query.refetch()}
-      />
+      <div className="space-y-10">
+        {catalog}
+        <ErrorState
+          message={errorMessage(query.error, t("dashboard.err_connect", locale))}
+          onRetry={() => query.refetch()}
+        />
+      </div>
     );
 
   if (!rows.length)
     return (
-      <EmptyState
-        message={`${t("market.empty", locale)} ${activeSymbol}.`}
-        hint="Chọn mã khác trên thanh trên cùng, hoặc chạy ingest để nạp dữ liệu."
-      />
+      <div className="space-y-10">
+        {catalog}
+        <EmptyState
+          message={`${t("market.empty", locale)} ${activeSymbol}.`}
+          hint="Chọn mã khác trong danh sách, hoặc chạy ingest để nạp dữ liệu."
+        />
+      </div>
     );
 
   const latest = query.data?.latest;
@@ -446,6 +461,7 @@ export function MarketDataPage() {
         symbol lives beside it because that is the thing the page is
         actually about.
       */}
+      {catalog}
       <PageHeader
         section="Dữ liệu"
         title={t("market.title", locale)}

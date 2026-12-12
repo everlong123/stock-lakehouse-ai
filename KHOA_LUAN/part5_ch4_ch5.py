@@ -455,7 +455,7 @@ def build_chapter4():
             ["Kiểm định walk-forward một mã", "96 giây", "khoảng 2 giây",
              "Tách việc nặng sang tiến trình con, có hai nhóm tiến trình riêng cho "
              "tác vụ tương tác và tác vụ nền"],
-            ["Duyệt danh sách gần một nghìn mã", "81 giây", "mức chấp nhận được",
+            ["Duyệt danh sách 966 mã", "81 giây", "mức chấp nhận được",
              "Bộ nhớ đệm dung lượng 256 mục kèm thời gian sống 900 giây, thay cho "
              "24 mục gây loại bỏ và nạp lại liên tục"],
             ["Đọc dữ liệu theo khoảng thời gian", "quét toàn bộ lịch sử",

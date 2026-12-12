@@ -807,7 +807,7 @@ def build_chapter3():
              "Tác vụ nền không được xếp trước yêu cầu của người dùng",
              "Phép kiểm định rút từ chín mươi sáu giây xuống khoảng hai giây"],
             ["14", "Bộ nhớ đệm dung lượng lớn kèm thời gian sống",
-             "Bộ nhớ đệm nhỏ gây liên tục loại bỏ và nạp lại khi duyệt gần một nghìn mã",
+             "Bộ nhớ đệm nhỏ gây liên tục loại bỏ và nạp lại khi duyệt 966 mã",
              "Phép đo rút từ tám mươi mốt giây xuống mức chấp nhận được"],
             ["15", "Ngân sách thời gian cho mô hình ngôn ngữ",
              "Bốn vòng lặp mỗi vòng ba mươi lăm giây vượt hạn bảy mươi lăm giây",

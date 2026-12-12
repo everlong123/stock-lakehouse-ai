@@ -24,8 +24,20 @@ export function csvUrl(symbol: string, interval: string): string {
 }
 
 // Lấy danh sách mã cổ phiếu hiện có.
-export async function fetchSymbols(): Promise<{ symbols: string[] }> {
-  const { data } = await api.get<ApiEnvelope<{ symbols: string[] }>>("/stocks/symbols");
+export async function fetchSymbols(): Promise<{
+  symbols: string[];
+  count: number;
+  configured_count: number;
+  groups?: { global: number; vn: number; crypto: number; index: number };
+}> {
+  const { data } = await api.get<
+    ApiEnvelope<{
+      symbols: string[];
+      count: number;
+      configured_count: number;
+      groups?: { global: number; vn: number; crypto: number; index: number };
+    }>
+  >("/stocks/symbols");
   return data.data;
 }
 

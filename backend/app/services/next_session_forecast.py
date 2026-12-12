@@ -36,6 +36,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.constants import require_supported_symbol
 from app.core.exceptions import NotFoundError
 from app.core.logging_config import get_logger
 from app.database.repositories.prediction_repository import PredictionRepository
@@ -90,8 +91,8 @@ def build_next_session_forecast(
     When the symbol has no trained model, the payload carries
     ``available: False`` and a reason. It does NOT contain a price.
     """
-    # Chuẩn hóa mã chứng khoán trước khi tra cứu mô hình và dữ liệu.
-    symbol = symbol.upper()
+    # Chuẩn hóa mã; từ chối ticker ngoài universe trước khi nói "chưa train".
+    symbol = require_supported_symbol(symbol)
 
     # Khi không chỉ định tên, chọn mục đầu tiên trong danh sách mô hình đã huấn luyện.
     if model_name is None:

@@ -13,8 +13,15 @@ from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import get_market_service
 from app.core.config import settings
-from app.core.constants import GLOBAL_SYMBOLS, currency_for_symbol
-from app.core.exceptions import NotFoundError, StorageError
+from app.core.constants import (
+    CRYPTO_SYMBOLS,
+    GLOBAL_SYMBOLS,
+    MARKET_INDEXES,
+    VN_SYMBOLS,
+    configured_universe,
+    currency_for_symbol,
+)
+from app.core.exceptions import NotFoundError
 from app.core.logging_config import get_logger
 from app.lakehouse.storage_factory import get_storage_backend
 from app.schemas.common import ok
@@ -32,41 +39,8 @@ _symbols_lock = threading.Lock()
 _symbols_cache: dict = {"value": None, "expires_at": 0.0}
 
 
-# Xác định danh sách mã mà chức năng thị trường có thể trả về.
 def _available_symbols() -> list[str]:
-    """Return symbols that have at least one parquet object in stock-bronze.
-    Uses non-recursive listing to avoid timeout on large buckets."""
-    try:
-        storage = get_storage_backend()
-        if storage.backend_name == "local":
-            folder = Path(storage.root) / "bronze"
-            symbols = {
-                path.name.split("=", 1)[1].upper()
-                for path in folder.iterdir()
-                if path.is_dir() and path.name.startswith("symbol=") and any(path.rglob("*.parquet"))
-            } if folder.exists() else set()
-            canonical = list(dict.fromkeys(s for s in GLOBAL_SYMBOLS if s in symbols))
-            return canonical + sorted(symbols - set(canonical))
-        # Non-recursive: list just top-level symbol= prefix dirs (fast, no timeout)
-        objects = storage.client.list_objects(
-            storage._bucket("bronze"), prefix="symbol=", recursive=False
-        )
-        symbols: set[str] = set()
-        for obj in objects:
-            name = obj.object_name
-            if name and name.startswith("symbol="):
-                sym = name.split("/", 1)[0].split("=", 1)[1].upper()
-                if sym:
-                    symbols.add(sym)
-        if not symbols:
-            return []
-        # preserve canonical order from GLOBAL_SYMBOLS so UI lists are stable
-        canonical = list(dict.fromkeys(s for s in GLOBAL_SYMBOLS if s in symbols))
-        extras = sorted(symbols - set(canonical))
-        return canonical + extras
-    except Exception as exc:
-        logger.warning("Could not enumerate symbols from storage: %s", exc)
-        raise StorageError("Cannot enumerate the stored stock universe.") from exc
+    return configured_universe()
 
 
 # Liệt kê các mã cổ phiếu hiện có.
@@ -76,11 +50,28 @@ def get_symbols() -> dict:
     with _symbols_lock:
         cached = _symbols_cache["value"]
         expires_at = _symbols_cache["expires_at"]
-    if cached is not None and now < expires_at:
+    if (
+        cached is not None
+        and now < expires_at
+        and cached.get("count") == len(configured_universe())
+    ):
         return ok(cached)
 
-    symbols = list(dict.fromkeys(_available_symbols()))
-    payload = {"symbols": symbols, "count": len(symbols)}
+    symbols = configured_universe()
+    vn = set(VN_SYMBOLS)
+    crypto = set(CRYPTO_SYMBOLS)
+    indexes = set(MARKET_INDEXES)
+    payload = {
+        "symbols": symbols,
+        "count": len(symbols),
+        "configured_count": len(symbols),
+        "groups": {
+            "global": sum(1 for s in symbols if s in GLOBAL_SYMBOLS and s not in vn and s not in crypto and s not in indexes),
+            "vn": sum(1 for s in symbols if s in vn),
+            "crypto": sum(1 for s in symbols if s in crypto),
+            "index": sum(1 for s in symbols if s in indexes),
+        },
+    }
     with _symbols_lock:
         _symbols_cache["value"] = payload
         _symbols_cache["expires_at"] = time.monotonic() + _SYMBOLS_CACHE_TTL_SECONDS
@@ -130,7 +121,7 @@ def get_tape(
     the index of their requested symbol, so the tape looks the same as
     before.
     """
-    requested = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    requested = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))
     rows: list[dict | None] = [None] * len(requested)
 
     def _quote(index: int, sym: str) -> tuple[int, dict | None]:

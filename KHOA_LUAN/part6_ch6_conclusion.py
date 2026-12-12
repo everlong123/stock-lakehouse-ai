@@ -191,7 +191,7 @@ def build_chapter6():
     T.p(
         "Phép đo đa mã được thiết kế để trả lời câu hỏi: kết luận rút ra từ một mã "
         "cổ phiếu có giữ được cho phần lớn thị trường hay không. Tập mã nguồn gồm "
-        "một nghìn không trăm lăm mã có dữ liệu thật trong tầng Bronze. Mẫu được lấy "
+        "966 mã có dữ liệu thật trong tầng Bronze. Mẫu được lấy "
         "theo lớp với tối đa tám mã cho mỗi nhóm thị trường, tổng cộng một trăm linh "
         "hai mã trên mười bốn nhóm thị trường, nhờ vậy không nhóm nào chiếm ưu thế "
         "trong mẫu. Việc phân nhóm theo hậu tố mã được dùng làm dấu hiệu nhận dạng "

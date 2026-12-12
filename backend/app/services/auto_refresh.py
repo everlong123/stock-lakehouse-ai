@@ -34,7 +34,7 @@ import pandas as pd
 from app.core.config import settings
 from app.core.heavy_worker import run_in_process
 from app.core.logging_config import get_logger
-from app.core.constants import CRYPTO_SYMBOLS, GLOBAL_SYMBOLS, MARKET_INDEXES, VN_SYMBOLS
+from app.core.constants import configured_universe
 from app.core.request_gate import wait_while_user_active
 from app.data_sources.factory import get_data_provider
 from app.lakehouse.bronze import BronzeLayer
@@ -286,25 +286,7 @@ class AutoRefreshService:
         if raw:
             self._symbols = [s.strip().upper() for s in raw.split(",") if s.strip()]
         else:
-            # VN_SYMBOLS are included on purpose. GLOBAL_SYMBOLS only holds the
-            # Yahoo-listed universe, so without this the ~80 HOSE/HNX/UPCoM
-            # tickers (VNM, HPG, FPT, ...) were never refreshed and froze on
-            # whatever day they were last ingested. They are served by the SSI
-            # iBoard provider, which is reachable through the same failover
-            # chain (see app/data_sources/multi_source.py).
-            #
-            # The dict dedupes: FRT, NET, DBC and HDB appear in both lists and
-            # the lakehouse keys rows by the bare ticker, so they must only be
-            # visited once per pass.
-            # Từ điển loại mã trùng và giữ thứ tự xuất hiện khi gộp các nhóm thị trường.
-            merged = {s: None for s in GLOBAL_SYMBOLS}
-            for s in VN_SYMBOLS:
-                merged.setdefault(s, None)
-            for s in CRYPTO_SYMBOLS:
-                merged.setdefault(s, None)
-            for s in MARKET_INDEXES:
-                merged.setdefault(s, None)
-            self._symbols = list(merged)
+            self._symbols = configured_universe()
 
         # Event báo dừng; các trường còn lại lưu luồng và kết quả lượt gần nhất.
         self._thread: threading.Thread | None = None
@@ -408,7 +390,7 @@ class AutoRefreshService:
 
         # Fetch symbols concurrently. Each fetch is I/O-bound (HTTP + MinIO),
         # so threads give a large speedup over the sequential loop that made a
-        # 958-symbol pass take tens of minutes. `_refresh_symbol` is safe to
+        # 966-symbol pass take tens of minutes. `_refresh_symbol` is safe to
         # call from several threads: it only reads its own watermark, appends
         # to the symbol's own partition prefix, and returns a plain dict.
         # Tải song song bằng luồng; lưu kết quả theo chỉ số để giữ thứ tự mã đầu vào.
@@ -417,11 +399,11 @@ class AutoRefreshService:
         completed = 0
 
         # Silver/Gold bookkeeping. The rebuild happens INLINE for each symbol as
-        # soon as its fetch finishes, not in a separate loop after all ~958
+        # soon as its fetch finishes, not in a separate loop after all ~966
         # fetches. Why: this backend runs under WSL2, and the distro is torn
         # down and restarted by WSL itself every few minutes (see
         # InitTerminateInstanceInternal in the WSL journal). A pass only ever
-        # reaches ~220/958 symbols before the process is killed, so a rebuild
+        # reaches ~220/966 symbols before the process is killed, so a rebuild
         # that ran after the fetch loop NEVER executed — Bronze advanced daily
         # while Silver/Gold stayed frozen at the last clean pass. Rebuilding per
         # symbol means every pass makes forward progress that survives a kill.

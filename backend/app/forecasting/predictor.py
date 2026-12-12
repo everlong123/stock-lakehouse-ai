@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from app.core.constants import LINEAR_REGRESSION_FEATURES, LSTM_FEATURE_COLUMNS
+from app.core.constants import LINEAR_REGRESSION_FEATURES, LSTM_FEATURE_COLUMNS, require_supported_symbol
 from app.core.exceptions import PredictionError
 from app.core.logging_config import get_logger
 from app.forecasting import light_forecast
@@ -194,6 +194,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     forecast is generated for the future, and the stored parquet is used
     only as a fallback when the live Gold data cannot serve the request.
     """
+    symbol = require_supported_symbol(symbol)
     # Đọc hồ sơ của đúng mã và mô hình để biết khoảng ngoài mẫu và thông số đã lưu.
     registry = load_registry_record(symbol, model_name)
     try:
@@ -204,16 +205,21 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         model = None
     gold = GoldLayer().read(symbol)
     if gold.empty:
-        # Tạo đặc trưng từ lịch sử giá của MarketService khi Gold chưa có dữ liệu.
+        # Silver/Bronze only — MarketService does not call providers.
         from app.features.feature_engineering import build_gold_features
         from app.services.market_service import MarketService
         try:
             base = MarketService().get_history(symbol)
             gold = build_gold_features(base)
         except Exception as exc:
-            raise PredictionError(f"No Gold data available for {symbol}. ({exc})")
+            raise PredictionError(
+                f"Chưa có dữ liệu Gold cho {symbol}. "
+                f"Chọn mã trong danh sách 966 hoặc nạp lakehouse trước. ({exc})"
+            )
     if gold.empty:
-        raise PredictionError(f"No Gold data available for {symbol}.")
+        raise PredictionError(
+            f"Chưa có dữ liệu Gold cho {symbol}. Chọn mã trong danh sách 966 hoặc nạp lakehouse trước."
+        )
     gold = gold.sort_values("timestamp")
 
     if model_name == "arima":

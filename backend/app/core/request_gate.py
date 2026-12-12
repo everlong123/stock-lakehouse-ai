@@ -2,7 +2,7 @@
 
 WHY THIS EXISTS
 ---------------
-The API process runs the auto-refresh pass (973 symbols: fetch -> Bronze ->
+The API process runs the auto-refresh pass (966 symbols: fetch -> Bronze ->
 Silver -> Gold) in background threads. That work hammers the same MinIO
 instance the read path uses, and it is CPU-heavy in pandas/pyarrow, so it
 competes with user requests for both the GIL and the MinIO connection pool.

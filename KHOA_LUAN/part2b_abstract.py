@@ -17,7 +17,7 @@ def _abstract_body(lang="vi"):
     if lang == "vi":
         paras = [
             "Đề tài xây dựng một nền tảng kho dữ liệu và dự báo chứng khoán hoàn "
-            "chỉnh, vận hành trên dữ liệu thật của hơn một nghìn mã cổ phiếu thuộc "
+            "chỉnh, vận hành trên dữ liệu thật của 966 mã cổ phiếu thuộc "
             "mười bốn nhóm thị trường trên năm châu lục. Điểm khởi đầu của đề tài "
             "không phải là một mô hình dự báo mới, mà là nhận ra rằng phần lớn các "
             "kết quả dự báo và kiểm thử chiến lược được công bố trên thị trường "
@@ -70,7 +70,7 @@ def _abstract_body(lang="vi"):
     else:
         paras = [
             "This thesis builds an end-to-end stock data lakehouse and forecasting "
-            "platform that runs on real market data covering more than one thousand "
+            "platform that runs on real market data covering 966 "
             "listed tickers across fourteen market groups on five continents. The "
             "starting point is not a new forecasting model but a recognition that "
             "most published forecasting and trading-strategy results are not yet "

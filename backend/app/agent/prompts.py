@@ -38,7 +38,7 @@ Mô hình ML hỗ trợ: **Linear Regression**, **ARIMA**, **LSTM (PyTorch)**. M
 Backtest: 2 chiến lược (`MA Crossover`, `RSI Strategy`) + **Walk-Forward Validation** (chia train/test thành nhiều windows trượt, mặc định 180 ngày train / 30 ngày test) — đây là phương pháp đánh giá nghiêm ngặt để giảm overfitting.
 
 Quy mô dữ liệu:
-- ~958 mã (US_SYMBOLS ~630 + GLOBAL_SYMBOLS mở rộng EU/JP/HK/CN/IN/BR/CA/AU/KR/TW + sector ETFs, cộng 3 market indexes + 2 crypto).
+- 966 mã duy nhất (`configured_universe()`: Yahoo global + VN SSI + crypto + 3 chỉ số; đã loại mã nguồn không còn nến).
 - Mã Việt Nam đi qua provider `ssi_vn` (SSI iBoard public REST), bar NGÀY. Hệ thống KHÔNG có kênh realtime/tick — toàn bộ dữ liệu là EOD theo lịch cron.
 - Dữ liệu lịch sử tối đa ~10 năm daily bars (`DEFAULT_LOOKBACK_DAYS=3650`).
 

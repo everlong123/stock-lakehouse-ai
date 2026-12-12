@@ -50,7 +50,24 @@ export function MarketTape() {
   const { locale } = useI18n();
   const { symbol, setSymbol } = useMarket();
   const { symbols: watched } = useWatchlist();
-  const tapeSymbols = [...new Set([...watched, symbol])];
+  const tapeSymbols = [
+    ...new Set(
+      [
+        ...watched,
+        symbol,
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "AMZN",
+        "META",
+        "TSLA",
+        "FPT",
+        "VCB",
+        "VNM",
+      ].filter(Boolean),
+    ),
+  ];
 
   const tape = useQuery({
     queryKey: ["tape", tapeSymbols.join(",")],
@@ -60,11 +77,8 @@ export function MarketTape() {
     retry: 1,
   });
 
-  const quotes = tape.data ?? [];
-  // Rendered twice so the marquee can translate by exactly half the track
-  // width and come back around without a visible seam.
-  // Lặp danh sách giá để tạo dải cuộn liên tục.
-  const track = [...quotes, ...quotes];
+  const quotes = [...new Map((tape.data ?? []).map((q) => [q.symbol, q])).values()];
+  const track = quotes.length >= 6 ? [...quotes, ...quotes] : quotes;
 
   // The newest session the lakehouse holds for the selected symbol.
   // It is the DATA's own timestamp, so the clock in the band reports a

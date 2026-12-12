@@ -28,7 +28,7 @@ US_SYMBOLS: list[str] = [
     "AEM",
     "AEO",
     "AEP",
-    "AES",
+    # AES: Yahoo chart only returned 1 bar (2026-12-04) on a 10y fetch.
     "AFL",
     "AG",
     "AGG",
@@ -67,7 +67,7 @@ US_SYMBOLS: list[str] = [
     # ATSG (Applied Signal Technology / ATS Corp) went private - no successor.
     "AU",
     "AVA",
-    "AVB",
+    # AVB: Yahoo last bar 2026-08-14, no recent sessions.
     "AVGO",
     "AWK",
     "AWR",
@@ -93,7 +93,7 @@ US_SYMBOLS: list[str] = [
     "BITX",
     "BJRI",
     "BNY",
-    "BKH",
+    # BKH: Yahoo last bar 2026-11-23, no sessions in the last 7 days.
     "BKNG",
     "BLDR",
     "BLK",
@@ -106,7 +106,7 @@ US_SYMBOLS: list[str] = [
     "BRO",
     "BRX",
     "BSX",
-    "BTF",
+    # BTF: Yahoo last bar 2026-10-20, no recent sessions.
     "BURL",
     "BXP",
     "C",
@@ -183,7 +183,7 @@ US_SYMBOLS: list[str] = [
     "DTE",
     "DUK",
     "DVN",
-    "EA",
+    # EA: Yahoo last bar 2026-08-04 (likely take-private); no recent sessions.
     "EAT",
     "EBAY",
     "ECL",
@@ -200,7 +200,7 @@ US_SYMBOLS: list[str] = [
     "EPD",
     "EQIX",
     "EQNR",
-    "EQR",
+    # EQR: Yahoo last bar 2026-08-17, no recent sessions.
     "EQT",
     "ERIE",
     "ES",
@@ -390,7 +390,7 @@ US_SYMBOLS: list[str] = [
     "NVAX",
     "NVDA",
     "NVMI",
-    "NWE",
+    # NWE: Yahoo last bar 2026-11-13 and dropped unusable OHLC; no recent sessions.
     "NWS",
     "NWSA",
     "O",
@@ -443,7 +443,7 @@ US_SYMBOLS: list[str] = [
     "PRME",
     "PRU",
     "PSA",
-    "PSNL",
+    # PSNL: Yahoo returned no timestamps on 1y and 10y fetches.
     "PSX",
     "PTCT",
     "PTGX",
@@ -452,7 +452,7 @@ US_SYMBOLS: list[str] = [
     "PZZA",
     "QCOM",
     "QQQ",
-    "QRVO",
+    # QRVO: Yahoo last bar 2026-10-02, no recent sessions.
     "QSR",
     "QUAL",
     "RARE",
@@ -466,7 +466,7 @@ US_SYMBOLS: list[str] = [
     "RIVN",
     "RJF",
     "RL",
-    "ROKU",
+    # ROKU: Yahoo last bar 2026-11-06, no recent sessions.
     "ROP",
     "ROST",
     "RRC",
@@ -664,7 +664,7 @@ GLOBAL_SYMBOLS: list[str] = list(US_SYMBOLS) + [
     # ── China (ADRs) ───────────────────────────────────────────────────
     "BABA", "JD", "PDD", "BIDU", "NIO", "XPEV", "LI", "TME", "BILI",
     "NTES", "ZTO", "YUMC", "EDU", "TAL", "VIPS", "KC", "FUTU", "TIGR",
-    "ACH", "YMM", "NOAH",
+    "YMM", "NOAH",  # ACH: Yahoo last bar 2026-11-23, no sessions in the last 7 days.
 
     # ── India (ADRs) ───────────────────────────────────────────────────
     # TTM -> TTMI: "TTM" is TTM Technologies, but the bare ticker collided
@@ -731,8 +731,10 @@ VN_SYMBOLS: list[str] = [
     "DPM", "DCM", "REE", "KDH", "NLG", "PC1", "PNJ", "FRT", "VGC",
     "CTR", "SBT", "HSG", "NKG", "GVR", "VCS", "TNH", "DHA", "DXG",
     "LDG", "KBC", "IDC", "SZC", "DIG", "CII", "PHR", "HDG", "HQC",
-    "HNG", "PVD", "PVS", "PVC", "PGS", "PXS", "PVE", "PVB", "BFC",
-    "DBC", "HAB", "TSC", "LIX", "NET", "VTO", "SGT", "VIB", "MSB",
+    "HNG", "PVD", "PVS", "PVC", "PXS", "PVE", "PVB", "BFC",
+    # PGS: SSI last bar 2026-12-01, no sessions in the last 7 days.
+    # HAB: SSI last bar 2021-06-15, series stopped.
+    "DBC", "TSC", "LIX", "NET", "VTO", "SGT", "VIB", "MSB",
 ]
 
 # Market Indexes (for benchmarking)
@@ -751,9 +753,42 @@ CRYPTO_SYMBOLS: list[str] = [
     "COIN",     # Coinbase
 ]
 
-# All available symbols — global universe (500+ tickers across regions/sectors).
-# Nối các nhóm thành danh sách tổng; phép nối giữ nguyên thứ tự và mã trùng.
-ALL_SYMBOLS: list[str] = list(GLOBAL_SYMBOLS) + MARKET_INDEXES + CRYPTO_SYMBOLS + VN_SYMBOLS
+def configured_universe() -> list[str]:
+    """Deduped tickers the product supports, in canonical order.
+
+    GLOBAL_SYMBOLS already includes US plus international Yahoo listings.
+    VN / crypto / indexes are merged on top so HOSE names and the three
+    benchmarks are not dropped from refresh or the symbol picker.
+    """
+    merged: dict[str, None] = {s: None for s in GLOBAL_SYMBOLS}
+    for group in (VN_SYMBOLS, CRYPTO_SYMBOLS, MARKET_INDEXES):
+        for symbol in group:
+            merged.setdefault(symbol, None)
+    return list(merged)
+
+
+# Unique supported universe. Do not concatenate the source lists: VN and
+# GLOBAL overlap on four tickers, which inflated ALL_SYMBOLS to 1005.
+ALL_SYMBOLS: list[str] = configured_universe()
+SUPPORTED_UNIVERSE: frozenset[str] = frozenset(ALL_SYMBOLS)
+
+
+def require_supported_symbol(symbol: str) -> str:
+    """Return the canonical ticker, or refuse symbols outside the 966 list.
+
+    Train/predict used to say "no trained model" for dropped tickers (PSNL,
+    HAB, …). That reads as "train it" instead of "not supported".
+    """
+    from app.core.exceptions import NotFoundError
+
+    canonical = str(symbol).strip().upper()
+    if canonical not in SUPPORTED_UNIVERSE:
+        raise NotFoundError(
+            f"{canonical} is not in the supported universe "
+            f"({len(ALL_SYMBOLS)} tickers). It was dropped or never listed; "
+            "forecast and training are not available."
+        )
+    return canonical
 
 
 # ── Quote currency ───────────────────────────────────────────────────────
