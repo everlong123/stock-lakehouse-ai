@@ -1,0 +1,34 @@
+# Trial only: can a free GitHub runner fetch Yahoo bars when the laptop is off?
+# Does NOT write to local MinIO. Persistence of the lakehouse is a separate problem.
+name: Cloud ingest smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install fetch stack only
+        run: pip install "yfinance>=1.0" "pandas>=2.0" "curl_cffi>=0.15"
+
+      - name: Fetch AAPL 7 daily bars
+        run: |
+          python - <<'PY'
+          import yfinance as yf
+          df = yf.download("AAPL", period="7d", interval="1d", progress=False, auto_adjust=True)
+          print(df.tail())
+          print("rows", len(df))
+          if df is None or df.empty:
+              raise SystemExit("Yahoo returned no rows")
+          PY
