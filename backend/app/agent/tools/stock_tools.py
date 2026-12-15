@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.constants import ALL_SYMBOLS
-from app.forecasting.predictor import FORECAST_DISCLAIMER, RISK_ASSESSMENT_DISCLAIMER, GENERAL_DISCLAIMER
+from app.forecasting.predictor import GENERAL_DISCLAIMER
 from app.services.backtest_service import BacktestService
 from app.services.forecasting_service import ForecastingService
 from app.services.indicator_service import IndicatorService
@@ -28,6 +28,7 @@ class StockQueryOutput(BaseModel):
     volume: float
     bars: int
     last_timestamp: str
+    latest_session: str | None = None
 
 
 # Chỉ báo sử dụng số phiên tối thiểu lớn hơn truy vấn giá thông thường.
@@ -52,7 +53,7 @@ class IndicatorOutput(BaseModel):
 class ForecastInput(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
     symbol: str
-    model_name: str = Field(default="linear_regression")
+    model_name: Literal["linear_regression", "arima", "lstm"] = "linear_regression"
     horizon: int = Field(default=5, ge=1, le=30)
 
 
@@ -61,12 +62,20 @@ class ForecastOutput(BaseModel):
     symbol: str
     model_name: str
     metrics: dict[str, Any]
+    metrics_horizon: int = 1
     latest_predicted: float | None
     forecast_available: bool
     forecast_reason: str | None = None
     target_timestamp: str | None = None
     horizon: int
     disclaimer: str
+    reference_close: float | None = None
+    predicted_return: float | None = None
+    directional_accuracy: float | None = None
+    mae: float | None = None
+    band_low: float | None = None
+    band_high: float | None = None
+    reading_note: str | None = None
 
 
 # Kết quả so sánh chứa danh sách mô hình và ghi chú từ dịch vụ dự báo.
@@ -83,11 +92,18 @@ class CompareOutput(BaseModel):
 # Cấu hình chiến lược và vốn ban đầu cho phép thử nghiệm trên dữ liệu quá khứ.
 class BacktestInput(BaseModel):
     symbol: str
-    strategy: str = Field(default="ma_crossover")
-    initial_capital: float = 10000
+    strategy: Literal["ma_crossover", "rsi_strategy"] = "ma_crossover"
+    initial_capital: float = Field(default=10000, gt=0, allow_inf_nan=False)
 
 
 class BacktestOutput(BaseModel):
+    initial_capital: float
+    final_capital: float | None
+    start_date: str | None
+    end_date: str | None
+    transaction_fee: float | None
+    slippage: float | None
+    benchmark_return: float | None
     symbol: str
     strategy: str
     total_return: float
@@ -116,6 +132,7 @@ class MarketSummaryInput(BaseModel):
 
 class MarketSummaryOutput(BaseModel):
     symbol: str
+    latest_session: str | None = None
     close: float
     change_pct: float
     volume: float
@@ -155,6 +172,7 @@ def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
         volume=latest["volume"],
         bars=int(len(history)),
         last_timestamp=latest["timestamp"],
+        latest_session=latest.get("latest_session"),
     )
     return payload.model_dump()
 
@@ -191,19 +209,58 @@ def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: 
         if point.get("actual") is None and point.get("predicted") is not None
     ] if result.get("forecast_available") else []
     latest = future[-1] if future else {}
-    # Nếu không có điểm tương lai hợp lệ, trả giá trị rỗng kèm lý do từ dịch vụ.
+    metrics = result.get("metrics") or {}
+    predicted = latest.get("predicted")
+    reference = latest.get("reference_close")
+    if reference is None:
+        uncertainty = result.get("uncertainty") or {}
+        reference = uncertainty.get("anchor_close")
+    predicted_return = None
+    if predicted is not None and reference not in (None, 0):
+        try:
+            predicted_return = float(predicted) / float(reference) - 1.0
+        except (TypeError, ValueError, ZeroDivisionError):
+            predicted_return = None
+    band_low = band_high = None
+    levels = ((result.get("uncertainty") or {}).get("levels") or {})
+    band = levels.get("p80") or levels.get("p95") or levels.get("p50") or {}
+    if band.get("low") is not None:
+        band_low = band.get("low")
+        band_high = band.get("high")
+    da = metrics.get("directional_accuracy")
+    reading_note = (
+        "Mỗi điểm là giá đóng cửa ước tính. Để vẽ một nến còn cần giá mở cửa, giá cao nhất và thấp nhất trong phiên."
+    )
     payload = ForecastOutput(
         symbol=symbol,
         model_name=model_name,
-        metrics=result.get("metrics") or {},
-        latest_predicted=latest.get("predicted"),
+        metrics=metrics,
+        latest_predicted=predicted,
         forecast_available=bool(future),
         forecast_reason=result.get("forecast_reason"),
         target_timestamp=latest.get("timestamp"),
         horizon=horizon,
         disclaimer=result.get("disclaimer", ""),
+        reference_close=reference,
+        predicted_return=predicted_return,
+        directional_accuracy=da,
+        mae=metrics.get("mae"),
+        band_low=band_low,
+        band_high=band_high,
+        reading_note=reading_note,
     )
     return payload.model_dump()
+
+
+def compare_five_session_paths(symbol: str) -> dict[str, Any]:
+    from app.forecasting.path_replay import path_replay
+
+    report = path_replay(symbol)
+    return {
+        "symbol": report["symbol"], "horizon": report["horizon"], "windows": len(report["windows"]),
+        "skipped": len(report["skipped"]), "data_version": report["data_version"], "scores": report["scores"],
+        "model_versions": report["model_versions"], "unavailable_models": sorted(report["unavailable_models"]),
+    }
 
 
 # Đọc số liệu so sánh để Agent mô tả các mô hình trên cùng mã.
@@ -211,7 +268,9 @@ def compare_models(symbol: str) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
     # So sánh các mô hình; dùng danh sách hoặc ghi chú rỗng khi thiếu dữ liệu.
     result = ForecastingService().compare(symbol)
-    payload = CompareOutput(symbol=symbol, models=result.get("models") or [], note=result.get("note", ""))
+    fields = ("model_name", "mae", "rmse", "mape", "directional_accuracy")
+    models = [{k: row.get(k) for k in fields} for row in result.get("models") or []]
+    payload = CompareOutput(symbol=symbol, models=models, note=result.get("note", ""))
     return payload.model_dump()
 
 
@@ -224,20 +283,19 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
             "symbol": symbol,
             "strategy": strategy,
             "initial_capital": initial_capital,
-        }
+        },
+        persist=False,
     )
 
-    # Build comprehensive disclaimer
-    disclaimer = f"""
-{result.get('disclaimer', '')}
-
-{RISK_ASSESSMENT_DISCLAIMER}
-
-{GENERAL_DISCLAIMER}
-"""
-
-    # Giữ tỷ lệ gốc và bổ sung tỷ lệ phần trăm đã nhân 100, làm tròn hai chữ số.
+    params = result.get("parameters") or {}
     payload = BacktestOutput(
+        initial_capital=result.get("initial_capital", initial_capital),
+        final_capital=result.get("final_capital"),
+        start_date=result.get("start_date"),
+        end_date=result.get("end_date"),
+        transaction_fee=params.get("transaction_fee"),
+        slippage=params.get("slippage"),
+        benchmark_return=(result.get("benchmark") or {}).get("total_return"),
         symbol=symbol,
         strategy=strategy,
         total_return=result["total_return"],
@@ -248,7 +306,7 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
         total_return_pct=round(float(result["total_return"]) * 100, 2),
         win_rate_pct=round(float(result["win_rate"]) * 100, 2),
         maximum_drawdown_pct=round(float(result["maximum_drawdown"]) * 100, 2),
-        disclaimer=disclaimer,
+        disclaimer="Mô phỏng trên dữ liệu quá khứ không bảo đảm lợi nhuận tương lai. " + GENERAL_DISCLAIMER,
     )
     return payload.model_dump()
 
@@ -261,6 +319,7 @@ def get_market_summary(symbol: str = "AAPL") -> dict[str, Any]:
     payload = MarketSummaryOutput(
         symbol=symbol,
         close=latest["close"],
+        latest_session=latest.get("latest_session"),
         change_pct=latest["change_pct"],
         volume=latest["volume"],
         rsi=indicators["latest"].get("rsi_14"),

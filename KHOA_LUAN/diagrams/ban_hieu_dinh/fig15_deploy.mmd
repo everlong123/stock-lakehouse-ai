@@ -1,0 +1,14 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"17px","primaryColor":"#edf4f8","primaryBorderColor":"#537790","primaryTextColor":"#17354a","lineColor":"#506777","tertiaryColor":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#647c8e"},"flowchart":{"htmlLabels":false,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":9},"nodeSpacing":10,"rankSpacing":52,"padding":12},"block":{"padding":10}}}%%
+flowchart LR
+  subgraph W["Windows"]
+    UI["Giao diện<br/>Vite / React"] <-->|REST| API["Máy chủ API<br/>FastAPI"]
+  end
+  subgraph C["WSL / Docker"]
+    DB[("MySQL 8")]
+    OS[("MinIO")]
+  end
+  API <--> DB
+  API <--> OS
+  P["Tác vụ nạp, kiểm tra<br/>và chấm điểm"] <--> OS
+  classDef db fill:#e5f0e9,stroke:#58816c,color:#1b3b2b
+  class DB,OS db

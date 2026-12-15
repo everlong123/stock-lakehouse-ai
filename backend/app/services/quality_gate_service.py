@@ -7,7 +7,7 @@ pass that produced it finished. A script that prints to stdout cannot do
 that: the output is gone by the time somebody opens the page, and there is
 no record of what the gate said yesterday.
 
-So the gate runs from the cron entrypoint, and this service:
+The scheduled job runs the gate, and this service:
 
 * writes the snapshot to the lakehouse's quality layer, so the API can
   serve it without re-running the gate (which costs a network call per
@@ -32,13 +32,11 @@ of truth to keep in sync.
 # Dịch vụ lưu kết quả kiểm tra để API đọc lại mà không chạy kiểm tra lần nữa.
 from __future__ import annotations
 
-import json
-from datetime import datetime, timezone
-from pathlib import Path
+import os
 from typing import Any
 
 from app.core.logging_config import get_logger
-from app.core.quality_gate import QualityGateReport, run_gate
+from app.core.quality_gate import CheckResult, QualityGateReport, run_gate
 
 logger = get_logger(__name__)
 
@@ -79,64 +77,16 @@ def _quality_storage():
     return get_storage_backend()
 
 
-def _rotation_path() -> Path:
-    """Where the rotation cursor lives on the local filesystem.
-
-    The cursor is ALSO written to the storage layer, so it survives a
-    container rebuild. The local copy is the fast path: reading a cursor
-    must not cost a network round-trip, because it is read at the start of
-    every pass.
-    """
-    from app.core.config import settings
-
-    # Bản cục bộ của con trỏ nằm trong thư mục gốc dữ liệu.
-    path = Path(settings.data_root_path) / "quality_gate_rotation.json"
-    return path
-
-
 def load_rotation() -> dict:
-    """Read the provider-rotation cursor.
-
-    The local file is the fast path. The storage copy is the fallback, for
-    the case where the local filesystem was reset - a fresh container, a
-    wiped volume - but the storage layer survived.
-    """
-    path = _rotation_path()
-    # Ưu tiên tệp cục bộ; utf-8-sig chấp nhận cả tệp có dấu BOM.
-    if path.is_file():
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8-sig"))
-            # Chỉ chấp nhận JSON dạng đối tượng làm trạng thái con trỏ.
-            if isinstance(payload, dict):
-                return payload
-        except Exception:  # noqa: BLE001 - a corrupt cursor restarts the sweep
-            logger.warning("Quality gate rotation file is unreadable; restarting the sweep")
-
-    try:
-        # Thử bản trên lakehouse khi bản cục bộ không dùng được.
-        payload = _quality_storage().read_json("quality", ROTATION_KEY)
-        if isinstance(payload, dict):
-            return payload
-    except Exception:  # noqa: BLE001 - no cursor yet
-        pass
-    # Không có trạng thái hợp lệ thì bắt đầu lại từ vị trí đầu tiên.
-    return {"cursor": 0}
+    """Use the same cursor in API and short-lived worker containers."""
+    storage = _quality_storage()
+    if not storage.exists("quality", ROTATION_KEY):
+        return {"cursor": 0}
+    return storage.read_json("quality", ROTATION_KEY)
 
 
 def save_rotation(rotation: dict) -> None:
-    """Persist the provider-rotation cursor."""
-    path = _rotation_path()
-    try:
-        # Tạo thư mục cha khi cần trước khi ghi bản cục bộ.
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(rotation), encoding="utf-8")
-    except Exception as exc:  # noqa: BLE001 - the cursor is an optimisation
-        logger.warning("Quality gate rotation file could not be written: %s", exc)
-    try:
-        # Ghi bản lưu thứ hai độc lập với kết quả ghi cục bộ.
-        _quality_storage().write_json("quality", ROTATION_KEY, rotation)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Quality gate rotation could not be written to storage: %s", exc)
+    _quality_storage().write_json("quality", ROTATION_KEY, rotation)
 
 
 # Đọc bản đánh giá chất lượng gần nhất dùng cho trang hệ thống.
@@ -203,16 +153,8 @@ def persist(report: QualityGateReport) -> None:
     storage = _quality_storage()
     # Chuyển báo cáo thành đối tượng có thể ghi JSON.
     payload = report.to_dict()
-    try:
-        storage.write_json("quality", LATEST_KEY, payload)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Quality gate snapshot could not be written: %s", exc)
-        return
-    try:
-        # Lưu thêm một bản lịch sử với khóa dựa trên thời điểm kiểm tra.
-        storage.write_json("quality", _history_key(report), payload)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Quality gate history entry could not be written: %s", exc)
+    storage.write_json("quality", _history_key(report), payload)
+    storage.write_json("quality", LATEST_KEY, payload)
 
 
 # Thực hiện kiểm tra rồi ghi kết quả vào kho chất lượng.
@@ -222,58 +164,46 @@ def run_and_persist(
     provider_window: int | None = None,
     provider_name: str = "yahoo_http",
 ) -> dict:
-    """Run the gate, persist the snapshot, and return it.
-
-    This is the function the cron job calls. It never raises: a gate that
-    dies must not take the cron timetable down with it, and the failure has
-    to be recorded somewhere visible.
-    """
+    """Only a universe run may publish the shared snapshot and advance the cursor."""
+    from app.core.constants import configured_universe
     from app.core.quality_gate import PROVIDER_CHECK_BATCH, PROVIDER_CHECK_WINDOW
 
-    # Nạp con trỏ và truyền cùng đối tượng trạng thái vào bước kiểm tra.
-    rotation = load_rotation()
+    publish = symbols is None
+    rotation = load_rotation() if publish else {"cursor": 0}
+    recheck = []
+    if publish:
+        symbols = sorted(configured_universe())
+        previous = (read_latest() or {}).get("checks", {}).get("provider_agreement", {})
+        details = previous.get("details") or {}
+        if previous.get("status") == "failed":
+            recheck.extend(details.get("mismatched_symbols") or previous.get("offenders") or [])
+        recheck.extend(details.get("unverified_symbols") or [])
+    else:
+        symbols = sorted(set(symbols))
     try:
         report = run_gate(
+            recheck_symbols=recheck,
             symbols=symbols,
             # Giá trị không có hoặc có giá trị Boolean là false dùng mặc định.
-            provider_batch=provider_batch or PROVIDER_CHECK_BATCH,
+            provider_batch=(provider_batch or PROVIDER_CHECK_BATCH) if publish else len(symbols),
             provider_window=provider_window or PROVIDER_CHECK_WINDOW,
             provider_name=provider_name,
             rotation=rotation,
         )
     except Exception as exc:  # noqa: BLE001
         logger.exception("Data quality gate failed")
-        # Tạo kết quả lỗi theo cấu trúc API, với thời điểm UTC dạng ISO 8601.
-        payload = {
-            "verdict": "failed",
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-            "elapsed_seconds": 0.0,
-            "checks": {
-                "gate": {
-                    "status": "unavailable",
-                    "checked": 0,
-                    "failed": 0,
-                    "warned": 0,
-                    "reason": f"the gate could not run: {exc}",
-                    "offenders": [],
-                    "details": {},
-                }
-            },
-            "provider_batch_size": 0,
-            "provider_batch": [],
-        }
-        try:
-            # Cố gắng lưu lỗi làm kết quả mới nhất; lỗi lưu không ngăn trả kết quả.
-            storage = _quality_storage()
-            storage.write_json("quality", LATEST_KEY, payload)
-        except Exception:  # noqa: BLE001
-            pass
-        return payload
+        report = QualityGateReport(verdict="unavailable", checks={
+            "gate": CheckResult(status="unavailable", reason=f"the gate could not run: {exc}")
+        })
 
-    # Sau lần chạy thành công, lưu con trỏ đã cập nhật rồi lưu báo cáo.
-    save_rotation(rotation)
-    persist(report)
-    return report.to_dict()
+    if publish:
+        report.airflow_run_id = os.getenv("BATCH_RUN_ID") or None
+        # Surface write failures to the scheduler. Never advance after a lost snapshot.
+        persist(report)
+        if report.provider_batch and report.verdict != "unavailable":
+            save_rotation(rotation)
+    return {**report.to_dict(), "scope": "universe" if publish else "selected",
+            "symbols_count": len(symbols)}
 
 
 def summary() -> dict[str, Any]:
@@ -291,7 +221,7 @@ def summary() -> dict[str, Any]:
             "checked_at": None,
             "checks": {},
             "history": [],
-            "note": "The quality gate has not run yet.",
+            "note": "No saved quality report is available.",
         }
 
     # Lấy tối đa 14 bản gần nhất để trình bày và tính xu hướng.
@@ -301,7 +231,9 @@ def summary() -> dict[str, Any]:
     return {
         "verdict": _verdict_from_checks(checks, fallback=latest.get("verdict")),
         "checked_at": latest.get("checked_at"),
+        "airflow_run_id": latest.get("airflow_run_id"),
         "elapsed_seconds": latest.get("elapsed_seconds"),
+        "provider_batch_size": latest.get("provider_batch_size"),
         "checks": checks,
         "history": [
             {
@@ -323,43 +255,44 @@ def _universe_size() -> int:
 
 
 def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
-    """Drop offenders that were removed from the supported universe."""
+    """Separate archived freshness warnings in old reports."""
     if not isinstance(checks, dict):
         return {}
     from app.core.constants import configured_universe
 
     allowed = set(configured_universe())
-    size = len(allowed)
-    filtered: dict[str, Any] = {}
+    filtered = {}
     for name, check in checks.items():
         if not isinstance(check, dict):
-            filtered[name] = check
             continue
         item = dict(check)
-        kept = []
-        for o in item.get("offenders") or []:
-            token = str(o).split("(")[0].split(":")[0].strip().upper()
-            if token in allowed:
-                kept.append(o)
-        item["offenders"] = kept
-        if isinstance(item.get("checked"), int) and item["checked"] > size:
-            item["checked"] = size
-        if item.get("status") == "failed":
-            item["failed"] = len(kept)
-            if not kept:
-                item["status"] = "warning" if item.get("warned") else "passed"
+        # Older snapshots included archived symbols. Only freshness has an
+        # exhaustive warning list when warned == len(offenders). Never hide
+        # a failure or infer totals from the truncated 50 examples.
+        if name == "freshness" and item.get("status") == "warning":
+            offenders = item.get("offenders") or []
+            if offenders and len(offenders) == item.get("warned") and not item.get("details", {}).get("missing_symbols"):
+                kept = [o for o in offenders if o.upper() in allowed]
+                archived = len(offenders) - len(kept)
+                item.update(offenders=kept, warned=len(kept), status="warning" if kept else "passed")
+                item["details"] = {**item.get("details", {}), "archived_stale": archived,
+                                   "stale_symbols": len(kept)}
         filtered[name] = item
     return filtered
 
 
 def _verdict_from_checks(checks: dict[str, Any], fallback: Any = None) -> str:
     statuses = [c.get("status") for c in checks.values() if isinstance(c, dict)]
-    if any(s == "failed" for s in statuses):
+    if fallback in ("failed", "unavailable"):
+        return fallback
+    if "unavailable" in statuses:
+        return "unavailable"
+    if "failed" in statuses:
         return "failed"
-    if any(s in ("warning", "unavailable") for s in statuses):
+    if "warning" in statuses:
         return "warning"
     if statuses:
-        return "passed"
+        return "passed" if all(s == "passed" for s in statuses) else "unknown"
     return str(fallback or "unknown")
 
 
@@ -373,7 +306,7 @@ def _trend(verdicts: list[str]) -> str:
     is visible.
     """
     # Điểm càng cao càng xấu; kết quả không nhận diện được xếp như failed.
-    order = {"passed": 0, "warning": 1, "failed": 2, "unknown": 3}
+    order = {"passed": 0, "warning": 1, "failed": 2, "unavailable": 3, "unknown": 3}
     if len(verdicts) < 2:
         return "flat"
     # Đảo thứ tự thành cũ đến mới, sau đó so sánh kết quả ở hai đầu.

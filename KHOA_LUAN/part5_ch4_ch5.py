@@ -14,11 +14,9 @@ def build_chapter4():
     T.chapter("CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG")
 
     T.p(
-        "Chương này trình bày quá trình cài đặt hệ thống, từ môi trường vận hành, "
-        "tổ chức mã nguồn cho tới chi tiết của từng thành phần chính: đường ống dữ "
-        "liệu ba tầng, cổng chất lượng, khung backtest, bộ kiểm định walk-forward, "
-        "trợ lý AI và giao diện người dùng. Những đoạn nào có con số đo được đều "
-        "được trích từ tệp kết quả lưu trong hệ thống, không phải ước lượng.")
+        "Chương này mô tả cách em cài hệ thống: môi trường, mã nguồn, pipeline ba "
+        "tầng, cổng chất lượng, backtest, walk-forward, trợ lý và giao diện. Số đo "
+        "lấy từ tệp kết quả đã lưu.")
 
     T.h1("4.1. Môi trường vận hành và tổ chức mã nguồn")
     T.h2("4.1.1. Thành phần hạ tầng")
@@ -43,13 +41,12 @@ def build_chapter4():
             ["Làm mới dữ liệu", "Backend refresh; cron tùy chọn", "—", "Refresh theo "
              "cấu hình backend; launcher dừng scheduler container"],
         ],
-        "Bảng 11. Các thành phần hạ tầng của hệ thống", widths=[3.6, 3.8, 3.0, 5.6],
+        "Bảng 4.1. Các thành phần hạ tầng của hệ thống", widths=[3.6, 3.8, 3.0, 5.6],
         size=12)
 
     T.h2("4.1.2. Cấu trúc mã nguồn")
     T.p(
-        "Mã nguồn được tổ chức theo kiến trúc phân tầng, mỗi gói có trách nhiệm rõ "
-        "ràng để một thay đổi ở tầng trên không lan xuống tầng dưới.")
+        "Thư mục tách theo tầng. Sửa service không đụng luôn router hay trang React.")
     T.table(
         ["Gói", "Trách nhiệm", "Vài mô-đun tiêu biểu"],
         [
@@ -74,7 +71,7 @@ def build_chapter4():
             ["frontend/src", "Giao diện bảy trang và lớp gọi API",
              "pages/, components/, api/, hooks/"],
         ],
-        "Bảng 12. Cấu trúc mã nguồn và trách nhiệm của từng gói",
+        "Bảng 4.2. Cấu trúc mã nguồn và trách nhiệm của từng gói",
         widths=[3.4, 6.4, 6.2], size=12)
 
     T.h2("4.1.3. Cơ chế chuyển đổi nhà cung cấp dữ liệu")
@@ -176,7 +173,7 @@ def build_chapter4():
     T.h2("4.3.3. Cổng chất lượng bảy lớp")
     T.p(
         "Cổng chất lượng chạy bảy lớp kiểm tra độc lập và ghi kết quả vào tệp "
-        "`_quality.json`. Bảng 13 trình bày đầy đủ.")
+        "`_quality.json`. Bảng 4.3 trình bày đầy đủ.")
     T.table(
         ["Lớp kiểm tra", "Câu hỏi trả lời", "Hành động khi phát hiện"],
         [
@@ -195,7 +192,7 @@ def build_chapter4():
             ["Sửa thang giá", "Có điểm gãy thang giá chưa được sửa không",
              "Ghi nhận điểm gãy và mức điều chỉnh đã áp dụng"],
         ],
-        "Bảng 13. Bảy lớp kiểm tra của cổng chất lượng dữ liệu",
+        "Bảng 4.3. Bảy lớp kiểm tra của cổng chất lượng dữ liệu",
         widths=[4.0, 6.6, 5.4], size=12)
     T.p(
         "Để giữ được tính khả thi khi tập mã lớn, cổng chạy theo lịch luân phiên: mỗi "
@@ -358,8 +355,7 @@ def build_chapter4():
     T.bullet(
         "Chuẩn hoá theo năm cho cả hai vế của tỷ lệ quá khớp, để lợi nhuận sáu tháng "
         "và lợi nhuận một tháng được so sánh trên cùng thang đo. Tỷ lệ quá khớp đo "
-        "được giảm từ bảy trăm chín mươi – một con số vô nghĩa – xuống bốn phẩm "
-        "không, tức bốn.")
+        "được giảm từ 790 (vô nghĩa vì khác đơn vị) xuống 4,0.")
 
     T.h1("4.7. Cài đặt trợ lý AI")
     T.h2("4.7.1. Danh mục công cụ và lược đồ hàm")
@@ -385,7 +381,7 @@ def build_chapter4():
         "dùng nhận được thông báo có hành động được.")
     T.p(
         "Riêng công cụ kiểm định walk-forward trả về một trăm bảy mươi lăm dòng, "
-        "tương đương khối dữ liệu JSON năm mươi ba ki lô-b�yte. Gửi toàn bộ lên mô "
+        "tương đương khối dữ liệu JSON 53 KB. Gửi toàn bộ lên mô "
         "hình ngôn ngữ sẽ tốn lượng token và đẩy yêu cầu về sát ngưỡng giới hạn "
         "của nhà cung cấp. Đề tài vì vậy chỉ cắt tỉa bản gửi đi, giữ lại mười hai "
         "dòng đầu và mười hai dòng cuối, vì đó là hai thông tin người đọc quan tâm "
@@ -404,7 +400,7 @@ def build_chapter4():
     T.p(
         "Giao diện được xây dựng với React và TypeScript, định dạng bằng "
         "TailwindCSS, biểu đồ vẽ bằng Recharts và quản lý dữ liệu từ máy chủ bằng "
-        "TanStack Query. Bảng 14 liệt kê bảy trang và các thành phần chính.")
+        "TanStack Query. Bảng 4.4 liệt kê bảy trang và các thành phần chính.")
     T.table(
         ["Trang", "Nội dung", "Thành phần dùng chung"],
         [
@@ -426,7 +422,7 @@ def build_chapter4():
             ["Trạng thái hệ thống", "Kết quả bảy lớp kiểm tra chất lượng, số bản ghi "
              "từng tầng, lịch sử chạy", "QualityPanel, LayerCount, PipelineHistory"],
         ],
-        "Bảng 14. Danh mục bảy trang của giao diện người dùng", widths=[3.2, 6.6, 6.2],
+        "Bảng 4.4. Danh mục bảy trang của giao diện người dùng", widths=[3.2, 6.6, 6.2],
         size=12)
 
     T.h2("4.8.2. Quản lý dữ liệu từ máy chủ")
@@ -446,7 +442,7 @@ def build_chapter4():
     T.p(
         "Hiệu năng là một trong những yêu cầu bắt buộc của sản phẩm nghiên cứu, vì "
         "một tính năng đúng về lý thuyết nhưng chậm đến mức không ai dùng thì không "
-        "phải là tính năng. Bảng 15 tổng hợp các biện pháp tối ưu đã áp dụng kèm "
+        "phải là tính năng. Bảng 4.5 tổng hợp các biện pháp tối ưu đã áp dụng kèm "
         "số đo trước và sau.")
 
     T.table(
@@ -468,11 +464,11 @@ def build_chapter4():
             ["Tải gói JavaScript của trình duyệt", "một gói lớn", "nhiều gói nhỏ",
              "Chia nhỏ để trình duyệt tải song song và chỉ tải phần cần"],
         ],
-        "Bảng 15. Các biện pháp tối ưu hiệu năng và số đo kèm theo",
+        "Bảng 4.5. Các biện pháp tối ưu hiệu năng và số đo kèm theo",
         widths=[4.0, 2.6, 3.0, 6.4], size=12)
 
     T.p(
-        "Bảng 16 trình bày thời gian thực thi đo được của các tác vụ chính.")
+        "Bảng 4.6 trình bày thời gian thực thi đo được của các tác vụ chính.")
     T.table(
         ["Tác vụ", "Thời gian đo được"],
         [
@@ -487,19 +483,14 @@ def build_chapter4():
             ["Đọc một mã từ kho đối tượng, không có bộ nhớ đệm",
              "khoảng 0,4 – 3,3 giây với 121 phân vùng"],
         ],
-        "Bảng 16. Thời gian thực thi đo được của các tác vụ chính",
+        "Bảng 4.6. Thời gian thực thi đo được của các tác vụ chính",
         widths=[8.6, 7.4], size=12)
 
     T.h2("4.9.1. Xử lý tình huống tài nguyên bị giới hạn")
     T.p(
-        "Trong quá trình phát triển, một sự cố đáng chú ý đã xảy ra: khi kho đối "
-        "tượng đang bận, hiệu năng của hệ thống giảm rõ rệt. Nguyên nhân là các "
-        "tác vụ nền vẫn tiếp tục ghi vào kho trong khi người dùng đang đọc. Đề tài "
-        "giải quyết bằng cổng ưu tiên người dùng: một bộ giới hạn số yêu cầu đồng "
-        "thời, trong đó tác vụ nền bị giới hạn chặt hơn và được đẩy ra sau hàng đợi "
-        "của yêu cầu tương tác. Kết quả đo được trong một tình huống tương tự là một "
-        "yêu cầu đọc dữ liệu giảm từ tám mươi chín giây xuống còn bốn phần mười "
-        "giây.")
+        "Khi MinIO đang bận ghi nền, trang web đọc chậm. Em đặt cổng ưu tiên: số "
+        "yêu cầu đồng thời có hạn, nền xếp sau tương tác. Một lần đo, đọc dữ liệu "
+        "giảm từ 89 giây xuống 0,4 giây.")
 
     T.h2("4.9.2. Giới hạn số tiến trình con theo bộ nhớ thực tế")
     T.p(
@@ -520,8 +511,8 @@ def build_chapter5():
     T.chapter("CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢC VÀ TRỢ LÝ AI")
 
     T.p(
-        "Chương này đi sâu vào ba khối chức năng cốt lõi của hệ thống. Điểm đáng "
-        "chú ý là trong cả ba khối, nguyên tắc thiết kế đều là trung thực với dữ "
+        "Chương này mô tả ba khối: dự báo, kiểm thử chiến lược và trợ lý AI. "
+        "Trong cả ba khối, nguyên tắc là trung thực với dữ "
         "liệu: mô hình được đánh giá trên tập chưa từng thấy, chiến lược được đo "
         "song song với đường cơ sở trên đúng những phiên của nó, và mọi con số "
         "trong câu trả lời của trợ lý AI đều đến từ phép tính thật trong hệ thống.")
@@ -536,7 +527,7 @@ def build_chapter5():
         "cách tổng quát, trong khi ARIMA coi chuỗi giá là một quá trình thống kê và "
         "tự xây dựng cấu trúc phụ thuộc thời gian bên trong nó.")
     T.p(
-        "Điểm mấu chốt là cả ba mô hình đều tuân theo cùng một nguyên tắc chia tập "
+        "Cả ba mô hình chia tập "
         "theo thời gian và cùng một tập dữ liệu nguồn, nhờ vậy bảng so sánh chỉ khác "
         "nhau ở mô hình chứ không khác nhau ở dữ liệu. Điều kiện tiên quyết này là đủ "
         "để phép so sánh có ý nghĩa.")
@@ -567,7 +558,7 @@ def build_chapter5():
 
     T.h2("5.1.3. Kết quả đánh giá trên tập kiểm tra")
     T.p(
-        "Bảng 17 ghi số đo trên tập kiểm tra của AAPL, cùng nguyên tắc chia tập theo "
+        "Bảng 5.1 ghi số đo trên tập kiểm tra của AAPL, cùng nguyên tắc chia tập theo "
         "thời gian. Số điểm kiểm tra khác nhau vì cửa sổ chạy huấn luyện khác nhau. "
         "Cách đọc bảng — sai số gần nhau, tỷ lệ đúng hướng quanh 50% — được phân "
         "tích ở mục 6.2.")
@@ -579,7 +570,7 @@ def build_chapter5():
             ["ARIMA (5,1,0)", "2,994", "4,265", "1,091%", "51,17%", "383"],
             ["LSTM", "3,277", "4,607", "1,139%", "44,69%", "320"],
         ],
-        "Bảng 17. Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL",
+        "Bảng 5.1. Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL",
         widths=[3.4, 3.0, 3.2, 2.6, 2.3, 1.5], size=12,
         note="Nguồn: sổ đăng ký mô hình `backend/data/models/AAPL/*/registry.json`, "
              "đo trên tập kiểm tra theo thứ tự thời gian.")
@@ -593,8 +584,8 @@ def build_chapter5():
     T.p(
         "Tín hiệu của chiến lược được sinh từ dữ liệu đóng cửa của bar hiện tại, rồi "
         "dịch đúng một bước trước khi mô phỏng. Cơ chế này đảm bảo rằng quyết định "
-        "được đưa ra lúc mười lăm giờ ngày đó chỉ khớp lệnh lúc chín giờ ba mươi "
-        "sáng hôm sau – thời điểm mà giá tương lai chưa thể biết.")
+        "được đưa ra lúc 15:00 chỉ khớp lệnh lúc 9:30 sáng hôm sau, khi giá tương "
+        "lai chưa biết.")
     T.figure(os.path.join(FIG, "fig04_timeline_backtest.png"),
               "Hình 4. Dòng thời gian thực thi lệnh ở bar kế tiếp", width_cm=16.0)
 
@@ -664,7 +655,7 @@ def build_chapter5():
         "Cách sửa gồm hai bước: cửa sổ huấn luyện được đặt cố định độ dài và trượt "
         "cùng cửa sổ kiểm tra; và cả hai vế của tỷ lệ quá khớp được chuẩn hoá theo "
         "năm trước khi lấy tỷ số. Sau khi sửa, tỷ lệ quá khớp giảm từ bảy trăm "
-        "chín mươi xuống bốn phẩm không – tức bốn – một con số có thể đọc được và "
+        "chín mươi xuống 4,0, một con số có thể đọc được và "
         "giải thích.")
 
     T.h3("c) Các cửa sổ gần nhất bị đánh dấu không đánh giá được")
@@ -685,7 +676,7 @@ def build_chapter5():
 
     T.h2("5.3.2. Kết quả trên một mã và sự cần thiết của tầng đo đa mã")
     T.p(
-        "Bảng 18 trình bày kết quả kiểm định trên AAPL theo ba cấu hình cửa sổ.")
+        "Bảng 5.2 trình bày kết quả kiểm định trên AAPL theo ba cấu hình cửa sổ.")
     T.table(
         ["Cấu hình huấn luyện / kiểm tra", "Số cửa sổ", "Lợi nhuận kiểm tra TB",
          "Tính nhất quán", "Tỷ lệ quá khớp", "Số giao dịch", "Thời gian"],
@@ -694,7 +685,7 @@ def build_chapter5():
             ["180 ngày / 60 ngày", "174", "0,0079", "0,259", "2,03", "87", "khoảng 1,1 giây"],
             ["365 ngày / 90 ngày", "165", "0,0180", "0,345", "1,73", "120", "khoảng 1,2 giây"],
         ],
-        "Bảng 18. Kết quả kiểm định walk-forward trên AAPL theo ba cấu hình cửa sổ",
+        "Bảng 5.2. Kết quả kiểm định walk-forward trên AAPL theo ba cấu hình cửa sổ",
         widths=[3.3, 2.6, 2.6, 2.4, 2.2, 1.45, 1.45], size=12,
         note="Nguồn: kết quả chạy thật trên dữ liệu AAPL trong kho đối tượng.")
     T.p(

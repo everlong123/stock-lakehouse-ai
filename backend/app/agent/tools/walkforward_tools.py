@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.services.backtest_service import WalkForwardService
@@ -12,10 +14,10 @@ from app.services.backtest_service import WalkForwardService
 # Xác định cấu hình Walk-forward hợp lệ cho lời gọi công cụ.
 class WalkForwardInput(BaseModel):
     symbol: str = Field(description="Ticker symbol, e.g. AAPL, VCB")
-    strategy: str = Field(default="ma_crossover", description="Strategy name: ma_crossover, rsi_strategy")
+    strategy: Literal["ma_crossover", "rsi_strategy"] = "ma_crossover"
     train_period_days: int = Field(default=180, ge=30, le=365, description="Training period in days")
     test_period_days: int = Field(default=30, ge=5, le=90, description="Test period in days")
-    initial_capital: float = Field(default=10000, gt=0, description="Initial capital")
+    initial_capital: float = Field(default=10000, gt=0, allow_inf_nan=False, description="Initial capital")
 
 
 # Gửi cấu hình đánh giá theo cửa sổ sang dịch vụ và trả các số liệu dùng trong hội thoại.
@@ -51,7 +53,7 @@ def run_walk_forward(
         "train_period_days": train_period_days,
         "test_period_days": test_period_days,
         "initial_capital": initial_capital,
-    })
+    }, persist=False)
 
     # Trả nguyên kết quả dịch vụ, không tính lại hoặc biến đổi các chỉ số.
-    return result
+    return {key: result.get(key) for key in ("symbol", "strategy", "summary")}

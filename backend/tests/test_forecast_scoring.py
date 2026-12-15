@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
 
 from app.database.session import check_database_connection, get_session_factory  # noqa: E402
 from app.services.forecast_scoring import score_forecast  # noqa: E402
+from scripts.audit_forecast_direction import _recompute  # noqa: E402
 
 
 class _FakeForecast:
@@ -70,6 +71,19 @@ def test_direction_is_measured_from_the_reference_close() -> None:
     assert result["direction_correct"] == 1
 
 
+def test_consecutive_chart_moves_are_not_the_direction_verdict() -> None:
+    """Chart 10→11 can reverse while each row is still scored vs its own prior close."""
+    day10 = score_forecast(_FakeForecast(105.87, 105.49), actual_close=103.18)
+    day11 = score_forecast(_FakeForecast(102.94, 102.65), actual_close=104.10)
+    assert day10["direction_correct"] == 0
+    assert day11["direction_correct"] == 1
+    assert (102.94 - 105.87) < 0
+    assert (104.10 - 103.18) > 0
+    assert _recompute(105.87, 103.18, 105.49) == 0
+    assert _recompute(102.94, 104.10, 102.65) == 1
+    assert _recompute(100.0, 100.0, 100.0) is None
+
+
 def test_direction_is_undefined_without_a_reference() -> None:
     """Without a starting price, a move has no direction to compare."""
     forecast = _FakeForecast(predicted_close=110.0, reference_close=None)
@@ -87,47 +101,21 @@ def test_a_flat_session_is_not_counted_as_a_miss() -> None:
     assert result["direction_correct"] is None
 
 
-def test_a_forecast_with_a_missing_session_stays_unscored() -> None:
+def test_a_forecast_with_a_missing_session_stays_unscored(isolated_repository, monkeypatch) -> None:
     """A target session that is not in Gold must not receive a score."""
-    if not check_database_connection():
-        pytest.skip("The database is unavailable.")
+    from datetime import date
+    from types import SimpleNamespace
+    import pandas as pd
+    from app.services import forecast_scoring
 
-    from app.database.repositories.prediction_repository import PredictionRepository
-    from app.services.forecast_scoring import score_symbol
-
-    session = get_session_factory()()
-    try:
-        repository = PredictionRepository(session)
-        pending = repository.unscored(limit=1)
-        if not pending:
-            pytest.skip("There is no unscored forecast to test.")
-
-        row = pending[0]
-        before = (row.actual_close, row.scored_at)
-
-        # The scoring pass runs against the real Gold data. If the target
-        # session is not there, the row must stay exactly as it was.
-        score_symbol(row.symbol, db=session)
-        session.commit()
-
-        after_row = repository.scored_series(symbol=row.symbol, model_name=row.model_name, limit=500)
-        scored_for_target = [
-            item for item in after_row if item.target_session == row.target_session
-        ]
-        if scored_for_target:
-            # The session WAS in Gold, so the score is legitimate. Nothing
-            # to assert about the "unscored" case here.
-            assert scored_for_target[0].actual_close is not None
-        else:
-            refreshed = [
-                item
-                for item in repository.unscored(symbol=row.symbol)
-                if item.target_session == row.target_session
-            ]
-            assert refreshed, "the row disappeared from the ledger"
-            assert (refreshed[0].actual_close, refreshed[0].scored_at) == before
-    finally:
-        session.close()
+    row = isolated_repository.upsert(_publication(target_session=date(2025, 7, 2)))
+    gold = pd.DataFrame([{"symbol": "AAPL", "timestamp": "2025-07-01T13:30Z",
+                          "source": "yahoo_http", "ingestion_time": "2025-07-02T02:00Z",
+                          "close": 101.}])
+    monkeypatch.setattr(forecast_scoring, "GoldLayer", lambda: SimpleNamespace(read=lambda symbol: gold))
+    assert forecast_scoring.score_symbol(row.symbol, db=isolated_repository.session)["scored"] == 0
+    assert isolated_repository.unscored(symbol=row.symbol) == [row]
+    assert row.actual_close is None and row.scored_at is None
 
 
 def test_a_forecast_rerun_keeps_the_score() -> None:

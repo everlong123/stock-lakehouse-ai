@@ -2,14 +2,23 @@
 
 > **Đính chính 19/11/2026:** xem [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md) về mô hình đánh giá độc lập, cutoff nhãn, dự báo không hợp lệ, cập nhật dữ liệu và phạm vi lakehouse. Số đo ghi trước thời điểm này là snapshot lịch sử, không thay cho kết quả kiểm tra lại.
 
-> **Ngày cập nhật:** 10/12/2026
-> **File này:** Mô tả tổ chức code, vai trò từng thư mục/file, và luồng dữ liệu end-to-end.
+> **Ngày cập nhật** 15/12/2026
+>
+> Bronze lưu phiên bản phân vùng và manifest tại `_manifests/{run_id}/{write_id}.json`. Gold ghi các phân vùng mới trước khi công bố manifest của mã. `data_version` trong registry và sổ dự báo xác định bản Gold để đọc lại bằng `GoldLayer.read_version(symbol, version)`.
+>
+> Gold dùng giá đóng cửa `^GSPC` đã có tại thời điểm quan sát. Khi thiếu `available_at`, lịch Mỹ dùng 16 giờ New York và các thị trường khác dùng timestamp của nến. Trong DAG, `universe_forecast` kiểm tra OHLCV của Gold, đối chiếu các phiên trong 30 ngày gần nhất với Bronze và Silver rồi kiểm tra độ mới theo lịch giao dịch. Tác vụ `quality_gate` kiểm tra tổng thể độc lập.
+>
+> **Nâng cấp dữ liệu cũ** — Chạy `python -m alembic upgrade head` trong `backend/` trước khi khởi động backend mới. Các dự báo lịch sử giữ `data_version = NULL`. Lần auto-refresh thành công tiếp theo sẽ dựng phiên bản Gold đầu tiên cho từng mã có dữ liệu Bronze. Để dựng ngay từ Silver đã kiểm tra, chạy `python scripts/rebuild_gold.py --symbols FPT,VCB` hoặc bỏ `--symbols` để xử lý toàn bộ Silver.
+>
+> Huấn luyện và công bố dự báo cần Gold có phiên bản. Mô hình cũ ngoài thị trường Mỹ dùng `market_return`, `excess_return` hoặc `index_close` cần được huấn luyện lại sau khi dựng Gold. Ví dụ, chạy `python scripts/train_universe.py --model linear_regression` cho hồi quy tuyến tính.
+>
+> **Vì sao chọn từng khối (hội đồng):** [LY_DO_KIENTRUC.md](LY_DO_KIENTRUC.md). File này chỉ mô tả tổ chức code và luồng end-to-end.
 > Logo / watchlist / heading luận văn: xem README gốc và `KHOA_LUAN/`.
 >
 > **Thay đổi lớn ngày 10/11/2026:** Apache Kafka và Apache Iceberg đã bị **gỡ khỏi
-> dự án**. Kiến trúc chuyển sang **brokerless**: Parquet trên MinIO + MySQL + một
-> container `scheduler` chạy cron. Hai hệ thống mới được thêm vào cùng ngày:
-> dự báo phiên kế tiếp tự động sau batch EOD, và bộ đếm cron.
+> dự án**. Kiến trúc chuyển sang **brokerless**: Parquet trên MinIO + MySQL.
+> Lịch EOD trên Compose do **Apache Airflow** (`lakehouse_daily`, UI cổng 8088).
+> Launcher `start-all.ps1` dùng profile `orchestration` và đặt `ORCHESTRATOR=airflow` cho FastAPI. Lịch trong API và profile `cron` là các phương án thay thế khi chạy riêng.
 >
 > **Thay đổi ngày 12/11/2026:** toàn bộ **hệ thống tin tức** (2 tầng lưu, provider,
 > 4 endpoint, 4 tool AI, 1 trang giao diện, 2 lịch cron) đã bị **gỡ khỏi dự án**.
@@ -64,121 +73,77 @@ stock-lakehouse-ai/
 │   │   ├── schemas/                 # Pydantic models
 │   │   ├── services/                 # Application services
 │   ├── scripts/                     # CLI scripts (ingest, train, backtest, agent, cron jobs)
-│   ├── crontab                      # Lịch cron cho container `scheduler`
+│   ├── crontab                      # Lịch cron dự phòng (profile `cron`)
 │   └── tests/                       # pytest tests
 ├── frontend/                         # React 18 + Vite + TypeScript + TailwindCSS
 ├── docs/                            # Bắt đầu từ docs/README.md
 ├── KHOA_LUAN/                       # Bản Word khóa luận HCMUTE
-├── docker-compose.yml               # mysql, minio, backend, frontend, scheduler (profile)
+├── docker-compose.yml               # mysql, minio, backend, frontend, airflow
+├── orchestration/                   # Airflow image + DAG lakehouse_daily
 └── .env                            # Config runtime
 ```
 
 ---
 
 ## 2. Luồng dữ liệu end-to-end
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                      EXTERNAL DATA SOURCES                           │
-│  yfinance · Finnhub · Alpha Vantage · Stooq · SSI iBoard (VN)        │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  app/data_sources/                                                   │
-│  DataSourceFactory + MultiSourceProvider                             │
-│  Failover chain · Lazy import                                        │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  app/lakehouse/bronze.py                                             │
-│  BRONZE LAYER                                                        │
-│  • Schema validation                                                 │
-│  • Partition symbol/year/month                                       │
-│  • Append-only · Dedup (keep=last)                                   │
-│  • Lineage JSON                                                      │
-│  • Bucket stock-bronze                                               │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  app/lakehouse/silver.py                                             │
-│  SILVER LAYER                                                        │
-│  • Timezone → UTC · Type coercion                                    │
-│  • Missing check                                                     │
-│  • Invalid OHLC (high<low, ...)                                      │
-│  • Duplicate check · Negative vol                                    │
-│  • _errors/ · _quality.json                                          │
-│  • Bucket stock-silver                                               │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  app/lakehouse/gold.py                                               │
-│  GOLD LAYER  ←  app/features/                                        │
-│  • SMA/EMA (5,10,20,50) · RSI(14)                                    │
-│  • MACD(12,26,9) · Bollinger(20,2σ)                                  │
-│  • ATR, ADX, Supertrend, Ichimoku                                    │
-│  • Targets: shift(-1) ← NO LEAKAGE                                   │
-│  • Bucket stock-gold                                                 │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                ▼
-   ┌──────────────┼──────────────┬────────────────────┐
-   ▼              ▼              ▼                    ▼
- Technical     Forecasting    Backtesting           AI Agent
- Analysis      (LR/ARIMA/     (MA Cross/RSI)        (Gemini Free)
- (app/api/)    LSTM)                                  │
-   │              │                                   │
-   │              │  next_session_forecast.py         │
-   │              │  (sau batch EOD)                  │
-   │              ▼                                   │
-   │   ┌──────────────────────────┐                   │
-   │   │  MySQL bảng `predictions` │                  │
-   │   │  unique (symbol, model,   │                  │
-   │   │          target_session)  │                  │
-   │   └────────────┬─────────────┘                   │
-   ▼                ▼                                    ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  FastAPI REST  ·  /stocks · /forecast · /backtest · /agent           │
-│  NextSessionCard (Dashboard)  ·  7 trang web                         │
-└──────────────────────────────────────────────────────────────────────┘
+
+```mermaid
+flowchart LR
+  P["Nguồn giá ngày"] --> B["Bronze · dữ liệu theo nguồn"]
+  B --> S["Silver · chuẩn hóa theo phiên"]
+  S --> G["Gold · đặc trưng và phiên bản"]
+  G --> F["Dự báo từng mã"]
+  F --> M["MySQL · sổ dự báo"]
+  G --> W["Đánh giá chiến lược"]
+  B --> Q["Kiểm tra dữ liệu"]
+  S --> Q
+  G --> Q
+  P -. mẫu luân phiên .-> Q
+  W --> R["Báo cáo đã lưu"]
+  Q --> R
+  M --> A["FastAPI"]
+  G --> A
+  R --> A
+  A --> U["React"]
 ```
 
-> **Ghi chú 12/11/2026:** trước đây sơ đồ này có **hai nhánh chạy song song** — nhánh
-> trái là dữ liệu giá, nhánh phải là tin tức (RSS → Bronze News → Silver News →
-> trang "Tin tức & Tâm lý"). Nhánh tin tức đã bị **gỡ khỏi dự án** vì đo được độ
-> phủ chỉ 0.00% (10 mã / 1.002 mã) và một số bài báo thật bị **gắn sai mã** do
-> trùng mã giữa các sàn. Chi tiết ở mục 5B.1 của `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
->
-> Giờ đây còn **một nhánh duy nhất**: mọi con số trên web đều truy vết được về
-> đúng một nguồn — nhà cung cấp giá thật.
-### 2.1. Đường đi của batch EOD (chạy tự động bằng cron)
+Sơ đồ mô tả quan hệ dữ liệu. Khi công bố dự báo, hệ thống còn đọc mô hình đã huấn luyện và đối chiếu Gold với Bronze, Silver. Trợ lý gọi công cụ của backend để truy xuất dữ liệu. Bản dự báo lưu trong MySQL và kết quả dự đoán theo yêu cầu có thể khác nhau về thời điểm và phiên bản đầu vào.
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  container `scheduler`  →  cron -f  →  backend/crontab               │
-│  21:30 UTC (NYSE) và 03:30 UTC (HOSE)                                │
-└────────────────────────────┬─────────────────────────────────────────┘
-                             ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│  scripts/run_scheduled_job.py eod                                    │
-│    └─ services/auto_refresh.py  run_once()                           │
-│         1. nạp giá vào Bronze                                        │
-│         2. dựng lại Silver + Gold                                    │
-│         3. next_session_forecast.predict_and_store()                 │
-│              └─ ghi vào MySQL bảng `predictions`                     │
-└──────────────────────────────────────────────────────────────────────┘
-                             │
-                             ▼
-              Dashboard đọc `next_session_forecast`
-              → hiện thẻ "Dự báo phiên kế tiếp"
+### 2.1. Phụ thuộc của DAG `lakehouse_daily`
+
+```mermaid
+flowchart TD
+  E["eod · cập nhật Bronze, Silver và Gold"]
+  E -->|all_done| F["universe_forecast · công bố và chấm điểm"]
+  E -->|all_done| Q["quality_gate · kiểm tra tổng thể"]
+  E -->|all_success| W["walk_forward · so sánh chiến lược"]
 ```
 
-> **Đo ngày 11/11/2026:** các bước trên là luồng code đang chạy, đã kiểm chứng bằng
-> import và đọc mã nguồn. **Số mã thực tế được dự báo trong một lần chạy: chưa đo**
-> — cần bật hạ tầng rồi chạy `docker compose --profile app up -d scheduler` và
-> đọc `backend/logs/scheduled_jobs.log`.
->
-> Phần ghi vào bảng `predictions` đã được kiểm chứng: bảng MySQL có **3 dòng**
-> (AAPL/arima, MSFT/linear_regression, VCB/arima), tất cả đều có
-> `source_layer = "gold"`. Xem mục Phần 6 của
-> `docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
+- DAG chạy 08:30 và 21:30 UTC từ thứ Hai tới thứ Sáu, tương ứng 15:30 cùng ngày và 04:30 hôm sau ở Việt Nam. `catchup=False`, tối đa một lượt DAG hoạt động, mỗi tác vụ được thử lại một lần sau 10 phút.
+- Các mũi tên thể hiện điều kiện bắt đầu. `SequentialExecutor` chạy từng tác vụ. Thứ tự giữa ba tác vụ phía sau phụ thuộc bộ lập lịch. Mỗi tác vụ chạy lệnh `scripts/run_scheduled_job.py` trong container riêng qua `DockerOperator`.
+- `AUTO_PREDICT_ENABLED=false` tắt dự báo trong `eod`. `universe_forecast --no-train` dùng mô hình có sẵn. Nếu EOD lỗi một phần, tác vụ này vẫn xét từng mã và `quality_gate` vẫn thu thập bằng chứng. `walk_forward` đòi hỏi EOD thành công. Trạng thái lỗi ở một tác vụ cuối khiến lượt DAG thất bại.
+- `quality_gate` lưu thời điểm kiểm tra, chi tiết lỗi và mẫu đối chiếu. Trạng thái `warning` cho phép tác vụ kết thúc thành công. `failed` và `unavailable` làm tác vụ trả mã lỗi. Kết quả này không tự thu hồi dự báo. Báo cáo walk-forward thiếu cửa sổ ghép cặp hoặc có lỗi không thay thế báo cáo hợp lệ của chiến lược đó.
+
+### 2.2. Triển khai trên máy bảo vệ
+
+```mermaid
+flowchart TB
+  subgraph Windows
+    V["Vite + React · 5173"] -->|/api| A["FastAPI · 8000"]
+  end
+  subgraph WSL2
+    D["Airflow · 8088"] -->|DockerOperator| J["Container tác vụ"]
+    D --> DB["SQLite · metadata Airflow"]
+    DB --> T["airflow-status"]
+    J --> L["MinIO · 9000"]
+    J --> M["MySQL · 3306"]
+  end
+  T -->|airflow.json| A
+  A -->|9000| L
+  A -->|3307| M
+```
+
+Dịch vụ `airflow-status` đọc SQLite mỗi 15 giây và thay thế tệp trạng thái trong thư mục dùng chung. API đọc tệp này để hiển thị mã lượt chạy và trạng thái tác vụ. Báo cáo chất lượng có thời điểm kiểm tra riêng. Đối chiếu [DAG](../orchestration/dags/lakehouse_daily.py), [dịch vụ trạng thái](../orchestration/status.py) và [launcher](../start-all.ps1).
 
 ---
 
@@ -438,7 +403,7 @@ result = run_symbol_pipeline("VCB", ingest=True, skip_silver=True, skip_gold=Tru
 | `crawler_service.py` | 124 | Background crawler (threading, gọi từ `main.py` startup) |
 | `market_service.py` | 322 | Market summary — **không** có synthetic fallback (thiếu dữ liệu thì ném `NotFoundError`) |
 | `next_session_forecast.py` | 284 | Dự báo phiên kế tiếp + ghi vào bảng MySQL `predictions` |
-| `auto_refresh.py` | 780 | Batch EOD: nạp giá → dựng Silver/Gold → dự báo phiên kế tiếp |
+| `auto_refresh.py` | — | Nạp giá và dựng Silver/Gold. Dự báo nội bộ tắt trong DAG. |
 | `indicator_service.py` | 73 | Indicator computation |
 | `forecasting_service.py` | 95 | Train + predict |
 | `backtest_service.py` | 122 | Run backtest |
@@ -464,7 +429,7 @@ dài hạn của hệ thống đến từ batch cron, nên việc gỡ không m�
 **Luồng thay thế (đang chạy):**
 ```
 Provider thật (Yahoo / yfinance / Finnhub / Alpha Vantage / SSI iBoard)
-  → cron batch (backend/crontab)
+  → Airflow (lakehouse_daily, tác vụ eod)
   → Bronze → Silver → Gold
   → GET /api/v1/stocks/tape  (giá đóng cửa đã lưu)
   → UI
@@ -523,20 +488,10 @@ Bảng `stock_lakehouse` trong MySQL 8:
 | `minio` | stock-lakehouse-minio (build `./minio`) | 9000/9001 | Object storage (S3-compatible), `network_mode: host` |
 | `backend` | stock-lakehouse-backend (build `./backend`) | 8000 | FastAPI |
 | `frontend` | stock-lakehouse-frontend (build `./frontend`) | 8081 | React SPA (nginx) |
-| `scheduler` | stock-lakehouse-backend (tái dùng image backend) | — | `cron -f` — chạy batch EOD 2 lần/ngày |
+| `airflow` | stock-lakehouse-airflow (build `./orchestration`) | 8088 | DAG `lakehouse_daily`; job chạy container backend, không trong API. |
+| `scheduler` | stock-lakehouse-backend | — | Cron cũ, **profile `cron` only** — không chạy cùng Airflow. |
 
-**Chạy:**
-```powershell
-docker compose --profile infra up -d   # chỉ MySQL + MinIO
-docker compose --profile app  up -d   # backend + frontend + scheduler (kèm infra)
-docker compose --profile all  up -d   # mọi thứ (mặc định cho demo)
-```
-
-> **Lưu ý về container `scheduler`:** nó dùng **chung image với backend** vì các
-> job là script Python import cùng một application package. Lịch nằm trong file
-> `backend/crontab` (mount vào `/etc/cron.d/stock-lakehouse`), `TZ=UTC` được ghim cứng
-> để giờ trong crontab luôn là UTC, và `restart: unless-stopped` để lịch sống sót
-> qua việc container bị recreate hay máy khởi động lại.
+**Máy khóa luận** chạy `start-all.bat` hoặc `start-all.ps1` theo sơ đồ 2.2. Profile `infra` chỉ chạy MySQL và MinIO. Profile `app` hoặc `all` chạy thêm ứng dụng trong container với frontend qua nginx cổng 8081.
 
 ---
 
@@ -553,16 +508,10 @@ docker compose --profile all  up -d   # mọi thứ (mặc định cho demo)
 
 **Vì sao gỡ:**
 
-| Lý do | Giải thích đời thường |
-|---|---|
-| **Một bản sao dữ liệu thừa** | Kafka giữ dữ liệu ở topic để rồi đẩy sang Bronze. Nhưng Bronze **đã bất biến** và không ai đọc từ topic — dữ liệu bị lưu hai lần, và hai lần có thể lệch nhau. |
-| **Một JVM nữa phải vận hành** | Broker Kafka là một JVM. Nó phải được cấp RAM, phải được giám sát, và phải được khởi động lại khi chết. Bỏ nó là bỏ một nguồn lỗi. |
-| **Không có nhu cầu streaming ở đồ án này** | Đồ án nghiên cứu dữ liệu **daily**. Batch EOD chạy 2 lần/ngày (NYSE + HOSE) là đủ; một topic realtime không thêm giá trị nghiên cứu nào. |
-| **Không có người trực** | Topic realtime đòi hỏi một consumer chạy liên tục 24/7. Không có bộ đếm cron, container chết là dữ liệu im lặng — không ai biết. |
+Nguồn cung cấp nến ngày qua HTTP và hệ thống xử lý theo lô. Có thể tải lại một khoảng ngày khi nguồn sửa số liệu. Một broker sẽ cần thêm khâu vận hành và theo dõi độ trễ của consumer. Quyết định này cần xem xét lại nếu có luồng tick liên tục và nhiều ứng dụng cùng nhận sự kiện.
 
-**Thay bằng gì:** container `scheduler` chạy `cron` (mục 6) — lịch nằm trong **file
-trong repo** (`backend/crontab`), được Docker giám sát, và mỗi lần chạy đều ghi log
-có ngày giờ vào `backend/logs/scheduled_jobs.log`.
+**Thay bằng gì:** Apache Airflow DAG `lakehouse_daily` (mục 6) gọi
+`scripts/run_scheduled_job.py`; cron `backend/crontab` còn profile `cron`.
 
 ### 7.2. Apache Iceberg
 
@@ -571,33 +520,20 @@ có ngày giờ vào `backend/logs/scheduled_jobs.log`.
 
 **Vì sao gỡ:**
 
-| Lý do | Giải thích đời thường |
-|---|---|
-| **Metadata thừa** | Iceberg catalog lưu manifest và metadata cho **cùng dữ liệu** mà Parquet đã lưu. Ở quy mô hiện tại (~10^5 partition), phần thừa đó không đổi được gì. |
-| **Một JVM nữa** | `iceberg-rest` là container Java — thêm một thứ phải giám sát. |
-| **Tính năng không dùng tới** | Time-travel và cập nhật/xoá từng dòng là thứ Iceberg mạnh. Lakehouse này **append-only**: Bronze không bao giờ bị sửa, Silver/Gold được dựng lại. Không có tác vụ nào cần sửa/xoá từng dòng. |
-| **Quy ước đường dẫn là đủ** | `symbol=.../year=.../month=...` + `_lineage.json` + `_quality.json` đã trả lời được "dữ liệu ở đâu, đến từ đâu, đã loại rác bao nhiêu". |
+Đơn vị đọc lại hiện tại là phiên bản Gold của một mã. Manifest đáp ứng truy xuất đó với ít thành phần phải triển khai. Iceberg có giá trị khi cần snapshot nhất quán ở cấp bảng, nhiều tiến trình cùng ghi, thay đổi schema và truy vấn qua nhiều engine. Phương án hiện tại tự quản lý manifest và phải kiểm thử khi xử lý dữ liệu nguồn sửa lại.
 
-### 7.3. Cái bị mất, nói thẳng
+### 7.3. Phạm vi hỗ trợ sau thay đổi
 
-- **Time-travel**: không còn đọc lại một phiên bản dữ liệu cũ theo mốc thời gian. Cách
-  thay thế: chạy lại Silver/Gold từ Bronze (Bronze bất biến nên kết quả lặp lại được).
+- **Truy vấn lịch sử** có thể đọc lại Gold theo `data_version` của từng mã nếu các tệp còn được giữ. Không có truy vấn SQL theo thời điểm cho toàn bộ bảng hay giao dịch chung với MySQL.
 - **Schema evolution không cần viết lại dữ liệu**: khi thêm cột mới, phải dựng lại
   tầng Silver/Gold. Với khối lượng hiện tại, thời gian dựng lại đo được ở Phần 2.4 của
   `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 - **Realtime bar từ nhà cung cấp**: cổng `POST /api/v1/stream/ingest` và toàn bộ
   client WebSocket đã bị **xoá hẳn** ngày 11/11/2026 vì trước đây nó từng đẩy
   bar gõ tay vào Bronze — không phân biệt được với giá thật. Hệ thống giờ chỉ
-  có **bar NGÀY** do cron nạp.
+  có nến ngày do batch nạp.
 
-> **Cách trả lời khi thầy hỏi "vì sao bỏ Kafka/Iceberg, đồ án còn đủ hấp dẫn không?":**
-> *"Đồ án nghiên cứu dữ liệu daily ở quy mô ~10^5 partition. Kafka và Iceberg giải quyết
-> những bài toán mà đồ án này không có: streaming realtime mà không ai dùng, và cập nhật
-> từng dòng trên object storage cho một pipeline append-only. Giữ chúng nghĩa là thêm
-> 2 JVM phải vận hành và 2 bản sao metadata, để đổi lấy 0 phần tính năng dùng được.
-> Phần thay thế không kém: lịch cron nằm trong file version control, batch EOD tự động
-> dự báo phiên kế tiếp và ghi vào MySQL, và luồng tin tức 2 tầng có chống rò rỉ tương lai
-> bằng quy tắc `session_date`."*
+Xem [các câu hỏi phản biện](LY_DO_KIENTRUC.md) về giới hạn lưu phiên bản, lịch chạy và độ phủ dữ liệu.
 
 ---
 ## Change log refactor (02/10/2026)

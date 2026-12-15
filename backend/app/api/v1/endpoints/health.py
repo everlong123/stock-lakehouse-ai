@@ -26,17 +26,13 @@ from app.schemas.common import ok
 logger = get_logger(__name__)
 router = APIRouter(tags=["health"])
 
-# Cache layer counts for 5 minutes. Counting objects in 87k+ parquet files is
-# expensive (~5-10s per layer) and the System Status page polls every few
-# seconds, so we warm the cache on demand and refresh it in the background.
-_COUNTS_CACHE_TTL_SECONDS = 300.0
+# A full inventory can take minutes while the scheduled jobs use MinIO.
+_COUNTS_CACHE_TTL_SECONDS = 1800.0
 _counts_lock = threading.Lock()
 _counts_cache: dict[str, Any] = {"value": None, "expires_at": 0.0}
 # True while a background layer-count job is in flight. Prevents the 15s
 # poll from stacking up several 19s MinIO walks.
 _refresh_running = False
-_warmup_lock = threading.Lock()
-_warmup_started = False
 
 
 # Kiểm tra tình trạng hoạt động của API.
@@ -53,6 +49,10 @@ def system_status() -> dict:
     storage = get_storage_backend()
     mysql_ok = check_database_connection()
     minio_mode = storage.backend_name == "minio"
+    # A cached client identifies the configured store, not its current health.
+    storage_status = "local_storage_mode"
+    if minio_mode:
+        storage_status = "connected" if storage.health().get("available") else "disconnected"
 
     # Detect LLM provider
     provider = settings.llm_provider.lower().strip()
@@ -65,21 +65,25 @@ def system_status() -> dict:
 
     # Each record_count lists every object key in a bucket, so run the three in
     # parallel instead of serially to keep this page responsive.
-    counts = _layer_counts()
+    counts, counts_state = _layer_counts_snapshot()
 
     payload = {
         "backend_api": {"label": "Backend API", "status": "online"},
         "mysql": {"label": "MySQL", "status": "connected" if mysql_ok else "disconnected"},
         "minio": {
             "label": "MinIO (S3)",
-            "status": "connected" if minio_mode else "local_storage_mode",
+            "status": storage_status,
         },
         "data_source": {"label": "Data Source", "status": settings.data_source},
         "ai_agent": {
             "label": "AI Agent",
             "status": agent_status,
         },
+        "orchestrator": settings.orchestrator,
+        "airflow": _airflow_status() if settings.orchestrator == "airflow" else None,
+        "layer_stats": _counts_cache.get("stats", {}) if minio_mode else {},
         "counts": counts,
+        "counts_state": counts_state,
         "storage_backend": storage.backend_name,
         "use_spark": settings.use_spark,
         "last_pipeline_run": _last_pipeline_run(),
@@ -101,12 +105,10 @@ def system_status() -> dict:
     # A green "online" row next to silently stale prices is exactly the
     # kind of thing this project forbids: a number that looks real and is
     # not current, with nothing saying so. So the status page states it.
-    if not minio_mode:
+    if not minio_mode and settings.storage_backend == "minio":
         payload["data_freshness_warning"] = (
-            "MinIO is unreachable, so the lakehouse is being served from the "
-            "local filesystem copy. That copy is a snapshot frozen at the "
-            "last successful ingest - prices shown now may be days old. "
-            "Start MinIO to serve current data."
+            "MinIO was unavailable at startup. The local snapshot may be days old. "
+            "Restore MinIO and restart the API to reconnect."
         )
 
     # The quality gate's verdict belongs on the status page: it is the one
@@ -117,8 +119,23 @@ def system_status() -> dict:
     # It is read from the STORED SNAPSHOT, not recomputed here: the gate
     # costs a provider round-trip per symbol, and the System Status page is
     # polled every 15 seconds.
-    payload["data_quality"] = _quality_gate_status()
+    payload["data_quality"] = (
+        _quality_gate_status() if storage_status != "disconnected"
+        else {"label": "Data Quality", "status": "unknown", "verdict": "unknown"}
+    )
     return ok(payload)
+
+
+def _airflow_status() -> dict:
+    from datetime import datetime
+    path = Path(__file__).resolve().parents[4] / "logs/monitor/airflow.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if abs(time.time() - datetime.fromisoformat(data["observed_at"]).timestamp()) <= 60:
+            return data
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return {"scheduler": "unknown"}
 
 
 def _quality_gate_status() -> dict:
@@ -176,7 +193,7 @@ def _compute_layer_counts() -> dict[str, int]:
     The in-process implementation is kept as a fallback, for environments
     where spawning a subprocess is not possible.
     """
-    script = Path(__file__).resolve().parents[3] / "scripts" / "count_layer_objects.py"
+    script = Path(__file__).resolve().parents[4] / "scripts" / "count_layer_objects.py"
     if script.is_file():
         try:
             return _compute_layer_counts_subprocess(script)
@@ -193,16 +210,19 @@ def _compute_layer_counts_subprocess(script: Path) -> dict[str, int]:
         [sys.executable, str(script)],
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=1800,
         cwd=str(script.parents[1]),
     )
     if completed.returncode != 0:
         raise RuntimeError(f"count script exited {completed.returncode}: {completed.stderr[:500]}")
     line = (completed.stdout or "").strip().splitlines()[-1]
     payload = json.loads(line)
+    stats = payload.pop("stats", {})
     counts = {k: int(v) for k, v in payload.items()}
     if set(counts) != {"bronze", "silver", "gold"}:
         raise RuntimeError(f"unexpected count payload: {payload}")
+    with _counts_lock:
+        _counts_cache["stats"] = stats
     return counts
 
 
@@ -263,22 +283,25 @@ def _schedule_refresh() -> None:
         global _refresh_running
         try:
             new_value = _compute_layer_counts()
+            with _counts_lock:
+                _counts_cache["value"] = new_value
+                _counts_cache["expires_at"] = time.monotonic() + _COUNTS_CACHE_TTL_SECONDS
+            _persist_counts(new_value)
         except Exception as exc:
             logger.warning("background layer-count refresh failed: %s", exc)
-            return
         finally:
             with _counts_lock:
                 _refresh_running = False
-        with _counts_lock:
-            _counts_cache["value"] = new_value
-            _counts_cache["expires_at"] = time.monotonic() + _COUNTS_CACHE_TTL_SECONDS
-        _persist_counts(new_value)
 
     thread = threading.Thread(target=_job, name="layer-count-refresh", daemon=True)
     thread.start()
 
 
 def _layer_counts() -> dict[str, int]:
+    return _layer_counts_snapshot()[0]
+
+
+def _layer_counts_snapshot() -> tuple[dict[str, int], str]:
     """Return the cached layer counts, never blocking the request.
 
     WHY THIS NEVER BLOCKS
@@ -308,65 +331,20 @@ def _layer_counts() -> dict[str, int]:
         expires_at = _counts_cache["expires_at"]
 
     if cached is not None and now < expires_at:
-        return dict(cached)
+        return dict(cached), "ready"
 
     # Stale or cold: refresh in the background and answer right now.
     _schedule_refresh()
     if cached is not None:
-        return dict(cached)
+        return dict(cached), "stale"
     # Cold start: no counts known yet. Report zeros rather than blocking; the
     # background job fills the cache and the next poll shows the real numbers.
-    return {"bronze": 0, "silver": 0, "gold": 0}
+    return {"bronze": 0, "silver": 0, "gold": 0}, "pending"
 
 
 def warm_layer_counts() -> None:
-    """Public hook so the FastAPI startup event can pre-populate the cache
-    before the first request lands. Idempotent across gunicorn workers thanks
-    to ``_warmup_lock``.
-
-    IMPORTANT: this runs the count in a BACKGROUND THREAD, not inline.
-
-    Uvicorn's ``Server.startup()`` awaits ``lifespan.startup()`` BEFORE it
-    calls ``loop.create_server()``. A blocking lifespan therefore keeps the
-    TCP socket on port 8000 unbound for the whole duration, so the Docker
-    healthcheck cannot connect, the container flips to ``unhealthy``, and
-    ``depends_on: {backend: {condition: service_healthy}}`` never lets the
-    frontend start.
-
-    Counting the three layers walks ~300k object keys in MinIO and measured
-    94s on the demo dataset — far longer than the 30s healthcheck
-    ``start_period`` plus retries. Running it inline meant the backend could
-    never report healthy at all. Warming in the background keeps startup
-    instant; the first ``/system/status`` request still gets correct numbers
-    because ``_layer_counts()`` falls back to a synchronous count when the
-    cache is cold.
-    """
-    global _warmup_started
-    with _warmup_lock:
-        if _warmup_started:
-            return
-        _warmup_started = True
-
-    thread = threading.Thread(
-        target=_refresh_counts_cache,
-        name="layer-count-warmup",
-        daemon=True,
-    )
-    thread.start()
-    logger.info("layer-count warmup started in background")
-
-
-def _refresh_counts_cache() -> None:
-    """Compute the layer counts and store them in the cache."""
-    try:
-        new_value = _compute_layer_counts()
-    except Exception as exc:
-        logger.warning("warm_layer_counts sync failed: %s", exc)
-        return
-    with _counts_lock:
-        _counts_cache["value"] = new_value
-        _counts_cache["expires_at"] = time.monotonic() + _COUNTS_CACHE_TTL_SECONDS
-    _persist_counts(new_value)
+    """Share the on-demand refresh lock with the first dashboard request."""
+    _layer_counts_snapshot()
 
 
 # ── Layer-count persistence ───────────────────────────────────────────────────
@@ -387,7 +365,7 @@ def _persist_counts(counts: dict[str, int]) -> None:
     """Write the counts to disk so a restart does not have to recompute them."""
     try:
         _COUNTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _COUNTS_FILE.write_text(json.dumps(counts), encoding="utf-8")
+        _COUNTS_FILE.write_text(json.dumps({**counts, "stats": _counts_cache.get("stats", {})}), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001 - persistence is best-effort
         logger.warning("layer-count persistence failed: %s", exc)
 
@@ -403,6 +381,7 @@ def _load_persisted_counts() -> dict[str, int] | None:
         payload = json.loads(_COUNTS_FILE.read_text(encoding="utf-8-sig"))
         if not isinstance(payload, dict):
             return None
+        _counts_cache["stats"] = payload.get("stats", {})
         counts = {k: int(v) for k, v in payload.items() if isinstance(v, (int, float))}
         return counts or None
     except Exception as exc:  # noqa: BLE001 - a corrupt file must not break startup

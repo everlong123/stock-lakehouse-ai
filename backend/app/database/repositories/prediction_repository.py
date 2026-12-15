@@ -182,9 +182,9 @@ class PredictionRepository:
             Prediction.symbol == symbol,
             Prediction.model_name == payload["model_name"],
             Prediction.target_session == payload["target_session"],
-        ).with_for_update()
+        ).with_for_update().execution_options(populate_existing=True)
         record = self.session.scalars(stmt).first()
-        if record is None:
+        if record is None or record.actual_close is not None:
             return None
         # Derive the score from the forecast actually stored, never from a
         # caller's potentially stale prediction (e.g. a colliding backfill).
@@ -199,7 +199,7 @@ class PredictionRepository:
         return record
 
     # Tìm dự báo chưa đối chiếu để tác vụ chấm xử lý khi có giá thực tế.
-    def unscored(self, symbol: str | None = None, limit: int = 5000) -> list[Prediction]:
+    def unscored(self, symbol: str | None = None, limit: int | None = 5000) -> list[Prediction]:
         """Forecasts whose target session has passed but that carry no score.
 
         The batch scores a forecast once the session it predicted has been
@@ -512,7 +512,7 @@ class PredictionRepository:
         return self.session.scalars(stmt).first()
 
     def for_symbol_and_session(
-        self, symbol: str, target_session: date
+        self, symbol: str, target_session: date, *, published_only: bool = False
     ) -> list[Prediction]:
         """Every model's forecast for ONE symbol and ONE target session.
 
@@ -536,9 +536,11 @@ class PredictionRepository:
             )
             .order_by(Prediction.model_name)
         )
+        if published_only:
+            stmt = stmt.where(Prediction.source != "backfill_walk_forward")
         return list(self.session.scalars(stmt).all())
 
-    def latest_session_for_symbol(self, symbol: str) -> date | None:
+    def latest_session_for_symbol(self, symbol: str, *, published_only: bool = False) -> date | None:
         """The newest target session this symbol has a forecast for."""
         stmt = (
             select(Prediction.target_session)
@@ -546,6 +548,8 @@ class PredictionRepository:
             .order_by(Prediction.target_session.desc())
             .limit(1)
         )
+        if published_only:
+            stmt = stmt.where(Prediction.source != "backfill_walk_forward")
         return self.session.scalars(stmt).first()
 
     # Đọc các dự báo mới nhất thuộc cùng phiên mục tiêu.
@@ -565,7 +569,7 @@ class PredictionRepository:
 
 _FORECAST_FIELDS = (
     "symbol", "model_name", "target_session", "target_open_at", "input_data_end",
-    "model_version", "reference_close", "predicted_close", "predicted_return",
+    "model_version", "data_version", "reference_close", "predicted_close", "predicted_return",
     "horizon", "source", "source_layer", "data_staleness_days",
 )
 

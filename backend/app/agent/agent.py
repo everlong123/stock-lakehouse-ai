@@ -9,84 +9,24 @@ import time
 from functools import lru_cache
 from typing import Any
 
+from app.agent.finance_guide import explain_rsi, guide_request, number_vi
+from app.agent.simulation import SIMULATION, capital_for, describe_simulation
 from app.agent.llm_client import LLMClient
 from app.agent.markdown_normalizer import normalize_markdown
-from app.agent.prompts import SYSTEM_PROMPT, PROJECT_CONTEXT
-from app.agent.tool_registry import execute_tool, openai_tools
-from app.core.constants import ALL_SYMBOLS, GLOBAL_SYMBOLS
-from app.core.exceptions import AgentError, StockLakehouseError
+from app.agent.prompts import SYSTEM_PROMPT
+from app.agent.tool_registry import TOOL_MODELS, execute_tool, openai_tools
+from app.core.constants import ALL_SYMBOLS, MARKET_INDEXES, currency_for_symbol
 from app.core.logging_config import get_logger
 from app.services.symbol_catalog import stored_symbols
 
 logger = get_logger(__name__)
 
 
-# Đọc cấu hình số nguyên dương; dùng giá trị mặc định khi thiếu, sai định dạng hoặc không dương.
-def _env_int(key: str, default: int) -> int:
-    """Read a positive integer from the environment, falling back to *default*."""
-    try:
-        value = int(os.getenv(key, str(default)))
-    except (TypeError, ValueError):
-        return default
-    return value if value > 0 else default
-
-
-# How many per-window rows of a walk-forward result are kept for the LLM.
-#
-# WHY: `run_walk_forward` returns one row per rolling window - 175 rows for a
-# 10-year history, which is a 53 KB JSON blob. Sending all of it to Gemini
-# costs prompt tokens and, more importantly, pushes the follow-up request
-# close to the point where the provider starts throttling. The model only
-# needs the AGGREGATE numbers to write a good answer; the per-window detail
-# is kept in the full tool trace that the UI can still display.
-#
-# The head AND the tail are kept, because the first window (the oldest data)
-# and the last window (the most recent) are the two a reader cares about.
-# Giới hạn số cửa sổ đầu và cuối gửi cho mô hình; dữ liệu đầy đủ vẫn nằm trong vết công cụ.
-WALK_FORWARD_WINDOWS_SENT = 12
-
-# Total wall-clock budget for ALL the LLM calls of one agent reply.
-#
-# The agent makes up to 4 rounds, and each round can cost 35s (the per-call
-# budget in ``app.agent.llm_client``), so without a shared cap a provider
-# hiccup could spend 140s - well past the server's 75s deadline, which the
-# browser turns into "Yêu cầu mất quá lâu (>90s)".
-#
-# 45s leaves room for the tool execution (a walk-forward in a child process
-# takes ~2s) inside the 75s deadline, and still gives the model enough room
-# to answer after a slow first round.
-# Đặt tổng thời gian tối đa cho các lượt gọi LLM của một câu trả lời.
 LLM_TOTAL_BUDGET_SECONDS = float(os.getenv("AGENT_LLM_BUDGET_SECONDS", "45"))
-
-
-# Chỉ rút gọn danh sách cửa sổ walk-forward lớn trong bản sao gửi LLM, không sửa kết quả gốc.
-# Giảm kích thước kết quả công cụ trước khi gửi cho mô hình để giữ phần cần cho câu trả lời.
-def _trim_tool_result(tool_name: str, result: Any) -> Any:
-    """Shrink an oversized tool result before it is sent to the LLM.
-
-    Only the LLM-facing copy is trimmed. The result stored in the tool trace
-    (and returned to the UI) is left untouched, so no data is lost - the
-    model simply receives a summary plus a representative sample.
-    """
-    if tool_name != "run_walk_forward" or not isinstance(result, dict):
-        return result
-    windows = result.get("windows")
-    if not isinstance(windows, list) or len(windows) <= WALK_FORWARD_WINDOWS_SENT * 2:
-        return result
-
-    head = windows[:WALK_FORWARD_WINDOWS_SENT]
-    tail = windows[-WALK_FORWARD_WINDOWS_SENT:]
-    trimmed = dict(result)
-    trimmed["windows"] = head + tail
-    trimmed["windows_truncated"] = {
-        "total": len(windows),
-        "shown": len(head) + len(tail),
-        "note": (
-            f"Only the first {len(head)} and last {len(tail)} of {len(windows)} "
-            "windows are shown. The aggregate summary above covers ALL of them."
-        ),
-    }
-    return trimmed
+MAX_TOOL_CALLS = 6
+STORAGE_QUERY_TERMS = ("bao nhiêu", "bao nhieu", "dung lượng", "dung luong", "thống kê",
+                       "file", "object", "size", "count", "trạng thái", "how many", "how much",
+                       "bronze", "silver", "gold", "kiến trúc", "architecture")
 
 
 # WHY THE TREND CODE NEEDS A SENTENCE HERE: `describe_indicators` returns
@@ -118,275 +58,114 @@ class StockAnalysisAgent:
     # Thử nhánh LLM nếu đã cấu hình; ghi cảnh báo và chuyển sang xử lý cục bộ khi phát sinh lỗi.
     # Chọn luồng phản hồi dựa trên ý định câu hỏi và khả năng gọi mô hình.
     def reply(self, user_message: str, default_symbol: str | None = None) -> dict[str, Any]:
+        guide = guide_request(user_message)
+        if guide:
+            topic, value = guide
+            args = {"topic": topic}
+            result = execute_tool("get_public_guide", args)
+            if result.get("text"):
+                example = f"Với số bạn nhập, {explain_rsi(value)}\n\n" if value is not None else ""
+                return {
+                    "assistant_message": example + result["text"],
+                    "answer_source": "local",
+                    "tools": [{"tool_name": "get_public_guide", "tool_arguments": args,
+                               "tool_result": result, "error": None}],
+                    "tool_count": 1,
+                    "suggested_questions": ["SMA và EMA khác nhau thế nào?", "MAE là gì?", "Drawdown là gì?"],
+                }
+        pair = _comparison_pair(user_message)
+        if pair:
+            result = _compare_quotes(pair)
+            result["answer_source"] = "local"
+            return result
+        local = self._local_reply(user_message, default_symbol)
+        if local.get("tools") or local.get("tool_count") or local.get("clarification"):
+            local["answer_source"] = "local"
+            return local
+        text = user_message.lower()
+        if _is_greeting(text) or _has_project_intent(text):
+            local["answer_source"] = "local"
+            return local
         if self.llm.is_configured():
             try:
-                return self._llm_reply(user_message, default_symbol)
+                result = self._llm_reply(user_message, default_symbol)
+                result["answer_source"] = "llm"
+                return result
             except Exception as exc:
-                logger.warning("LLM path failed (%s). Falling back to local tool router.", exc)
-        return self._local_reply(user_message, default_symbol)
+                logger.warning("LLM path failed (%s). Falling back to local tool router.", type(exc).__name__)
+        local["answer_source"] = "local"
+        return local
 
-    # Chuẩn bị hội thoại, xác định mã chứng khoán và lưu vết từng công cụ trong quá trình hỏi LLM.
-    # Điều phối các lượt gọi mô hình và đưa kết quả công cụ trở lại ngữ cảnh hội thoại.
+    # Gemini proposes calls. Only backend renderers produce user-visible answers.
     def _llm_reply(self, user_message: str, default_symbol: str | None) -> dict[str, Any]:
         requested_symbol = _extract_symbol(user_message, default_symbol)
-        messages: list[dict[str, Any]] = [
+        messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "system", "content": (
-                f"Resolved instrument for this request: {requested_symbol}. "
-                "For financial facts, use the tools to verify availability; "
-                "do not infer that a ticker is unavailable from your own knowledge."
-            )},
+            {"role": "system", "content": f"Instrument from the interface or message: {requested_symbol}"},
             {"role": "user", "content": user_message},
         ]
-        tool_trace: list[dict[str, Any]] = []
-        content = ""
-
-        # ── MULTI-ROUND TOOL LOOP ────────────────────────────────────────────
-        # The original implementation made exactly TWO LLM calls: one to pick
-        # tools, one to summarise the results. Gemini frequently wants a
-        # SECOND tool call (e.g. `get_market_summary` + `calculate_indicators`
-        # + `run_backtest` for one question), so the second round came back
-        # with another tool request and NO text. The agent then fell back to a
-        # one-line template like "Chỉ báo kỹ thuật: RSI=..., SMA20=..." -
-        # technically an answer, but a degraded one that ignored most of the
-        # question, and it burned a full extra LLM round-trip doing it.
-        #
-        # The loop below keeps going while the model asks for tools, up to a
-        # bounded number of rounds, and only synthesises the template answer
-        # when the model genuinely stops producing text.
-        # Giới hạn đồng thời số vòng gọi công cụ và tổng thời gian chờ bằng đồng hồ monotonic.
-        #
-        # The rounds also share ONE wall-clock budget. Each ``chat()`` call
-        # has its own budget (35s), and with up to 4 rounds that could add up
-        # to 140s - past the agent's 75s deadline. The shared budget stops the
-        # loop from starting a round that cannot possibly finish in time.
-        max_rounds = _env_int("AGENT_MAX_TOOL_ROUNDS", 4)
-        llm_deadline = time.monotonic() + LLM_TOTAL_BUDGET_SECONDS
-        for round_index in range(max_rounds):
-            remaining = llm_deadline - time.monotonic()
-            if remaining <= 0:
-                logger.warning(
-                    "Agent LLM budget of %.0fs exhausted before round %d; "
-                    "answering with what we have.",
-                    LLM_TOTAL_BUDGET_SECONDS,
-                    # Gọi mô hình với hội thoại hiện tại, sau đó tách văn bản và danh sách lệnh gọi công cụ.
-                    round_index + 1,
-                )
-                break
-            _round_t0 = time.monotonic()
-            response = self.llm.chat(messages, openai_tools(), deadline=llm_deadline)
-            calls = response.get("tool_calls") or []
-            text = (response.get("content") or "").strip()
-            logger.info(
-                "Agent round %d: llm took %.1fs, %d tool call(s), %d prompt bytes",
-                round_index + 1,
-                time.monotonic() - _round_t0,
-                len(calls),
-                sum(len(json.dumps(m, default=str)) for m in messages),
-            )
-            if not calls:
-                # Không có lệnh gọi công cụ nghĩa là vòng hội thoại đã kết thúc và văn bản hiện tại là câu trả lời.
-                content = text
-                break
-
-            messages.append(
-                # Lưu phản hồi assistant cùng ID công cụ và raw_parts để lượt tiếp theo có đủ ngữ cảnh.
-                {
-                    "role": "assistant",
-                    "content": response.get("content") or "",
-                    "tool_calls": [
-                        {
-                            "id": call["id"],
-                            "type": "function",
-                            "function": {"name": call["name"], "arguments": call["arguments"]},
-                        }
-                        for call in calls
-                    ],
-                    # Preserve Gemini 3.x thought_signature on round-trip.
-                    "raw_parts": response.get("raw_parts"),
-                }
-            )
-            for call in calls:
-                _tool_t0 = time.monotonic()
-                try:
-                    args = json.loads(call["arguments"] or "{}")
-                    if "symbol" in args:
-                        # Giải mã tham số JSON, kiểm tra mã chứng khoán rồi thực thi từng công cụ được yêu cầu.
-                        # Guard against the LLM inventing a ticker out of ordinary
-                        # prose (e.g. "con AI này" -> CON). Only trust its symbol
-                        # when the message actually looks like a market question.
-                        #
-                        # A ticker named IN THE MESSAGE always wins over the
-                        # LLM's choice. The user is the source of truth about
-                        # which instrument they asked about; the LLM is not.
-                        # Without this, "giá VCB hôm nay" could be answered
-                        # with AAPL's price and still be labelled "VCB".
-                        mentioned = _extract_symbol(user_message, None)
-                        if mentioned != "AAPL" or _mentions_symbol(user_message, "AAPL"):
-                            args["symbol"] = mentioned
-                        elif not _is_valid_ticker(args.get("symbol")) or not _wants_symbol_resolution(user_message):
-                            # Mã xuất hiện trong câu hỏi được ưu tiên; mã do LLM chọn phải hợp lệ và phù hợp ý định tài chính.
-                            args["symbol"] = default_symbol or "AAPL"
-                    elif call["name"] == "get_market_summary":
-                        args["symbol"] = _extract_symbol(user_message, default_symbol)
-                    result = execute_tool(call["name"], args)
-                    error = result.get("error") if isinstance(result, dict) else None
-                except StockLakehouseError as exc:
-                    result = {"error": exc.message}
-                    error = exc.message
-                    args = {}
-                logger.info(
-                    "Agent tool %s took %.1fs, payload %.1fKB",
-                    # Chuyển lỗi nghiệp vụ thành kết quả có trường error để tiếp tục tạo vết và câu trả lời.
-                    call["name"],
-                    time.monotonic() - _tool_t0,
-                    len(json.dumps(result, default=str)) / 1024,
-                )
-                tool_trace.append(
-                    {"tool_name": call["name"], "tool_arguments": args, "tool_result": result, "error": error}
-                )
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call["id"],
-                        # Giữ kết quả đầy đủ trong vết; chỉ rút gọn bản gửi lại LLM nhằm giảm dữ liệu đầu vào.
-                        "name": call["name"],
-                        "content": json.dumps(_trim_tool_result(call["name"], result), default=str),
-                    }
-                )
-
-            # The model may have produced text ALONGSIDE its tool calls
-            # (Gemini does that often). Keep it as a fallback in case the
-            # next round returns nothing.
-            if text and not content:
-                content = text
-
-        if not tool_trace and _has_finance_intent(user_message.lower()):
-            # The model may decline an archived ticker or quote a remembered
-            # price without consulting storage. The local router verifies it.
+        response = self.llm.chat(messages, openai_tools(), deadline=time.monotonic() + LLM_TOTAL_BUDGET_SECONDS)
+        calls = response.get("tool_calls") or []
+        if not calls:
             return self._local_reply(user_message, default_symbol)
 
-        if not content:
-            # Model didn't produce text after seeing tool results.
-            # Synthesise a brief answer from the tool traces instead of
-            # failing silently.
-            # Câu hỏi tài chính không có vết công cụ được chuyển sang nhánh cục bộ để kiểm chứng dữ liệu.
-            tool_names = [t["tool_name"] for t in tool_trace]
-            if any(t.get("error") for t in tool_trace):
-                content = _render_local_answer(
-                    user_message, {t["tool_name"]: t["tool_result"] for t in tool_trace}
-                )
-            # Khi LLM không tạo nội dung, dựng câu trả lời dự phòng theo loại kết quả công cụ đã chạy.
-            elif "forecast_stock" in tool_names:
-                ft = next(t for t in tool_trace if t["tool_name"] == "forecast_stock")
-                r = ft.get("tool_result") or {}
-                metrics = r.get("metrics") or {}
-                result_symbol = r.get("symbol") or default_symbol or "AAPL"
-                model_name = r.get("model_name") or "model"
-                content = (
-                    f"Dự báo **{model_name}** cho **{result_symbol}**: "
-                    # Ưu tiên hiển thị lỗi; các nhánh sau lần lượt xử lý dự báo, backtest, chỉ báo, mô hình và giá.
-                    f"MAE={metrics.get('mae', 'N/A')}, RMSE={metrics.get('rmse', 'N/A')}, "
-                    f"MAPE={metrics.get('mape', 'N/A')}%, "
-                    f"Directional Accuracy={metrics.get('directional_accuracy', 'N/A')}%. "
-                    f"{r.get('disclaimer', '')}"
-                )
-                if r.get("error") or not r.get("forecast_available"):
-                    content = (
-                        f"Chưa có dự báo tương lai cho **{result_symbol}**: "
-                        f"{r.get('error') or r.get('forecast_reason') or 'Không có điểm dự báo hợp lệ.'}"
-                    )
-            elif "run_backtest" in tool_names:
-                bt = next(t for t in tool_trace if t["tool_name"] == "run_backtest")
-                r = bt.get("tool_result") or {}
-                result_symbol = r.get("symbol") or default_symbol or "AAPL"
-                content = (
-                    f"Backtest **{r.get('strategy', 'strategy')}** cho **{result_symbol}**: "
-                    f"Total Return={r.get('total_return', 0):.2%}, "
-                    f"Win Rate={r.get('win_rate', 0):.2%}, Sharpe={r.get('sharpe_ratio', 0):.2f}, "
-                    f"Max Drawdown={r.get('maximum_drawdown', 0):.2%}, "
-                    f"Trades={r.get('number_of_trades', 0)}. "
-                    f"{r.get('disclaimer', '')}"
-                )
-            elif "calculate_indicators" in tool_names:
-                ci = next(t for t in tool_trace if t["tool_name"] == "calculate_indicators")
-                r = ci.get("tool_result") or {}
-                # The summary carries FACTS (`code` + numbers), not a sentence,
-                # so the trend line is written here in the agent's language.
-                trend = (r.get("summary") or {}).get("trend") or {}
-                content = (
-                    f"Chỉ báo kỹ thuật: "
-                    f"RSI={r.get('rsi')}, MACD={r.get('macd')}, "
-                    f"SMA20={r.get('sma_20')}, SMA50={r.get('sma_50')}, "
-                    f"EMA12={r.get('ema_12')}, EMA26={r.get('ema_26')}. "
-                    f"{_describe_trend(trend.get('code'))}"
-                )
-            elif "compare_models" in tool_names:
-                cm = next(t for t in tool_trace if t["tool_name"] == "compare_models")
-                r = cm.get("tool_result") or {}
-                lines = [f"So sánh model cho **{r.get('symbol', default_symbol or 'AAPL')}**:"]
-                for item in r.get("models") or []:
-                    lines.append(
-                        f"- {item.get('model_name')}: MAE={item.get('mae')}, "
-                        f"RMSE={item.get('rmse')}, MAPE={item.get('mape')}%, "
-                        f"DA={item.get('directional_accuracy')}%"
-                    )
-                if not r.get("models"):
-                    lines.append("Chưa có mô hình nào được train cho symbol này.")
-                content = "\n".join(lines)
-            elif "query_stock_data" in tool_names or "get_market_summary" in tool_names:
-                qs = next((t for t in tool_trace if t["tool_name"] in ("query_stock_data", "get_market_summary")), None)
-                r = qs.get("tool_result") or {}
-                content = (
-                    f"**{r.get('symbol', default_symbol or 'AAPL')}**: "
-                    f"Close={r.get('last_close') or r.get('close')}, "
-                    f"Change={r.get('change_pct', 0):.2%}, "
-                    f"Volume={r.get('volume', 0):,.0f}."
-                )
-            elif tool_trace:
-                content = f"Đã chạy tool thành công: {', '.join(tool_names)}."
-            # Chọn mã thực tế trong câu hỏi hoặc vết công cụ để các câu hỏi gợi ý không lệch mã.
+        traces = []
+        sections = []
+        seen = set()
+        for call in calls[:MAX_TOOL_CALLS]:
+            if not isinstance(call, dict):
+                continue
+            name = call.get("name")
+            if not isinstance(name, str):
+                continue
+            if name not in TOOL_MODELS:
+                continue
+            try:
+                arguments = json.loads(call.get("arguments") or "{}")
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(arguments, dict):
+                continue
+            fields = TOOL_MODELS[name].model_fields
+            if "symbol" in fields:
+                candidate = arguments.get("symbol")
+                if name == "get_market_index":
+                    index = next((idx for idx in MARKET_INDEXES if _mentions_symbol(user_message, idx)), None)
+                    if index:
+                        arguments["symbol"] = index
+                    elif candidate not in MARKET_INDEXES:
+                        arguments.pop("symbol", None)
+                elif isinstance(candidate, str) and _is_valid_ticker(candidate) and _mentions_symbol(user_message, candidate):
+                    arguments["symbol"] = candidate.upper()
+                elif name != "get_trained_models" or candidate:
+                    arguments["symbol"] = requested_symbol
+            key = (name, json.dumps(arguments, sort_keys=True))
+            if key in seen:
+                continue
+            seen.add(key)
+            result = execute_tool(name, arguments)
+            error = result.get("error")
+            traces.append({"tool_name": name, "tool_arguments": {} if error else arguments,
+                           "tool_result": result, "error": error})
+            if name in PROJECT_TOOLS:
+                sections.append(_render_project_answer(user_message, name, result))
             else:
-                content = "Không có dữ liệu trả về."
-        # Heuristic follow-ups: the LLM path can't cheaply ask the LLM
-        # "give me 3 follow-ups", so we mirror the offline path's logic.
-        #
-        # The follow-ups must be about the symbol the tools ACTUALLY ran on,
-        # not the symbol that happened to be selected in the UI. Asking
-        # "giá VCB hôm nay" while AAPL is selected used to produce
-        # "Tính RSI và MACD cho AAPL" as the next step — pointing the user
-        # at the wrong instrument right after they asked about another one.
-        answered_symbol = _answered_symbol(user_message, tool_trace, default_symbol)
-        return {
-            "assistant_message": normalize_markdown(content),
-            "tools": tool_trace,
-            "suggested_questions": _follow_up_suggestions(
-                answered_symbol,
-                [(t["tool_name"], t["tool_arguments"]) for t in tool_trace],
-            ),
-            "tool_count": len(tool_trace),
-        }
+                sections.append(_render_local_answer(user_message, {name: result}))
+        if not traces:
+            return self._local_reply(user_message, default_symbol)
+        plan = [(t["tool_name"], t["tool_arguments"]) for t in traces]
+        return {"assistant_message": normalize_markdown("\n\n".join(sections)), "tools": traces,
+                "suggested_questions": _follow_up_suggestions(requested_symbol, plan), "tool_count": len(traces)}
 
     # Nhánh không phụ thuộc LLM phân loại ý định, lập kế hoạch công cụ và tổng hợp dữ liệu thật.
     # Dùng quy tắc và dữ liệu từ công cụ để trả lời khi luồng mô hình không khả dụng.
     def _local_reply(self, user_message: str, default_symbol: str | None) -> dict[str, Any]:
-        """Deterministic router so the thesis demo works without an API key.
-
-        This is the offline fallback only. Chitchat / small-talk should
-        normally be answered by the LLM. If we get here without an LLM,
-        we fall back to a minimal answer that tells the user what we can
-        do, plus a tool run if we can detect a finance intent.
-
-        Supports multi-tool chaining: a single Vietnamese question can
-        trigger both ``query_stock_data`` and ``calculate_indicators`` in
-        one pass, so the offline demo matches what the LLM would have
-        returned (fewer round-trips, richer answer).
-        """
+        """Route supported offline questions through the same tool registry."""
         text = user_message.lower()
         plan: list[tuple[str, dict[str, Any]]] = []
-
         # 1. Symbol: prefer what the user selected in the UI, then extract from message, then fallback.
-        has_intent = _has_finance_intent(text)
+        simulation = SIMULATION.search(text)
+        has_intent = bool(simulation) or _has_finance_intent(text)
         symbol = (
             # Chỉ trích xuất mã từ câu hỏi có ý định tài chính; câu khác dùng mã mặc định hoặc AAPL.
             _extract_symbol(user_message, default_symbol)
@@ -398,10 +177,9 @@ class StockAnalysisAgent:
         if _is_greeting(text):
             greeting = (
                 # Lời chào đơn giản trả về ngay, không chạy công cụ dữ liệu.
-                f"Xin chào! Mình là AI Agent của Anchor, hỗ trợ phân tích chứng khoán. "
-                f"Mã hiện tại: **{symbol}**. Bạn cần mình giúp gì?\n\n"
-                "Ví dụ: \"phân tích AAPL\", \"backtest MSFT\", \"RSI VCB\", "
-                "\"dự báo NVDA\", \"so sánh models GOOGL\"."
+                f"Xin chào. Mình có thể giải thích thuật ngữ hoặc tra cứu dữ liệu trong Anchor.\n\n"
+                f"Mã đang chọn: **{symbol}**.\n"
+                "Ví dụ: \"giá AAPL\", \"RSI VCB\", \"so sánh FPT và VCB\"."
             )
             return {
                 "assistant_message": greeting,
@@ -409,28 +187,46 @@ class StockAnalysisAgent:
                 "suggested_questions": _greeting_suggestions(symbol),
             }
 
-        # 2b. Project / system question (offline mode) — call the matching
-        # system_tools function and synthesise a Vietnamese answer from the
-        # runtime data + PROJECT_CONTEXT. This mirrors what the LLM would do
-        # when the API is reachable, so the demo works during a Gemini quota
-        # outage as well.
-        #
-        # Priority: if the message has clear project intent, route to the
-        # project handler EVEN if the generic finance-intent matcher fires
-        # (some project questions contain the substring "model" or "kiến
-        # trúc" which the finance matcher would otherwise misclassify).
-        if _has_project_intent(text) and not _is_pure_finance_intent(text):
-            return _handle_project_question(user_message, text)
-        if not has_intent and _has_project_intent(text):
+        if simulation and not _has_project_intent(text) and not re.search(r"walk-?forward", text):
+            def clarify(message):
+                return {"assistant_message": message, "tools": [], "tool_count": 0,
+                        "clarification": True, "suggested_questions": _greeting_suggestions(symbol)}
+
+            if re.search(r"\bappl\b", text):
+                if (default_symbol or "").upper() != "AAPL":
+                    return clarify("Bạn muốn mô phỏng mã AAPL (Apple) hay một mã khác? Hãy nhập lại mã và số vốn.")
+                symbol = "AAPL"
+            try:
+                capital = capital_for(text, symbol)
+            except ValueError as exc:
+                return clarify(str(exc))
+            if re.search(r"\b(?:macd|bollinger|ema|mua và giữ|buy and hold)\b", text):
+                return clarify("Trợ lý hỗ trợ RSI và giao cắt đường trung bình 20/50 phiên. Bạn muốn thử chiến lược nào?")
+            if (re.search(r"\b(?:từ|đến|năm|from|since|until)\s+\d|\d+\s*(?:tháng|năm|tuần|ngày|phiên)\b", text)
+                    or re.search(r"\b(?:20\d{2}|19\d{2})\b", text) and capital is None):
+                return clarify("Trợ lý dùng toàn bộ lịch sử của mã. Để chọn ngày bắt đầu và kết thúc, hãy vào trang Mô phỏng.")
+            strategy = "rsi_strategy" if re.search(r"\brsi\b", text) else "ma_crossover"
+            args = {"symbol": symbol, "strategy": strategy}
+            if capital is not None:
+                args["initial_capital"] = capital
+            plan.append(("run_backtest", args))
+
+        ranking = _ranking_reply(text)
+        if ranking:
+            return ranking
+
+        elif _has_project_intent(text) and (not has_intent or not _is_pure_finance_intent(text)):
             return _handle_project_question(user_message, text)
 
-        # Ưu tiên câu hỏi về hệ thống khi không có ý định tài chính cụ thể.
-
-        # 3. Intent-based tool routing.
+        # Chọn công cụ theo loại phân tích người dùng yêu cầu.
         # We allow multi-tool plans: a single "phân tích VCB" fires both
         # market data + indicators in one call, so the demo feels responsive
         # even without the LLM summarising in a second pass.
-        if any(word in text for word in ["so sánh", "compare", "mae", "rmse"]):
+        elif re.search(r"(?:5|năm)\s*(?:phiên|sessions?)", text) and any(
+            word in text for word in ("so sánh", "sai", "hồi cứu", "đúng chiều", "mae", "đệ quy", "trực tiếp", "compare")
+        ):
+            plan.append(("compare_five_session_paths", {"symbol": _extract_symbol(user_message, default_symbol)}))
+        elif any(word in text for word in ["so sánh", "compare", "mae", "rmse"]):
             plan.append(("compare_models", {"symbol": symbol}))
         elif any(word in text for word in ["dự báo", "forecast", "lstm", "arima", "linear"]):
             model = "lstm" if "lstm" in text else "arima" if "arima" in text else "linear_regression"
@@ -439,9 +235,6 @@ class StockAnalysisAgent:
         elif any(word in text for word in ["walk-forward", "walkforward"]):
             strategy = "rsi_strategy" if "rsi" in text else "ma_crossover"
             plan.append(("run_walk_forward", {"symbol": symbol, "strategy": strategy}))
-        elif "backtest" in text:
-            strategy = "rsi_strategy" if "rsi" in text else "ma_crossover"
-            plan.append(("run_backtest", {"symbol": symbol, "strategy": strategy}))
         elif any(
             word in text
             for word in ["rsi", "macd", "sma", "ema", "bollinger", "chỉ báo", "kỹ thuật"]
@@ -460,13 +253,8 @@ class StockAnalysisAgent:
         tools: list[dict[str, Any]] = []
         collected: dict[str, Any] = {}
         for name, args in plan:
-            try:
-                result = execute_tool(name, args)
-                # Thực thi lần lượt kế hoạch, lưu kết quả và lỗi nghiệp vụ theo cùng cấu trúc vết công cụ.
-                error = result.get("error") if isinstance(result, dict) else None
-            except StockLakehouseError as exc:
-                result = {"error": exc.message}
-                error = exc.message
+            result = execute_tool(name, args)
+            error = result.get("error")
             tools.append({"tool_name": name, "tool_arguments": args, "tool_result": result, "error": error})
             collected[name] = result
 
@@ -474,7 +262,7 @@ class StockAnalysisAgent:
             # Pure non-finance message and the LLM is unavailable (rate limit /
             # outage). Answer naturally instead of leaking infrastructure detail.
             return {
-                "assistant_message": _offline_smalltalk(user_message, symbol),
+                "assistant_message": "Có thể hỏi giá, chỉ báo, hoặc kho dữ liệu. Ví dụ: giá AAPL, RSI VCB.",
                 # Không có kết quả công cụ thì dùng câu trả lời trò chuyện dự phòng; ngược lại dựng câu trả lời tài chính.
                 "tools": [],
                 "suggested_questions": _fallback_suggestions(symbol),
@@ -488,36 +276,63 @@ class StockAnalysisAgent:
             "tool_count": len(plan),
         }
 
-# Chọn một mẫu trả lời cục bộ khi LLM không khả dụng; cùng văn bản luôn cho cùng chỉ số mẫu.
-def _offline_smalltalk(user_message: str, symbol: str) -> str:
-    """Friendly, non-repetitive reply used only while the LLM is unreachable.
+_TAPE_RANK = ("AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "FPT", "VCB", "VNM")
 
-    We must not pretend a model is answering, and we must not spam the same
-    "no LLM configured" sentence on every message, so we vary the phrasing and
-    point the user at something we *can* do (real backend data).
-    """
-    text = user_message.lower().strip()
-    options = [
-        (
-            f"Phần mô hình ngôn ngữ đang tạm không dùng được (hết quota nhà cung cấp), "
-            f"nhưng dữ liệu backend vẫn chạy tốt. Bạn thử hỏi: "
-            f"\"phân tích kỹ thuật {symbol}\", \"RSI {symbol}\", \"backtest {symbol}\", "
-            f"\"dự báo {symbol}\" nhé."
-        ),
-        (
-            f"Mình không gọi được LLM lúc này nên chỉ chạy được tool dữ liệu thật: giá OHLCV, "
-            f"chỉ báo kỹ thuật, backtest và dự báo cho {symbol}. Bạn muốn tra mã nào?"
-        ),
-        (
-            f"Xin lỗi, LLM đang tạm không trả lời được. Để có kết quả ngay, hãy dùng lệnh cụ thể "
-            f"như \"so sánh model {symbol}\" hoặc \"phân tích kỹ thuật {symbol}\" — mình sẽ chạy tool lấy "
-            f"số liệu thật từ lakehouse."
-        ),
-    ]
-    # Deterministic-but-varied: hash the message so the same question does not
-    # get a different answer each time, while different questions vary.
-    index = sum(ord(ch) for ch in text) % len(options)
-    return options[index]
+
+def _ranking_reply(text: str) -> dict[str, Any] | None:
+    """Answer 'which ticker is highest / most invested' without dumping the catalog."""
+    asks_which = any(w in text for w in ("mã nào", "ma nao", "cổ phiếu nào", "co phieu nao", "which stock", "highest"))
+    if not asks_which:
+        return None
+    if any(w in text for w in ("đầu tư", "dau tu", "nên mua", "nen mua", "hot", "best stock")):
+        return {
+            "assistant_message": (
+                "Không có dữ liệu 'đang đầu tư nhất'. Kho chỉ có giá và khối lượng phiên, "
+                "không có vốn chảy vào hay danh mục nhà đầu tư.\n\n"
+                "Có thể hỏi **giá AAPL**, **khối lượng FPT**, hoặc **mã nào giá cao nhất** "
+                "trên dải bảng giá (một nhóm mã demo, không phải cả 966 mã)."
+            ),
+            "tools": [],
+            "tool_count": 0,
+            "suggested_questions": ["mã nào giá cao nhất", "giá AAPL hôm nay", "Hệ thống có bao nhiêu mã cổ phiếu?"],
+        }
+    if any(w in text for w in ("cao nhất", "cao nhat", "highest", "đắt nhất", "dat nhat", "giá lớn")):
+        rows: list[tuple[str, float, str]] = []
+        traces = []
+        for symbol in _TAPE_RANK:
+            result = execute_tool("query_stock_data", {"symbol": symbol, "lookback_bars": 5})
+            traces.append({"tool_name": "query_stock_data", "tool_arguments": {"symbol": symbol},
+                           "tool_result": result, "error": result.get("error")})
+            close = result.get("last_close")
+            if isinstance(close, (int, float)):
+                rows.append((symbol, float(close), currency_for_symbol(symbol)))
+        if not rows:
+            return {
+                "assistant_message": "Chưa đọc được giá đóng cửa trên dải mã demo. Hãy hỏi từng mã, ví dụ giá AAPL.",
+                "tools": traces,
+                "tool_count": len(traces),
+            }
+        rows.sort(key=lambda item: item[1], reverse=True)
+        top, price, unit = rows[0]
+        lines = "\n".join(f"- **{sym}**: {px:,.2f} {ccy}" for sym, px, ccy in rows[:5])
+        return {
+            "assistant_message": (
+                f"Trên **dải bảng giá** (không phải cả vũ trụ {len(ALL_SYMBOLS)} mã), "
+                f"giá đóng gần nhất cao nhất là **{top}** = {price:,.2f} {unit}.\n\n"
+                f"{lines}\n\n"
+                "Không so được USD với VND trên một thang. FPT/VCB/VNM là đồng."
+            ),
+            "tools": traces,
+            "tool_count": len(traces),
+            "suggested_questions": ["giá AAPL hôm nay", "khối lượng NVDA", "Hệ thống có bao nhiêu mã cổ phiếu?"],
+        }
+    return None
+
+
+def _guide_reply(topic: str) -> dict[str, Any]:
+    from app.agent.tools.system_tools import PUBLIC_GUIDES
+    return {"assistant_message": PUBLIC_GUIDES[topic], "tools": [], "tool_count": 0,
+            "suggested_questions": ["MinIO đang lưu bao nhiêu dữ liệu?"] if topic == "storage" else []}
 
 
 # Nhận diện lời chào bằng biểu thức có ranh giới từ để hạn chế khớp nhầm trong câu hỏi dài.
@@ -549,20 +364,6 @@ def _is_greeting(text: str) -> bool:
         if re.search(pattern, stripped):
             return True
     return False
-
-
-# Chỉ cho phép xét mã do LLM đề xuất khi câu hỏi nhắc mã đã biết hoặc có ý định tài chính.
-def _wants_symbol_resolution(message: str) -> bool:
-    """Return True when the user's text actually names a tradeable ticker.
-
-    The LLM happily invents a ticker from ordinary words. We only let its
-    symbol choice stand if the message also contains a known symbol, or if the
-    user is clearly asking for market data.
-    """
-    upper = message.upper()
-    if any(_mentions_symbol(upper, s) for s in ALL_SYMBOLS):
-        return True
-    return _has_finance_intent(message.lower())
 
 
 # Xác thực mã theo danh sách cấu hình hoặc danh mục lưu trữ, không chỉ dựa vào hình dạng chuỗi.
@@ -598,6 +399,64 @@ def _is_valid_ticker(symbol: object) -> bool:
     if s in ALL_SYMBOLS:
         return True
     return s in stored_symbols()
+
+
+_QUOTE_TICKER = r"[\^$]?[A-Z0-9]+(?:[.=\-][A-Z0-9]+)*"
+_QUOTE_PAIR = re.compile(
+    rf"(?:(?:so sánh|so sanh|compare)\s+(?:(?:giá|cổ phiếu|hai mã|mã)\s+)*)?"
+    rf"(?P<first>{_QUOTE_TICKER})\s*(?:\b(?:và|va|với|so với|and|with|vs\.?)\s+|[,/&])\s*"
+    rf"(?P<second>{_QUOTE_TICKER})(?:\s+hôm nay)?[?!.]*",
+    re.IGNORECASE,
+)
+
+
+def _comparison_pair(message: str) -> tuple[str, str] | None:
+    match = _QUOTE_PAIR.fullmatch(message.strip())
+    if not match:
+        return None
+    first, second = (value.upper().lstrip("$") for value in match.groups())
+    if first != second and _is_valid_ticker(first) and _is_valid_ticker(second):
+        return first, second
+    return None
+
+
+def _compare_quotes(pair: tuple[str, str]) -> dict[str, Any]:
+    traces = []
+    lines = []
+    changes = {}
+    dates = {}
+    for symbol in pair:
+        arguments = {"symbol": symbol}
+        quote = execute_tool("query_stock_data", arguments)
+        error = quote.get("error")
+        traces.append({"tool_name": "query_stock_data", "tool_arguments": arguments,
+                       "tool_result": quote, "error": error})
+        if error:
+            lines.append(f"- **{symbol}** · Chưa lấy được dữ liệu giá. {error}")
+            continue
+        day = quote.get("latest_session")
+        dates[symbol] = day
+        price = f"{quote['last_close']:,.2f} {currency_for_symbol(symbol)}"
+        change = "chưa đủ hai phiên để tính biến động"
+        if quote["bars"] >= 2:
+            changes[symbol] = quote["change_pct"]
+            change = f"{changes[symbol]:+.2%} so với phiên trước"
+        lines.append(f"- **{symbol}** · {day or 'Chưa xác định ngày phiên'} · "
+                     f"Đóng cửa {price}, {change}, khối lượng {quote['volume']:,.0f}.")
+
+    first, second = pair
+    if len(changes) == 2 and all(dates.values()):
+        if dates[first] != dates[second]:
+            lines.append("\nHai mã có ngày dữ liệu cuối khác nhau.")
+        else:
+            gap = round((changes[first] - changes[second]) * 100, 2)
+            if gap == 0:
+                lines.append("\nHai mã có mức thay đổi bằng nhau khi làm tròn đến 0,01 điểm phần trăm.")
+            else:
+                higher, lower = pair if gap > 0 else (second, first)
+                lines.append(f"\nMức thay đổi của {higher} cao hơn {lower} {abs(gap):.2f} điểm phần trăm.")
+    return {"assistant_message": normalize_markdown("\n".join(lines)), "tools": traces,
+            "tool_count": len(traces), "suggested_questions": [f"Phân tích kỹ thuật {s}" for s in pair]}
 
 
 # Tìm mã trong câu hỏi: bỏ cụm MA crossover, ưu tiên mã dài rồi dùng mã mặc định hợp lệ.
@@ -655,32 +514,6 @@ def _mentions_symbol(text: str, symbol: str) -> bool:
     # Indexes can start with '^'; ticker punctuation also belongs to the
     # token so a short ticker cannot match inside a different instrument.
     return bool(_ticker_pattern(symbol).search(text.upper()))
-
-
-# Chọn mã cho gợi ý theo thứ tự: mã được nhắc, mã công cụ thực chạy, rồi mã mặc định.
-def _answered_symbol(
-    user_message: str,
-    tool_trace: list[dict[str, Any]],
-    default_symbol: str | None,
-) -> str:
-    """The symbol the answer is actually about.
-
-    Priority:
-    1. A ticker named in the user's message (the user is the source of truth).
-    2. The symbol the tool actually ran on.
-    3. The UI selection.
-
-    Follow-up suggestions are built from this, so they have to match the
-    instrument the answer just talked about.
-    """
-    mentioned = _extract_symbol(user_message, None)
-    if mentioned != "AAPL" or _mentions_symbol(user_message, "AAPL"):
-        return mentioned
-    for entry in tool_trace:
-        symbol = (entry.get("tool_arguments") or {}).get("symbol")
-        if isinstance(symbol, str) and symbol.strip():
-            return symbol.strip().upper()
-    return (default_symbol or "AAPL").upper()
 
 
 # Nhận diện ý định tài chính bằng tập từ khóa tiếng Việt và tiếng Anh sau khi chuẩn hóa chữ thường.
@@ -752,7 +585,7 @@ def _is_pure_finance_intent(text: str) -> bool:
             return True
     # A real ticker mentioned alongside any finance intent is pure finance.
     sym = _extract_symbol(text, None)
-    if sym and sym != "AAPL":
+    if _mentions_symbol(text, sym):
         return True
     return False
 
@@ -765,6 +598,8 @@ def _is_pure_finance_intent(text: str) -> bool:
 # ``system_tools`` function and render a Vietnamese answer from real data.
 
 # Danh sách từ khóa nhận diện câu hỏi về kiến trúc, dữ liệu, mô hình và vận hành hệ thống.
+PROJECT_TOOLS = {"get_public_guide", "get_system_architecture", "get_storage_stats", "get_symbols_info", "get_trained_models"}
+
 PROJECT_INTENT_KEYWORDS = (
     # Vietnamese
     "đồ án", "do an", "dự án", "du an", "hệ thống", "he thong", "hệ thống này",
@@ -772,7 +607,7 @@ PROJECT_INTENT_KEYWORDS = (
     "stack", "công nghệ", "cong nghe", "tech stack",
     "có bao nhiêu mã", "bao nhieu ma", "tổng số mã", "tong so ma",
     "số mã", "so ma", "số lượng mã", "so luong ma",
-    "mã nào", "ma nao", "những mã nào", "nhung ma nao",
+    "danh sách mã", "danh sach ma", "bao nhiêu mã", "bao nhieu ma",
     "theo dõi", "theo doi", "track", "supported",
     "đã train", "da train", "model đã train", "mo hinh da train",
     "mô hình nào", "mo hinh nao", "những model nào", "nhung model nao",
@@ -831,18 +666,10 @@ def _handle_project_question(user_message: str, text: str) -> dict[str, Any]:
     composes a natural-language reply. Errors are surfaced as warnings, never
     fabricated.
     """
-    from app.agent.tools.system_tools import (
-        # Nhập công cụ hệ thống tại chỗ để phục vụ riêng nhánh xử lý câu hỏi dự án.
-        get_storage_stats,
-        get_symbols_info,
-        get_system_architecture,
-        get_trained_models,
-    )
-
     tool_name = "get_system_architecture"  # sensible default
     # Mặc định chọn thông tin kiến trúc; các nhánh tiếp theo chọn danh mục mã, lưu trữ hoặc mô hình.
     tool_args: dict[str, Any] = {}
-    if any(kw in text for kw in ("mã", "ma", "symbol", "ticker", "track", "theo dõi", "theo doi")):
+    if re.search(r"\b(mã|ma|symbols?|tickers?|track|theo dõi|theo doi)\b", text):
         # Với câu hỏi danh mục mã, nhận diện thêm vùng thị trường để giới hạn kết quả.
         tool_name = "get_symbols_info"
         if any(kw in text for kw in ("việt nam", "viet nam", "vn", "hose", "hnx", "ssi", "iboard")):
@@ -861,6 +688,8 @@ def _handle_project_question(user_message: str, text: str) -> dict[str, Any]:
             "object", "bucket", "layer",
         )
     ):
+        if not any(word in text for word in STORAGE_QUERY_TERMS):
+            return _guide_reply("storage")
         # Storage question — only fire storage tool when the user is
         # clearly asking about storage, not when "layer" happens to be in
         # the message (it isn't normally).
@@ -903,28 +732,7 @@ def _handle_project_question(user_message: str, text: str) -> dict[str, Any]:
         else:
             tool_args = {"detail_level": "summary"}
 
-    try:
-        tool_fn = {
-            "get_symbols_info": get_symbols_info,
-            "get_trained_models": get_trained_models,
-            "get_system_architecture": get_system_architecture,
-            "get_storage_stats": get_storage_stats,
-        }[tool_name]
-        result = tool_fn(**tool_args) if tool_args else tool_fn()
-        error = None
-    except Exception as exc:
-        return {
-            "assistant_message": (
-                f"LLM tạm thời không khả dụng (hết quota nhà cung cấp) và tool hệ thống "
-                f"cũng lỗi: {exc}. Bạn thử lại sau vài phút nhé."
-            # Tổng hợp nội dung từ dữ liệu thực và trả kèm thông tin công cụ cùng câu hỏi gợi ý.
-            ),
-            "tools": [
-                {"tool_name": tool_name, "tool_arguments": tool_args, "tool_result": {"error": str(exc)}, "error": str(exc)}
-            ],
-            "suggested_questions": _project_suggestions(),
-        }
-
+    result = execute_tool(tool_name, tool_args)
     message = _render_project_answer(user_message, tool_name, result)
     return {
         "assistant_message": message,
@@ -933,7 +741,7 @@ def _handle_project_question(user_message: str, text: str) -> dict[str, Any]:
                 "tool_name": tool_name,
                 "tool_arguments": tool_args,
                 "tool_result": result,
-                "error": None,
+                "error": result.get("error"),
             }
         ],
         "suggested_questions": _project_suggestions(),
@@ -947,11 +755,9 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
     if isinstance(result, dict) and result.get("error"):
         return f"Tool `{tool_name}` lỗi: {result['error']}"
 
-    lines: list[str] = [
-        "Trả lời dựa trên dữ liệu runtime của hệ thống (tool calling) + PROJECT_CONTEXT.",
-        "Phân tích mang tính tham khảo, không phải tư vấn đầu tư.",
-        "",
-    ]
+    lines: list[str] = []
+    if tool_name == "get_public_guide":
+        return result["text"]
 
     if tool_name == "get_symbols_info":
         # Trình bày số lượng mã theo khu vực cùng mẫu mã, nhà cung cấp và ghi chú nếu có.
@@ -1042,12 +848,11 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
             lines.append(f"- {k}: {v}")
         ar = result.get("auto_refresh", {})
         lines.append("")
-        lines.append(
-            f"**Auto-refresh**: chạy ngay khi startup "
-            f"({'on' if ar.get('on_startup') else 'off'}), "
-            f"sau đó mỗi {ar.get('interval_seconds', 0)//3600} giờ. "
-            f"Phạm vi: {ar.get('scope', '')}"
-        )
+        if ar.get("enabled"):
+            startup = "bật" if ar.get("on_startup") else "tắt"
+            lines.append(f"Auto-refresh trong API: khởi động {startup}, chu kỳ {ar['interval_seconds']} giây.")
+        else:
+            lines.append(f"Auto-refresh trong API đang tắt. Bộ điều phối: {ar.get('orchestrator')}.")
         lines.append("")
         lines.append(
             f"**Runtime hiện tại**: storage_backend=`{runtime.get('storage_backend', '?')}`, "
@@ -1055,17 +860,7 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
             f"spark=`{runtime.get('use_spark')}`, "
             f"llm=`{runtime.get('llm_provider')}`"
         )
-        lines.append(
-            f"\nAgent có **{result.get('agent_tools_count', 0)} stock tools** + "
-            "4 system tools (`get_symbols_info`, `get_trained_models`, "
-            "`get_system_architecture`, `get_storage_stats`)."
-        )
-        if result.get("env_keys_relevant"):
-            lines.append("")
-            lines.append(
-                "Env keys đáng quan tâm: "
-                + ", ".join(result.get("env_keys_relevant", []))
-            )
+        lines.append(f"Agent có {result.get('agent_tools_count', 0)} công cụ đã đăng ký.")
         vn_rt = result.get("vietnam_realtime")
         if vn_rt:
             lines.append("")
@@ -1073,10 +868,6 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
                 f"**VN realtime**: {vn_rt.get('ws_provider')} — boards: "
                 f"{', '.join(vn_rt.get('boards', []))}"
             )
-        disc = result.get("disclaimer")
-        if disc:
-            lines.append("")
-            lines.append(f"*{disc}*")
 
     # Trình bày số object, dung lượng và trạng thái lỗi theo từng lớp lưu trữ.
     elif tool_name == "get_storage_stats":
@@ -1093,15 +884,21 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
                 else:
                     extra = ""
                     if "size_mb" in stats:
-                        extra = f", {stats['size_mb']} MB"
+                        extra = f", {stats['size_mb']} MiB"
                     lines.append(f"- {name}: {cnt} object{extra}")
         summary = result.get("summary", {})
-        if summary.get("total_objects", 0) > 0:
+        failed_layers = [name for name, stats in buckets.items() if stats.get("count", -1) < 0]
+        if not failed_layers and summary.get("total_objects") is not None:
             lines.append("")
             lines.append(
                 f"**Tổng**: {summary['total_objects']} object trong "
                 f"{summary.get('layers_with_data', 0)} layer(s) có dữ liệu."
             )
+        elif failed_layers:
+            lines.append("")
+            lines.append("Chưa thể tính tổng số object vì không đọc được: " + ", ".join(failed_layers) + ".")
+        if "total_bytes" in summary:
+            lines.append(f"Dung lượng các lớp đã chọn: {summary['total_bytes'] / 2**20:,.2f} MiB.")
         live = result.get("live_counts") or {}
         if live:
             lines.append("")
@@ -1114,7 +911,7 @@ def _render_project_answer(question: str, tool_name: str, result: dict[str, Any]
 
     # Công cụ không thuộc các nhánh trên được hiển thị dưới dạng JSON giới hạn độ dài.
     else:
-        lines.append(f"Kết quả tool `{tool_name}`: {json.dumps(result, ensure_ascii=False)[:1000]}")
+        lines.append("Chưa có mẫu hiển thị cho công cụ này.")
 
     return "\n".join(lines)
 
@@ -1132,11 +929,7 @@ def _project_suggestions() -> list[str]:
 # Dựng câu trả lời tài chính cục bộ từ từng kết quả, kèm cảnh báo và lỗi nếu có.
 # Chuyển kết quả có cấu trúc từ công cụ thành câu trả lời đọc được.
 def _render_local_answer(question: str, collected: dict[str, Any]) -> str:
-    lines = [
-        "Đây là câu trả lời dựa trên dữ liệu thật từ backend (tool calling).",
-        "Phân tích và dự báo mang tính tham khảo, không phải khuyến nghị đầu tư.",
-        "",
-    ]
+    lines: list[str] = []
     # Duyệt từng công cụ; kết quả lỗi được thông báo riêng và bỏ qua phần định dạng số liệu.
     for name, result in collected.items():
         if isinstance(result, dict) and result.get("error"):
@@ -1144,54 +937,21 @@ def _render_local_answer(question: str, collected: dict[str, Any]) -> str:
             continue
         # Diễn giải chỉ báo và dữ kiện xu hướng, động lượng, biến động thành các dòng dễ đọc.
         if name == "calculate_indicators":
-            lines.append(
-                f"RSI={result.get('rsi')}, MACD={result.get('macd')}, "
-                f"SMA20={result.get('sma_20')}, SMA50={result.get('sma_50')}."
-            )
-            # The summary holds structured facts, so each group is written
-            # out rather than dumped as a Python dict — the model reads
-            # "trend: uptrend" as noise, but reads the sentence as a fact.
-            summary = result.get("summary") or {}
-            for key in ("trend", "momentum", "volatility"):
-                fact = summary.get(key) or {}
-                if key == "trend":
-                    lines.append(f"Xu hướng: {_describe_trend(fact.get('code'))}")
-                elif key == "momentum" and fact.get("rsi") is not None:
-                    zone = {
-                        "rsi_elevated": "vùng cao",
-                        "rsi_depressed": "vùng thấp",
-                        "rsi_mid": "vùng trung tính",
-                    }.get(fact.get("code"), "chưa đủ dữ liệu")
-                    lines.append(f"Động lượng: RSI {fact['rsi']} ở {zone}.")
-                elif key == "volatility" and fact.get("width") is not None:
-                    position = {
-                        "bb_above": "trên dải Bollinger trên",
-                        "bb_below": "dưới dải Bollinger dưới",
-                        "bb_inside": "trong dải Bollinger",
-                    }.get(fact.get("code"), "chưa đủ dữ liệu")
-                    lines.append(
-                        # Hiển thị thước đo chiến lược backtest và lưu ý đi kèm kết quả.
-                        f"Biến động: giá đóng cửa {position}, độ rộng dải {fact['width']}."
-                    )
+            lines.append(explain_rsi(result.get("rsi")))
+            lines.append(f"Giá đóng cửa trung bình trong 20 phiên (SMA 20) là {number_vi(result.get('sma_20'))}, "
+                         f"trong 50 phiên là {number_vi(result.get('sma_50'))}.")
+            lines.append(f"MACD (chênh lệch giữa hai đường EMA) là {number_vi(result.get('macd'))}.")
+            trend = (result.get("summary") or {}).get("trend") or {}
+            if trend.get("code"):
+                lines.append(_describe_trend(trend["code"]))
         elif name == "run_backtest":
-            lines.append(
-                f"Backtest {result.get('strategy')} cho {result.get('symbol')}: "
-                f"Total Return={result.get('total_return'):.4f}, "
-                f"Win Rate={result.get('win_rate'):.4f}, "
-                f"Sharpe={result.get('sharpe_ratio'):.4f}, "
-                f"Max Drawdown={result.get('maximum_drawdown'):.4f}, "
-                f"Trades={result.get('number_of_trades')}."
-            # Tóm tắt số cửa sổ walk-forward cùng lợi nhuận kiểm thử và lợi nhuận đối chứng trung bình.
-            )
-            lines.append(result.get("disclaimer", ""))
+            lines.append(describe_simulation(question, result))
         elif name == "run_walk_forward":
             summary = result.get("summary") or {}
             lines.append(
-                f"Walk-forward {result.get('strategy')} cho {result.get('symbol')}: "
-                f"{summary.get('total_windows', 0)} cửa sổ, "
-                f"lợi nhuận test trung bình={summary.get('avg_test_return')}, "
-                # Chỉ trình bày chỉ số và giá dự báo khi công cụ xác nhận có dự báo khả dụng.
-                f"lợi nhuận buy-and-hold trung bình={summary.get('avg_benchmark_return')}."
+                f"Kiểm thử cuốn chiếu cho {result.get('symbol')} qua {summary.get('total_windows', 0)} cửa sổ thời gian liên tiếp. "
+                f"Tỷ suất sinh lời trung bình khi kiểm tra là {number_vi(summary.get('avg_test_return'), True)}, "
+                f"so với {number_vi(summary.get('avg_benchmark_return'), True)} nếu mua và nắm giữ."
             )
         elif name == "forecast_stock":
             if not result.get("forecast_available"):
@@ -1201,48 +961,99 @@ def _render_local_answer(question: str, collected: dict[str, Any]) -> str:
                 )
                 continue
             metrics = result.get("metrics") or {}
-            lines.append(
-                f"Dự báo {result.get('model_name')} cho {result.get('symbol')}: "
-                f"MAE={metrics.get('mae')}, RMSE={metrics.get('rmse')}, "
-                f"MAPE={metrics.get('mape')}, Directional Accuracy={metrics.get('directional_accuracy')}."
-            )
-            if result.get("latest_predicted") is not None:
+            predicted = result.get("latest_predicted")
+            reference = result.get("reference_close")
+            vs_today = result.get("predicted_return")
+            da = result.get("directional_accuracy")
+            if da is None:
+                da = metrics.get("directional_accuracy")
+            if predicted is not None:
+                vs_text = f", lệch {vs_today * 100:.2f}% so với giá đóng cửa gần nhất" if vs_today is not None else ""
                 lines.append(
-                    # Liệt kê chỉ số đánh giá từng mô hình hoặc thông báo chưa có mô hình được huấn luyện.
-                    f"Giá dự báo cho phiên {result.get('target_timestamp')}: "
-                    f"{result['latest_predicted']:.4f}."
+                    f"Giá đóng cửa ước tính của {result.get('symbol')} phiên {result.get('target_timestamp')}: "
+                    f"{predicted:.4f}{vs_text}."
                 )
+            if reference is not None:
+                lines.append(f"Giá đóng cửa dùng làm mốc: {float(reference):.4f}.")
+            if result.get("band_low") is not None and result.get("band_high") is not None:
+                lines.append(
+                    f"Khoảng giá ước tính từ sai số lịch sử: "
+                    f"{result['band_low']:.4f} – {result['band_high']:.4f}."
+                )
+            if da is not None:
+                lines.append(
+                    f"Tỷ lệ dự báo đúng hướng cho phiên kế tiếp trên dữ liệu kiểm tra là {number_vi(da, True)}. "
+                    "Đây không phải xác suất giá tăng ở phiên tới."
+                )
+            lines.append(
+                result.get("reading_note")
+                or "Giá thực tế có thể nằm ngoài khoảng ước tính."
+            )
             lines.append(result.get("disclaimer", ""))
+        elif name == "compare_five_session_paths":
+            lines.append(f"{result['symbol']} có {result['windows']} cửa sổ hồi cứu 5 phiên trên Gold.")
+            names = {"direct": "Hồi quy trực tiếp", "recursive": "Hồi quy đệ quy", "persistence": "Giữ nguyên giá",
+                     "arima": "ARIMA", "lstm": "LSTM"}
+            for score in result["scores"]:
+                lines.append(f"- {names[score['method']]} · MAE T+5 {score['mae_by_step'][-1]:.3f}, "
+                             f"đúng chiều từng bước {score['daily_direction_accuracy']:.1%}. "
+                             f"Sai số T+5 lớn nhất {score['worst_final_error']:.3f} ở mốc {score['worst_origin'][:10]}.")
         elif name == "compare_models":
             lines.append(f"So sánh mô hình cho {result.get('symbol')}:")
             for item in result.get("models") or []:
+                mape = item.get("mape")
                 lines.append(
-                    f"- {item.get('model_name')}: MAE={item.get('mae')}, RMSE={item.get('rmse')}, "
-                    f"MAPE={item.get('mape')}, DA={item.get('directional_accuracy')}"
-                # Hiển thị giá đóng cửa, mức thay đổi và khối lượng từ công cụ dữ liệu thị trường.
+                    f"- {item.get('model_name')}: MAE {number_vi(item.get('mae'))}, "
+                    f"RMSE {number_vi(item.get('rmse'))}, MAPE {number_vi(mape / 100 if mape is not None else None, True)}, "
+                    f"đúng hướng {number_vi(item.get('directional_accuracy'), True)}."
                 )
-            if not result.get("models"):
-                lines.append("Chưa có mô hình nào được train. Hãy train model trước.")
+            if result.get("models"):
+                lines.append("MAE và RMSE cùng đơn vị với giá. Sai số càng nhỏ, dự báo càng sát giá thực tế trong kỳ kiểm tra.")
+            else:
+                lines.append("Chưa có kết quả huấn luyện để so sánh.")
         elif name in {"query_stock_data", "get_market_summary"}:
-            close = result.get("last_close") or result.get("close")
+            close = result.get("last_close", result.get("close"))
             change = result.get("change_pct")
-            lines.append(
-                # Chọn các chỉ số tài chính cơ bản theo thứ tự định sẵn, bỏ qua giá trị thiếu.
-                f"{result.get('symbol')} close={close}, change={change}, volume={result.get('volume')}."
-            )
+            symbol = result.get("symbol")
+            if close is None or not symbol:
+                lines.append("Chưa có giá đóng cửa.")
+                continue
+            lines.append(f"{symbol} · Đóng cửa {close:,.2f} {currency_for_symbol(symbol)}.")
+            if change is not None and result.get("bars", 2) >= 2:
+                lines.append(f"Thay đổi so với phiên trước {change:+.2%}.")
+            if result.get("volume") is not None:
+                lines.append(f"Khối lượng {result['volume']:,.0f}.")
+            if result.get("latest_session"):
+                lines.append(f"Phiên {result['latest_session']}.")
         elif name == "get_fundamental_metrics":
             sym = result.get("symbol") or "mã được hỏi"
-            metrics = result.get("metrics") or {}
-            if metrics:
+            metrics = result.get("metrics") or result
+            if any(metrics.get(k) is not None for k in ("pe_ratio", "pb_ratio", "roe", "roa", "debt_to_equity", "dividend_yield", "eps")):
                 # Surface the most thesis-relevant ratios first; keep the
                 # English ticker names so the demo matches the report.
                 ordered = ["pe_ratio", "pb_ratio", "roe", "roa",
                            "debt_to_equity", "dividend_yield", "eps"]
+                lines.append(f"Chỉ số tài chính của {sym}:")
                 for key in ordered:
                     if key in metrics and metrics[key] is not None:
                         lines.append(f"{key} = {metrics[key]}")
             else:
-                lines.append(f"Chưa có metrics tài chính cho {sym}.")
+                lines.append(f"Chưa có chỉ số tài chính cho {sym}.")
+        elif name in {"get_balance_sheet", "get_income_statement", "get_cash_flow"}:
+            rows = result.get("data") or []
+            lines.append(f"{result['symbol']} có {len(rows)} kỳ báo cáo.")
+            for row in rows:
+                lines.append("- " + ", ".join(f"{k} = {v}" for k, v in row.items() if v is not None))
+        elif name == "get_market_index":
+            quote = result.get("data") or {}
+            close = quote.get("close")
+            if close is None:
+                lines.append(f"Chưa có giá chỉ số {result.get('index')}.")
+            else:
+                lines.append(f"{result['index']} đóng cửa ở {close:,.2f} điểm.")
+        elif name == "get_orderbook":
+            lines.append(f"{result['symbol']} · {result['timestamp']} · Giá mua tốt nhất "
+                         f"{result['best_bid']}, giá bán tốt nhất {result['best_ask']}.")
     return "\n".join(lines)
 
 
@@ -1257,8 +1068,8 @@ def _render_local_answer(question: str, collected: dict[str, Any]) -> str:
 def _greeting_suggestions(symbol: str) -> list[str]:
     return [
         f"Phân tích kỹ thuật {symbol}",
-        f"So sánh 3 model cho {symbol}",
-        f"Backtest MA Crossover cho {symbol}",
+        f"So sánh 3 mô hình dự báo cho {symbol}",
+        f"Mô phỏng giao cắt đường trung bình cho {symbol}",
         f"Báo cáo tài chính {symbol}",
     ]
 
@@ -1269,7 +1080,7 @@ def _fallback_suggestions(symbol: str) -> list[str]:
         f"Phân tích kỹ thuật {symbol}",
         f"RSI và MACD của {symbol}",
         f"Dự báo {symbol} bằng LSTM",
-        f"So sánh model {symbol}",
+        f"So sánh mô hình dự báo cho {symbol}",
     ]
 
 
@@ -1282,6 +1093,8 @@ def _follow_up_suggestions(symbol: str, plan: list[tuple[str, dict[str, Any]]]) 
     want to drill into. ``plan`` may be empty (pure chitchat) — in that
     case we fall back to the greeting suggestions.
     """
+    if plan and all(name in PROJECT_TOOLS for name, _ in plan):
+        return _project_suggestions()
     if not plan:
         return _greeting_suggestions(symbol)
     tool_names = {name for name, _ in plan}
@@ -1301,37 +1114,37 @@ def _follow_up_suggestions(symbol: str, plan: list[tuple[str, dict[str, Any]]]) 
     table: dict[str, list[str]] = {
         "compare_models": [
             f"Dự báo {symbol} bằng LSTM",
-            f"Backtest MA Crossover cho {symbol}",
+            f"Mô phỏng giao cắt đường trung bình cho {symbol}",
             f"Phân tích kỹ thuật {symbol}",
         ],
         "forecast_stock": [
-            f"So sánh model {symbol}",
-            f"Backtest MA Crossover cho {symbol}",
+            f"So sánh mô hình dự báo cho {symbol}",
+            f"Mô phỏng giao cắt đường trung bình cho {symbol}",
             f"RSI của {symbol} hiện tại",
         ],
         "run_backtest": [
-            f"Walk-forward validation {symbol}",
-            f"RSI Strategy cho {symbol}",
+            f"Kiểm định cuốn chiếu (walk-forward) cho {symbol}",
+            f"Mô phỏng RSI cho {symbol}",
             f"Phân tích kỹ thuật {symbol}",
         ],
         "calculate_indicators": [
             f"Dự báo {symbol} bằng LSTM",
-            f"So sánh model {symbol}",
-            f"Backtest MA Crossover cho {symbol}",
+            f"So sánh mô hình dự báo cho {symbol}",
+            f"Mô phỏng giao cắt đường trung bình cho {symbol}",
         ],
         "query_stock_data": [
             f"Tính RSI và MACD cho {symbol}",
             f"Dự báo {symbol} bằng LSTM",
-            f"Backtest MA Crossover cho {symbol}",
+            f"Mô phỏng giao cắt đường trung bình cho {symbol}",
         ],
         "get_market_summary": [
             f"Tính RSI và MACD cho {symbol}",
             f"Phân tích kỹ thuật {symbol}",
-            f"So sánh model {symbol}",
+            f"So sánh mô hình dự báo cho {symbol}",
         ],
         "get_fundamental_metrics": [
-            f"So sánh model {symbol}",
-            f"Backtest MA Crossover cho {symbol}",
+            f"So sánh mô hình dự báo cho {symbol}",
+            f"Mô phỏng giao cắt đường trung bình cho {symbol}",
             f"Phân tích kỹ thuật {symbol}",
         ],
     }

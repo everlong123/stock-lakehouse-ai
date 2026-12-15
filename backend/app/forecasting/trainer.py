@@ -158,12 +158,15 @@ def train_model(
     set_global_seed(settings.random_seed)
     extra_params = extra_params or {}
     gold = GoldLayer().read(symbol)
+    data_version = gold.attrs.get("data_version")
     if gold.empty:
         raise ModelTrainingError(
             f"No Gold data for {symbol}. Run the lakehouse pipeline first "
             f"(POST /api/v1/pipeline/run or wait for auto-refresh on startup)."
         )
 
+    if not data_version:
+        raise ModelTrainingError(f"Rebuild Gold for {symbol} before training to record its input version.")
     if end_date is not None:
         gold = _truncate_to(gold, end_date)
         if gold.empty:
@@ -313,6 +316,8 @@ def train_model(
         "symbol": symbol.upper(),
         "model_name": model_name,
         "model_version": uuid4().hex,
+        "data_version": data_version,
+        "market_feature_version": 2,
         "data_sha256": hashlib.sha256(pd.util.hash_pandas_object(clean, index=False).values.tobytes()).hexdigest(),
         "train_start": split.train["timestamp"].min(),
         "train_end": split.train["timestamp"].max(),

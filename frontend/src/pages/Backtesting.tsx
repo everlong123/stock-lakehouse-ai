@@ -8,7 +8,7 @@ import { SingleSymbolWalkForward } from "@/components/backtesting/SingleSymbolWa
 import { fetchBacktestLimits } from "@/api/backtesting";
 import { useI18n, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { strategySummary } from "@/utils/backtestLabels";
+import { strategyName, strategySummary } from "@/utils/backtestLabels";
 
 type TabId = "single" | "windows" | "population";
 
@@ -92,7 +92,7 @@ export function BacktestingPage() {
         <div className="section-head">
           <h2 className="section-title">{t("backtest.strategy_title", locale)}</h2>
           <span className="font-mono text-label uppercase text-muted">
-            {strategySpec?.label ?? strategy}
+            {strategyName(strategy, strategySpec?.label ?? strategy, locale)}
           </span>
         </div>
         <div className="pt-4">
@@ -127,7 +127,7 @@ export function BacktestingPage() {
                         active ? "text-ink" : "text-muted",
                       )}
                     >
-                      {spec.label}
+                      {strategyName(spec.id, spec.label, locale)}
                     </span>
                     <span className="block max-w-md text-label leading-snug text-muted">
                       {strategySummary(spec.id, spec.summary, locale)}

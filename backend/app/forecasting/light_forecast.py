@@ -73,6 +73,21 @@ def session_date(timestamp: Any, symbol: str | None = None) -> Any:
         return None
 
 
+def describe_input_lag(lag: int) -> str:
+    """Plain-language reason when Gold is behind the session being predicted."""
+    if lag <= 0:
+        return ""
+    if lag == 1:
+        return (
+            "Kho giá chưa có phiên giao dịch vừa rồi (trễ 1 phiên). "
+            "Cập nhật dữ liệu rồi bấm dự báo lại — không đoán trên dữ liệu cũ."
+        )
+    return (
+        f"Kho giá trễ {lag} phiên giao dịch so với phiên cần dự báo. "
+        "Cập nhật dữ liệu rồi bấm dự báo lại."
+    )
+
+
 # Đo độ cũ của lịch sử đầu vào theo ngày.
 def staleness_days(gold: pd.DataFrame, target_session: Any) -> int | None:
     """How many trading sessions the newest Gold bar lags behind the target.
@@ -220,12 +235,17 @@ def next_point(
     predicted = float(point["predicted"])
     target = session_date(point.get("timestamp"), symbol)
     lag = staleness_days(gold, target)
-    if lag is not None and lag > 0:
+    if lag is None:
+        return {"available": False, "reason": "Cannot establish input freshness for the target session."}
+    if lag > 0:
         return {
             "available": False,
-            "reason": f"Input data is {lag} trading session(s) behind. Refresh the data before forecasting.",
+            "reason": describe_input_lag(lag),
             "data_staleness_days": lag,
         }
+    from app.services.forecast_scoring import settled_closes
+    if not settled_closes(gold.tail(1), symbol):
+        return {"available": False, "reason": "Chưa xác nhận được giá đóng cửa của phiên dùng làm tham chiếu."}
     return {
         "available": True,
         "symbol": symbol.upper(),
@@ -241,6 +261,7 @@ def next_point(
         "target_open_at": pd.to_datetime(point["timestamp"], utc=True).to_pydatetime().replace(tzinfo=None),
         "input_data_end": pd.to_datetime(gold["timestamp"], utc=True).max().to_pydatetime().replace(tzinfo=None),
         "model_version": load_registry_record(symbol, model_name).get("model_version"),
+        "data_version": gold.attrs.get("data_version"),
         # How many trading sessions of history were missing when this
         # forecast was made. 0 means the data was current. See
         # `staleness_days` for why this is counted in sessions.

@@ -13,55 +13,55 @@ import { relativeTime } from "@/utils/format";
  * see WHICH check failed. Six identical tiles in a grid make the reader
  * hunt for the broken one; six rows make it the only line with a red dot.
  */
-function CheckRow({
-  label,
-  check,
-}: {
-  label: string;
-  check: QualityCheck;
-}) {
-  // Phân loại trạng thái kiểm tra để chọn màu và nội dung hiển thị.
-  const failed = check.status === "failed";
-  const warning = check.status === "warning";
-  const unavailable = check.status === "unavailable";
-
-  const dotClass = failed
-    ? "bg-negative"
-    : warning
-      ? "bg-muted"
-      : unavailable
-        ? "bg-muted"
-        : "bg-primary";
-
-  return (
-    <li className="flex items-center gap-4 border-b border-hairline py-3 last:border-b-0">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-small font-semibold text-ink">{label}</div>
-        <div className="truncate font-mono text-label text-muted">
-          {unavailable
-            ? check.reason || "không chạy được"
-            : `${check.checked} symbol · ${check.failed} lỗi · ${check.warned} cảnh báo`}
-        </div>
-      </div>
-
-      {check.offenders.length > 0 ? (
-        <div className="hidden max-w-48 truncate font-mono text-label text-muted sm:block">
-          {check.offenders.slice(0, 6).join(", ")}
-          {check.offenders.length > 6 ? ` +${check.offenders.length - 6}` : ""}
-        </div>
-      ) : null}
-
-      <div
-        className={`shrink-0 font-mono text-label uppercase ${
-          failed ? "text-negative" : unavailable ? "text-muted" : "text-muted"
-        }`}
-      >
-        {failed ? "lỗi" : unavailable ? "chưa chạy" : warning ? "cảnh báo" : "đạt"}
-      </div>
-    </li>
-  );
+function CheckRow({ name, label, check }: { name: string; label: string; check: QualityCheck }) {
+  const vi = useI18n().locale === "vi";
+  const d = check.details ?? {};
+  const n = (key: string) => Number(d[key] ?? 0).toLocaleString(vi ? "vi-VN" : "en-US");
+  const time = d.last_rejection_at ? new Date(String(d.last_rejection_at)).toLocaleDateString(vi ? "vi-VN" : "en-GB") : "";
+  const newest = d.newest_session_in_lakehouse
+    ? new Date(String(d.newest_session_in_lakehouse)).toLocaleDateString(vi ? "vi-VN" : "en-GB", { timeZone: "UTC" })
+    : "—";
+  const descriptions: Record<string, string> = vi ? {
+    plausibility: `Bộ lọc đã loại ${n("rejected_rows")} dòng bất thường${time ? " trong báo cáo ngày " + time : ""}. Các dòng này đã được chặn khi tiếp nhận.`,
+    layer_agreement: `Đã đối chiếu ${n("compared_sessions")} phiên trong ${n("window_days")} ngày giữa Bronze, Silver và Gold.`,
+    integrity: `Kiểm tra giá mở cửa, cao nhất, thấp nhất và đóng cửa của ${check.checked} mã.`,
+    freshness: `Phiên mới nhất trong kho là ${newest}. Có ${n("stale_symbols")} mã chậm hơn phiên này trên ${n("stale_after_days")} ngày. ${Number(d.missing_symbols) ? n("missing_symbols") + " mã thiếu dữ liệu." : ""}${Number(d.archived_stale) ? "Đã tách " + n("archived_stale") + " mã cũ ngoài phạm vi hỗ trợ." : ""}`,
+    source_agreement: `Có ${n("multi_source_symbols")} mã đủ dữ liệu từ nhiều nguồn để so sánh.`,
+    forming_snapshots: `Bronze giữ ${n("frozen_sessions")} bản ghi giữa phiên của ${n("symbols_with_frozen_sessions")} mã. Chúng có thể khác giá đóng cửa. Xem thêm kết quả đối chiếu ba tầng.`,
+    provider_agreement: `${d.batch_symbols ? "Chọn " + n("batch_symbols") + " mã. " : ""}${n("exact_sessions")} phiên khớp chính xác, ${n("tolerant_sessions")} phiên trong ngưỡng cho phép, ${n("stale_sessions")} phiên cần lưu ý. Không đối chiếu được ${n("provider_errors")} mã với nhà cung cấp.`,
+  } : {
+    plausibility: `${n("rejected_rows")} rows blocked at ingestion. ${time}`,
+    layer_agreement: `${n("compared_sessions")} sessions compared over ${n("window_days")} days.`,
+    integrity: `Checked daily prices for ${check.checked} symbols.`,
+    freshness: `Latest session in storage: ${newest}. ${n("stale_symbols")} stale symbols, ${n("missing_symbols")} missing. Threshold: ${n("stale_after_days")} days.`,
+    source_agreement: `${n("multi_source_symbols")} symbols had multiple sources.`,
+    forming_snapshots: `Bronze retains ${n("frozen_sessions")} mid-session observations across ${n("symbols_with_frozen_sessions")} symbols.`,
+    provider_agreement: `${n("exact_sessions")} exact matches, ${n("tolerant_sessions")} within tolerance, ${n("stale_sessions")} stale sessions, ${n("provider_errors")} provider errors.`,
+  };
+  const labels = { passed: "Đạt", warning: "Cảnh báo", unavailable: "Chưa kiểm tra được", failed: "Có lỗi" };
+  const tone = check.status === "failed" ? "text-negative" : check.status === "passed" ? "text-primary" : "text-muted";
+  return <li className="border-b border-hairline py-4 text-small last:border-b-0">
+    <div className="flex flex-wrap justify-between gap-2 font-semibold">
+      <span>{label}</span><span className={tone}>{vi ? labels[check.status] : check.status}</span>
+    </div>
+    <p className="mt-1 leading-relaxed text-muted">{check.status === "unavailable"
+      ? (vi ? "Chưa đủ dữ liệu để kết luận. Hãy thử kiểm tra lại." : "Insufficient data. Retry the check.")
+      : descriptions[name] ?? check.reason}</p>
+    {name === "provider_agreement" && d.batch_symbols != null && (
+      <p className="mt-1 font-medium">{vi
+        ? `Đối chiếu được ${check.checked}/${n("batch_symbols")} mã. Có ${check.failed} mã lệch giá.`
+        : `Compared ${check.checked}/${n("batch_symbols")} symbols. ${check.failed} symbols differed.`}</p>
+    )}
+    {name === "provider_agreement" && !!d.mismatch_sessions && (
+      <p className="text-negative">{n("mismatch_sessions")} {vi ? "phiên lệch giá" : "mismatched sessions"}</p>
+    )}
+    {check.failed > 0 && (name !== "provider_agreement" || d.batch_symbols == null) &&
+      <p className="text-negative">{vi ? "Số trường hợp lỗi" : "Failures"} · {check.failed}</p>}
+    {!!check.offenders?.length && <details className="mt-2">
+      <summary className="cursor-pointer text-primary">{vi ? "Xem ví dụ" : "Examples"} ({check.offenders.length})</summary>
+      <p className="mt-1 break-words text-muted">{check.offenders.map(s => s.replace(/(\d{4}-\d\d-\d\d):(\d+)/g, "$1 × $2")).join(", ")}</p>
+    </details>}
+  </li>;
 }
 
 /**
@@ -87,8 +87,9 @@ function CheckRow({
  * could not run proves nothing, and rendering it as green would turn an
  * outage into false reassurance.
  */
-export function QualityGatePanel() {
+export function QualityGatePanel({ latestRunId }: { latestRunId?: string }) {
   const { locale } = useI18n();
+  const vi = locale === "vi";
   const queryClient = useQueryClient();
 
   // Tải kết quả kiểm tra chất lượng gần nhất.
@@ -101,23 +102,27 @@ export function QualityGatePanel() {
   // Khởi chạy kiểm tra chất lượng theo thao tác trên giao diện.
   const runMutation = useMutation({
     mutationFn: () => runQualityGate(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["quality-gate"] }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["quality-gate"] }),
+      queryClient.invalidateQueries({ queryKey: ["system-status"] }),
+    ]),
   });
 
   const data = query.data;
   const verdict = data?.verdict ?? "unknown";
+  const attention = verdict === "failed" || verdict === "unavailable";
   const checks = data?.checks ?? {};
 
   const CHECK_LABELS: Record<string, string> =
     locale === "vi"
       ? {
-          plausibility: "Bộ lọc khả thi giá",
-          layer_agreement: "Ba tầng khớp nhau",
-          integrity: "Bar đúng luật thị trường",
-          freshness: "Mã còn cập nhật",
-          source_agreement: "Các nguồn giá khớp nhau",
-          forming_snapshots: "Bar đóng băng giữa phiên",
-          provider_agreement: "Khớp provider trực tiếp",
+          plausibility: "Lọc giá bất thường",
+          layer_agreement: "Đối chiếu ba tầng",
+          integrity: "Tính hợp lệ của giá theo phiên",
+          freshness: "Độ mới của dữ liệu",
+          source_agreement: "Đối chiếu giữa các nguồn",
+          forming_snapshots: "Bản ghi thu thập giữa phiên",
+          provider_agreement: "Đối chiếu với nhà cung cấp",
         }
       : {
           plausibility: "Plausibility screen",
@@ -129,22 +134,13 @@ export function QualityGatePanel() {
           provider_agreement: "Matches live provider",
         };
 
-  const verdictLabel =
-    verdict === "passed"
-      ? locale === "vi"
-        ? "Dữ liệu đạt"
-        : "Data verified"
-      : verdict === "warning"
-        ? locale === "vi"
-          ? "Có cảnh báo"
-          : "Warnings"
-        : verdict === "failed"
-          ? locale === "vi"
-            ? "Có lỗi"
-            : "Problems found"
-          : locale === "vi"
-            ? "Chưa kiểm tra"
-            : "Not checked yet";
+  const verdictLabel = {
+    passed: vi ? "Đạt trong phạm vi kiểm tra" : "Passed within scope",
+    warning: vi ? "Có cảnh báo" : "Warnings",
+    failed: vi ? "Có lỗi" : "Problems found",
+    unavailable: vi ? "Chưa kiểm tra được" : "Unavailable",
+    unknown: vi ? "Chưa có kết quả" : "No result",
+  }[verdict];
 
   const VerdictIcon =
     verdict === "passed" ? ShieldCheck : verdict === "unknown" ? ShieldQuestion : ShieldAlert;
@@ -153,7 +149,7 @@ export function QualityGatePanel() {
     <section>
       <div className="section-head">
         <div className="flex items-center gap-3">
-          <VerdictIcon size={16} className={verdict === "failed" ? "text-negative" : "text-muted"} />
+          <VerdictIcon size={16} className={attention ? "text-negative" : "text-muted"} />
           <h2 className="section-title">
             {locale === "vi" ? "Kiểm chứng dữ liệu" : "Data quality gate"}
           </h2>
@@ -174,6 +170,7 @@ export function QualityGatePanel() {
         </button>
       </div>
 
+      {runMutation.isError && <p className="pt-4 text-small text-negative">{vi ? "Không thể hoàn tất kiểm tra. Bên dưới là kết quả đã lưu." : "Check failed. Showing the saved report."}</p>}
       {query.isError ? (
         <p className="pt-4 text-small text-negative">
           {errorMessage(query.error, t("dashboard.err_connect", locale))}
@@ -181,7 +178,7 @@ export function QualityGatePanel() {
       ) : null}
 
       {data?.note ? (
-        <p className="pt-4 text-small text-muted">{data.note}</p>
+        <p className="pt-4 text-small text-muted">{vi ? "Chưa đọc được báo cáo chất lượng đã lưu." : data.note}</p>
       ) : null}
 
       {data && !data.note ? (
@@ -193,7 +190,7 @@ export function QualityGatePanel() {
               </div>
               <div
                 className={`mt-1 font-mono text-heading font-semibold ${
-                  verdict === "failed" ? "text-negative" : "text-ink"
+                  attention ? "text-negative" : "text-ink"
                 }`}
               >
                 {verdictLabel}
@@ -204,7 +201,11 @@ export function QualityGatePanel() {
                 {locale === "vi" ? "Kiểm tra lúc" : "Checked at"}
               </div>
               <div className="mt-1 font-mono text-small text-ink">
-                {data.checked_at ? relativeTime(data.checked_at) : "—"}
+                {data.checked_at ? <time dateTime={data.checked_at}>
+                  {new Date(data.checked_at).toLocaleString(vi ? "vi-VN" : "en-GB", {
+                    dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+                  })} UTC+7 · {relativeTime(data.checked_at)}
+                </time> : "—"}
               </div>
             </div>
             <div>
@@ -212,7 +213,8 @@ export function QualityGatePanel() {
                 {locale === "vi" ? "Xu hướng" : "Trend"}
               </div>
               <div className="mt-1 font-mono text-small text-ink">
-                {data.verdict_trend === "improving"
+                {data.history.length < 2 ? (vi ? "Chưa đủ lần đo" : "Insufficient history")
+                  : data.verdict_trend === "improving"
                   ? locale === "vi"
                     ? "đang cải thiện"
                     : "improving"
@@ -227,10 +229,26 @@ export function QualityGatePanel() {
             </div>
           </div>
 
+          {data.airflow_run_id && <p className="break-all pt-4 text-small text-muted">
+            {vi ? "Lượt kiểm tra Airflow" : "Airflow audit run"} · <code>{data.airflow_run_id}</code>
+          </p>}
+          {latestRunId && data.airflow_run_id !== latestRunId && (
+            <p className="pt-2 text-small font-medium" role="status">
+              {data.airflow_run_id
+                ? (vi ? "Báo cáo này thuộc lượt Airflow khác với lượt gần nhất." : "This report belongs to another Airflow run.")
+                : (vi ? "Báo cáo chưa có mã lượt Airflow để đối chiếu." : "This report has no Airflow run ID to compare.")}
+            </p>
+          )}
+          {data.provider_batch_size != null && data.universe_size != null && (
+            <p className="pt-4 text-small leading-relaxed text-muted">{vi
+              ? 'Lượt này chọn ' + data.provider_batch_size + ' mã để đối chiếu với nhà cung cấp. Danh mục hiện có ' + data.universe_size + ' mã. Mẫu luân phiên có thể kèm mã cần kiểm tra lại.'
+              : 'Selected ' + data.provider_batch_size + ' symbols for provider comparison. Current universe of ' + data.universe_size + ' symbols. The rotating sample can include retries.'}</p>
+          )}
           <ul className="pt-2">
             {Object.entries(checks).map(([name, check]) => (
               <CheckRow
                 key={name}
+                name={name}
                 label={CHECK_LABELS[name] ?? name}
                 check={check}
               />

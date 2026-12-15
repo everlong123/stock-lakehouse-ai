@@ -87,6 +87,8 @@ DAILY_BAR_SOURCES = frozenset(
         "yahoo_http",
         "yfinance",
         "yfinance_python",
+        "yfinance_python_vn",
+        "web_scraper_vn",
         "yfinance_eod",
         "stooq",
         "alpha_vantage",
@@ -406,7 +408,7 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
                 hour, _, minute = symbol_stamp.partition(":")
                 day_value = pd.Timestamp(day_frame["_day"].iloc[0])
                 try:
-                    row["timestamp"] = pd.Timestamp(
+                    stamp = pd.Timestamp(
                         year=day_value.year,
                         month=day_value.month,
                         day=day_value.day,
@@ -414,6 +416,10 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
                         minute=int(minute),
                         tz="UTC",
                     )
+                    # For ASX/NZX the chosen UTC hour can fall on the next
+                    # local day. Keep the aggregated bar in its original session.
+                    local_day = session_date(stamp, row.get("symbol"))
+                    row["timestamp"] = stamp + (day_value.date() - local_day)
                 except (ValueError, TypeError):
                     pass
             aggregated_rows.append(row)

@@ -15,7 +15,7 @@ import pandas as pd
 import requests
 
 from app.core.config import settings
-from app.core.constants import OHLCV_COLUMNS
+from app.core.constants import OHLCV_COLUMNS, yahoo_ticker
 from app.core.exceptions import DataSourceError
 from app.core.logging_config import get_logger
 from app.data_sources.base import StockDataProvider
@@ -57,43 +57,7 @@ class YahooHttpProvider(StockDataProvider):
     # Ánh xạ mã nội bộ sang ticker phía Yahoo.
     def _to_yahoo_symbol(self, symbol: str) -> str:
         """Add .VN for VN tickers (basic, without external provider)."""
-        symbol = symbol.upper()
-        vn_set = {"VCB", "TCB", "MBB", "ACB", "BID", "SSI", "VND", "VHM", "VRE", "KDH",
-                   "FPT", "CMG", "MWG", "HPG", "GAS", "PLX", "POW", "VNM", "SAB", "MSN",
-                   "VIC", "VPB", "CTG", "PNJ", "HDB", "STB", "TPB", "MSB", "SHB", "LPB",
-                   "OCB", "REE", "NVL", "PDR", "BCM", "SBT", "IMP", "KDC", "PC1", "HDG",
-                   "DRC", "DXG", "IDJ", "ITA", "JVC", "LSG", "MSH", "NSC", "PVT", "MBC",
-                   "DIG", "FCN", "HCM", "CTC", "SMT", "KSC", "VGC", "BVH", "PNVN", "EIB"}
-        if symbol in vn_set:
-            return f"{symbol}.VN"
-        # The hardcoded set above covers only ~58 of the ~81 HOSE/HNX/UPCoM
-        # tickers, so the rest (VCI, VJC, BMP, DGC, NLG, CTR, GVR, VCS, SZC,
-        # ...) were requested WITHOUT the .VN suffix and 404'd on Yahoo. The
-        # canonical list lives in app.core.constants.VN_SYMBOLS.
-        #
-        # The guard on GLOBAL_SYMBOLS is load-bearing. Four tickers are listed
-        # in BOTH universes with completely different companies:
-        #
-        #   FRT  - First Realty (US)   vs  FRT  (VN, Vinhomes)
-        #   NET  - Cloudflare (US)     vs  NET  (VN, Nicecom)
-        #   DBC  - Invesco DB Commodity Index ETF (US) vs DBC (VN)
-        #   HDB  - HDFC Bank ADR (US)  vs  HDB  (VN)
-        #
-        # The lakehouse keys rows by the bare ticker, so a symbol can only ever
-        # hold ONE series. For the two that already hold the US series
-        # (FRT, NET, DBC) the .VN suffix would silently swap the instrument
-        # under the same key and corrupt the history. So a symbol is only
-        # treated as Vietnamese when it is NOT part of the Yahoo-listed
-        # universe. HDB keeps its .VN mapping because it came from the
-        # hardcoded set above and Bronze already stores the VN series for it.
-        #
-        # The import is local to keep the dependency one-directional
-        # (constants.py does not import providers).
-        from app.core.constants import GLOBAL_SYMBOLS, VN_SYMBOLS
-
-        if symbol in VN_SYMBOLS and symbol not in GLOBAL_SYMBOLS:
-            return f"{symbol}.VN"
-        return symbol
+        return yahoo_ticker(symbol)
 
     def validate_symbol(self, symbol: str) -> bool:
         try:

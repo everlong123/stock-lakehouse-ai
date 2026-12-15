@@ -85,6 +85,9 @@ def build_all():
     # --- Tom tat nam sau danh muc, truoc Phan mo dau (Mau-5)
     build_abstract()
 
+    # So trang bat dau tu phan noi dung
+    T.new_section(restart_page=True)
+
     # --- Main content
     build_introduction()
     build_chapter1()

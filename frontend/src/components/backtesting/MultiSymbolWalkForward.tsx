@@ -131,6 +131,41 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   );
 }
 
+function SamplingLogic({ report }: { report: MultiSymbolReport }) {
+  const { locale } = useI18n();
+  const exchanges = report.by_exchange ?? {};
+  const groups = Object.keys(exchanges).length;
+  const inferredCap = Math.max(
+    0,
+    ...Object.values(exchanges).map((row) => row.symbols ?? 0),
+  );
+  const cap = report.config?.per_exchange || inferredCap || 8;
+  const universe = String(report.config?.universe_size ?? "—");
+  const tested = String(report.config?.symbols_tested ?? "—");
+  const fill = (key: string) =>
+    t(key, locale)
+      .replaceAll("{universe}", universe)
+      .replaceAll("{cap}", String(cap))
+      .replaceAll("{tested}", tested)
+      .replaceAll("{groups}", String(groups));
+
+  return (
+    <section className="rounded-lg border border-hairline bg-surface-2 p-4">
+      <h2 className="section-title">{t("walkforward.sample_title", locale)}</h2>
+      <ol className="mt-3 max-w-4xl space-y-2 text-small text-ink">
+        <li>{fill("walkforward.sample_step_1")}</li>
+        <li>{fill("walkforward.sample_step_2")}</li>
+        <li>{fill("walkforward.sample_step_3")}</li>
+        <li>{fill("walkforward.sample_step_4")}</li>
+      </ol>
+      <p className="mt-3 max-w-4xl text-small text-muted">{fill("walkforward.sample_result")}</p>
+      {report.config?.grouping_note ? (
+        <p className="mt-2 max-w-4xl text-small text-muted">{report.config.grouping_note}</p>
+      ) : null}
+    </section>
+  );
+}
+
 // Dựng bảng tổng hợp và phần chi tiết khi đã có báo cáo.
 function ReportBody({ report }: { report: MultiSymbolReport }) {
   const { locale } = useI18n();
@@ -231,6 +266,8 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
           </p>
         ) : null}
       </section>
+
+      <SamplingLogic report={report} />
 
       {/* The distribution. */}
       {histogram.length ? (

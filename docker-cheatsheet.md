@@ -4,7 +4,8 @@ Tài liệu tham chiếu nhanh để chạy project `stock-lakehouse-ai` trên W
 Mọi lệnh đều chạy trong **CMD as Administrator** (trừ những lệnh được đánh dấu `[user]`).
 
 > **Trạng thái stack hiện tại (đo ngày 10/11/2026):** dự án **không còn Kafka và Iceberg**.
-> Kiến trúc hiện là: MySQL + MinIO + backend + frontend + **scheduler** (cron chạy batch).
+> Kiến trúc hiện là: MySQL + MinIO + backend + frontend + **Airflow** (DAG batch).
+> Cron `scheduler` chỉ còn profile `cron`. UI Airflow: http://localhost:8088 (admin/admin).
 > Lệnh Kafka cũ đã bị gỡ khỏi file này.
 
 ---
@@ -41,8 +42,10 @@ docker compose --profile all up -d --build
 | Profile | Chạy những gì |
 |---|---|
 | `infra` | mysql, minio |
-| `app` | mysql, minio, backend, frontend, scheduler |
+| `app` | mysql, minio, backend, frontend, airflow |
 | `all` | tất cả (mặc định cho demo) |
+| `orchestration` | airflow (+ infra nếu đã chạy) |
+| `cron` | scheduler cron cũ (không chạy cùng airflow) |
 | `minimal` | mysql, minio, backend, frontend (nhẹ nhất) |
 
 **Chỉ chạy 1 container** (không build lại):

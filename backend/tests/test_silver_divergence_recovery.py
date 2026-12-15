@@ -113,25 +113,8 @@ class _FakeLayer:
     def __init__(self, frame: pd.DataFrame) -> None:
         self._frame = frame
 
-    def newest_session_close(self, symbol: str):
-        from app.lakehouse.session import newest_bar_session_close
-
-        return newest_bar_session_close(self._frame)
-
-    def recent_session_closes(self, symbol: str, limit: int = 5) -> dict:
-        from app.lakehouse.exchange_timezone import session_day_of
-
-        if self._frame.empty or "timestamp" not in self._frame.columns:
-            return {}
-        working = self._frame.copy()
-        working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
-        working = working.dropna(subset=["timestamp", "close"])
-        closes: dict = {}
-        for day, group in working.groupby(
-            working["timestamp"].map(lambda stamp: session_day_of(stamp, symbol)), sort=False
-        ):
-            closes[day] = float(group.iloc[-1]["close"])
-        return dict(sorted(closes.items(), key=lambda item: str(item[0]), reverse=True)[:limit])
+    def read_newest(self, symbol: str):
+        return self._frame.copy()
 
 
 def main() -> int:
@@ -301,7 +284,8 @@ def main() -> int:
     )
     check(
         "the probe uses the lightweight readers, not a full read",
-        "recent_session_closes(symbol" in source
+        "bronze.read_newest(symbol" in source
+        and "silver.read_newest(symbol" in source
         and "bronze.read(sym)" not in source
         and "silver.read(symbol)" not in source,
     )

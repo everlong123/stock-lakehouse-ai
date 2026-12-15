@@ -57,6 +57,22 @@ def test_single_winning_trade_matches_next_open_and_has_no_finite_profit_factor(
     assert result["profit_factor"] is None
 
 
+def test_capital_scales_dollars_not_the_verdict() -> None:
+    """All-in + proportional fees: % metrics stay put, dollars scale with cash."""
+    frame = make_ohlcv(400)
+    small = _run(frame, initial_capital=1_000.0)
+    large = _run(frame, initial_capital=100_000.0)
+    assert small["number_of_trades"] == large["number_of_trades"]
+    assert small["number_of_trades"] > 0
+    assert small["total_return"] == pytest.approx(large["total_return"], rel=1e-9)
+    assert small["win_rate"] == pytest.approx(large["win_rate"], rel=1e-9)
+    assert small["beat_benchmark"] == large["beat_benchmark"]
+    assert large["final_capital"] == pytest.approx(small["final_capital"] * 100, rel=1e-6)
+    assert large["trades"][0]["quantity"] == pytest.approx(small["trades"][0]["quantity"] * 100, rel=1e-6)
+    assert large["trades"][0]["pnl"] == pytest.approx(small["trades"][0]["pnl"] * 100, rel=1e-6)
+    assert small["trades"][0]["return_pct"] == pytest.approx(large["trades"][0]["return_pct"], rel=1e-9)
+
+
 def test_trade_pnl_reconciles_with_final_capital() -> None:
     """sum(trade.pnl) must equal final_capital - initial_capital."""
     frame = make_ohlcv(400)

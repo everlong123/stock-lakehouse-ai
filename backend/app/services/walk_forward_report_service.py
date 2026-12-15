@@ -453,10 +453,21 @@ def run_report(
             "symbols_tested": len(per_symbol),
             "universe_size": universe_size,
             "sampling": "per_exchange" if per_exchange else "even_spread",
+            "per_exchange": per_exchange or None,
+            "limit": limit or None,
+            "sampling_rule": (
+                f"Mỗi nhóm thị trường lấy tối đa {per_exchange} mã, trải đều theo thứ tự tên "
+                f"(không bốc ngẫu nhiên), để không nhóm nào chiếm mẫu."
+                if per_exchange
+                else (
+                    f"Lấy {limit} mã trải đều trên cả vũ trụ theo thứ tự tên."
+                    if limit
+                    else "Chạy toàn bộ mã có dữ liệu Bronze."
+                )
+            ),
             "grouping_note": (
-                "Groups follow ticker suffixes; NYSE/NASDAQ, Euronext, Nordic "
-                "and Vietnam are market groups. Vietnamese exchange membership "
-                "has not been independently verified."
+                "Nhóm theo hậu tố Yahoo (ví dụ .AX = ASX). Mã không hậu tố: Mỹ. "
+                "Mã Việt trong danh sách SSI: nhóm Vietnam (chưa tách HOSE/HNX/UPCoM)."
             ),
         },
         "strategy_distribution": {
@@ -545,10 +556,7 @@ def persist_report(strategy: str, payload: dict[str, Any]) -> str:
 
     # Ghi vào lưu trữ dùng chung trước, sau đó thử ghi thêm bản cục bộ.
     key = report_key(strategy)
-    try:
-        get_storage_backend().write_json(REPORT_LAYER, key, payload)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Walk-forward report could not be written to storage: %s", exc)
+    get_storage_backend().write_json(REPORT_LAYER, key, payload)
 
     filename = LOCAL_REPORT_FILES.get(strategy)
     if filename:
@@ -565,6 +573,23 @@ def persist_report(strategy: str, payload: dict[str, Any]) -> str:
             logger.warning("Walk-forward local report copy could not be written: %s", exc)
 
     return key
+
+
+def _annotate_live_universe(payload: dict[str, Any]) -> dict[str, Any]:
+    """Keep the stored 102-symbol snapshot; label today's 966 list beside it."""
+    from app.core.constants import ALL_SYMBOLS
+
+    live = len(ALL_SYMBOLS)
+    payload["live_universe_size"] = live
+    config = payload.get("config")
+    if isinstance(config, dict):
+        config["live_universe_size"] = live
+        config.setdefault(
+            "universe_size_note",
+            "universe_size is the configured list when this report was generated; "
+            "live_universe_size is today's unique ticker list. Do not treat 1005 as current.",
+        )
+    return payload
 
 
 # Đọc báo cáo tương ứng với cấu hình được yêu cầu.
@@ -588,7 +613,7 @@ def read_report(strategy: str) -> dict[str, Any] | None:
         payload = get_storage_backend().read_json(REPORT_LAYER, report_key(strategy))
         if isinstance(payload, dict):
             payload.setdefault("source", "lakehouse")
-            return payload
+            return _annotate_live_universe(payload)
     except Exception:  # noqa: BLE001 - no report in the lakehouse yet
         pass
 
@@ -602,7 +627,7 @@ def read_report(strategy: str) -> dict[str, Any] | None:
                 payload = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(payload, dict):
                     payload.setdefault("source", "local_file")
-                    return payload
+                    return _annotate_live_universe(payload)
         except Exception:  # noqa: BLE001
             pass
     return None

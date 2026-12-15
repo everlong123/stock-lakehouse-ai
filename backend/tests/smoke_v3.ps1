@@ -1,5 +1,6 @@
 # Kiểm tra các đường dẫn API theo kịch bản phiên bản 3 với thông tin trạng thái của từng yêu cầu.
 $base = "http://127.0.0.1:8000/api/v1"
+$chatToken = [guid]::NewGuid().ToString()
 
 function Quick-Test {
     param($name, $method, $url, $body = $null, $timeout = 8)
@@ -7,6 +8,7 @@ function Quick-Test {
     try {
         $params = @{ Uri = $url; Method = $method; UseBasicParsing = $true; TimeoutSec = $timeout }
         if ($body) { $params.Body = ($body | ConvertTo-Json -Depth 5); $params.ContentType = "application/json" }
+        if ($url.StartsWith("$base/agent/")) { $params.Headers = @{ "X-Anchor-Chat" = $chatToken } }
         $r = Invoke-WebRequest @params -ErrorAction Stop
         $sw.Stop()
         Write-Host ("[OK ] {0,-50} {1} {2} ({3}ms, {4}B)" -f $name, $method, $r.StatusCode, $sw.ElapsedMilliseconds, $r.Content.Length)

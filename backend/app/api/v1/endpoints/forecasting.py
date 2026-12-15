@@ -1,6 +1,6 @@
 """Forecasting endpoints."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_forecasting_service
@@ -31,6 +31,13 @@ def predict_forecast(
     service: ForecastingService = Depends(get_forecasting_service),
 ) -> dict:
     return ok(service.predict(payload.symbol.upper(), payload.model_name, payload.horizon))
+
+
+@router.get("/path-replay/{symbol}")
+def forecast_path_replay(symbol: str, version: str | None = Query(default=None, pattern=r"^[A-Za-z0-9_-]{1,96}$")) -> dict:
+    from app.forecasting.path_replay import path_replay
+
+    return ok(path_replay(symbol, version))
 
 
 # So sánh các kết quả dự báo của mã.
@@ -108,6 +115,7 @@ def published_forecasts(symbol: str) -> dict:
     from app.database.repositories.prediction_repository import PredictionRepository
     from app.database.session import check_database_connection, get_session_factory
     from app.forecasting.model_registry import list_trained_models
+    from app.services.verified_publications import latest_publications
 
     symbol = symbol.upper()
     if not check_database_connection():
@@ -116,37 +124,21 @@ def published_forecasts(symbol: str) -> dict:
     session = get_session_factory()()
     try:
         repository = PredictionRepository(session)
-        target_session = repository.latest_session_for_symbol(symbol)
-        if target_session is None:
+        registry = list_trained_models(symbol)
+        trained = [
+            {**{key: record.get(key) for key in ("model_name", "mae", "rmse", "mape", "directional_accuracy")},
+             "trained_at": record.get("created_at")}
+            for record in registry if record.get("model_name")
+        ]
+        rows = latest_publications(repository, symbol)
+        if not rows:
             return ok(
                 {
                     "symbol": symbol,
                     "target_session": None,
                     "forecasts": [],
-                    "trained_models": [],
+                    "trained_models": trained,
                     "reason": "No published forecast for this symbol.",
-                }
-            )
-
-        rows = repository.for_symbol_and_session(symbol, target_session)
-
-        # The trained models are reported separately so the reader can see
-        # WHICH models exist but did not publish a forecast for this
-        # session. That is a different statement from "the model does not
-        # exist", and the two must not be confused.
-        trained = []
-        for record in list_trained_models(symbol):
-            name = record.get("model_name")
-            if not name:
-                continue
-            trained.append(
-                {
-                    "model_name": name,
-                    "mae": record.get("mae"),
-                    "rmse": record.get("rmse"),
-                    "mape": record.get("mape"),
-                    "directional_accuracy": record.get("directional_accuracy"),
-                    "trained_at": record.get("created_at"),
                 }
             )
 
@@ -162,6 +154,8 @@ def published_forecasts(symbol: str) -> dict:
                     "horizon": row.horizon,
                     "source": row.source,
                     "source_layer": row.source_layer or "gold",
+                    "data_version": row.data_version,
+                    "model_version": row.model_version,
                     "data_staleness_days": row.data_staleness_days,
                     "created_at": row.created_at.isoformat() if row.created_at else None,
                     "actual_close": row.actual_close,
@@ -173,7 +167,7 @@ def published_forecasts(symbol: str) -> dict:
         return ok(
             {
                 "symbol": symbol,
-                "target_session": target_session.isoformat(),
+                "target_session": rows[0].target_session.isoformat(),
                 "forecasts": published,
                 "trained_models": trained,
             }
@@ -184,6 +178,19 @@ def published_forecasts(symbol: str) -> dict:
 
 # Tổng hợp độ chính xác của dự báo.
 # Tổng hợp các dự báo đã đối chiếu với giá thực tế để báo cáo độ chính xác.
+@router.get("/verified/{symbol}")
+def verified_symbol_forecasts(symbol: str, limit: int = Query(default=180, ge=1, le=1000)) -> dict:
+    """All eligible model/session pairs, with only the returned detail rows limited."""
+    from app.core.logging_config import get_logger
+    from app.services.verified_publications import verified_publications
+
+    try:
+        return ok(verified_publications(symbol.upper(), limit))
+    except Exception as exc:
+        get_logger(__name__).exception("Cannot reconcile publications for %s", symbol)
+        raise HTTPException(503, "Không đọc được dữ liệu để đối chiếu dự báo.") from exc
+
+
 @router.get("/accuracy")
 def forecast_accuracy(
     symbol: str | None = Query(default=None, description="Restrict to one symbol."),
@@ -263,6 +270,8 @@ def forecast_accuracy(
                 "direction_correct": row.direction_correct,
                 "source": row.source,
                 "data_staleness_days": row.data_staleness_days,
+                "data_version": row.data_version,
+                "model_version": row.model_version,
                 "scored_at": row.scored_at.isoformat() if row.scored_at else None,
             }
             for row in rows

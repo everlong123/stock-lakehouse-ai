@@ -222,29 +222,14 @@ class EnhancedFundamentalProvider:
 
     @staticmethod
     def _yfinance_ticker(symbol: str) -> str:
-        """Map a bare ticker to the symbol Yahoo actually lists.
+        from app.core.constants import yahoo_ticker
 
-        Vietnamese tickers have no suffix in this project's universe (the
-        lakehouse keys rows by the bare name, and the price feed comes from
-        SSI iBoard), but Yahoo only lists them as ``VCB.VN``. Without the
-        suffix every Vietnamese company returned an empty result.
-
-        The same rule the price provider uses applies here: a bare ticker is
-        Vietnamese only when it is NOT part of the Yahoo-listed universe.
-        Four tickers (FRT, NET, DBC, HDB) exist in BOTH universes with
-        completely different companies, so the guard is load-bearing.
-        """
-        from app.core.constants import GLOBAL_SYMBOLS, VN_SYMBOLS
-
-        sym = symbol.upper().strip()
-        if sym in VN_SYMBOLS and sym not in GLOBAL_SYMBOLS:
-            return f"{sym}.VN"
-        return sym
+        return yahoo_ticker(symbol)
 
     def _fetch_yahoo_http_metrics(self, symbol: str) -> FinancialMetrics | None:
         """Fetch from the raw Yahoo quoteSummary endpoint (fallback path)."""
         try:
-            url = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{symbol}"
+            url = f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{self._yfinance_ticker(symbol)}"
             params = {"modules": "summaryDetail,defaultKeyStatistics,financialData,assetProfile"}
 
             response = self.session.get(url, params=params, timeout=15)

@@ -1,0 +1,17 @@
+%%{init: {"theme": "base", "themeVariables": {
+  "primaryColor": "#DAE8FC",
+  "primaryBorderColor": "#6C8EBF",
+  "fontFamily": "Arial"
+}}}%%
+flowchart LR
+  SRC["Nguồn EOD"] --> BR
+  subgraph BR["Bronze"]
+    B1["Ghi thô Parquet\n_lineage.json"]
+  end
+  subgraph SI["Silver"]
+    S1["Lọc OHLC · múi giờ\nSửa chia tách"]
+  end
+  subgraph GO["Gold"]
+    G1["SMA RSI MACD\ntarget = shift(-1)"]
+  end
+  BR --> SI --> GO

@@ -18,57 +18,15 @@ from app.lakehouse.gold import GoldLayer
 logger = get_logger(__name__)
 
 
-FORECAST_DISCLAIMER = """
-CANH BAO QUAN TRONG - CHI Mang Tinh Tham Khao
-
-1. DU BAO GIA CO PHIEU CO DO KHONG CHAC CHAN CAO
-   - Ket qua du bao chi phan anh xu huong qua khu, khong phai du doan chan chan ve gia tuong lai.
-   - Thi truong chung khoan bi anh huong boi nhieu yeu to khong the du doan (tin tuc, tam ly nha dau tu, bien dong vi mo).
-
-2. KHONG PHAI KHUYEN NGHI DAU TU
-   - He thong nay duoc xay dung cho muc dich NGHIEN CUU HOC THUAT.
-   - Tuyet doi KHONG su dung ket qua du bao de quyet dinh mua/ban thuc te.
-
-3. VE DO CHINH XAC CUA MO HINH
-   - MAE/RMSE/MAPE chi do loi tren du lieu LICH SU, khong phan anh hieu suat tuong lai.
-   - Cac mo hinh don gian (Linear Regression, ARIMA) co gioi han trong viec nam bat dong thai thi truong phuc tap.
-   - LSTM cung chi la mo hinh thong ke, khong co "tri tue" ve thi truong.
-
-4. BACKTEST KHONG DAM BAO LOI NHUAN THUC
-   - Hieu suat qua khu trong backtest KHONG dam bao loi nhuan trong tuong lai.
-   - Backtest khong tinh den chi phi giao dich thuc te, slippage, va dieu kien thi truong khac nhau.
-
-5. NGUON GOC DU LIEU
-   - Du lieu duoc lay tu cac nguon cong khai, co the co do tre hoac sai sot.
-   - Khong co bao dam ve tinh chinh xac hoan toan cua du lieu.
-
-Nguoi dung tu chiu trach nhiem ve moi quyet dinh dau tu cua minh.
-"""
-
-
-RISK_ASSESSMENT_DISCLAIMER = """
-DANH GIA RUI RO - CHI Mang Tinh Tham Khao
-
-Chi bao rui ro (VaR, drawdown, Sharpe ratio) duoc tinh toan tu du lieu lich su
-voi cac gia dinh ve phan phoi loi nhuan. Trong thuc te:
-- Phan phoi loi nhuan thi truong thuong co "duoi beo" (fat tails), dan den danh gia rui ro thap hon thuc te.
-- Su kien "thien nga den" co the gay ra ton that lon hon nhieu so voi du doan.
-- Correlation giua cac tai san thay doi trong thoi ky khu hoang.
-
-Day la cong cu phan tich, khong phai tu van tai chinh chuyen nghiep.
-"""
-
-
-GENERAL_DISCLAIMER = """
-MUC DICH SU DUNG
-
-Anchor ho tro:
-- Tra cuu du lieu va phan tich thi truong chung khoan
-- Du bao gia bang cac mo hinh thong ke va hoc may
-- Danh gia chien luoc tren du lieu lich su
-
-Moi noi dung mang tinh THAM KHAO, KHONG phai loi khuyen dau tu.
-"""
+FORECAST_DISCLAIMER = (
+    "Sai số được đo trên dữ liệu quá khứ. Giá thực tế có thể khác dự báo. "
+    "Kết quả chỉ để tham khảo, không phải khuyến nghị đầu tư."
+)
+RISK_ASSESSMENT_DISCLAIMER = (
+    "Mức sụt giảm và hệ số Sharpe phản ánh giai đoạn đã mô phỏng. "
+    "Rủi ro thực tế có thể cao hơn."
+)
+GENERAL_DISCLAIMER = "Kết quả chỉ để tham khảo, không phải khuyến nghị đầu tư."
 
 
 def _arima_history(
@@ -265,7 +223,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     if future:
         lag = light_forecast.staleness_days(gold, light_forecast.session_date(future[0]["timestamp"], symbol))
         if lag is not None and lag > 0:
-            forecast_reason = f"Input data is {lag} trading session(s) behind. Refresh before forecasting."
+            forecast_reason = light_forecast.describe_input_lag(lag)
             future = []
     points: list[dict[str, Any]] = [*history, *future]
 
@@ -400,6 +358,7 @@ def _build_uncertainty(
     """
     from app.forecasting.uncertainty import (
         MIN_RESIDUAL_SAMPLES,
+        build_scenario_paths,
         build_band,
         collect_residuals,
         compare_with_baseline,
@@ -410,6 +369,7 @@ def _build_uncertainty(
             "available": False,
             "reason": "Chưa có dữ liệu hold-out để đo sai số thực nghiệm của mô hình.",
             "bands": [],
+            "scenarios": [],
             "levels": {},
         }
 
@@ -423,6 +383,7 @@ def _build_uncertainty(
                 f"ít hơn mức tối thiểu {MIN_RESIDUAL_SAMPLES} để dựng dải bất định đáng tin."
             ),
             "bands": [],
+            "scenarios": [],
             "levels": {},
         }
 
@@ -440,6 +401,7 @@ def _build_uncertainty(
             "available": False,
             "reason": "Không tìm được giá đóng cửa cuối cùng để làm mốc của dải bất định.",
             "bands": [],
+            "scenarios": [],
             "levels": {},
         }
 
@@ -486,6 +448,7 @@ def _build_uncertainty(
         point_estimate=headline_estimate,
         anchor_close=anchor,
     )
+    scenarios = build_scenario_paths(history, future)
 
     return {
         "available": True,
@@ -496,6 +459,7 @@ def _build_uncertainty(
         ),
         "residual_samples": len(one_step),
         "bands": bands,
+        "scenarios": scenarios,
         "levels": headline_band.get("levels", {}),
         "probability_above_anchor": headline_band.get("probability_above_anchor"),
         "band_source": headline_band.get("source"),
@@ -555,16 +519,18 @@ def _score_baseline(history: list[dict[str, Any]]) -> dict[str, Any]:
 
     actual_array = np.array(actual, dtype=float)
     naive_array = np.array(naive, dtype=float)
-    errors = np.abs(actual_array - naive_array)
-    denominator = np.maximum(np.abs(actual_array), 1e-8)
+    from app.forecasting.evaluator import evaluate_forecast
+
+    scored = evaluate_forecast(actual_array, naive_array, naive_array)
     return {
         "available": True,
         "name": "persistence",
-        "description": "Dự báo mùa: giá đóng cửa hôm nay bằng giá đóng cửa hôm qua.",
+        "description": "Cách đơn giản: phiên sau = giá đóng phiên trước.",
         "sessions": int(actual_array.size),
-        "mae": float(errors.mean()),
-        "rmse": float(np.sqrt(((actual_array - naive_array) ** 2).mean())),
-        "mape": float((errors / denominator).mean() * 100.0),
+        "mae": scored["mae"],
+        "rmse": scored["rmse"],
+        "mape": scored["mape"],
+        "directional_accuracy": scored["directional_accuracy"],
     }
 
 

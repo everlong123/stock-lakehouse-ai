@@ -1,21 +1,15 @@
-"""System / project metadata tools for the AI agent.
-
-These tools let the LLM look up real, live numbers about the platform itself
-(how many symbols are tracked, which models have been trained, how big the
-MinIO buckets are). The hardcoded :data:`PROJECT_CONTEXT` in
-:mod:`app.agent.prompts` covers the "what is this project" questions; these
-tools answer the "right now" questions that change as the lakehouse grows.
-"""
+"""Public knowledge and runtime statistics exposed to the Anchor agent."""
 
 from __future__ import annotations
 
 # Nhập các kiểu và công cụ chuẩn phục vụ đường dẫn và dữ liệu trả về.
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 # Nạp cấu hình, danh sách mã và thành phần truy cập dữ liệu của hệ thống.
+from app.agent.finance_guide import GUIDES
 from app.core.config import settings
 from app.core.constants import (
     CRYPTO_SYMBOLS,
@@ -40,8 +34,29 @@ logger = get_logger(__name__)
 
 
 # Các schema khai báo bộ lọc, giá trị mặc định và mô tả đầu vào cho tool.
+PUBLIC_GUIDES = {
+    **GUIDES,
+    "storage": "Anchor lưu dữ liệu theo các lớp Bronze, Silver và Gold. Người quản trị bản Docker Compose có thể kiểm tra MINIO_ROOT_USER và MINIO_ROOT_PASSWORD trong cấu hình triển khai. Với tài khoản riêng, hãy liên hệ người cấp quyền.",
+    "access": "Người quản trị dịch vụ quản lý tài khoản, mật khẩu và khóa API trong cấu hình triển khai. Chat chỉ có quyền gọi các công cụ phân tích và đọc thông tin công khai của Anchor.",
+    "forecast": "Đường dự báo biểu diễn giá kỳ vọng từng phiên. Các kịch bản mô phỏng minh họa những diễn biến có thể xảy ra. Đối chiếu với giá thực tế và phương pháp giữ nguyên giá để đánh giá mô hình.",
+    "evaluation": "MAE đo sai số tuyệt đối trung bình theo đơn vị giá. Tỷ lệ đúng chiều đo số bước dự báo đúng hướng tăng giảm. Walk-forward đánh giá lần lượt trên các giai đoạn sau thời điểm huấn luyện.",
+    "indicators": "SMA là trung bình động đơn giản. RSI đo tương quan giữa mức tăng và mức giảm gần đây. MACD so sánh hai trung bình động hàm mũ để theo dõi động lượng.",
+    "scope": "Anchor tra cứu dữ liệu thị trường, phân tích chỉ báo, dự báo, kiểm thử chiến lược và tra cứu thông tin dự án đã công bố.",
+}
+
+
+class PublicGuideInput(BaseModel):
+    topic: Literal["storage", "access", "forecast", "evaluation", "indicators", "scope",
+                   "close", "session", "volume", "candle", "rsi", "averages", "macd", "bollinger",
+                   "direction", "error", "drawdown", "backtest", "walk", "sharpe", "win", "lakehouse"]
+
+
+def get_public_guide(topic: str) -> dict[str, str]:
+    return {"topic": topic, "text": PUBLIC_GUIDES[topic]}
+
+
 class SymbolsInfoInput(BaseModel):
-    region: str = Field(
+    region: Literal["all", "us", "global", "vn", "crypto", "index"] = Field(
         default="all",
         description="Lọc theo khu vực: 'all' (tất cả), 'us' (Mỹ), 'global' (toàn cầu), "
         "'vn' (Việt Nam qua SSI), 'crypto', 'index'.",
@@ -56,14 +71,14 @@ class TrainedModelsInput(BaseModel):
 
 
 class SystemArchitectureInput(BaseModel):
-    detail_level: str = Field(
+    detail_level: Literal["summary", "full"] = Field(
         default="summary",
         description="'summary' = mô tả ngắn gọn; 'full' = kèm chi tiết providers & tools.",
     )
 
 
 class StorageStatsInput(BaseModel):
-    layer: str = Field(
+    layer: Literal["all", "bronze", "silver", "gold", "models", "backtests", "fundamentals", "silver_fundamentals"] = Field(
         default="all",
         description="Lớp lakehouse: 'all' (tổng), 'bronze', 'silver', 'gold', 'models', 'fundamentals'.",
     )
@@ -252,7 +267,7 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
             }
     except Exception as exc:  # noqa: BLE001
         logger.warning("get_trained_models failed: %s", exc)
-        out["error"] = str(exc)
+        out["error"] = "Chưa đọc được danh mục mô hình."
 
     # Kiến trúc được hỗ trợ không đồng nghĩa với mô hình đã được huấn luyện.
     out["model_architecture_supported"] = [
@@ -265,12 +280,10 @@ def get_trained_models(symbol: str | None = None) -> dict[str, Any]:
 
 # Trả mô tả các thành phần hệ thống khi người dùng hỏi về Anchor.
 def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
-    """Mô tả kiến trúc hệ thống (Bronze → Silver → Gold, providers, tech stack).
+    """Mô tả kiến trúc Anchor và lịch cập nhật đã cấu hình."""
+    from app.agent.tool_registry import TOOL_FUNCTIONS
+    from app.services.auto_refresh import get_service
 
-    Dùng kèm PROJECT_CONTEXT trong system prompt: prompt mang thông tin tóm
-    tắt, tool này mang thông tin runtime (storage backend đang dùng là gì,
-    có bật Spark không...).
-    """
     storage = get_storage_backend()
     # Chuẩn hóa mức chi tiết; thông tin runtime lấy từ cấu hình và backend hiện hành.
     detail_level = (detail_level or "summary").lower().strip()
@@ -279,7 +292,7 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
         "project_name": settings.app_name,
         "purpose": (
             "Nền tảng phân tích thị trường, dự báo chứng khoán và đánh giá chiến lược "
-            "với tính năng AI Agent. Kết quả mang tính tham khảo, không phải tư vấn đầu tư."
+            "với tính năng AI Agent."
         ),
         "layers": {
             "bronze": {
@@ -296,7 +309,6 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
             },
             "gold": {
                 "description": "Features + targets phục vụ ML (không look-ahead leakage).",
-                "feature_columns_count": 23,
                 "targets": ["target_close_next", "target_return_next", "target_direction_next"],
             },
         },
@@ -315,16 +327,16 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
             "strategies": ["ma_crossover", "rsi_strategy"],
             "validation": "walk-forward (train_period_days, test_period_days)",
         },
-        "auto_refresh": {
-            "on_startup": True,
-            "interval_seconds": 6 * 3600,
-            "scope": "Bronze → Silver → Gold cho tất cả symbols.",
-        },
+        "auto_refresh": get_service().schedule(),
         "tech_stack": {
             "backend": "FastAPI (Python 3.11+)",
             "storage": "MinIO (S3-compatible) — fallback local filesystem khi MinIO down.",
             "metadata_db": "MySQL (Alembic migrations, pymysql driver).",
-            "ingestion": "Cron-driven batch (container `scheduler`, crontab trong backend/crontab) — đọc provider rồi ghi thẳng Bronze.",
+            "ingestion": (
+                "Apache Airflow (DAG `lakehouse_daily`, UI :8088) gọi "
+                "`scripts/run_scheduled_job.py` trong container batch tách khỏi API. "
+                "Cron `scheduler` còn là phương án dự phòng (profile `cron`)."
+            ),
             "live_view": "Server-Sent Events từ bộ nhớ đệm trong tiến trình (không có message broker).",
             "compute": "Pandas (mặc định), PySpark (opt-in, USE_SPARK=true).",
             "frontend": "React + Vite (FE tách biệt, giao tiếp qua REST).",
@@ -335,22 +347,8 @@ def get_system_architecture(detail_level: str = "summary") -> dict[str, Any]:
             "use_spark": settings.use_spark,
             "llm_provider": settings.llm_provider,
         },
-        "agent_tools_count": 17,
-        "agent_tools": [
-            "query_stock_data", "get_market_summary",
-            "calculate_indicators",
-            "forecast_stock", "compare_models",
-            "run_backtest", "run_walk_forward",
-            "get_fundamental_metrics", "get_income_statement",
-            "get_balance_sheet", "get_cash_flow",
-            "get_market_index", "get_orderbook",
-            "get_symbols_info", "get_trained_models",
-            "get_system_architecture", "get_storage_stats",
-        ],
-        "disclaimer": (
-            "Kết quả phân tích và dự báo mang tính tham khảo, KHÔNG phải khuyến nghị "
-            "đầu tư và KHÔNG cam kết lợi nhuận tương lai."
-        ),
+        "agent_tools_count": len(TOOL_FUNCTIONS),
+        "agent_tools": sorted(TOOL_FUNCTIONS),
     }
 
     # Chế độ đầy đủ bổ sung tên biến môi trường và chi tiết nguồn dữ liệu Việt Nam.
@@ -381,6 +379,8 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
     """
     # Chuẩn hóa bộ lọc và xác định các lớp được thống kê khi chọn tất cả.
     layer = (layer or "all").lower().strip()
+    if layer == "fundamentals":
+        layer = "silver_fundamentals"
     layers = (
         ("bronze", "stock-bronze"),
         ("silver", "stock-silver"),
@@ -406,24 +406,16 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
     # Với MinIO, thử cộng kích thước object theo byte và quy đổi sang MiB.
     def _stats_for(name: str) -> dict[str, Any]:
         try:
-            count = int(storage.count_objects(name, ""))
-        except Exception as exc:  # noqa: BLE001
-            return {"count": -1, "error": str(exc)}
-        info: dict[str, Any] = {"count": count}
-        # MinIO exposes bucket-level size through list_objects; try it best-effort.
-        try:
-            bucket = getattr(storage, "_bucket", lambda _n: None)(name)
-            if bucket and backend_name == "minio":
-                client = getattr(storage, "client", None)
-                if client is not None:
-                    total_bytes = 0
-                    for obj in client.list_objects(bucket, prefix="", recursive=True):
-                        total_bytes += int(getattr(obj, "size", 0) or 0)
-                    info["total_bytes"] = total_bytes
-                    info["size_mb"] = round(total_bytes / (1024 * 1024), 2)
-        except Exception as exc:  # noqa: BLE001
-            info["size_error"] = str(exc)
-        return info
+            if backend_name == "minio":
+                objects = storage.client.list_objects(storage._bucket(name), prefix="", recursive=True)
+                count = total_bytes = 0
+                for obj in objects:
+                    count += 1
+                    total_bytes += obj.size
+                return {"count": count, "total_bytes": total_bytes, "size_mb": round(total_bytes / 2**20, 2)}
+            return {"count": int(storage.count_objects(name, ""))}
+        except Exception:
+            return {"count": -1, "error": "Không đọc được thống kê lớp lưu trữ."}
 
     # Chọn toàn bộ lớp đã khai báo hoặc chỉ lớp được truyền vào.
     target_layers = (
@@ -440,6 +432,13 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
         if c and c > 0:
             payload["summary"]["total_objects"] += c
             payload["summary"]["layers_with_data"] += 1
+
+    stats = payload["buckets"].values()
+    payload["summary"]["complete"] = all(item["count"] >= 0 for item in stats)
+    if all("total_bytes" in item for item in stats):
+        payload["summary"]["total_bytes"] = sum(item["total_bytes"] for item in stats)
+    if not payload["summary"]["complete"]:
+        payload["summary"]["total_objects"] = None
 
     # Đếm số mã có phân vùng thực tế, tách biệt với số object trong từng lớp.
     # Add a lightweight live sample from the layer record_count wrappers —

@@ -15,7 +15,7 @@ from typing import Any
 import pandas as pd
 
 from app.core.config import settings
-from app.core.constants import OHLCV_COLUMNS, SUPPORTED_INTERVALS
+from app.core.constants import OHLCV_COLUMNS, SUPPORTED_INTERVALS, yahoo_ticker
 from app.core.exceptions import DataSourceError, DataValidationError
 from app.core.logging_config import get_logger
 from app.data_sources.base import StockDataProvider
@@ -168,7 +168,8 @@ class YFinancePythonProvider(StockDataProvider):
                 interval,
             )
 
-        ticker = self.yf.Ticker(symbol)
+        listed = yahoo_ticker(symbol)
+        ticker = self.yf.Ticker(listed)
         try:
             if start_arg and end_arg:
                 raw = ticker.history(
@@ -188,7 +189,12 @@ class YFinancePythonProvider(StockDataProvider):
         except Exception as exc:
             raise DataSourceError(f"yfinance request failed for {symbol}: {exc}") from exc
 
-        frame = self._normalize(raw, symbol, self.source_name)
+        if listed.endswith(".VN") and interval == "1d" and raw is not None and not raw.empty:
+            # Yahoo labels daily bars at local midnight. Preserve the local session date.
+            raw = raw.copy()
+            raw.index = pd.DatetimeIndex(raw.index.date, tz="Asia/Ho_Chi_Minh") + pd.Timedelta(hours=9)
+        source = "yfinance_python_vn" if listed.endswith(".VN") else self.source_name
+        frame = self._normalize(raw, symbol, source)
 
         # Apply optional filters explicitly (yfinance may return extra history)
         if start is not None:
@@ -246,7 +252,7 @@ class YFinancePythonProvider(StockDataProvider):
     def get_company_info(self, symbol: str) -> dict[str, Any]:
         """Return the static company profile (sector, market cap, ...)."""
 
-        ticker = self.yf.Ticker(symbol.upper())
+        ticker = self.yf.Ticker(yahoo_ticker(symbol))
         try:
             info = ticker.info or {}
         except Exception as exc:

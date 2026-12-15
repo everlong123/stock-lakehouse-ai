@@ -88,12 +88,12 @@ export function PublishedForecastComparison({
               </div>
               <p className="mt-3 font-display text-heading font-semibold tabular-nums text-ink">{formatPrice(forecast.predicted_close, quoteCurrency)}</p>
               {isUsableNumber(forecast.actual_close) ? (
-                <p className="mt-1 text-small text-muted">{vi ? "Đóng cửa thực tế" : "Actual close"}: {formatPrice(forecast.actual_close, quoteCurrency)}</p>
+                <p className="mt-1 text-small text-muted">{vi ? "Giá đã ghi khi chấm" : "Close recorded at scoring"} · {formatPrice(forecast.actual_close, quoteCurrency)}</p>
               ) : null}
               <details className="mt-3 border-t border-hairline pt-2 text-small">
-                <summary className="cursor-pointer font-medium text-primary">{vi ? "Xem độ chính xác lịch sử" : "View historical accuracy"}</summary>
+                <summary className="cursor-pointer font-medium text-primary">{vi ? "Xem lệch lịch sử" : "View historical miss"}</summary>
                 <dl className="mt-2 flex justify-between gap-3 text-muted">
-                  <div><dt>MAE</dt><dd className="font-mono text-ink">{metric && isUsableNumber(metric.mae) ? Number(metric.mae).toFixed(2) : "—"}</dd></div>
+                  <div><dt>{vi ? "Sai số MAE" : "Typical miss"}</dt><dd className="font-mono text-ink">{metric && isUsableNumber(metric.mae) ? Number(metric.mae).toFixed(2) : "—"}</dd></div>
                   <div><dt>{vi ? "Đúng hướng" : "Direction"}</dt><dd className="font-mono text-ink">{metric && isUsableNumber(metric.directional_accuracy) ? formatPercent(metric.directional_accuracy) : "—"}</dd></div>
                 </dl>
               </details>
@@ -117,7 +117,7 @@ export function PublishedForecastComparison({
               <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">
                 MAE lịch sử
               </th>
-              <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">                Đúng hướng
+              <th className="px-4 py-3 text-right font-mono text-label uppercase text-muted">Đúng hướng lịch sử
               </th>
             </tr>
           </thead>
@@ -137,7 +137,7 @@ export function PublishedForecastComparison({
                     <div className="font-semibold text-ink">{MODELS.find((item) => item.id === forecast.model_name)?.label ?? forecast.model_name}</div>
                     {scored ? (
                       <div className="mt-1 font-mono text-small text-muted">
-                        Thực tế {formatPrice(forecast.actual_close, quoteCurrency)}
+                        Giá đã ghi khi chấm · {formatPrice(forecast.actual_close, quoteCurrency)}
                       </div>
                     ) : null}
                   </td>
@@ -178,7 +178,7 @@ export function PublishedForecastComparison({
       {targetSession ? <p className="mt-3 text-small text-muted">{vi ? "Phiên dự báo" : "Forecast session"}: {targetSession}</p> : null}
       <details className="mt-2 text-small text-muted">
         <summary className="cursor-pointer font-medium text-primary">{vi ? "Nguồn và cách đánh giá" : "Source and evaluation"}</summary>
-        <p className="mt-2">{vi ? "Dự báo đã được ghi trước phiên. MAE và tỉ lệ đúng hướng đo trên dữ liệu kiểm tra lịch sử của từng mô hình." : "Forecasts were recorded before the session. MAE and directional accuracy come from each model's historical test set."}</p>
+        <p className="mt-2">{vi ? "Giá dự báo lấy từ sổ công bố. MAE và tỷ lệ đúng hướng trong bảng đo trên tập kiểm tra lịch sử của từng mô hình." : "Forecast prices come from the publication ledger. MAE and directional accuracy in this table come from each model's historical test set."}</p>
         <p className="mt-1 font-mono text-label">{forecasts[0]?.source ?? "auto_eod_batch"} · {forecasts[0]?.source_layer ?? "gold"}</p>
       </details>
     </div>

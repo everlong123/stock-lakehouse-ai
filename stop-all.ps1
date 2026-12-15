@@ -36,54 +36,11 @@ function Stop-Dev {
     $rootPattern = [regex]::Escape($root)
     $targets = New-Object 'System.Collections.Generic.HashSet[int]'
 
-    # The set of Python interpreters this project is allowed to touch.
-    #
-    # WHY THIS IS NOT JUST "the venv python"
-    # ---------------------------------------
-    # A venv's `python.exe` is a thin launcher: on this machine it re-execs
-    # the SYSTEM interpreter (C:\Users\acer\AppData\Local\Programs\Python\
-    # Python311\python.exe) and passes the venv through PYTHONHOME/PYTHONPATH.
-    # So every WORKER process the backend spawns reports the system
-    # interpreter as its ExecutablePath, not the venv one.
-    #
-    # Symptom seen on 23/11/2026: 17 orphaned `multiprocessing.spawn` workers
-    # (their parent uvicorn had already been killed) kept a handle on
-    # `backend/logs/dev-backend.log`. The new backend could then not open
-    # that log for appending, so it died silently and `start-all.ps1`
-    # reported "Backend did not start within 120s" - with NO error anywhere.
-    #
-    # The fix has two parts:
-    #   1. recognise the system interpreter as ours too, so these workers
-    #      are killed on the next stop;
-    #   2. recognise a worker whose command line mentions multiprocessing
-    #      AND whose executable is one of our interpreters, even when the
-    #      project path is absent from the command line.
-    $allowedPython = New-Object 'System.Collections.Generic.HashSet[string]'
-    foreach ($exe in @($python, $pythonw)) {
-        if (Test-Path -LiteralPath $exe) { [void]$allowedPython.Add((Get-Item -LiteralPath $exe).FullName) }
-    }
-    # The system interpreter the venv is built on (read from pyvenv.cfg).
-    $pyvenvCfg = Join-Path $root "backend\.venv\pyvenv.cfg"
-    if (Test-Path -LiteralPath $pyvenvCfg) {
-        $homeLine = Get-Content -LiteralPath $pyvenvCfg -ErrorAction SilentlyContinue |
-            Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1
-        if ($homeLine) {
-            $homeDir = ($homeLine -split '=', 2)[1].Trim()
-            foreach ($name in @('python.exe', 'pythonw.exe')) {
-                $candidate = Join-Path $homeDir $name
-                if (Test-Path -LiteralPath $candidate) { [void]$allowedPython.Add((Get-Item -LiteralPath $candidate).FullName) }
-            }
-        }
-    }
-
+    # Workers can use the system interpreter shared by other projects.
+    # Identify our launchers first, then follow their descendants below.
     foreach ($process in $processes) {
         $command = $process.CommandLine
-        $isOurPython = $false
-        if ($process.ExecutablePath -and $allowedPython.Contains($process.ExecutablePath)) {
-            $isOurPython = $true
-        }
-        if ($command -match $rootPattern) { $isOurPython = $true }
-
+        $isOurPython = $process.ExecutablePath -in @($python, $pythonw) -or $command -match $rootPattern
         $backend = $process.Name -in @("python.exe", "pythonw.exe") -and $isOurPython -and
             $command -match 'uvicorn\s+app\.main|multiprocessing\.(spawn|resource_tracker)|daily_refresh\.py'
         $frontend = $process.Name -eq "node.exe" -and $command -match $rootPattern -and $command -match 'vite'

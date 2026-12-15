@@ -1,3 +1,4 @@
+import { ReadingGuide } from "@/components/common/ReadingGuide";
 // Dựng khung chung và đặt nội dung của đường dẫn hiện hành vào vùng trang.
 import { Outlet, useLocation } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
@@ -41,16 +42,17 @@ export function MainLayout() {
       <MarketTape />
       <main
         key={location.pathname}
-        className="page-enter mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 sm:py-8"
+        className="page-enter mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-8 sm:py-8"
       >
+        <ReadingGuide />
         <Outlet />
       </main>
-      <footer className="mt-8 border-t border-hairline bg-surface/60 px-6 py-5">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-label uppercase text-muted">
+      <footer className="mt-6 border-t border-hairline px-6 py-4">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+          <span className="text-label text-muted">
             © {new Date().getFullYear()} {t("app.title", locale)}
           </span>
-          <span className="font-mono text-label uppercase text-muted">
+          <span className="text-label text-muted">
             {t("app.footer_disclaimer", locale)}
           </span>
         </div>

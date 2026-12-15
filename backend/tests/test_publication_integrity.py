@@ -38,6 +38,48 @@ def payload(**changes):
             "predicted_close": 110., "source": "manual_api", **changes}
 
 
+def test_publication_uses_original_issuer_even_after_gold_repair(repository, monkeypatch):
+    from app.services import forecast_scoring as scoring
+    from app.services.verified_publications import latest_publications
+
+    def read_version(symbol, version):
+        sources = ["ssi_vn"] if version == "repaired" else ["ssi_vn", "yfinance_python"]
+        return pd.DataFrame({"symbol": symbol, "source": sources})
+
+    storage = SimpleNamespace(exists=lambda layer, path: "legacy" not in path)
+    monkeypatch.setattr(scoring, "GoldLayer", lambda: SimpleNamespace(storage=storage, read_version=read_version))
+    monkeypatch.setattr("app.services.verified_publications.has_settled_reference", lambda row: True)
+    scoring._pxs_input_is_vietnamese.cache_clear()
+    try:
+        for model, version in enumerate([None, "legacy", "mixed", "repaired"]):
+            repository.upsert(payload(symbol="PXS", model_name=str(model), data_version=version,
+                                      target_open_at=datetime(2099, 1, 5, 2)))
+        assert [row.data_version for row in latest_publications(repository, "PXS")] == ["repaired"]
+    finally:
+        scoring._pxs_input_is_vietnamese.cache_clear()
+
+
+@pytest.mark.parametrize(("received", "published", "price", "expected"), [
+    ("2026-12-15T18:00Z", "2026-12-15T22:00Z", 329.3, False),
+    ("2026-12-15T21:20Z", "2026-12-15T21:19Z", 329.3, False),
+    ("2026-12-15T21:20Z", "2026-12-15T22:00Z", 325, False),
+    ("2026-12-15T21:20Z", "2026-12-15T22:00Z", 329.3, True),
+])
+def test_reference_is_the_close_available_when_published(monkeypatch, received, published, price, expected):
+    from app.services import forecast_scoring as scoring
+    stamp = pd.Timestamp("2026-12-15T14:30Z")
+    bar = pd.DataFrame([dict(symbol="AAPL", timestamp=stamp, close=329.3, source="yahoo_http", ingestion_time=received)])
+    storage = SimpleNamespace(exists=lambda *args: True)
+    monkeypatch.setattr(scoring, "GoldLayer", lambda: SimpleNamespace(storage=storage, read_version=lambda *a, **kw: bar))
+    scoring._input_reference.cache_clear()
+    try:
+        forecast = SimpleNamespace(symbol="AAPL", data_version="test-version", input_data_end=stamp,
+                                   created_at=pd.Timestamp(published), reference_close=price)
+        assert scoring.has_settled_reference(forecast) == expected
+    finally:
+        scoring._input_reference.cache_clear()
+
+
 def test_retry_does_not_rewrite_the_original_publication_time(repository):
     record = repository.upsert(payload())
     record.created_at = datetime(2026, 1, 1)
@@ -46,11 +88,156 @@ def test_retry_does_not_rewrite_the_original_publication_time(repository):
     assert record.created_at == datetime(2026, 1, 1)
 
 
+def test_dashboard_reconciles_all_forward_rows_before_limiting_details(repository, monkeypatch):
+    from sqlalchemy.orm import sessionmaker
+    from app.services import verified_publications as verification
+
+    day = date(2026, 1, 5)
+    issued = datetime(2026, 1, 4, 12)
+    opened = datetime(2026, 1, 5, 14, 30)
+    for model, source, creation, reference in [
+        ("correct", "auto_eod_batch", issued, 100), ("wrong", "manual_api", issued, 107),
+        ("flat", "manual_api", issued, 105), ("late", "manual_api", opened, 100),
+        ("backfill", "backfill_walk_forward", issued, 100),
+    ]:
+        repository.session.add(Prediction(**payload(model_name=model, target_session=day,
+            data_version="input-version", input_data_end=datetime(2026, 1, 2, 14, 30),
+            target_open_at=opened, created_at=creation, reference_close=reference, source=source,
+            actual_close=90, direction_correct=0)))
+    repository.session.commit()
+    frame = pd.DataFrame([{"timestamp": opened, "ingestion_time": "2026-01-05T21:20Z",
+                           "source": "yahoo_http", "close": 105, "symbol": "AAPL"}])
+    frame.attrs["data_version"] = "gold-v1"
+    monkeypatch.setattr(verification, "GoldLayer", lambda: SimpleNamespace(read_window=lambda *args: frame))
+    monkeypatch.setattr(verification, "get_session_factory", lambda: sessionmaker(repository.session.bind))
+    monkeypatch.setattr(verification, "has_settled_reference", lambda row: True)
+    result = verification.verified_publications("AAPL", limit=1)
+    summary = result["summary"]
+    assert (summary["verified"], summary["direction_hits"], summary["direction_count"]) == (3, 1, 2)
+    assert summary["directional_accuracy"] == 0.5
+    assert result["gold_version"] == "gold-v1" and result["excluded"]["timing"] == 1
+    assert len(result["series"]) == 1 and result["series"][0]["actual_close"] == 105
+    assert set(repository.session.scalars(select(Prediction.actual_close))) == {90}
+
+
+def test_asx_close_stamp_cannot_extend_the_publication_deadline(repository, monkeypatch):
+    from app.forecasting import sessions
+    from app.services import verified_publications as verification
+    from sqlalchemy.orm import sessionmaker
+
+    # 16:10 Sydney bar, on a day when the regular session began at 10:00.
+    stamps = pd.date_range(end="2026-01-05 05:10Z", periods=40, freq="B")
+    frame = pd.DataFrame({"timestamp": stamps, "symbol": "BHP.AX"})
+    monkeypatch.setattr(sessions, "_now", lambda: datetime(2026, 1, 6, 1, tzinfo=timezone.utc))
+    assert sessions.future_session_timestamps(frame, stamps[-1], 1) == [pd.Timestamp("2026-01-06 23:00Z")]
+    repository.session.add(Prediction(**payload(symbol="BHP.AX", target_session=date(2026, 1, 6),
+        created_at=datetime(2026, 1, 6, 1), target_open_at=datetime(2026, 1, 6, 5, 10))))
+    repository.session.commit()
+    monkeypatch.setattr(verification, "get_session_factory", lambda: sessionmaker(repository.session.bind))
+    result = verification.verified_publications("BHP.AX", 180)
+    monkeypatch.setattr(verification, "has_settled_reference", lambda row: True)
+    assert verification.latest_publications(repository, "BHP.AX") == []
+    assert result["excluded"]["timing"] == 1
+    assert result["summary"]["directional_accuracy"] is None
+
+
+@pytest.mark.parametrize("symbol", ["NET", "DBC", "FRT"])
+def test_overlapping_us_tickers_use_new_york_for_open_and_settlement(symbol):
+    from app.lakehouse.market_hours import session_bounds
+    assert session_bounds(symbol, date(2026, 12, 15)) == (
+        pd.Timestamp("2026-12-15T14:30Z"), pd.Timestamp("2026-12-15T21:15Z"))
+
+
+@pytest.mark.parametrize("entry", ["individual", "batch"])
+def test_live_scoring_requires_a_post_close_observation(repository, monkeypatch, entry):
+    from app.services import forecast_scoring
+
+    target = date(2026, 12, 15)
+    row = Prediction(**payload(symbol="FPT", target_session=target,
+                                    target_open_at=datetime(2026, 12, 15, 2),
+                                    input_data_end=datetime(2026, 12, 14, 2), data_version="fpt-14"))
+    row.created_at = datetime(2026, 12, 14, 12)
+    repository.session.add(row)
+    repository.session.flush()
+    bar = pd.DataFrame([{"timestamp": "2026-12-15T02:00Z", "close": 47500.,
+                         "symbol": "FPT", "source": "yahoo_http",
+                         "ingestion_time": "2026-12-15T04:54Z"}])
+    monkeypatch.setattr(forecast_scoring, "GoldLayer", lambda: SimpleNamespace(read=lambda symbol: bar))
+    monkeypatch.setattr(forecast_scoring, "_input_reference", lambda *args: (
+        pd.Timestamp("2026-12-14T02:00Z"), pd.Timestamp("2026-12-14T09:00Z"), row.reference_close))
+    monkeypatch.setattr(forecast_scoring.pd.Timestamp, "now",
+                        classmethod(lambda cls, tz=None: cls("2026-12-16", tz=tz)))
+    def run():
+        if entry == "individual":
+            return forecast_scoring.score_symbol("FPT", db=repository.session)
+        return forecast_scoring.score_all(["FPT"], db=repository.session)
+
+    assert run()["scored"] == 0
+    assert row.actual_close is None
+    bar.loc[0, ["ingestion_time", "close"]] = ["2026-12-15T09:17Z", 48700.]
+    assert run()["scored"] == 1
+    assert row.actual_close == 48700.
+    assert run()["scored"] == 0
+
+
+def test_cutoffs_cover_the_picker_and_follow_exchange_time():
+    from app.core.constants import configured_universe
+    from app.services.forecast_scoring import observation_cutoff
+
+    day = date(2026, 12, 15)
+    assert all(observation_cutoff(s, day) is not None for s in configured_universe())
+    assert observation_cutoff("COIN", day) == pd.Timestamp("2026-12-15T21:15Z")
+    assert observation_cutoff("AAPL", date(2026, 7, 1)) == pd.Timestamp("2026-07-01T20:15Z")
+    assert observation_cutoff("BTC-USD", day) == pd.Timestamp("2026-12-16T00:00Z")
+    assert observation_cutoff("BHP.AX", day) == pd.Timestamp("2026-12-15T06:00Z")
+
+
+def test_replay_and_live_queries_and_scores_are_independent(repository):
+    original = payload()
+    live = repository.upsert(original)
+    repository.upsert(payload(source="backfill_walk_forward", model_name="arima"))
+    repository.upsert(payload(source="backfill_walk_forward", target_session=date(2099, 1, 6)))
+    assert repository.latest_session_for_symbol("AAPL", published_only=True) == live.target_session
+    assert repository.for_symbol_and_session("AAPL", live.target_session, published_only=True) == [live]
+    repository.score({**original, "actual_close": 105.})
+    assert repository.score({**original, "actual_close": 80.}) is None
+    assert live.actual_close == 105.
+
+
+def test_backfill_job_skips_a_colliding_unscored_publication(repository, monkeypatch):
+    from app.forecasting import model_registry
+    from app.lakehouse import gold as gold_module
+    from app.services import forecast_backfill
+
+    original = repository.upsert(payload(target_session=date(2025, 7, 1)))
+    monkeypatch.setattr(model_registry, "load_evaluation_model", lambda *args: object())
+    monkeypatch.setattr(forecast_backfill, "load_registry_record", lambda *args: {})
+    monkeypatch.setattr(gold_module, "GoldLayer", lambda: SimpleNamespace(
+        read=lambda s: pd.DataFrame({"symbol": [s]})))
+    points = [{"timestamp": f"2025-07-0{day}T13:30Z", "actual": 100., "predicted": 103.}
+              for day in (1, 2)]
+    monkeypatch.setattr(forecast_backfill, "holdout_history", lambda *args, **kwargs: points)
+    result = forecast_backfill.backfill_symbol("AAPL", "linear_regression", db=repository.session)
+    assert result["stored"] == 1
+    assert original.actual_close is None
+    replay = repository.for_symbol_and_session("AAPL", date(2025, 7, 2))[0]
+    assert replay.actual_close == 100. and replay.source == "backfill_walk_forward"
+
+
 def test_provenance_change_is_archived_even_if_the_price_is_identical(repository):
     repository.upsert(payload(model_version="first"))
     repository.upsert(payload(model_version="second"))
     revision = repository.session.scalars(select(PredictionRevision)).one()
     assert revision.payload["model_version"] == "first"
+
+
+def test_gold_version_change_archives_the_previous_input(repository):
+    repository.upsert(payload(data_version="gold-a"))
+    current = repository.upsert(payload(data_version="gold-b"))
+    repository.upsert(payload(data_version="gold-b"))
+    revision = repository.session.scalars(select(PredictionRevision)).one()
+    assert revision.payload["data_version"] == "gold-a"
+    assert current.data_version == "gold-b"
 
 
 def test_scored_publication_provenance_is_immutable(repository):

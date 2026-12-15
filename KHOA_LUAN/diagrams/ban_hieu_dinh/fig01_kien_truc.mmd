@@ -1,0 +1,11 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"17px","primaryColor":"#edf4f8","primaryBorderColor":"#537790","primaryTextColor":"#17354a","lineColor":"#506777","tertiaryColor":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#647c8e"},"flowchart":{"htmlLabels":false,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":9},"nodeSpacing":10,"rankSpacing":32,"padding":12},"block":{"padding":10}}}%%
+flowchart LR
+  D["Nhà cung cấp<br/>dữ liệu thị trường"] --> I["Nạp và chuẩn hóa<br/>Bronze → Silver → Gold"]
+  I --> L[("MinIO<br/>Tệp Parquet")]
+  V["Giao diện web<br/>React"] <-->|REST| A["Máy chủ ứng dụng<br/>FastAPI"]
+  A <--> L
+  A <--> B[("MySQL<br/>Siêu dữ liệu")]
+  A <--> M["Dự báo và kiểm định"]
+  A <--> T["Trợ lý AI<br/>Gọi công cụ phân tích"]
+  classDef db fill:#e5f0e9,stroke:#58816c,color:#1b3b2b
+  class L,B db

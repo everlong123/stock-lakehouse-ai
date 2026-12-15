@@ -88,6 +88,7 @@ from typing import Any, Iterable, Sequence
 
 import pandas as pd
 from app.lakehouse.exchange_timezone import exchange_timezone
+from app.lakehouse.market_hours import session_bounds
 
 #: A year is only used to RECOGNISE a pattern when it holds enough
 #: sessions to be a real year of trading. The first year of a symbol's
@@ -780,10 +781,8 @@ def future_session_timestamps(
 ) -> list[pd.Timestamp]:
     """The timestamps of the next `count` sessions after `anchor`.
 
-    The time of day is copied from the anchor, because the anchor's
-    timestamp carries the session's own convention (the open for a daily
-    bar). Only the DATE moves, and it moves to a session the symbol
-    actually trades on.
+    Use the market's regular open when available. A daily provider stamp
+    may denote the end of the session. Anonymous series retain their anchor time.
     """
     if count <= 0 or anchor is None:
         return []
@@ -800,6 +799,10 @@ def future_session_timestamps(
     calendar = build_calendar(gold)
     anchor_day = anchor_stamp.date()
 
+    def opening(day: date) -> pd.Timestamp:
+        bounds = session_bounds(symbol or "", day)
+        return bounds[0] if bounds else _combine(anchor_stamp, day)
+
     if floor is None:
         floor = _today()
         # A next-session forecast must be issued before its session opens.
@@ -808,11 +811,11 @@ def future_session_timestamps(
         if zone:
             now = pd.Timestamp(now).tz_convert(zone)
             floor = now.date()
-        if floor == now.date() and _combine(anchor_stamp, floor) <= now:
+        if floor == now.date() and opening(floor) <= now:
             floor += timedelta(days=1)
 
     days = calendar.next_sessions(anchor_day, count, floor=floor)
-    return [_combine(anchor_stamp, day).tz_convert(original_tz) for day in days]
+    return [opening(day).tz_convert(original_tz) for day in days]
 
 
 def _today() -> date:

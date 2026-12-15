@@ -1,0 +1,14 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart TB
+  subgraph WIN["Windows"]
+    API["FastAPI"]
+    UI["Vite / React"]
+  end
+  subgraph WSL["WSL / Docker"]
+    DB["MySQL 8"]
+    S3["MinIO"]
+  end
+  UI -->|"REST"| API
+  API --> DB
+  API --> S3
+  API --> P["Nạp → Bronze/Gold → Chất lượng → Dự báo → Chấm điểm"]

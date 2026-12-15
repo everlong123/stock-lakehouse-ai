@@ -86,7 +86,7 @@ export function Header() {
 
   return (
     <header className="glass-bar sticky top-0 z-40 border-b border-hairline">
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:gap-4 sm:px-8">
         <a
           href="/"
           className="group flex min-w-0 shrink-0 items-center gap-2.5 text-ink"

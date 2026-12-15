@@ -111,20 +111,57 @@ def _cover_logo(width_cm=3.2):
 # =====================================================================
 #  TRANG BIA CHINH
 # =====================================================================
+def _cover_date_bottom():
+    """Địa điểm, thời gian sát lề dưới trang bìa."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.autofit = False
+    cell = tbl.cell(0, 0)
+    tr = tbl.rows[0]._tr
+    trPr = tr.get_or_add_trPr()
+    th = OxmlElement("w:trHeight")
+    th.set(qn("w:val"), str(int(10.2 * 567)))
+    th.set(qn("w:hRule"), "atLeast")
+    trPr.append(th)
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    v = OxmlElement("w:vAlign")
+    v.set(qn("w:val"), "bottom")
+    tcPr.append(v)
+    tcW = OxmlElement("w:tcW")
+    tcW.set(qn("w:w"), str(int(16.0 * 567)))
+    tcW.set(qn("w:type"), "dxa")
+    tcPr.append(tcW)
+    p = cell.paragraphs[0]
+    _spacing(p, line=1.15, before=0, after=0, align=WD_ALIGN_PARAGRAPH.CENTER)
+    _no_autospace(p)
+    _set_font(p.add_run(THOI_GIAN), size=13, bold=True)
+    tblPr = tbl._tbl.tblPr
+    if tblPr is None:
+        tblPr = OxmlElement("w:tblPr")
+        tbl._tbl.insert(0, tblPr)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "nil")
+        borders.append(el)
+    tblPr.append(borders)
+
+
 def build_cover():
     T.set_page_border(on=True)
-    center(TRUONG, size=13, bold=True, before=12)
+    center(TRUONG, size=13, bold=True, before=6)
     center(KHOA, size=13, bold=True)
-    center(BOMON, size=13, bold=True)
     _cover_logo()
     for name, mssv in SV:
-        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=12)
-    center("ĐỀ TÀI", size=13, bold=True, before=18)
-    center(DE_TAI, size=13, bold=True, before=6)
-    center(KHOA_LUAN, size=16, bold=True, before=18)
-    center("GIÁO VIÊN HƯỚNG DẪN:", size=13, bold=True, before=18)
-    center(GVHD, size=13, bold=True, before=6)
-    center(THOI_GIAN, size=13, bold=True, before=24)
+        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=10)
+    center("ĐỀ TÀI", size=13, bold=True, before=12)
+    center(DE_TAI, size=13, bold=True, before=4)
+    center(KHOA_LUAN, size=16, bold=True, before=12)
+    center("GIÁO VIÊN HƯỚNG DẪN:", size=13, bold=True, before=12)
+    center(GVHD, size=13, bold=True, before=4)
+    _cover_date_bottom()
 
 
 # =====================================================================
@@ -132,18 +169,17 @@ def build_cover():
 # =====================================================================
 def build_cover_sub():
     T.page_break()
-    center(TRUONG, size=13, bold=True, before=12)
+    center(TRUONG, size=13, bold=True, before=6)
     center(KHOA, size=13, bold=True)
-    center(BOMON, size=13, bold=True)
     _cover_logo()
     for name, mssv in SV:
-        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=12)
-    center("ĐỀ TÀI", size=13, bold=True, before=18)
-    center(DE_TAI, size=13, bold=True, before=6)
-    center(KHOA_LUAN, size=16, bold=True, before=18)
-    center("GIÁO VIÊN HƯỚNG DẪN:", size=13, bold=True, before=18)
-    center(GVHD, size=13, bold=True, before=6)
-    center(THOI_GIAN, size=13, bold=True, before=24)
+        center(f"{name.upper()} – {mssv}", size=13, bold=True, before=10)
+    center("ĐỀ TÀI", size=13, bold=True, before=12)
+    center(DE_TAI, size=13, bold=True, before=4)
+    center(KHOA_LUAN, size=16, bold=True, before=12)
+    center("GIÁO VIÊN HƯỚNG DẪN:", size=13, bold=True, before=12)
+    center(GVHD, size=13, bold=True, before=4)
+    _cover_date_bottom()
 
 
 # =====================================================================
@@ -208,13 +244,9 @@ def build_acknowledgement():
     center("LỜI CẢM ƠN", size=14, bold=True)
     blank(1)
     T.p(
-        "Em xin gửi lời cảm ơn chân thành đến giáo viên hướng dẫn "
-        f"{GVHD}. Khóa luận tốt nghiệp này là phần quan trọng cuối cùng trong "
-        "chương trình học và là cơ hội để em vận dụng những kiến thức đã tích lũy "
-        "vào một bài toán có tính thực tiễn. Trong quá trình thực hiện, thầy đã "
-        "hướng dẫn em từ thiết lập môi trường, thiết kế kiến trúc dữ liệu cho tới "
-        "rà soát từng báo cáo kết quả đo được. Yêu cầu phải báo cáo trung thực cả "
-        "những kết quả bất lợi đã định hướng cách tiếp cận khi xây dựng hệ thống.")
+        f"Em cảm ơn thầy {GVHD} đã hướng dẫn khóa luận. Thầy góp ý từ lúc dựng "
+        "môi trường đến lúc đọc số liệu. Phần walk-forward không đẹp, thầy vẫn "
+        "bảo em giữ nguyên trong báo cáo.")
     T.p(
         "Em xin cảm ơn các thầy cô trong Khoa Công nghệ Thông tin đã truyền đạt "
         "những kiến thức nền tảng về cơ sở dữ liệu, phân tích dữ liệu, học máy và "

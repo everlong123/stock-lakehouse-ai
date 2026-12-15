@@ -1,0 +1,9 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"18px","primaryColor":"#ecf2f6","primaryBorderColor":"#456578","primaryTextColor":"#142e41","lineColor":"#57707e","edgeLabelBackground":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#758a97"},"flowchart":{"htmlLabels":true,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":8},"nodeSpacing":9,"rankSpacing":30,"padding":12}}}%%
+flowchart LR
+  K{"Dịch vụ mô hình<br/>khả dụng?"}
+  K -->|Có| M["Mô hình xử lý<br/>hội thoại"]
+  M -->|Cần dữ liệu| T["Gọi công cụ<br/>và ghi nhật ký"]
+  T -->|Kết quả| M
+  M -->|Đủ thông tin| S["Trả lời<br/>người dùng"]
+  K -->|Không| F["Chọn công cụ theo<br/>từ khóa và thực thi"]
+  F --> S

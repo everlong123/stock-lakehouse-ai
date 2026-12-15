@@ -53,7 +53,7 @@ def rebuild_silver_job(
     }
 
 
-def rebuild_gold_job(symbol: str, changed_since: date | None = None) -> dict[str, Any]:
+def rebuild_gold_job(symbol: str, changed_since: date | None = None, run_id: str | None = None) -> dict[str, Any]:
     """Rebuild Gold for one symbol and return a small summary dict.
 
     ``changed_since`` is the earliest session whose content may have
@@ -66,7 +66,7 @@ def rebuild_gold_job(symbol: str, changed_since: date | None = None) -> dict[str
     from app.pipelines.orchestrator import build_gold_layer
 
     # Tính lại đặc trưng Gold cho mã, sau đó trả về số dòng và số phân vùng đã ghi.
-    write_info = build_gold_layer(symbol, changed_since=changed_since)
+    write_info = build_gold_layer(symbol, changed_since=changed_since, run_id=run_id)
     return {
         "symbol": symbol,
         "records": write_info.get("records"),

@@ -16,6 +16,9 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from uuid import uuid4
+
+CHAT_TOKEN = str(uuid4())
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 
@@ -40,7 +43,7 @@ BODIES = {
 
 def call(url, method="GET", body=None, timeout=120):
     data = None
-    headers = {}
+    headers = {"X-Anchor-Chat": CHAT_TOKEN} if url.startswith(BASE + "/api/v1/agent/") else {}
     if body is not None:
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"

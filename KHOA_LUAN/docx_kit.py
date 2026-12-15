@@ -185,6 +185,10 @@ class Thesis:
         self._setup_page()
         self.fig_no = 0
         self.tab_no = 0
+        self.chapter_no = 0
+        self.fig_in_ch = 0
+        self.tab_in_ch = 0
+        self.content_section_index = None
         self.fig_list = []   # (so, ten)
         self.tab_list = []
         self.toc_list = []   # (level, text, bookmark)
@@ -345,8 +349,8 @@ class Thesis:
             borders.append(el)
         sect_pr.append(borders)
 
-    def new_section(self, bordered=False):
-        """Ngat phan: het khung bia, bat dau than bai (so trang)."""
+    def new_section(self, bordered=False, restart_page=False):
+        """Ngat phan. restart_page=True: bat dau so trang 1 o phan noi dung."""
         p = self.doc.add_paragraph()
         _spacing(p, line=1.0)
         run = p.add_run()
@@ -363,20 +367,30 @@ class Thesis:
         sec.left_margin = Cm(3.0)
         sec.right_margin = Cm(2.0)
         self.set_page_border(sec, on=bordered)
+        if restart_page:
+            sect_pr = sec._sectPr
+            for old in sect_pr.findall(qn("w:pgNumType")):
+                sect_pr.remove(old)
+            pg = OxmlElement("w:pgNumType")
+            pg.set(qn("w:start"), "1")
+            sect_pr.append(pg)
+            self.content_section_index = len(self.doc.sections) - 1
         return sec
 
     # ---- page number in footer (centered)
     def add_page_numbers(self, start=1, fmt="decimal"):
+        start_i = self.content_section_index
+        if start_i is None:
+            start_i = 1
         for i, sec in enumerate(self.doc.sections):
             sec.footer.is_linked_to_previous = False
             p = sec.footer.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             _spacing(p, line=1.0)
-            # Le than bai 3/2 cm: dich footer 0,5 cm de so trang dung giua kho giay.
-            if i != 0:
+            if i >= start_i:
                 p.paragraph_format.left_indent = Cm(-0.5)
                 p.paragraph_format.right_indent = Cm(0.5)
-            if i == 0:
+            if i < start_i:
                 continue
             add_complex_field(p, "PAGE", placeholder="1", size=11)
 
@@ -418,6 +432,12 @@ class Thesis:
 
     def chapter(self, text, page_break=True):
         """Ten chuong: 14 - in hoa - dam - canh giua. Heading 1 de muc luc bat."""
+        import re
+        m = re.search(r"CHƯƠNG\s+(\d+)", text, re.IGNORECASE)
+        if m:
+            self.chapter_no = int(m.group(1))
+            self.fig_in_ch = 0
+            self.tab_in_ch = 0
         if page_break:
             self.page_break()
         p = self.doc.add_paragraph(text, style="Heading 1")
@@ -527,7 +547,7 @@ class Thesis:
         return p
 
     def _seq_caption(self, prefix, seq_name, number, body, before, after):
-        """Chu thich: style TenHinh hoac TenBang — muc luc hinh/bang lay tu style nay."""
+        """Chu thich: Hình/Bảng chương.stt — mục lục lấy từ style TenHinh/TenBang."""
         style_name = "TenHinh" if seq_name == "Hinh" else "TenBang"
         try:
             p = self.doc.add_paragraph(style=style_name)
@@ -537,9 +557,7 @@ class Thesis:
         _no_autospace(p)
         for run in p.runs:
             run.text = ""
-        _set_font(p.add_run(f"{prefix} "), size=11, bold=True)
-        add_complex_field(p, f"SEQ {seq_name} \\* ARABIC", placeholder=str(number), size=11, bold=True)
-        _set_font(p.add_run(f". {body}"), size=11, bold=True)
+        _set_font(p.add_run(f"{prefix} {number}. {body}"), size=11, bold=True)
         return p
 
     def caption_above(self, text):
@@ -558,20 +576,22 @@ class Thesis:
         _set_font(p.add_run(text), size=10, italic=True)
         return p
 
-    def figure(self, path, caption, width_cm=15.5, note=None):
-        """Chen hinh + ten hinh duoi hinh. Tu dong danh so Hinh N."""
+    def figure(self, path, caption, width_cm=14.0, note=None):
+        """Chen hinh + ten hinh duoi hinh. So theo chương.stt (vd. 3.1)."""
         self.fig_no += 1
-        label = f"Hình {self.fig_no}"
+        self.fig_in_ch += 1
+        ch = self.chapter_no if self.chapter_no else 1
+        number = f"{ch}.{self.fig_in_ch}"
         body = caption.split(". ", 1)[1] if ". " in caption else caption
         p = self.doc.add_paragraph()
-        _spacing(p, line=1.0, before=8, after=0, align=WD_ALIGN_PARAGRAPH.CENTER)
+        _spacing(p, line=1.0, before=6, after=0, align=WD_ALIGN_PARAGRAPH.CENTER)
         p.add_run().add_picture(path, width=Cm(width_cm))
         if note:
             self.note_below(note)
-        cp = self._seq_caption("Hình", "Hinh", self.fig_no, body, 3, 8)
+        cp = self._seq_caption("Hình", "Hinh", number, body, 3, 6)
         bm = f"_Fig{self.fig_no}"
         self._add_bookmark(cp, bm)
-        self.fig_list.append((self.fig_no, body, bm))
+        self.fig_list.append((number, body, bm))
         return p
 
     def table(self, headers, rows, caption, widths=None, size=12, note=None,
@@ -583,12 +603,14 @@ class Thesis:
         """
         if numbered:
             self.tab_no += 1
-            label = f"Bảng {self.tab_no}"
+            self.tab_in_ch += 1
+            ch = self.chapter_no if self.chapter_no else 1
+            number = f"{ch}.{self.tab_in_ch}"
             body = caption.split(". ", 1)[1] if ". " in caption else caption
-            cp = self._seq_caption("Bảng", "Bang", self.tab_no, body, 8, 3)
+            cp = self._seq_caption("Bảng", "Bang", number, body, 8, 3)
             bm = f"_Tab{self.tab_no}"
             self._add_bookmark(cp, bm)
-            self.tab_list.append((self.tab_no, body, bm))
+            self.tab_list.append((number, body, bm))
         else:
             self.caption_above(caption)
         t = self.doc.add_table(rows=1, cols=len(headers))

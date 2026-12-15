@@ -1,5 +1,5 @@
 ﻿// Kết nối bộ chọn chiến lược và tham số với API mô phỏng, sau đó hiển thị kết quả một mã.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { errorMessage } from "@/api/client";
@@ -15,6 +15,7 @@ import { useI18n, t } from "@/lib/i18n";
 import { BacktestLimits, StrategySpec } from "@/types/backtesting";
 import { formatNumber, formatPercent, formatPrice, shortDate, currencyForSymbol } from "@/utils/format";
 import { toast } from "sonner";
+import { strategyName } from "@/utils/backtestLabels";
 
 const tooltipStyle = {
   background: "hsl(var(--surface))",
@@ -57,10 +58,6 @@ export function SingleSymbolBacktest({
 }) {
   const { symbol } = useMarket();
   const { locale } = useI18n();
-  const { run } = useBacktest(symbol);
-  const { reset } = run;
-  // Xóa kết quả cũ khi mã chứng khoán hoặc chiến lược thay đổi.
-  useEffect(() => { reset(); }, [symbol, strategy, reset]);
   const [capital, setCapital] = useState(10000);
   const [fee, setFee] = useState(0.001);
   const [slip, setSlip] = useState(0.0005);
@@ -81,7 +78,6 @@ export function SingleSymbolBacktest({
     [limits, strategy],
   );
 
-  const result = run.data;
   // The portfolio is denominated in the traded instrument's own currency:
   // buying VCB shares spends dong, buying AAPL shares spends dollars. The
   // backtest engine works in raw price units, so the label has to follow
@@ -99,6 +95,7 @@ export function SingleSymbolBacktest({
   // Tạo dữ liệu gửi kiểm thử từ tham số đang chọn.
   const payload = useMemo(() => {
     const base: Record<string, unknown> = {
+      symbol,
       strategy,
       initial_capital: capital,
       transaction_fee: fee,
@@ -108,15 +105,20 @@ export function SingleSymbolBacktest({
       base[parameter.key] = values[parameter.key] ?? parameter.default;
     }
     return base;
-  }, [strategy, capital, fee, slip, spec, values]);
+  }, [symbol, strategy, capital, fee, slip, spec, values]);
 
-  const onRun = async () => {
-    try {
-      await run.mutateAsync(payload);
-      toast.success(t("backtest.done", locale));
-    } catch (error) {
-      toast.error(errorMessage(error, t("backtest.run_error", locale)));
-    }
+  const run = useBacktest(payload);
+  const result =
+    run.data?.symbol === symbol &&
+    run.data.strategy === strategy &&
+    run.data.initial_capital === capital
+      ? run.data
+      : undefined;
+  const onRun = () => {
+    run.mutate(payload, {
+      onSuccess: () => toast.success(t("backtest.done", locale)),
+      onError: (error) => toast.error(errorMessage(error, t("backtest.run_error", locale))),
+    });
   };
 
   return (
@@ -131,7 +133,7 @@ export function SingleSymbolBacktest({
         onCapitalChange={setCapital}
         onFeeChange={setFee}
         onSlippageChange={setSlip}
-        onRun={() => void onRun()}
+        onRun={onRun}
         running={run.isPending}
         error={run.isError ? errorMessage(run.error, t("backtest.run_error", locale)) : null}
         limits={limits}
@@ -147,6 +149,7 @@ export function SingleSymbolBacktest({
             answer to the question the reader actually has.
           */}
           <VerdictPanel verdict={result.verdict} currency={currency} />
+          <p className="text-small text-muted">{t("backtest.capital_note", locale)}</p>
 
           {/* The detail metrics, below the answer. */}
           <section>
@@ -208,9 +211,12 @@ export function SingleSymbolBacktest({
           <section>
             <div className="section-head">
               <h2 className="section-title">
-                {`${t("backtest.trades_title", locale)} ${result.trades.length} ${t("backtest.trades_suffix", locale)}`}
+                {t("backtest.trades_title", locale)} · {result.symbol}
               </h2>
             </div>
+            <p className="mt-2 text-small text-muted">
+              {strategyName(result.strategy, spec?.label ?? strategy, locale)} · {t("backtest.closed_count", locale).replace("{count}", String(result.trades.length))}
+            </p>
             <div className="mt-4 max-h-[480px] overflow-auto rounded border border-hairline bg-surface shadow-sm">
               <table className="table min-w-[56rem] table-fixed">
                 <colgroup>
@@ -260,9 +266,9 @@ export function SingleSymbolBacktest({
             </div>
           </section>
         </>
-      ) : (
-        <EmptyState message={t("backtest.empty", locale)} />
-      )}
+      ) : run.isIdle ? (
+        <EmptyState message={t("backtest.empty", locale).replace("{symbol}", symbol)} />
+      ) : null}
     </div>
   );
 }

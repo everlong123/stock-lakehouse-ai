@@ -1,0 +1,10 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"17px","primaryColor":"#edf4f8","primaryBorderColor":"#537790","primaryTextColor":"#17354a","lineColor":"#506777","tertiaryColor":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#647c8e"},"flowchart":{"htmlLabels":false,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":9},"nodeSpacing":10,"rankSpacing":32,"padding":12},"block":{"padding":10}}}%%
+block-beta
+  columns 3
+  a["Dự báo"] b["Mô phỏng giao dịch"] c["Đối soát kết quả"]
+  a1["Tách tập theo thời gian"] b1["Xác định tín hiệu<br/>cuối phiên"] c1["Đối chiếu lãi lỗ<br/>với số dư"]
+  a2["Ước lượng tham số chuẩn hóa<br/>trên tập huấn luyện"] b2["Thực thi lệnh<br/>ở phiên kế tiếp"] c2["So sánh cùng kỳ,<br/>cùng chi phí"]
+  classDef head fill:#305269,stroke:#305269,color:#ffffff
+  classDef cell fill:#edf4f8,stroke:#8ca5b3,color:#17384a
+  class a,b,c head
+  class a1,a2,b1,b2,c1,c2 cell

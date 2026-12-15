@@ -1,0 +1,14 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart TB
+  subgraph W1["Cửa sổ 1"]
+    A1["Train 365 ngày"] --> B1["Test 90 ngày"]
+  end
+  subgraph W2["Cửa sổ 2"]
+    A2["Train 365 ngày"] --> B2["Test 90 ngày"]
+  end
+  subgraph W3["Cửa sổ 3"]
+    A3["Train 365 ngày"] --> B3["Test 90 ngày"]
+  end
+  W1 --> W2 --> W3
+  R["Kết quả = trung bình các cửa sổ test"]
+  W3 --> R

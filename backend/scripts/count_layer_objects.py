@@ -36,16 +36,52 @@ from app.lakehouse.gold import GoldLayer  # noqa: E402
 from app.lakehouse.silver import SilverLayer  # noqa: E402
 
 
+def inventory(storage, layer):
+    from app.core.constants import configured_universe
+
+    supported = set(configured_universe())
+    symbols, pointers, versions, current = set(), [], set(), set()
+    total = size = partitions = 0
+    for obj in storage.client.list_objects(storage._bucket(layer), recursive=True):
+        key = obj.object_name
+        total += 1
+        size += obj.size
+        if key.startswith("_versions/"):
+            versions.add(key)
+        elif key.startswith("symbol="):
+            symbol = key.split("/", 1)[0][7:]
+            if symbol not in supported:
+                continue
+            if key.endswith(".parquet"):
+                symbols.add(symbol)
+                partitions += 1
+            elif key.endswith("/_published.json"):
+                pointers.append(key)
+    stats = {"bytes": size, "symbols": len(symbols), "partitions": partitions}
+    if layer == "gold" and pointers:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as pool:
+            for manifest in pool.map(lambda key: storage.read_json(layer, key), pointers):
+                current.update(manifest["partitions"].values())
+        stats.update(symbols=len(pointers), partitions=len(current), versions=len(versions),
+                     missing=len(current - versions))
+    return total, stats
+
+
 def main() -> int:
     layers = (
         ("bronze", BronzeLayer),
         ("silver", SilverLayer),
         ("gold", GoldLayer),
     )
-    counts: dict[str, int] = {}
+    counts = {"stats": {}}
     for name, cls in layers:
         try:
-            counts[name] = int(cls().record_count())
+            instance = cls()
+            if instance.storage.backend_name == "minio":
+                counts[name], counts["stats"][name] = inventory(instance.storage, name)
+            else:
+                counts[name] = int(instance.record_count())
         except Exception as exc:  # noqa: BLE001 - report the failure, keep going
             print(f"record_count failed for {name}: {exc}", file=sys.stderr)
             counts[name] = -1

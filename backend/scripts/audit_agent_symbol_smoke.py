@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import time
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 
 def main() -> None:
@@ -20,6 +21,7 @@ def main() -> None:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000/api/v1")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    token = str(uuid4())
     cases = [
         ("Giá WBA hôm nay", "WBA", {"query_stock_data", "get_market_summary"}, False),
         ("Giá BK hôm nay", "BK", {"query_stock_data", "get_market_summary"}, False),
@@ -34,7 +36,7 @@ def main() -> None:
             request = Request(
                 args.base_url + "/agent/chat",
                 data=json.dumps({"message": question, "symbol": "AAPL", "session_id": "audit-symbols-20261119-fixed"}).encode("utf-8"),
-                headers={"Content-Type": "application/json"}, method="POST",
+                headers={"Content-Type": "application/json", "X-Anchor-Chat": token}, method="POST",
             )
             with urlopen(request, timeout=100) as response:
                 row["http_status"] = response.status

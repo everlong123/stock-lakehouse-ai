@@ -28,3 +28,19 @@ def test_linear_regression_fit_predict() -> None:
     metrics = model.evaluate(split.test[features], split.test["target_close_next"])
     assert metrics["mae"] > 0
     assert metrics["rmse"] >= metrics["mae"]
+
+
+def test_persistence_baseline_has_direction() -> None:
+    from app.forecasting.predictor import _score_baseline
+
+    history = [
+        {"actual": 101.0, "reference_close": 100.0},
+        {"actual": 99.0, "reference_close": 101.0},
+        {"actual": 102.0, "reference_close": 99.0},
+        {"actual": 102.0, "reference_close": 102.0},
+    ]
+    baseline = _score_baseline(history)
+    assert baseline["available"] is True
+    assert baseline["mae"] > 0
+    assert "directional_accuracy" in baseline
+    assert 0.0 <= baseline["directional_accuracy"] <= 1.0

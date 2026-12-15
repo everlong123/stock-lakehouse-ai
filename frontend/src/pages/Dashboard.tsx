@@ -17,6 +17,7 @@ import type { TimeRange } from "@/components/common/TimeRangeSelector";
 import { LakehouseWatchlist } from "@/components/dashboard/LakehouseWatchlist";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { NextSessionCard, type NextSessionForecast } from "@/components/dashboard/NextSessionCard";
+import { ForecastVerification } from "@/components/forecasting/ForecastVerification";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n, t } from "@/lib/i18n";
@@ -288,17 +289,17 @@ export function DashboardPage() {
   const tabs = [
     {
       id: "overview" as ViewId,
-      label: locale === "vi" ? "Tổng quan" : "Overview",
+      label: locale === "vi" ? "Biểu đồ giá" : "Price chart",
       hint: `${rangedDaily.length.toLocaleString("en-US")} ${locale === "vi" ? "phiên" : "sessions"}`,
     },
     {
       id: "analysis" as ViewId,
-      label: locale === "vi" ? "Phân tích" : "Analysis",
-      hint: locale === "vi" ? "Chỉ báo" : "Indicators",
+      label: locale === "vi" ? "Chỉ báo nhanh" : "Indicator summary",
+      hint: locale === "vi" ? "Xu hướng và RSI" : "Trend and RSI",
     },
     {
       id: "forecast" as ViewId,
-      label: locale === "vi" ? "Dự báo" : "Forecast",
+      label: locale === "vi" ? "Dự báo đã lưu" : "Saved forecasts",
       hint:
         publishedCount > 0
           ? `${publishedCount} ${locale === "vi" ? "mô hình" : "models"}`
@@ -308,8 +309,8 @@ export function DashboardPage() {
     },
     {
       id: "activity" as ViewId,
-      label: locale === "vi" ? "Hoạt động" : "Activity",
-      hint: locale === "vi" ? "Pipeline & mô hình" : "Pipeline & models",
+      label: locale === "vi" ? "Cập nhật dữ liệu" : "Data updates",
+      hint: locale === "vi" ? "Xử lý và huấn luyện" : "Pipeline & models",
     },
   ];
 
@@ -366,7 +367,7 @@ export function DashboardPage() {
                     </h2>
                     <p className="section-sub">
                       {locale === "vi"
-                        ? "Đường liền là giá đóng cửa, đọc trực tiếp từ tầng Gold."
+                        ? "Đường liền thể hiện giá đóng cửa cuối mỗi kỳ."
                         : "The line is the closing price, read straight from the Gold layer."}
                     </p>
                   </div>
@@ -515,6 +516,7 @@ export function DashboardPage() {
             }
           />
 
+          <ForecastVerification symbol={symbol} currency={currency} compact />
           <LakehouseWatchlist />
         </aside>
       </div>
@@ -572,7 +574,7 @@ function AnalysisPanel({
         message={locale === "vi" ? "Không có chỉ báo cho mã này." : "No indicators for this symbol."}
         hint={
           locale === "vi"
-            ? "Mở trang Phân tích để chọn chỉ báo."
+            ? "Mở trang Chỉ báo để chọn chỉ báo."
             : "Open the Analysis page to choose indicators."
         }
       />
@@ -589,7 +591,7 @@ function AnalysisPanel({
             </h2>
             <p className="section-sub">
               {locale === "vi"
-                ? "Đường giá và các đường trung bình đọc từ tầng Gold."
+                ? "So sánh giá đóng cửa với các đường trung bình."
                 : "The price line and its moving averages, read from the Gold layer."}
             </p>
           </div>

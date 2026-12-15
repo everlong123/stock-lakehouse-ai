@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.exceptions import NotFoundError
+from app.features.macro_features import uses_us_close
 from app.forecasting.arima import ARIMAForecastModel
 from app.forecasting.base import BaseForecastModel
 from app.forecasting.linear_regression import LinearRegressionForecastModel
@@ -52,6 +53,10 @@ def load_registry_record(symbol: str, model_name: str) -> dict[str, Any]:
     if not path.exists():
         raise NotFoundError(f"No trained model found for {symbol} / {model_name}. Please train the model first.")
     record = json.loads(path.read_text(encoding="utf-8"))
+    if (not uses_us_close(symbol) and not record.get("market_feature_version")
+            and {"market_return", "excess_return", "index_close"}.intersection(record.get("features") or [])):
+        record["status"] = "blocked"
+        record["blocked_reason"] = "Rebuild Gold and retrain with the benchmark available at session close."
     # Ẩn chỉ số của mô hình đang bị chặn để giao diện không dùng điểm của bản có vấn đề dữ liệu.
     if record.get("status") == "blocked":
         for metric in ("mae", "rmse", "mape", "directional_accuracy"):

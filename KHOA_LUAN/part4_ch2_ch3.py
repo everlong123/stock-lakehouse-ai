@@ -14,26 +14,18 @@ def build_chapter2():
     T.chapter("CHƯƠNG 2: CƠ SỞ LÝ THUYẾT")
 
     T.p(
-        "Chương này trình bày những nền tảng lý thuyết mà đề tài sử dụng. Mỗi "
-        "phần đều đi từ định nghĩa và nguyên lý cốt lõi, sau đó chỉ ra vì sao nguyên "
-        "lý đó quan trọng đối với hệ thống đang xây dựng, và cuối cùng là cách "
-        "đề tài thực thi nguyên lý ấy trong mã nguồn.")
+        "Chương này ghi những khái niệm em dùng khi viết hệ thống: kho Medallion, "
+        "chất lượng dữ liệu, mô hình dự báo, backtest, walk-forward và gọi công cụ.")
 
     T.h1("2.1. Kiến trúc kho dữ liệu và mô hình Medallion")
     T.h2("2.1.1. Kho dữ liệu và kiến trúc Lakehouse")
     T.p(
-        "Kho dữ liệu (data warehouse) lưu trữ dữ liệu đã được cấu trúc theo một "
-        "lược đồ cố định, tối ưu cho việc truy vấn phân tích. Ưu điểm của nó là "
-        "truy vấn nhanh và dễ kiểm soát; hạn chế là chi phí nhập dữ liệu cao và "
-        "kém linh hoạt với dữ liệu có cấu trúc chưa xác định. Ngược lại, kho dữ "
-        "liệu dạng tệp (data lake) lưu dữ liệu thô ở dạng tệp trên kho đối tượng, "
-        "giữ nguyên tính chất của dữ liệu nguồn và chi phí lưu trữ rất thấp; hạn "
-        "chế là dữ liệu trở nên khó quản lý và dễ sinh nhiều bản sao.")
+        "Warehouse để phân tích thì phải có lược đồ sẵn, query nhanh nhưng nạp dữ "
+        "liệu mệt. Data lake thì rẻ, giữ file thô, nhưng dễ loạn bản sao. Em không "
+        "dựng warehouse đầy đủ; chỉ cần chỗ chứa file rồi query được.")
     T.p(
-        "Kiến trúc Lakehouse ra đời để dung hòa hai ưu điểm trên: lưu trữ dữ liệu "
-        "theo kiểu kho đối tượng nhưng tổ chức nó theo kiểu kho phân tích. Trong "
-        "đề tài này, kiến trúc được cụ thể hoá theo mô hình Medallion với ba tầng, "
-        "mỗi tầng thực hiện một chức năng khác nhau [43]:")
+        "Lakehouse [43] gần với nhu cầu đó: file trên object storage, vẫn chia tầng "
+        "cho dễ lần. Em dùng Medallion ba tầng:")
     T.bullet(
         "Tầng Bronze là tầng ghi thô: dữ liệu được giữ nguyên đúng như nhà cung "
         "cấp trả về, không sửa một giá trị nào, kèm theo thông tin nguồn và thời "
@@ -50,64 +42,34 @@ def build_chapter2():
         "sinh, cùng cột đáp án dùng cho huấn luyện, được ghi ở định dạng tối ưu cho "
         "việc đọc lại.", level=0)
     T.p(
-        "Điểm mấu chốt của mô hình này là khả năng truy vết. Vì tầng Bronze giữ "
-        "nguyên dữ liệu gốc kèm dấu vết nguồn, nếu một đặc trưng ở tầng Gold được "
-        "nghi ngờ là sai, có thể truy ngược lại tệp Parquet gốc và đối chiếu. Đề "
-        "tài hiện thực hoá cơ chế này bằng tệp `_lineage.json` đi kèm mỗi mã cổ "
-        "phiếu, ghi lại nguồn dữ liệu và mốc thời gian thu thập cho từng lần ghi.")
+        "Tầng Bronze giữ bản gốc nên khi nghi ngờ một cột ở Gold, em mở lại tệp "
+        "Parquet nguồn. Mỗi mã có `_lineage.json` ghi nhà cung cấp và thời điểm nạp.")
 
     T.h2("2.1.2. Định dạng Parquet và kho đối tượng")
     T.p(
-        "Parquet là định dạng lưu trữ dữ liệu theo chiều cột, nén bằng thuật toán "
-        "từ điển giống cây và tối ưu cho phép đọc chỉ những cột cần dùng [40]. Với dữ "
-        "liệu tài chính có đặc điểm số cột lớn nhưng số dòng trung bình mỗi mã "
-        "khá ít, định dạng này giảm đáng kể dung lượng lưu trữ và thời gian đọc so "
-        "với định dạng hàng. Đề tài sử dụng Parquet với sơ đồ phân vùng theo mã cổ "
-        "phiếu, năm và tháng, giúp việc truy vấn một mã trong một khoảng thời gian "
-        "chỉ phải đọc các tệp liên quan thay vì toàn bộ dữ liệu.")
+        "Parquet ghi theo cột [40]. Một mã có nhiều cột chỉ báo nhưng không quá "
+        "nhiều dòng, nên đọc vài cột nhanh hơn file hàng. Phân vùng `symbol=/year=/month=`, "
+        "hỏi AAPL năm 2024 thì không quét cả kho.")
     T.p(
-        "Kho đối tượng MinIO cung cấp giao diện tương thích với dịch vụ lưu trữ đối "
-        "tượng S3 của Amazon, cho phép hệ thống thay đổi nơi lưu trữ bằng cách đổi "
-        "cấu hình mà không phải sửa mã nguồn [25]. Điều quan trọng là đề tài còn hiện "
-        "thực một phương án dự phòng lưu trên tệp cục bộ với cùng một giao diện lập "
-        "trình, nhờ đó toàn bộ pipeline không cần biết nó đang nói chuyện với hệ "
-        "thống lưu trữ nào. Khi MinIO không khả dụng, hệ thống chậm đi nhưng không "
-        "sập. Cách tổ chức này thuộc họ nguyên tắc thiết kế cho hệ thống dữ liệu "
-        "phân tán, nơi độ bền và khả năng tái dựng được quan trọng hơn tối ưu hoá "
-        "tốc độ [27].")
+        "MinIO nói giao thức S3 [25]. Em viết thêm lớp lưu file local cùng API, "
+        "đổi cấu hình là xong. MinIO tắt thì chậm, pipeline vẫn chạy. Ưu tiên đừng "
+        "mất dữ liệu hơn là tối tốc độ [27].")
 
     T.h1("2.2. Quản lý chất lượng dữ liệu")
     T.h2("2.2.1. Bộ lọc hợp lý và hai mốc tham chiếu")
     T.p(
-        "Bộ lọc hợp lý là lớp kiểm tra đầu tiên, đặt ngay trước khi ghi vào tầng "
-        "Bronze, nhằm chặn những bản ghi không thể là dữ liệu thị trường thật: giá "
-        "bằng không hoặc âm, khối lượng âm, mốc thời gian nằm ngoài mọi phiên giao "
-        "dịch hợp lệ, hay giá lệch khỏi mức trung vị lịch sử quá xa.")
+        "Trước khi ghi Bronze, em chặn giá ≤ 0, khối lượng âm, timestamp không "
+        "nằm trong phiên, giá lệch quá xa so với lịch sử.")
     T.p(
-        "Một chi tiết thiết kế đáng lưu ý là bộ lọc này dùng hai mốc tham chiếu "
-        "riêng biệt thay vì một. Mốc đáy của chuỗi giá trả lời câu hỏi “giá này có "
-        "thấp bất thường so với chính mã này không”, còn mốc trung vị trả lời câu "
-        "hỏi “giá này có hợp lý so với thị trường không”. Dùng một mốc sẽ hoặc loại "
-        "bỏ nhầm các bản ghi hợp lệ, hoặc cho phép lọt các bản ghi sai. Trong quá "
-        "trình kiểm thử, một tỷ lệ 10:1 giữa giá đáy và giá trung vị bị áp dụng và "
-        "khiến một số bản ghi hợp lệ bị từ chối; điều chỉnh lại ngưỡng đã khôi "
-        "phục được việc chấp nhận các bản ghi đúng. Cách xử lý này phản ánh một "
-        "nguyên tắc chung của kỹ thuật dữ liệu hiện đại: mọi bộ lọc đều là "
-        "công cụ ước lượng, và độ chính xác của nó phải được đo chứ không được "
-        "giả định [48].")
+        "Ban đầu chỉ dùng một mốc, loại nhầm vài mã rẻ. Sau đó tách hai mốc: đáy "
+        "của chính mã đó, và trung vị. Tỷ lệ 10:1 từng làm từ chối bản ghi đúng; "
+        "em nới ngưỡng rồi test lại [48].")
 
     T.h2("2.2.2. Xử lý lỗi gãy thang giá")
     T.p(
-        "Khi một công ty chia tách cổ phiếu theo tỷ lệ một đổi hai, giá điều chỉnh "
-        "trên sàn giảm một nửa trong một ngày. Trong chuỗi dữ liệu thô, điều này "
-        "tạo ra một bước nhảy giá khổng lồ không gắn với bất kỳ sự kiện kinh tế "
-        "nào. Nếu đưa dữ liệu như vậy vào tính toán chỉ báo, chỉ số sức mạnh tương "
-        "đối sẽ báo động quá mua ở ngay ngày chia tách, biên độ thật sẽ bị phình "
-        "vọt, và đường trung bình động sẽ bị méo trong suốt cửa sổ tính. Đề tài "
-        "vì vậy hiện thực một bộ phát hiện dựa trên tỷ lệ nhảy giá bất thường kết "
-        "hợp với lịch sử chia tách, và điều chỉnh lại chuỗi giá tương ứng. Về mặt "
-        "phương pháp luận, bước chuẩn hoá này tương đương với việc đưa dữ liệu về "
-        "trạng thái dừng để các phép kiểm định thống kê sau đó có ý nghĩa [31], [34].")
+        "Chia tách 1:2 làm giá điều chỉnh rơi một nửa trong một phiên. RSI, ATR, "
+        "SMA tính trên chuỗi thô sẽ méo. Em dò bước nhảy lớn, đối chiếu lịch chia "
+        "tách nếu có, rồi chỉnh lại chuỗi [31], [34].")
 
     T.h2("2.2.3. Chuẩn hoá phiên giao dịch theo sàn")
     T.p(
@@ -119,8 +81,8 @@ def build_chapter2():
         "ra từ chính lịch sử dữ liệu của mã đó, để chuẩn hoá mọi bản ghi về đúng "
         "phiên giao dịch của nó.")
     T.p(
-        "Một tình huống tinh vi hơn là bar chụp giữa phiên: giá tại thời điểm mười "
-        "hai giờ hai mươi chín giờ chưa phải giá chốt của ngày và có thể khác với "
+        "Một tình huống tinh vi hơn là bar chụp giữa phiên: giá lúc 12:29 chưa phải "
+        "giá chốt của ngày và có thể khác với "
         "giá đóng cửa. Nếu coi bar đó là dữ liệu hoàn chỉnh, hệ thống sẽ báo cáo "
         "một sự xung đột giữa các nhà cung cấp, trong khi thực tế đây chỉ là hai "
         "trạng thái khác nhau của cùng một phiên. Đề tài vì vậy phân biệt riêng "
@@ -132,15 +94,12 @@ def build_chapter2():
         "Nhưng kiểm tra thủ công mà không có ai theo dõi thì hệ thống vẫn có thể sai "
         "mà vẫn trông bình thường. Đề tài vì vậy xây dựng một cổng chất lượng trả "
         "lời cho câu hỏi “dữ liệu hiện tại trong kho có sạch không, và sạch từ khi "
-        "nào”, với sáu lớp kiểm tra độc lập vì chúng hỏng theo những nguyên nhân "
-        "khác nhau. Bảng 13 trình bày chi tiết từng lớp.")
+        "nào”, với bảy lớp kiểm tra độc lập vì chúng hỏng theo những nguyên nhân "
+        "khác nhau. Bảng 4.3 trình bày chi tiết từng lớp.")
     T.p(
-        "Một điểm thiết kế đáng chú ý là cổng chất lượng không quét lại toàn bộ tập "
-        "mã mỗi lần chạy, vì phép đo đó đòi hỏi một lệnh mạng cho từng mã. Thay "
-        "vì vậy, cổng chạy theo lịch luân phiên: mỗi lượt kiểm tra một lát cắt của "
-        "tập mã và các lát cắt tích luỹ dần, nên một lượt đơn lẻ vẫn rẻ nhưng một "
-        "chu kỳ quét đầy đủ vẫn hoàn tất. Trạng thái luân phiên được lưu xuống đĩa "
-        "để việc khởi động lại không làm mất phần đã kiểm tra.")
+        "Cổng không quét hết tập mã mỗi lần chạy (mỗi mã một lệnh mạng). Mỗi lượt "
+        "chỉ kiểm một lát cắt; các lát cắt cộng dồn. Trạng thái luân phiên ghi ra "
+        "đĩa nên khởi động lại không mất phần đã kiểm.")
 
     T.h1("2.3. Học máy và dự báo chuỗi thời gian")
     T.h2("2.3.1. Hồi quy tuyến tính")
@@ -149,7 +108,7 @@ def build_chapter2():
         "độc lập và biến phụ thuộc bằng phương pháp bình phương nhỏ nhất [15]. Trong bối "
         "cảnh dự báo giá, biến phụ thuộc là giá đóng cửa của phiên kế tiếp, còn "
         "biến độc lập là các đặc trưng kỹ thuật và giá của phiên hiện tại. Ưu điểm "
-        "lớn nhất của mô hình này là số học minh bạch, hệ số có thể diễn giải được "
+        "lớn nhất của mô hình này là công thức tường minh, hệ số có thể diễn giải được "
         "và quá trình huấn luyện nhanh; hạn chế là khả năng nắm bắt quan hệ phi tuyến "
         "rất hạn chế. Trong hệ thống, đây là mô hình chạy chính cho dự báo phiên kế "
         "tiếp trên quy mô toàn bộ tập mã. Việc chuẩn hoá đặc trưng và lựa chọn "
@@ -179,15 +138,9 @@ def build_chapter2():
 
     T.h2("2.3.4. Nguyên tắc chia tập dữ liệu theo thời gian")
     T.p(
-        "Đây là nguyên lý quan trọng nhất trong toàn bộ phần dự báo. Với dữ liệu "
-        "chuỗi thời gian, việc chia tập huấn luyện và kiểm tra bằng hàm chia ngẫu "
-        "nhiên – một thông lệ hoàn toàn hợp lý với bài toán phân loại – là sai lầm "
-        "nghiêm trọng [2], [21]. Hàm chia ngẫu nhiên đưa dữ liệu của tháng mười hai năm "
-        "năm ngoái vào tập huấn luyện, trong khi dữ liệu của tháng mười hai năm "
-        "này lại nằm trong tập kiểm tra; mô hình khi đó đã “biết” tương lai của "
-        "chính nó. Cách chia đúng đặt mốc theo thời gian: một đoạn đầu để huấn "
-        "luyện, một đoạn kế tiếp để kiểm định và dừng sớm, và một đoạn cuối cùng "
-        "chưa từng được nhìn thấy để đo lần cuối.")
+        "Không `train_test_split` xáo trộn. Tháng 12 năm trước lẫn vào train còn "
+        "tháng 12 năm nay nằm test thì mô hình đã thấy tương lai [2], [21]. Em cắt "
+        "theo thời gian: train → validation (dừng sớm) → test cuối.")
     T.p(
         "Cùng nguyên lý này áp dụng cho bộ chuẩn hoá: bộ chuẩn hoá phải chỉ được "
         "hiệu chỉnh trên tập huấn luyện, rồi áp dụng nguyên vẹn cho tập kiểm định "
@@ -197,12 +150,9 @@ def build_chapter2():
 
     T.h2("2.3.5. Cột đáp án không rò rỉ")
     T.p(
-        "Khi xây dựng tập dữ liệu cho mô hình dự báo, cột đáp án được hình thành "
-        "bằng cách dịch chuỗi giá đóng cửa đúng một phiên về phía trước. Điểm mấu "
-        "chốt là mọi đặc trưng đầu vào cũng phải được dịch tương ứng, sao cho tại "
-        "mỗi dòng, đầu vào chỉ chứa thông tin có trước thời điểm dự báo và đáp án "
-        "là giá của phiên kế tiếp. Bảng 6 trình bày cụ thể tập đặc trưng đầu vào "
-        "của ba mô hình.")
+        "Cột đáp án (target) là giá đóng cửa phiên sau: close.shift(-1). Đặc trưng "
+        "cùng dòng chỉ dùng thông tin đã có trước thời điểm dự báo. Bảng 3.4 liệt "
+        "kê tập đặc trưng của ba mô hình.")
     T.p(
         "Nguyên lý này còn được củng cố bởi yêu cầu idempotence của quá trình tạo "
         "đặc trưng: nếu tầng Silver đã chứa đặc trưng từ lần chạy trước, lần "
@@ -232,9 +182,8 @@ def build_chapter2():
         "khớp lệnh ngay tại giá đóng cửa ngày một, thì quyết định đã dựa trên việc "
         "biết trước ngày một tăng hay giảm. Đó chính xác là định nghĩa của thiên lệch "
         "nhìn thấy tương lai, và kết quả backtest theo cách đó sẽ đẹp một cách vô "
-        "nghĩa. Với cơ chế dịch tín hiệu đúng một bước, tín hiệu sinh ra lúc mười "
-        "lăm giờ ngày đó sẽ khớp lệnh lúc chín giờ ba mươi sáng hôm sau – một thời "
-        "điểm mà giá ngày mai chưa thể biết.")
+        "nghĩa. Với cơ chế dịch tín hiệu đúng một bước, tín hiệu sinh lúc 15:00 "
+        "khớp lệnh lúc 9:30 sáng hôm sau, khi giá ngày mai chưa biết.")
 
     T.h2("2.4.2. Mô phỏng phí giao dịch và trượt giá")
     T.p(
@@ -249,18 +198,17 @@ def build_chapter2():
         "được phát hiện và sửa: tổng lãi của các giao dịch không bằng vốn cuối trừ "
         "vốn đầu, mà chênh lệch đúng bằng tổng phí mua. Hệ quả là tỷ lệ thắng và "
         "hệ số lợi nhuận đều sai, và một giao dịch lỗ vẫn có thể bị báo là thắng. "
-        "Bản chất của lỗi này cho thấy vì sao bất biến kế toán phải được kiểm chứng "
-        "bằng test tự động thay vì bằng mắt: các con số nhìn vẫn đúng, chỉ có "
-        "mối quan hệ giữa chúng là sai.")
+        "Kiểm thử hạch toán bắt được lỗi này: các chỉ số từng dòng nhìn vẫn đúng, "
+        "nhưng tổng PnL không khớp vốn cuối trừ vốn đầu.")
 
-    T.h3("2.4.2.1. Sai số cộng của số thực và dung sai khi so tiền mặt")
+    T.h3("2.4.2.1. Sai số làm tròn khi so sánh chi phí mua với số dư")
     T.p(
-        "Trong toán học lý tưởng, tổng chi phí mua bằng đúng số tiền có thể dùng, "
-        "không vượt quá số dư. Trên máy tính, với số thực dấu phẩy, hai vế lệch "
-        "nhau một lượng rất nhỏ – khoảng 1,8 nhân 10 mū âm mười hai trên tài khoản "
-        "mười nghìn đơn vị. Lượng đó nhỏ hơn một xu, nhưng đủ để phá vỡ hệ thống: với "
-        "điều kiện so sánh nghiêm ngặt, lệnh hợp lệ bị từ chối; và vì danh mục "
-        "chỉ giữ được một vị thế, mọi lệnh mua sau đó cũng bị bỏ qua.")
+        "Trong phép kiểm thử với vốn ban đầu 10.000 đơn vị tiền, bộ mô phỏng dùng "
+        "toàn bộ số dư 10.910,74 đơn vị để mua lại cổ phiếu. Do sai số làm tròn "
+        "trong phép tính dấu phẩy động, chi phí mua cao hơn số dư khoảng "
+        "1,8 × 10⁻¹² đơn vị tiền. Phép so sánh ban đầu vì vậy đã từ chối "
+        "một lệnh mua hợp lệ.")
+
     T.p(
         "Triệu chứng nhìn thấy được là phép backtest chỉ báo một giao dịch cho một "
         "chiến lược bắn mười một tín hiệu trên cùng lịch sử – chiến lược trông "
@@ -268,13 +216,13 @@ def build_chapter2():
         "một dung sai tương đối, nhân với số dư tiền mặt, để dung sai thay đổi theo "
         "quy mô tài khoản. Kết quả là số giao dịch tăng từ một lên hai mươi chín.")
 
-    T.h2("2.4.3. Năm bộ chỉ số đánh giá chiến lược")
+    T.h2("2.4.3. Năm chỉ số đánh giá chiến lược")
     T.p(
-        "Công thức tính của năm chỉ số được trình bày tại Bảng 8. Công thức này làm "
-        "theo quy ước chuẩn trong thống kê tài chính và thống kê kinh tế lượng: đặc "
-        "nhân phí rủi ro được chuẩn hoá theo lãi suất phi rủi ro và đo theo chu kỳ "
-        "năm, còn độ sâu sụt giảm được đo trên đường giá trị danh mục chứ không "
-        "phải trên chuỗi giá của tài sản [16].")
+        "Bảng 3.6 trình bày cách tính năm chỉ số đánh giá chiến lược. Lợi suất trung bình "
+        "và độ lệch chuẩn mẫu được tính từ chuỗi lợi suất theo phiên [16]. Khi tính hệ số "
+        "Sharpe, bộ mô phỏng lấy lãi suất phi rủi ro bằng 0 và quy đổi kết quả theo năm. "
+        "Mức sụt giảm được đo bằng cách so sánh giá trị danh mục ở mỗi phiên với mức "
+        "cao nhất tính đến phiên đó.")
 
     T.h2("2.4.4. Đường cơ sở mua và giữ")
     T.p(
@@ -287,11 +235,8 @@ def build_chapter2():
         "và đường cơ sở dùng để so sánh phải được dựng trên cùng tập dữ liệu và "
         "cùng thông tin đã biết tại thời điểm dự báo [1].")
     T.p(
-        "Điểm mấu chốt là đường cơ sở phải được mô phỏng trên đúng những phiên, cùng "
-        "mức phí và cùng quy ước khớp lệnh mà chiến lược sử dụng. Nếu không, phép "
-        "so sánh trở thành so sánh hai định nghĩa khác nhau. Đề tài vì vậy đặt đường "
-        "cơ sở vào một mô-đun dùng chung, để cả bộ backtest và bộ kiểm định tính "
-        "theo cùng một cách.")
+        "Mua và giữ phải chạy trên đúng phiên, phí và quy ước khớp lệnh của chiến "
+        "lược. Em để chung một mô-đun cho backtest và walk-forward.")
 
     T.h1("2.5. Phương pháp kiểm định walk-forward")
     T.h2("2.5.1. Vấn đề với phép đo trên toàn bộ lịch sử")
@@ -305,8 +250,8 @@ def build_chapter2():
         "phía trước và lặp lại cho tới hết lịch sử. Kết quả cuối cùng là trung bình "
         "của tất cả các đoạn kiểm tra.")
     T.p(
-        "Đây chính là mô phỏng trung thực nhất cho tình huống triển khai thật, bởi "
-        "khi ra quyết định thực tế, người ta chỉ có dữ liệu quá khứ. Về mặt lý "
+        "Walk-forward gần với cách ra quyết định thực tế vì lúc đó người ta chỉ "
+        "có dữ liệu quá khứ. Về mặt lý "
         "thuyết, đây là cách tiếp cận của học tăng cường trong đó hành động được "
         "chọn dựa trên trạng thái quan sát được, điểm phí thưởng tích luỹ theo "
         "thời gian và chính sách được cập nhật liên tục [39]. Khác biệt là trong "
@@ -318,9 +263,9 @@ def build_chapter2():
     T.p(
         "Khi triển khai phương pháp này, ba vấn đề kỹ thuật tinh vi đã xuất hiện và "
         "được giải quyết. Vấn đề thứ nhất là ngữ cảnh khởi động: chiến lược cắt "
-        "đường trung bình động cần năm mươi phiên dữ liệu để tính được đường trung "
-        "bình dài hạn, trong khi một đoạn kiểm tra ba mươi ngày chỉ chứa khoảng hai "
-        "mươi mốt phiên giao dịch; trong số phiên đó chỉ báo luôn bằng không và chiến "
+        "đường trung bình động cần 50 phiên dữ liệu để tính được đường trung "
+        "bình dài hạn, trong khi một đoạn kiểm tra 30 ngày chỉ chứa khoảng 21 "
+        "phiên giao dịch; trong số phiên đó chỉ báo luôn bằng không và chiến "
         "lược không bao giờ phát tín hiệu. Cách giải quyết là lấy phần đuôi của đoạn "
         "huấn luyện làm ngữ cảnh khởi động để tính chỉ báo, rồi loại bỏ hoàn toàn "
         "phần ngữ cảnh này khỏi tín hiệu thực thi và khỏi mô phỏng. Điều này không "
@@ -339,13 +284,8 @@ def build_chapter2():
     T.h1("2.6. Trợ lý AI và cơ chế gọi công cụ")
     T.h2("2.6.1. Vì sao không huấn luyện lại mô hình")
     T.p(
-        "Có ba lý do khiến kiến trúc dựa trên cơ chế gọi công cụ phù hợp hơn với "
-        "bài toán này. Thứ nhất, trợ lý cần dữ liệu thời gian hiện tại, trong khi "
-        "mô hình ngôn ngữ không thể biết giá cổ phiếu hôm nay. Thứ hai, cơ chế gọi "
-        "công cụ mang lại khả năng truy vết: mỗi câu trả lời gắn với những lệnh "
-        "gọi hàm cụ thể, có thể kiểm tra lại [4], [11]. Thứ ba, cơ chế này bảo đảm tính xác "
-        "thực: mọi con số do phía máy chủ tính từ kho dữ liệu, còn mô hình ngôn ngữ "
-        "chỉ đóng vai trò diễn giải.")
+        "Mô hình ngôn ngữ không biết giá hôm nay. Em cho nó gọi hàm trên máy chủ; "
+        "số liệu tính từ kho, có nhật ký lần gọi để đối chiếu [4], [11].")
 
     T.h2("2.6.2. Ngân sách thời gian và cắt tỉa kết quả")
     T.p(
@@ -383,18 +323,11 @@ def build_chapter3():
 
     T.h1("3.1. Mô tả hệ thống")
     T.p(
-        "Hệ thống Stock Lakehouse AI là một nền tảng nghiên cứu tài chính bao gồm "
-        "ba khối chức năng. Khối nền tảng dữ liệu thu thập dữ liệu giá lịch sử từ "
-        "nhiều nhà cung cấp, kiểm soát chất lượng, tổ chức theo ba tầng và cung cấp "
-        "khả năng truy vết. Khối bộ phân tích huấn luyện và đánh giá ba mô hình dự "
-        "báo, mô phỏng hai chiến lược giao dịch và thực hiện phép kiểm định ngoài "
-        "mẫu trên quy mô đa mã. Khối giao diện và trợ lý AI trình bày kết quả qua "
-        "bảy trang web và cho phép tra cứu bằng ngôn ngữ tự nhiên.")
+        "Hệ thống gồm kho giá (nạp, lọc, ba tầng), bộ phân tích (ba mô hình, hai "
+        "chiến lược, walk-forward) và giao diện bảy trang kèm trợ lý hỏi đáp.")
     T.p(
-        "Hệ thống được thiết kế theo nguyên tắc nền tảng dữ liệu là nguồn sự thật "
-        "duy nhất. Trình duyệt không tự tính toán bất cứ điều gì; nó chỉ hỏi máy chủ "
-        "rồi vẽ lại kết quả. Nhờ vậy, một quy tắc nghiệp vụ chỉ cần sửa ở một nơi, "
-        "và tình trạng biểu đồ mâu thuẫn với bảng số liệu không thể xảy ra.")
+        "Trình duyệt không tự tính chỉ báo. Mọi số lấy từ máy chủ. Sửa quy tắc một "
+        "chỗ, bảng và biểu đồ cùng nguồn.")
 
     T.h2("3.1.1. Thành phần chính của hệ thống")
     T.p("Đối với người dùng:")
@@ -444,30 +377,19 @@ def build_chapter3():
 
     T.h2("3.1.3. Sơ đồ use case")
     T.figure(os.path.join(FIG, "fig03_use_case.png"),
-              "Hình 3. Sơ đồ Use Case tổng quát của hệ thống", width_cm=16.0)
+              "Hình 3.1. Sơ đồ use case hệ thống Anchor", width_cm=14.0)
 
     T.h1("3.2. Kiến trúc hệ thống")
     T.h2("3.2.1. Kiến trúc phân tầng")
     T.p(
-        "Kiến trúc hệ thống theo mô hình Client – Server, gồm ba tầng: tầng giao "
-        "diện, tầng ứng dụng và tầng dữ liệu. Tầng giao diện xây dựng bằng React "
-        "kết hợp TypeScript, TailwindCSS và TanStack Query, hiển thị bảy trang web. "
-        "Tầng ứng dụng xây dựng bằng FastAPI trên Python 3.11, gồm lớp định tuyến, "
-        "lớp nghiệp vụ và lớp truy cập kho dữ liệu. Tầng dữ liệu gồm kho dữ liệu "
-        "Parquet trên MinIO và cơ sở dữ liệu metadata MySQL.")
+        "Client–server. Giao diện: React, TypeScript, Tailwind, TanStack Query, "
+        "7 trang. Máy chủ: FastAPI, Python 3.11. Dữ liệu: Parquet/MinIO và MySQL.")
     T.p(
-        "Hệ thống giao tiếp với người dùng qua đường dẫn REST với định dạng trả về "
-        "thống nhất gồm ba trường: trạng thái thành công, dữ liệu và thông báo. "
-        "Định dạng này giúp phía giao diện chỉ cần một nhánh xử lý lỗi duy nhất, "
-        "và cho phép máy chủ viết thông báo lỗi bằng tiếng Việt có ngữ cảnh thay "
-        "vì câu lạnh lùng mặc định của thư viện HTTP.")
+        "API REST trả `{ok, data, message}`. Một nhánh lỗi trên frontend. Thông "
+        "báo lỗi viết tiếng Việt, không để nguyên câu 500 của Uvicorn.")
     T.p(
-        "Đề tài cân nhắc sử dụng GraphQL cho các truy vấn phức tạp nhưng lựa chọn "
-        "REST. Lý do là hệ thống có 71 đường dẫn với kiểu dữ liệu rất khác nhau – "
-        "dữ liệu giá, chỉ báo, sàn giao dịch, báo cáo tài chính, kết quả dự báo, kết "
-        "quả kiểm định – và mỗi loại có đặc thù riêng; GraphQL sẽ thêm một tầng "
-        "trừu tượng mà không giải quyết vấn đề nào, trong khi REST kết hợp kiểu dữ "
-        "liệu TypeScript đã đủ và dễ kiểm thử.")
+        "Em không dùng GraphQL. 71 route, mỗi loại payload khác nhau; REST + type "
+        "TypeScript đủ để test.")
 
     T.h2("3.2.2. Quản lý tải và tách tác vụ nặng")
     T.p(
@@ -478,14 +400,12 @@ def build_chapter3():
         "Cổng ưu tiên người dùng: một bộ giới hạn số yêu cầu đồng thời, trong đó "
         "tác vụ nền bị giới hạn chặt hơn và được đẩy ra sau hàng đợi của yêu cầu "
         "tương tác. Đo được khi thiếu cơ chế này, một yêu cầu đọc dữ liệu có thể "
-        "mất tám mươi chín giây thay vì bốn phần mười giây.")
+        "mất 89 giây thay vì 0,4 giây.")
     T.bullet(
         "Tách việc nặng sang tiến trình con: các tác vụ tiêu tốn nhiều thời gian "
         "được thực hiện trong một tiến trình riêng thay vì chiếm chỗ của tiến trình "
-        "chính. Điểm mấu chốt là phải có hai nhóm tiến trình riêng biệt, một cho "
-        "tác vụ tương tác và một cho tác vụ nền, để tác vụ nền không được xếp trước "
-        "yêu cầu của người dùng. Kết quả đo được: phép kiểm định walk-forward rút "
-        "từ chín mươi sáu giây xuống còn khoảng hai giây.")
+        "chính. Tách hai nhóm tiến trình: tương tác và nền, để nền không chen trước "
+        "yêu cầu người dùng. Walk-forward đo được giảm từ 96 giây xuống khoảng 2 giây.")
     T.bullet(
         "Giới hạn số tiến trình con theo bộ nhớ thực tế: số lượng tiến trình được "
         "tính toán từ bộ nhớ còn trống thật, kèm một khoảng dự phòng, vì trên môi "
@@ -495,11 +415,9 @@ def build_chapter3():
 
     T.h2("3.2.3. Bộ nhớ đệm và tối ưu truy vấn")
     T.p(
-        "Một phép đo đáng chú ý cho thấy bộ nhớ đệm với dung lượng hai mươi bốn "
-        "mục gây hiện tượng liên tục loại bỏ và nạp lại khi duyệt một danh sách gần "
-        "một nghìn mã, khiến phép đo mất tám mươi mốt giây. Tăng dung lượng lên hai "
-        "trăm năm mươi sáu mục kèm thời gian sống chín trăm mười lăm giây đã giải "
-        "quyết vấn đề, với chi phí bộ nhớ khoảng ba megabyte cho mỗi mã.")
+        "Bộ nhớ đệm 24 mục bị loại–nạp liên tục khi duyệt gần 1.000 mã; đo mất 81 "
+        "giây. Tăng lên 256 mục, TTL 915 giây thì hết hiện tượng đó, tốn khoảng 3 MB "
+        "mỗi mã.")
     T.p(
         "Ngoài bộ nhớ đệm, tối ưu tốc độ được thực hiện ở nhiều lớp: đọc dữ liệu "
         "theo cửa sổ thời gian thay vì quét toàn bộ lịch sử, ghi phân vùng song "
@@ -527,7 +445,7 @@ def build_chapter3():
     T.p(
         "Cơ sở dữ liệu MySQL lưu toàn bộ siêu dữ liệu của hệ thống, trong khi dữ "
         "liệu giá lịch sử nằm hoàn toàn trong kho dữ liệu. Các bảng chính được mô "
-        "tả tại Bảng 3, Bảng 4 và Bảng 5. Việc tách metadata ra khỏi dữ liệu giống "
+        "tả tại Bảng 3.1, Bảng 3.2 và Bảng 3.3. Việc tách metadata ra khỏi dữ liệu giống "
         "đúng cấu trúc Lakehouse: dữ liệu lớn nằm ở nơi phù hợp với truy vấn cột, "
         "siêu dữ liệu nhỏ nằm ở nơi phù hợp với cập nhật và truy vấn theo chỉ mục.")
 
@@ -542,7 +460,7 @@ def build_chapter3():
             ["created_at", "Kiểu thời gian", "Thời điểm tạo tài khoản, hệ thống tự sinh"],
             ["updated_at", "Kiểu thời gian", "Thời điểm cập nhật gần nhất, hệ thống tự sinh"],
         ],
-        "Bảng 3. Cấu trúc bảng dữ liệu người dùng trong cơ sở dữ liệu MySQL",
+        "Bảng 3.1. Cấu trúc bảng dữ liệu người dùng trong cơ sở dữ liệu MySQL",
         widths=[3.8, 4.2, 8.0], size=12)
 
     T.table(
@@ -559,7 +477,7 @@ def build_chapter3():
             ["mae, rmse, mape, directional_accuracy", "Số thực", "Bốn chỉ số đánh giá trên tập kiểm tra"],
             ["model_path", "Chuỗi 255 ký tự", "Đường dẫn tệp trí nhớ mô hình đã huấn luyện"],
         ],
-        "Bảng 4. Cấu trúc bảng dữ liệu lịch sử huấn luyện mô hình",
+        "Bảng 3.2. Cấu trúc bảng dữ liệu lịch sử huấn luyện mô hình",
         widths=[5.0, 4.0, 7.0], size=12)
 
     T.table(
@@ -574,10 +492,10 @@ def build_chapter3():
             ["win_rate", "Số thực", "Tỷ lệ giao dịch có lãi"],
             ["sharpe_ratio, maximum_drawdown", "Số thực", "Chỉ số rủi ro điều chỉnh và mức sụt giảm lớn nhất"],
             ["number_of_trades", "Số nguyên", "Tổng số giao dịch đã đóng"],
-            ["profit_factor", "Số thực", "Tổng lãi chia cho tổng lỗ"],
+            ["profit_factor", "Số thực", "Tổng lãi chia cho giá trị tuyệt đối của tổng lỗ"],
             ["parameters", "Kiểu JSON", "Tham số cấu hình của chiến lược"],
         ],
-        "Bảng 5. Cấu trúc bảng dữ liệu kết quả kiểm định chiến lược",
+        "Bảng 3.3. Cấu trúc bảng dữ liệu kết quả kiểm định chiến lược",
         widths=[5.0, 4.4, 6.6], size=12)
 
     T.h2("3.3.3. Luồng dữ liệu ba tầng")
@@ -592,7 +510,7 @@ def build_chapter3():
         "đường trung bình động, chỉ số sức mạnh tương đối, chỉ báo phân kỳ và dải "
         "Bollinger; đặc trưng nâng cao gồm biên độ thật trung bình, chỉ số xu hướng "
         "trung bình và động lượng; và đặc trưng macro gồm tỷ giá, giá vàng, giá dầu "
-        "kèm phân loại trạng thái thị trường. Bảng 6 liệt kê chi tiết.")
+        "kèm phân loại trạng thái thị trường. Bảng 3.4 liệt kê chi tiết.")
 
     T.table(
         ["Nhóm đặc trưng", "Nội dung", "Vai trò"],
@@ -614,13 +532,13 @@ def build_chapter3():
              "tiếp, hướng biến động phiên kế tiếp",
              "Được tạo bằng cách dịch chuỗi đúng một phiên, không dùng làm đầu vào"],
         ],
-        "Bảng 6. Đặc trưng đầu vào của các mô hình dự báo", widths=[3.2, 6.4, 6.4],
+        "Bảng 3.4. Đặc trưng đầu vào của các mô hình dự báo", widths=[3.2, 6.4, 6.4],
         size=12)
 
     T.h2("3.4.2. Bốn bộ chỉ số đánh giá")
     T.p(
         "Đánh giá mô hình dự báo bằng bốn chỉ số bổ trợ nhau, được trình bày tại "
-        "Bảng 7. Sai số tuyệt đối trung bình cho biết độ lớn của sai số nhưng dễ "
+        "Bảng 3.5. Sai số tuyệt đối trung bình cho biết độ lớn của sai số nhưng dễ "
         "bị ảnh hưởng bởi giá trị đơn vị của mã; sai số phần trăm tuyệt đối trung "
         "bình khắc phục nhược điểm đó bằng cách chuẩn hoá theo giá thực tế. Sai số "
         "bình phương trung bình căn bậc hai phạt nặng các sai số lớn nên nhạy cảm hơn. "
@@ -641,7 +559,7 @@ def build_chapter3():
             ["Tỷ lệ đúng hướng", "Phần trăm số phiên dự đoán đúng chiều biến động",
              "Phải so với phiên liền trước", "Đánh giá khả năng dự đoán chiều đi thị trường"],
         ],
-        "Bảng 7. Bốn bộ chỉ số đánh giá kết quả dự báo", widths=[4.2, 4.6, 3.4, 3.8],
+        "Bảng 3.5. Bốn bộ chỉ số đánh giá kết quả dự báo", widths=[4.2, 4.6, 3.4, 3.8],
         size=12)
 
     T.h2("3.4.3. Đăng ký mô hình và dự báo phiên kế tiếp")
@@ -679,16 +597,16 @@ def build_chapter3():
         [
             ["Tổng lợi nhuận", "(Vốn cuối − Vốn đầu) / Vốn đầu",
              "Mức sinh lời tổng thể của phép mô phỏng"],
-            ["Hệ số Sharpe", "Lợi nhuận trung bình / Độ lệch chuẩn lợi nhuận",
-             "Lợi nhuận đạt được trên mỗi đơn vị rủi ro"],
+            ["Hệ số Sharpe", "√N × (Lợi suất trung bình / Độ lệch chuẩn mẫu)",
+             "N là số phiên dùng để quy đổi theo năm (mặc định 252)."],
             ["Sụt giảm lớn nhất", "min (Giá trị tài khoản / Đỉnh tích luỹ − 1)",
-             "Mức lỗ lớn nhất trong toàn bộ chu kỳ"],
-            ["Tỷ lệ thắng", "Số giao dịch lãi / Tổng số giao dịch",
+             "Mức giảm sâu nhất so với đỉnh trước đó của danh mục"],
+            ["Tỷ lệ thắng", "Số giao dịch có lãi / Tổng số giao dịch đã đóng",
              "Phần trăm giao dịch sinh lời"],
-            ["Hệ số lợi nhuận", "Tổng lãi / Tổng lỗ",
+            ["Hệ số lợi nhuận", "Tổng lãi / Giá trị tuyệt đối của tổng lỗ",
              "So sánh quy mô lãi với quy mô lỗ"],
         ],
-        "Bảng 8. Công thức tính năm chỉ số đánh giá chiến lược",
+        "Bảng 3.6. Công thức tính năm chỉ số đánh giá chiến lược",
         widths=[3.6, 6.0, 6.4], size=12)
 
     T.h2("3.5.3. Kiểm định walk-forward đa mã")
@@ -708,7 +626,7 @@ def build_chapter3():
     T.p(
         "Trợ lý AI được thiết kế quanh một danh mục mười bảy công cụ, chia thành bốn "
         "nhóm theo loại dữ liệu, cùng bốn công cụ mô tả trạng thái của chính hệ "
-        "thống. Bảng 9 liệt kê đầy đủ. Mỗi công cụ được mô tả bằng lược đồ hàm "
+        "thống. Bảng 3.7 liệt kê đầy đủ. Mỗi công cụ được mô tả bằng lược đồ hàm "
         "bao gồm tên, tham số và kiểu trả về, để mô hình ngôn ngữ biết chính xác "
         "cách gọi.")
 
@@ -734,7 +652,7 @@ def build_chapter3():
              "Trả lời câu hỏi về chính hệ thống: có những mã nào, đã huấn luyện mô "
              "hình nào, kiến trúc ra sao, dung lượng lưu trữ thế nào"],
         ],
-        "Bảng 9. Danh mục 17 công cụ của trợ lý AI", widths=[3.0, 5.6, 7.4],
+        "Bảng 3.7. Danh mục 17 công cụ của trợ lý AI", widths=[3.0, 5.6, 7.4],
         size=12)
 
     T.p(
@@ -760,7 +678,7 @@ def build_chapter3():
 
     T.h1("3.8. Tổng hợp các quyết định thiết kế")
     T.p(
-        "Bảng 10 tổng hợp các quyết định thiết kế trọng yếu, lý do lựa chọn và "
+        "Bảng 3.8 tổng hợp các quyết định thiết kế trọng yếu, lý do lựa chọn và "
         "bằng chứng đo được kèm theo. Điểm chung của các quyết định này là không "
         "quyết định nào được biện minh bằng “vì thông thường người ta làm vậy”; "
         "mỗi quyết định đều gắn với một số đo cụ thể.")
@@ -778,19 +696,19 @@ def build_chapter3():
              "bảy xuống không"],
             ["4", "Cửa sổ huấn luyện cố định và chuẩn hoá theo năm",
              "So sánh sáu tháng với một tháng thì tỷ lệ vô nghĩa",
-             "Tỷ lệ quá khớp giảm từ bảy trăm chín mươi xuống bốn"],
+             "Tỷ lệ quá khớp giảm từ 790 xuống 4,0"],
             ["5", "LSTM dự đoán tỷ lệ thay vì mức giá",
              "Dạy trên giá hai mươi sáu đến một trăm chín mươi sáu rồi hỏi giá ba "
              "trăm bốn mươi lăm thì mạng không dám đoán",
-             "Sai số tuyệt đối giảm từ năm mươi phẩm bốn tám xuống bốn phẩm hai mươi tư"],
+             "Sai số tuyệt đối giảm từ 50,48 xuống 4,24"],
             ["6", "Tách riêng hàm hiệu chỉnh và hàm áp dụng bộ chuẩn hoá",
              "Tính lại bộ chuẩn hoá trên tập kiểm định là để tập kiểm định thấm vào "
              "quá trình huấn luyện", "Hai hàm riêng biệt với kiểm thử hồi quy"],
             ["7", "Đánh giá đúng hướng so với phiên liền trước",
              "Tăng hay giảm phải so với hôm qua, không phải so với chính nó",
-             "Tỷ lệ đúng hướng tăng từ không lên năm mươi phẩy bảy chín phần trăm"],
+             "Tỷ lệ đúng hướng tăng từ 0 lên 50,79%"],
             ["8", "Trừ phí mua trong lãi lỗ", "Tổng lãi phải bằng vốn cuối trừ vốn "
-             "đầu", "Chênh lệch một trăm hai mươi phẩm ba mươi hai được khớp tuyệt đối"],
+             "đầu", "Chênh lệch 120,32 được khớp tuyệt đối"],
             ["9", "Dung sai khi so số dư tiền mặt", "Sai số cộng của số thực đủ để chặn "
              "nhầm lệnh hợp lệ", "Số giao dịch tăng từ một lên hai mươi chín"],
             ["10", "Tiền tố phân vùng kết thúc bằng dấu gạch chéo",
@@ -817,5 +735,5 @@ def build_chapter3():
              "Báo cáo đa mã công bố nguyên văn kết luận chiến lược không vượt được "
              "đường cơ sở"],
         ],
-        "Bảng 10. Các quyết định thiết kế trọng yếu và bằng chứng kèm theo",
+        "Bảng 3.8. Các quyết định thiết kế trọng yếu và bằng chứng kèm theo",
         widths=[0.9, 3.9, 5.3, 5.9], size=12)

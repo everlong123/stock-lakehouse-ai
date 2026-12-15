@@ -4,12 +4,39 @@ import {
   ForecastResponse,
   ModelMetrics,
   PublishedForecastResponse,
+  VerifiedPublications,
 } from "@/types/forecasting";
 
 // Gửi cấu hình huấn luyện mô hình tới máy chủ.
 // Gửi cấu hình đã chọn cho tác vụ huấn luyện trên máy chủ.
 export async function trainModel(payload: Record<string, unknown>) {
   const { data } = await api.post<ApiEnvelope<Record<string, unknown>>>("/forecast/train", payload);
+  return data.data;
+}
+
+export type PathMethod = "direct" | "recursive" | "persistence" | "arima" | "lstm";
+
+interface ReplayWindow {
+  origin: string;
+  anchor: number;
+  paths: Record<"direct" | "recursive" | "persistence", number[]> & Partial<Record<"arima" | "lstm", number[]>>;
+  dates: string[];
+  actual: number[] | null;
+}
+
+interface ReplayReport {
+  model_versions: Record<string, string | null>;
+  unavailable_models: Record<string, string>;
+  data_version: string | null;
+  windows: ReplayWindow[];
+  latest: ReplayWindow | null;
+  latest_reason: string | null;
+  skipped: Array<{ origin: string; reason: string }>;
+  scores: Array<{ method: PathMethod; mae_by_step: number[]; daily_direction_accuracy: number }>;
+}
+
+export async function fetchPathReplay(symbol: string) {
+  const { data } = await api.get<ApiEnvelope<ReplayReport>>(`/forecast/path-replay/${encodeURIComponent(symbol)}`);
   return data.data;
 }
 
@@ -40,6 +67,13 @@ export async function compareModels(symbol: string) {
  */
 // Lấy dự báo đã đối chiếu thực tế; bộ lọc mã và mô hình là tùy chọn.
 // Tải kết quả đã đối chiếu trong giới hạn mẫu được yêu cầu.
+export async function fetchVerifiedPublications(symbol: string): Promise<VerifiedPublications> {
+  const { data } = await api.get<ApiEnvelope<VerifiedPublications>>(
+    `/forecast/verified/${encodeURIComponent(symbol)}`,
+  );
+  return data.data;
+}
+
 export async function fetchForecastAccuracy(
   symbol?: string,
   modelName?: string,

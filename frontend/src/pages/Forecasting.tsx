@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GitCompare, Loader2, Play } from "lucide-react";
 import { compareModels, fetchPublishedForecasts } from "@/api/forecasting";
@@ -11,6 +11,7 @@ import { Loading } from "@/components/common/Loading";
 import { PageHeader } from "@/components/common/PageHeader";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { PublishedForecastComparison } from "@/components/forecasting/PublishedForecastComparison";
+import { ForecastPathReplay } from "@/components/forecasting/ForecastPathReplay";
 import { ForecastVerification } from "@/components/forecasting/ForecastVerification";
 import { ForecastBaselinePanel } from "@/components/forecasting/ForecastBaselinePanel";
 import { ForecastUncertaintyPanel } from "@/components/forecasting/ForecastUncertaintyPanel";
@@ -23,7 +24,7 @@ import { useForecast } from "@/hooks/useForecast";
 import { useI18n, t } from "@/lib/i18n";
 import { ModelMetrics } from "@/types/forecasting";
 import { MODELS } from "@/utils/constants";
-import { currencyForSymbol, formatNumber, formatPercent } from "@/utils/format";
+import { currencyForSymbol, formatNumber, formatPercent, formatPrice } from "@/utils/format";
 import { toast } from "sonner";
 
 export function ForecastingPage() {
@@ -32,6 +33,7 @@ export function ForecastingPage() {
   // Lưu mô hình, tham số huấn luyện và trạng thái so sánh.
   const [model, setModel] = useState("linear_regression");
   const [horizon, setHorizon] = useState(5);
+  const [labOpen, setLabOpen] = useState(false);
   // Các tham số LSTM lần lượt là số vòng học, kích thước trạng thái ẩn, số tầng và số phiên mỗi chuỗi.
   const [epochs, setEpochs] = useState(8);
   const [hidden, setHidden] = useState(64);
@@ -78,13 +80,41 @@ export function ForecastingPage() {
   // chart_holdout chỉ số tính từ các điểm trên biểu đồ. training_split chỉ số đã ghi khi huấn luyện.
   const metricsSource = predict.data?.metrics_source;
   const modelNameLabel = MODELS.find((m) => m.id === model)?.label ?? model;
+  const currency = currencyForSymbol(symbol);
+
+  const headline = useMemo(() => {
+    const future = [...predictions].reverse().find((row) => row.actual == null);
+    const published = publishedQuery.data?.forecasts?.find((row) => row.model_name === model);
+    const expected = future?.predicted ?? published?.predicted_close ?? null;
+    const anchor =
+      future?.reference_close ??
+      [...predictions].reverse().find((row) => row.actual != null)?.actual ??
+      published?.reference_close ??
+      null;
+    const vsToday =
+      expected != null && anchor != null && Number(anchor) !== 0
+        ? expected / Number(anchor) - 1
+        : published?.predicted_return ?? null;
+    const direction =
+      metrics?.directional_accuracy ??
+      publishedQuery.data?.trained_models?.find((item) => item.model_name === model)?.directional_accuracy ??
+      null;
+    const band = uncertainty?.levels?.p80 ?? uncertainty?.levels?.p95 ?? null;
+    return {
+      expected,
+      vsToday,
+      direction,
+      low: band?.low ?? null,
+      high: band?.high ?? null,
+    };
+  }, [predictions, publishedQuery.data, metrics, model, uncertainty]);
 
   // Gửi yêu cầu dự báo và thông báo khi xảy ra lỗi.
   const onPredict = async () => {
     try {
       await predict.mutateAsync(horizon);
     } catch (error) {
-      toast.error(errorMessage(error, "Chưa có model. Hãy train trước."));
+      toast.error(errorMessage(error, "Chưa có mô hình đã huấn luyện cho mã này."));
     }
   };
 
@@ -103,9 +133,9 @@ export function ForecastingPage() {
         horizon, epochs, hidden_size: hidden, num_layers: layers, sequence_length: seq,
       });
       await predict.mutateAsync(horizon);
-      toast.success(`Đã train và dự báo ${model} cho ${symbol}`);
+      toast.success(`Đã huấn luyện và tạo dự báo bằng ${model} cho ${symbol}`);
     } catch (error) {
-      toast.error(errorMessage(error, "Training/dự báo thất bại."));
+      toast.error(errorMessage(error, "Không thể huấn luyện hoặc tạo dự báo."));
     }
   };
 
@@ -117,9 +147,9 @@ export function ForecastingPage() {
       setCompareNote(result.note);
       // Ghi nhận khi các mô hình được so sánh trên cùng các phiên dự báo.
       setCommonComparison(result.comparison_scope === "common_target_sessions");
-      toast.success(`Đã so sánh ${result.models.length} models cho ${symbol}`);
+      toast.success(`Đã so sánh ${result.models.length} mô hình cho ${symbol}`);
     } catch (error) {
-      toast.error(errorMessage(error, "Không kết nối được backend."));
+      toast.error(errorMessage(error, "Không thể kết nối đến máy chủ."));
     }
   };
 
@@ -139,7 +169,6 @@ export function ForecastingPage() {
           </span>
         }
       />
-
       <Explainer
         title={t("forecast.explainer_title", locale)}
         intro={t("forecast.explainer_intro", locale)}
@@ -185,6 +214,24 @@ export function ForecastingPage() {
         ]}
       />
 
+      {headline.expected != null ? (
+        <section className="rounded border border-hairline bg-surface-2 p-4">
+          <p className="text-small text-ink">{t("forecast.headline_blurb", locale)}</p>
+          <div className="metric-grid mt-4 grid-cols-1 sm:grid-cols-2">
+            <MetricCard
+              label={t("forecast.headline_expected", locale)}
+              value={formatPrice(headline.expected, currency)}
+              hint={modelNameLabel}
+            />
+            <MetricCard
+              label={t("forecast.headline_vs_today", locale)}
+              value={formatPercent(headline.vsToday)}
+              hint={t("forecast.headline_no_buy", locale)}
+            />
+          </div>
+        </section>
+      ) : null}
+
       {/*
         ── Published forecasts (the FUTURE axis) ────────────────────
         The forecasts the system wrote down before the session opened.
@@ -229,21 +276,34 @@ export function ForecastingPage() {
           </div>
         </div>
         <div className="pt-4">
-          <ForecastVerification symbol={symbol} currency={currencyForSymbol(symbol)} />
+          <ForecastVerification symbol={symbol} currency={currency} />
         </div>
       </section>
 
-      {/*
-        ── Parameters + action ─────────────────────────────────────
-        Parameters are grouped by what they affect: the forecast window
-        applies to every model; the neural-network knobs only appear for
-        LSTM. One primary button ("Train và Dự báo") carries the page —
-        the second action reuses a model that is already trained.
+      {predict.data?.forecast_available === false && predict.data.forecast_reason ? (
+        <p role="status" className="border-l-2 border-negative pl-3 text-small text-negative">
+          {predict.data.forecast_reason}
+        </p>
+      ) : uncertainty?.available && uncertainty.levels?.p80 ? (
+        <p className="text-small text-muted">
+          Khoảng giá ước tính ở mức 80% là{" "}
+          {formatPrice(uncertainty.levels.p80.low, currency)} – {formatPrice(uncertainty.levels.p80.high, currency)}.
+          Giá thực tế có thể nằm ngoài khoảng này.
+        </p>
+      ) : null}
 
-        WHY THE FORM IS A RECESSED PANEL: it is a set of inputs, and
-        inputs read as a form. The panel gives them one background, so
-        the results below are clearly "output" and not "more settings".
-      */}
+      <button
+        type="button"
+        onClick={() => setLabOpen((open) => !open)}
+        aria-expanded={labOpen}
+        className="w-full rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-left font-semibold text-primary hover:bg-primary/10"
+      >
+        {locale === "vi" ? (labOpen ? "Thu gọn phần thử mô hình" : "Thử mô hình trên dữ liệu lịch sử và tạo dự báo") : (labOpen ? "Hide model experiments" : "Test models and generate a forecast")}
+      </button>
+
+      {labOpen ? (
+      <>
+      <ForecastPathReplay key={symbol} symbol={symbol} />
       <section className="rounded border border-hairline bg-surface-2 p-4">
         <h2 className="mb-4 font-display text-body font-semibold">
           {`${t("forecast.form_title", locale)} ${symbol}`}
@@ -329,14 +389,13 @@ export function ForecastingPage() {
 
       {/* Metrics: four numbers in a hairline-divided row, no boxes. */}
       {metrics ? <section>
-        <div className="metric-grid grid-cols-2 xl:grid-cols-4">
+        <h3 className="mb-2 font-semibold">{locale === "vi" ? "Kết quả trên tập kiểm tra" : "Test set metrics"}</h3>
+        <div className="metric-grid grid-cols-2">
           <MetricCard label={t("forecast.metric_mae", locale)} value={formatNumber(metrics?.mae)} hint={t("forecast.hint_mae", locale)} />
-          <MetricCard label={t("forecast.metric_rmse", locale)} value={formatNumber(metrics?.rmse)} hint={t("forecast.hint_rmse", locale)} />
-          <MetricCard label={t("forecast.metric_mape", locale)} value={formatPercent(metrics?.mape != null ? metrics.mape / 100 : null)} hint={t("forecast.hint_mape", locale)} />
           <MetricCard
             label={t("forecast.metric_direction", locale)}
             value={formatPercent(metrics?.directional_accuracy)}
-            hint={t("forecast.hint_direction", locale)}
+            hint={t("forecast.headline_direction_near_half", locale)}
           />
         </div>
         {metricsSource === "chart_holdout" ? (
@@ -356,10 +415,7 @@ export function ForecastingPage() {
           <div>
             <h2 className="section-title">{t("forecast.chart_title", locale)}</h2>
             <p className="section-sub">
-              {modelNameLabel}: đường liền là giá thật, đường đứt là ước lượng trên tập
-              hold-out, đường đậm nét là dự báo, đường xám là baseline mùa. Vùng tô bóng
-              là dải bất định thực nghiệm - sai số đo được của chính mô hình. Phần bên phải
-              vạch phân cách là dự báo {horizon} phiên tới.
+              Đường dự báo thể hiện giá đóng cửa ước tính. Giá thực tế vẫn có thể biến động mạnh ngay cả khi đường dự báo gần như nằm ngang.
             </p>
           </div>
         </div>
@@ -378,8 +434,6 @@ export function ForecastingPage() {
             />
           )}
         </div>
-        {/* The uncertainty panel sits under the chart because it explains
-            the shaded band the reader is looking at. */}
         {uncertainty ? (
           <div className="mt-4">
             <ForecastUncertaintyPanel uncertainty={uncertainty} />
@@ -399,7 +453,7 @@ export function ForecastingPage() {
           <table className="table">
             <thead>
               <tr>
-                {["Model", t("forecast.metric_mae", locale), t("forecast.metric_rmse", locale), `${t("forecast.metric_mape", locale)} (%)`, `${t("forecast.metric_direction", locale)} (%)`].map((col) => (
+                {["Mô hình", "Sai số MAE", "Tỷ lệ đúng hướng"].map((col) => (
                   <th key={col}>{col}</th>
                 ))}
               </tr>
@@ -414,8 +468,6 @@ export function ForecastingPage() {
                     </div>
                   </td>
                   <td className="font-mono tabular-nums">{formatNumber(row.mae)}</td>
-                  <td className="font-mono tabular-nums">{formatNumber(row.rmse)}</td>
-                  <td className="font-mono tabular-nums">{formatNumber(row.mape)}</td>
                   <td className="font-mono tabular-nums">{formatPercent(row.directional_accuracy)}</td>
                 </tr>
               ))}
@@ -429,6 +481,10 @@ export function ForecastingPage() {
           {compareNote ? <p className="px-4 py-3 text-small text-muted">{compareNote}</p> : null}
         </div>
       </section>
+
+
+      </>
+      ) : null}
     </div>
   );
 }

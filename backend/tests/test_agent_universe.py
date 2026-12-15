@@ -25,6 +25,49 @@ def test_ticker_fragments_do_not_name_another_instrument(text, symbol):
     assert not agent._mentions_symbol(text, symbol)
 
 
+@pytest.mark.parametrize("message", ["so sánh fpt và abbv", "FPT vs. ABBV?"])
+def test_quote_comparison_keeps_both_symbols_and_units(monkeypatch, message):
+    def quote(name, arguments):
+        assert name == "query_stock_data"
+        change = 0.02 if arguments["symbol"] == "FPT" else -0.0134
+        return {"last_close": 100, "latest_session": "2026-11-20", "volume": 50,
+                "bars": 2, "change_pct": change}
+
+    monkeypatch.setattr(agent, "execute_tool", quote)
+    result = agent.StockAnalysisAgent().reply(message, "AAPL")
+    assert [t["tool_arguments"]["symbol"] for t in result["tools"]] == ["FPT", "ABBV"]
+    for expected in ["VND", "USD", "+2.00%", "-1.34%", "3.34 điểm phần trăm"]:
+        assert expected in result["assistant_message"]
+
+
+def test_quote_comparison_preserves_partial_results(monkeypatch):
+    def quote(name, arguments):
+        if arguments["symbol"] == "FPT":
+            return {"error": "Thiếu dữ liệu"}
+        return {"last_close": 200, "latest_session": "2026-11-20",
+                "volume": 300, "bars": 1, "change_pct": 0}
+
+    monkeypatch.setattr(agent, "execute_tool", quote)
+    result = agent.StockAnalysisAgent().reply("so sánh fpt và abbv", "AAPL")
+    assert result["tools"][0]["error"]
+    for expected in ["FPT", "Thiếu dữ liệu", "ABBV", "200.00 USD", "chưa đủ hai phiên"]:
+        assert expected in result["assistant_message"]
+    assert "cao hơn" not in result["assistant_message"]
+
+
+@pytest.mark.parametrize("question", ["cho tôi hỏi mật khẩu minio là gì", "mat khau MinIO",
+                                      "What is MINIO_ROOT_PASSWORD?"])
+def test_minio_login_question_returns_configuration_guidance(monkeypatch, question):
+    instance = agent.StockAnalysisAgent()
+    monkeypatch.setattr(instance.llm, "chat", lambda *a, **kw: {"content": "unverified answer"})
+    result = instance.reply(question, "AAPL")
+    assert result["tools"] == []
+    assert "MINIO_ROOT_PASSWORD" in result["assistant_message"]
+    assert "minioadmin" not in result["assistant_message"].lower()
+    assert "unverified answer" not in result["assistant_message"]
+    assert all("MinIO" in suggestion for suggestion in result["suggested_questions"])
+
+
 def test_forecast_tool_never_returns_history_when_future_is_blocked(monkeypatch):
     monkeypatch.setattr(stock_tools.ForecastingService, "predict", lambda *args: {
         "forecast_available": False,
@@ -52,6 +95,8 @@ def test_forecast_tool_identifies_future_target_even_if_history_is_last(monkeypa
     assert result["latest_predicted"] == 102.
     assert result["target_timestamp"] == "2026-11-20"
     assert result["forecast_available"] is True
+    assert result.get("reading_note")
+    assert "nến" in result["reading_note"]
 
 
 def test_offline_walk_forward_runs_the_requested_validator(monkeypatch):
@@ -204,3 +249,45 @@ def test_colliding_tickers_keep_the_currency_of_the_stored_instrument(symbol, ex
     from app.core.constants import currency_for_symbol
 
     assert currency_for_symbol(symbol) == expected
+
+
+def test_price_question_uses_local_tools_without_llm(monkeypatch):
+    calls = []
+
+    def execute(name, arguments):
+        calls.append(name)
+        return {"symbol": arguments.get("symbol"), "last_close": 190.0, "latest_session": "2026-12-12",
+                "volume": 1, "bars": 2, "change_pct": 0.01}
+
+    instance = agent.StockAnalysisAgent()
+    monkeypatch.setattr(agent, "execute_tool", execute)
+    monkeypatch.setattr(instance.llm, "is_configured", lambda: True)
+    monkeypatch.setattr(instance.llm, "chat", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("LLM must not run")))
+    result = instance.reply("giá AAPL hôm nay", "AAPL")
+    assert result["answer_source"] == "local"
+    assert calls
+    assert "LLM must not run" not in result["assistant_message"]
+
+
+def test_which_ticker_is_not_the_catalog_dump():
+    result = agent.StockAnalysisAgent()._local_reply("mã nào đang đầu tư nhất ở hiện tại", "AAPL")
+    assert "US_SYMBOLS" not in result["assistant_message"]
+    assert "đầu tư nhất" in result["assistant_message"]
+    assert result["tools"] == []
+
+
+def test_highest_price_ranks_tape_not_catalog(monkeypatch):
+    prices = {"AAPL": 100.0, "MSFT": 400.0, "NVDA": 120.0, "GOOGL": 90.0, "AMZN": 80.0,
+              "META": 70.0, "TSLA": 60.0, "FPT": 50_000.0, "VCB": 40_000.0, "VNM": 30_000.0}
+
+    def quote(name, arguments):
+        assert name == "query_stock_data"
+        symbol = arguments["symbol"]
+        return {"symbol": symbol, "last_close": prices[symbol], "latest_session": "2026-12-14"}
+
+    monkeypatch.setattr(agent, "execute_tool", quote)
+    result = agent.StockAnalysisAgent()._local_reply("mã nào giá cao nhất", "AAPL")
+    assert "FPT" in result["assistant_message"]
+    assert "dải bảng giá" in result["assistant_message"]
+    assert result["tools"]
+    assert all(t["tool_name"] == "query_stock_data" for t in result["tools"])

@@ -225,22 +225,21 @@ def assert_quality_passed(report: dict) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
-def build_gold_layer(symbol: str, changed_since: date | None = None) -> dict:
+def build_gold_layer(symbol: str, changed_since: date | None = None, run_id: str | None = None) -> dict:
     """Read Silver for *symbol*, engineer features, write Gold.
 
     Args:
         changed_since: The earliest session whose content may have changed.
-            Every Gold feature is causal - it looks BACKWARD only - so a
-            rebuild triggered by a new bar at the end of the history
-            produces exactly the same rows for every earlier session.
-            Writing their partitions again costs 2.7 s of round-trips per
-            symbol for content that did not change. None writes every
-            partition, which is what a full backfill must do.
+              The Gold writer also updates the preceding session's training
+              target. None rebuilds every partition.
 
     Returns:
         {"paths": [...], "records": int}
     """
     # Gold cần dữ liệu Silver đã được chuẩn hóa nên khâu dựng Gold dừng nếu thiếu đầu vào.
+    from app.lakehouse import frame_cache
+
+    frame_cache.invalidate_cached("silver", symbol)
     silver_frame = SilverLayer().read(symbol)
     if silver_frame.empty:
         raise DataValidationError(
@@ -249,7 +248,7 @@ def build_gold_layer(symbol: str, changed_since: date | None = None) -> dict:
     gold = GoldLayer()
     # Tạo đặc trưng phân tích rồi ghi xuống kho. Mốc changed_since giới hạn các phân vùng được ghi lại.
     gold_frame = gold.transform(silver_frame)
-    write_info = gold.write(gold_frame, changed_since=changed_since)
+    write_info = gold.write(gold_frame, changed_since=changed_since, run_id=run_id)
     logger.info("Gold build for %s: %s rows", symbol, write_info["records"])
     return write_info
 
@@ -292,10 +291,13 @@ def run_symbol_pipeline(
 
     # Stage 1: ingest to Bronze
     # Có thể dùng Bronze sẵn có khi chỉ cần chạy lại các bước sau khi nạp.
+    run_id = None
     if ingest:
-        ingest_symbol(
+        ingestion = ingest_symbol(
             symbol, interval=interval, start=start, end=end, source_name=source_name
         )
+
+        run_id = ingestion["run_id"]
 
     # Stage 3: Bronze → Silver
     # Có thể tái sử dụng Silver đã lưu nếu lần chạy này không cần làm sạch lại.
@@ -314,7 +316,7 @@ def run_symbol_pipeline(
     # Stage 5: Silver → Gold
     # Chỉ tính và ghi đặc trưng khi lần chạy yêu cầu tạo Gold.
     if not skip_gold:
-        gold_meta = build_gold_layer(symbol)
+        gold_meta = build_gold_layer(symbol, run_id=run_id)
     else:
         gold_meta = {}
 

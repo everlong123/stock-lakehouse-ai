@@ -121,8 +121,17 @@ class WalkForwardValidator:
         self.train_period_days = train_period_days
         self.test_period_days = test_period_days
         self.step_days = step_days
-        self.min_train_bars = min_train_bars
-        self.min_test_bars = min_test_bars
+        # Form fields are CALENDAR days. A 60-day train holds ~40 sessions
+        # (weekends/holidays). Requiring 60 trading bars then marks every
+        # window as failed and the chart is empty — the UI looked broken.
+        self.min_train_bars = min(
+            min_train_bars,
+            max(20, int(train_period_days * 5 / 7) - 5),
+        )
+        self.min_test_bars = min(
+            min_test_bars,
+            max(10, int(test_period_days * 5 / 7) - 3),
+        )
 
     def run(
         self,
@@ -212,7 +221,11 @@ class WalkForwardValidator:
                 # Kiểm tra số nến thực tế vì cuối tuần và ngày nghỉ làm số phiên ít hơn số ngày lịch.
                 if len(train_data) < self.min_train_bars or len(test_data) < self.min_test_bars:
                     window.passed = False
-                    window.error = "Insufficient bars in window"
+                    window.error = (
+                        f"Đoạn học {len(train_data)} phiên / đoạn kiểm {len(test_data)} phiên; "
+                        f"cần tối thiểu {self.min_train_bars} và {self.min_test_bars} phiên giao dịch "
+                        f"(ô trên form là ngày lịch, cuối tuần không tính)."
+                    )
                     results.append(window)
                     continue
 
@@ -429,11 +442,14 @@ class WalkForwardValidator:
             # discard every window after the first short one - 165 of the
             # 176 windows - leaving only the oldest eleven.
             # Đếm số nến thật nằm trong khoảng kiểm thử sau khi đã cắt theo ngày cuối có dữ liệu.
+            train_bars = int(
+                ((frame["timestamp"] >= train_start) & (frame["timestamp"] <= train_end)).sum()
+            )
             test_bars = int(
                 ((frame["timestamp"] >= test_start) & (frame["timestamp"] <= test_end)).sum()
             )
             # Bỏ cửa sổ ngắn và tiếp tục trượt. Cửa sổ sau vẫn có thể đủ phiên.
-            if test_bars < self.min_test_bars:
+            if train_bars < self.min_train_bars or test_bars < self.min_test_bars:
                 current_train_end += pd.Timedelta(days=self.step_days)
                 window_id += 1
                 continue

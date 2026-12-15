@@ -6,6 +6,7 @@ Run:  python backend/scripts/check_agent_name.py
 import json
 import sys
 import urllib.request
+from uuid import uuid4
 
 OLD = "StockVision AI"
 NEW = "Anchor"
@@ -15,7 +16,7 @@ payload = json.dumps(
     {"message": "Ban la gi? Ten san pham cua ban la gi?", "session_id": "rename-check"}
 ).encode("utf-8")
 req = urllib.request.Request(
-    url, data=payload, headers={"Content-Type": "application/json; charset=utf-8"}
+    url, data=payload, headers={"Content-Type": "application/json; charset=utf-8", "X-Anchor-Chat": str(uuid4())}
 )
 with urllib.request.urlopen(req, timeout=120) as resp:
     body = json.loads(resp.read().decode("utf-8"))

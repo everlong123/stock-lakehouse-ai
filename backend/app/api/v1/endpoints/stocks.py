@@ -14,8 +14,7 @@ from fastapi.responses import StreamingResponse
 from app.api.dependencies import get_market_service
 from app.core.config import settings
 from app.core.constants import (
-    CRYPTO_SYMBOLS,
-    GLOBAL_SYMBOLS,
+    CRYPTO_PAIRS,
     MARKET_INDEXES,
     VN_SYMBOLS,
     configured_universe,
@@ -40,7 +39,9 @@ _symbols_cache: dict = {"value": None, "expires_at": 0.0}
 
 
 def _available_symbols() -> list[str]:
-    return configured_universe()
+    from app.core.quality_gate import lakehouse_symbols
+
+    return lakehouse_symbols(get_storage_backend())
 
 
 # Liệt kê các mã cổ phiếu hiện có.
@@ -59,14 +60,14 @@ def get_symbols() -> dict:
 
     symbols = configured_universe()
     vn = set(VN_SYMBOLS)
-    crypto = set(CRYPTO_SYMBOLS)
+    crypto = CRYPTO_PAIRS
     indexes = set(MARKET_INDEXES)
     payload = {
         "symbols": symbols,
         "count": len(symbols),
         "configured_count": len(symbols),
         "groups": {
-            "global": sum(1 for s in symbols if s in GLOBAL_SYMBOLS and s not in vn and s not in crypto and s not in indexes),
+            "global": len(set(symbols) - vn - crypto - indexes),
             "vn": sum(1 for s in symbols if s in vn),
             "crypto": sum(1 for s in symbols if s in crypto),
             "index": sum(1 for s in symbols if s in indexes),

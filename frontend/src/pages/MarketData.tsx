@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   CartesianGrid,
@@ -775,75 +775,66 @@ function PriceLine({
   barInterval: BarInterval;
 }) {
   const { locale } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const height = 360;
   const data = useMemo(
     () => points.map((p) => ({ timestamp: p.timestamp, price: p.close })),
     [points],
   );
+
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (!node) return;
+    const measure = () => setWidth(Math.floor(node.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [data.length]);
+
   if (!data.length) return null;
 
   return (
-    <ResponsiveContainer>
-      <AreaLineChart
-        data={data}
-        currency={currency}
-        barInterval={barInterval}
-        locale={locale}
-      />
-    </ResponsiveContainer>
-  );
-}
-
-/**
- * The recharts line chart, kept separate so `PriceLine` stays a thin
- * wrapper and the chart itself is easy to read.
- */
-function AreaLineChart({
-  data,
-  currency,
-  barInterval,
-  locale,
-}: {
-  data: Array<{ timestamp: string; price: number }>;
-  currency?: string | null;
-  barInterval: BarInterval;
-  locale: "vi" | "en";
-}) {
-  return (
-    <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-      <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
-      <XAxis
-        dataKey="timestamp"
-        tickFormatter={(v: string) => v.slice(5)}
-        minTickGap={32}
-        stroke="hsl(var(--muted))"
-        fontSize={13}
-      />
-      <YAxis
-        stroke="hsl(var(--muted))"
-        fontSize={13}
-        fontFamily='"IBM Plex Mono", monospace'
-        domain={["auto", "auto"]}
-        width={64}
-        tickFormatter={(v: number) => v.toFixed(0)}
-      />
-      <Tooltip
-        contentStyle={tooltipStyle}
-        labelStyle={{ color: "hsl(var(--muted))", fontSize: 12 }}
-        formatter={(v: number) => [
-          formatPrice(v, currency),
-          locale === "vi" ? "Giá đóng cửa" : "Close",
-        ]}
-        labelFormatter={(v) => barPeriodLabel(String(v), barInterval, locale)}
-      />
-      <Line
-        type="monotone"
-        dataKey="price"
-        stroke="hsl(var(--primary))"
-        strokeWidth={1.75}
-        dot={false}
-        activeDot={{ r: 3, fill: "hsl(var(--primary))" }}
-        isAnimationActive={false}
-      />
-    </LineChart>
+    <div ref={box} className="w-full" style={{ height }}>
+      {width > 0 ? (
+        <LineChart width={width} height={height} data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
+          <XAxis
+            dataKey="timestamp"
+            tickFormatter={(v: string) => v.slice(5)}
+            minTickGap={32}
+            stroke="hsl(var(--muted))"
+            fontSize={13}
+          />
+          <YAxis
+            stroke="hsl(var(--muted))"
+            fontSize={13}
+            fontFamily='"IBM Plex Mono", monospace'
+            domain={["auto", "auto"]}
+            width={64}
+            tickFormatter={(v: number) => v.toFixed(0)}
+          />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={{ color: "hsl(var(--muted))", fontSize: 12 }}
+            formatter={(v: number) => [
+              formatPrice(v, currency),
+              locale === "vi" ? "Giá đóng cửa" : "Close",
+            ]}
+            labelFormatter={(v) => barPeriodLabel(String(v), barInterval, locale)}
+          />
+          <Line
+            type="monotone"
+            dataKey="price"
+            stroke="hsl(var(--primary))"
+            strokeWidth={1.75}
+            dot={false}
+            activeDot={{ r: 3, fill: "hsl(var(--primary))" }}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      ) : null}
+    </div>
   );
 }

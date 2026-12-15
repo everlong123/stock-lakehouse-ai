@@ -1,0 +1,6 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart LR
+  T["Bar t đóng cửa"] --> S["Sinh tín hiệu MUA"]
+  S --> N["Bar t+1 mở cửa"]
+  N --> K["Khớp lệnh"]
+  X["Sai: khớp ngay giá đóng cửa bar t"] -.->|"look-ahead"| T

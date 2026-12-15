@@ -23,7 +23,7 @@ logger = get_logger(__name__)
 # Điều phối chạy kiểm thử chiến lược và lưu kết quả.
 class BacktestService:
     # Chuyển cấu hình và dữ liệu sang bộ mô phỏng cho một mã.
-    def run(self, payload: dict[str, Any], db: Session | None = None) -> dict[str, Any]:
+    def run(self, payload: dict[str, Any], db: Session | None = None, *, persist: bool = True) -> dict[str, Any]:
         # Only the parameters of the REQUESTED strategy are forwarded.
         #
         # WHY: the engine validates through the strategy catalog, and the
@@ -37,6 +37,8 @@ class BacktestService:
         )
         # Chạy kiểm thử, lưu bản JSON cục bộ và thử lưu vào cơ sở dữ liệu.
         result = self._run_engine(payload, parameters)
+        if not persist:
+            return result
         LocalStorageBackend().write_json(
             "backtests",
             f"{result['symbol']}_{result['strategy']}_latest.json",
@@ -167,6 +169,8 @@ class WalkForwardService:
         self,
         payload: dict[str, Any],
         db: Session | None = None,
+        *,
+        persist: bool = True,
     ) -> dict[str, Any]:
         """Run walk-forward validation.
 
@@ -189,6 +193,8 @@ class WalkForwardService:
         """
         # Chạy kiểm định trước khi ghi bản kết quả mới nhất xuống bộ nhớ cục bộ.
         result = self._run_validation(payload)
+        if not persist:
+            return result
 
         # Save result
         LocalStorageBackend().write_json(

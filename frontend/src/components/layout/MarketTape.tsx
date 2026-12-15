@@ -91,10 +91,10 @@ export function MarketTape() {
 
   return (
     <div className="border-b border-hairline bg-surface/50">
-      <div className="mx-auto flex h-11 max-w-[1600px] items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-3 px-4 sm:px-8">
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
           <span className="dot dot-live" />
-          <span className="label">{locale === "vi" ? "Băng giá" : "Tape"}</span>
+          <span className="label">{locale === "vi" ? "Bảng giá" : "Tape"}</span>
         </div>
 
         {quotes.length === 0 ? (

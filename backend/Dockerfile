@@ -27,7 +27,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-RUN pip install --upgrade pip && pip install -r requirements.txt
+# Local Airflow jobs run on CPU. Avoid installing the CUDA runtime in the batch image.
+RUN pip install --upgrade pip \
+    && pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.4.0" \
+    && pip install -r requirements.txt
 
 # ── Runtime stage ─────────────────────────────────────────────────────────
 # Tạo image chạy với môi trường ảo từ giai đoạn trước và các công cụ cần khi vận hành.
@@ -62,6 +65,8 @@ RUN mkdir -p ${APP_HOME}/logs ${APP_HOME}/data ${APP_HOME}/data/models \
 COPY --from=builder /opt/venv /opt/venv
 
 # Copy the application source.
+COPY --chown=app:app alembic.ini ${APP_HOME}/alembic.ini
+COPY --chown=app:app alembic ${APP_HOME}/alembic
 COPY --chown=app:app app ${APP_HOME}/app
 COPY --chown=app:app scripts ${APP_HOME}/scripts
 COPY --chown=app:app tests ${APP_HOME}/tests
@@ -72,14 +77,14 @@ COPY --chown=app:app tests ${APP_HOME}/tests
 COPY --chown=root:root crontab ${APP_HOME}/crontab
 RUN chmod 0644 ${APP_HOME}/crontab
 COPY --chown=app:app entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh && chown app:app /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh && chown app:app /entrypoint.sh
 
 USER app
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
-    CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
+# Compose configures the HTTP probe on the API service only. Airflow runs
+# the same image as a batch process and checks its exit status.
 
 # Chạy bước chuẩn bị hạ tầng rồi chuyển sang tiến trình Uvicorn mặc định.
 ENTRYPOINT ["/entrypoint.sh"]

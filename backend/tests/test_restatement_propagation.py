@@ -114,14 +114,12 @@ def main() -> int:
         _count_restated_rows(stored, open_revised) == 1,
     )
 
-    # ── 6. A volume-only revision is not a price restatement ──────────────
-    # The bar's CONTENT is unchanged; only turnover moved. That is a data
-    # nuance, not a price correction, and it must not force a rebuild.
+    # Volume is also used in downstream features and publication checks.
     volume_only = _frame([_bar("2026-11-03", 168.85, 167.70, 171.55, 167.35,
                                volume=9999.0)])
     check(
-        "a volume-only revision is not a price restatement",
-        _count_restated_rows(stored, volume_only) == 0,
+        "a volume-only revision triggers a downstream rebuild",
+        _count_restated_rows(stored, volume_only) == 1,
     )
 
     # ── 7. Duplicated keys do not inflate the count ───────────────────────

@@ -21,66 +21,73 @@ plt.rcParams["font.family"] = "Arial"
 plt.rcParams["axes.unicode_minus"] = False
 plt.rcParams["mathtext.fontset"] = "custom"
 
-# ---- Bang mau
-C_TEXT = "#1A2E44"
-C_MUTED = "#5A6B7C"
-C_BORDER = "#C7D2DC"
-C_BG = "#F8FAFC"
+# Palette draw.io (mxGraph mặc định)
+C_TEXT = "#000000"
+C_MUTED = "#666666"
+C_BORDER = "#6C8EBF"
+C_BG = "#FFFFFF"
 C_WHITE = "#FFFFFF"
-
-C_BLUE = "#2C5F8D"
-C_GREEN = "#3E7C4B"
-C_ORANGE = "#B7791F"
-C_PURPLE = "#6B46C1"
-C_RED = "#C53030"
-C_TEAL = "#0F766E"
+C_BLUE = "#6C8EBF"
+C_GREEN = "#82B366"
+C_ORANGE = "#D79B00"
+C_PURPLE = "#9673A6"
+C_RED = "#B85450"
+C_TEAL = "#6C8EBF"
+F_BLUE = "#DAE8FC"
+F_GREEN = "#D5E8D4"
+F_ORANGE = "#FFE6CC"
+F_PURPLE = "#E1D5E7"
+F_YELLOW = "#FFF2CC"
+F_RED = "#F8CECC"
+F_GRAY = "#F5F5F5"
 
 
 # ---------------------------------------------------------------- helpers
 def box(ax, x, y, w, h, text="", fc=C_WHITE, ec=C_BORDER, fs=9, bold=False,
-        tc=C_TEXT, lw=1.25, rounding=0.02, zorder=2, ls="-"):
+        tc=C_TEXT, lw=1.0, rounding=0.008, zorder=2, ls="-"):
     p = FancyBboxPatch((x, y), w, h,
-                       boxstyle=f"round,pad=0.010,rounding_size={rounding}",
+                       boxstyle=f"square,pad=0.006",
                        linewidth=lw, edgecolor=ec, facecolor=fc,
                        zorder=zorder, linestyle=ls)
     ax.add_patch(p)
     if text:
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs,
                 fontweight="bold" if bold else "normal", color=tc, zorder=zorder + 1,
-                linespacing=1.4)
+                linespacing=1.25)
     return (x, y, w, h)
 
 
-def arrow(ax, p1, p2, color="#7A8CA0", lw=1.25, rad=0.0, ls="-", zorder=1,
-          head=12):
+def arrow(ax, p1, p2, color="#6C8EBF", lw=1.0, rad=0.0, ls="-", zorder=1,
+          head=10):
     a = FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=head,
                         linewidth=lw, color=color,
                         connectionstyle=f"arc3,rad={rad}",
-                        linestyle=ls, zorder=zorder, shrinkA=1, shrinkB=1)
+                        linestyle=ls, zorder=zorder, shrinkA=2, shrinkB=2)
     ax.add_patch(a)
     return a
 
 
-def label(ax, x, y, text, fs=7.6, color=C_MUTED, ha="center", va="center",
+def label(ax, x, y, text, fs=8, color=C_MUTED, ha="center", va="center",
           bold=False, rot=0, zorder=5, style="normal"):
     ax.text(x, y, text, ha=ha, va=va, fontsize=fs, color=color, rotation=rot,
             fontweight="bold" if bold else "normal", zorder=zorder,
-            linespacing=1.35, style=style)
+            linespacing=1.25, style=style)
 
 
-def newfig(w=12, h=7.2):
-    fig, ax = plt.subplots(figsize=(w, h))
+def newfig(w=10.5, h=5.6):
+    fig, ax = plt.subplots(figsize=(w, h), facecolor="white")
     ax.set_xlim(0, 100)
     ax.set_ylim(0, 100)
+    ax.set_aspect("auto")
     ax.axis("off")
     return fig, ax
 
 
-def title(ax, text, y=96.5, fs=13.5, sub=None):
+def title(ax, text, y=96, fs=12, sub=None):
     ax.text(50, y, text, ha="center", va="center", fontsize=fs,
             fontweight="bold", color=C_TEXT, zorder=6)
     if sub:
-        ax.text(50, y - 4.6, sub, ha="center", va="center", fontsize=8.4,
+        ax.text(50, y - 4.2, sub, ha="center", va="center", fontsize=8,
                 color=C_MUTED, zorder=6)
 
 
@@ -108,282 +115,188 @@ def band(ax, x, y, w, h, text, color, sub=None, strip=4.0):
 # ================================================================ Hinh 1
 # Kien truc tong the - 4 khoi, tach ro rang
 def fig_architecture():
-    fig, ax = newfig(13.4, 7.4)
-    title(ax, "Kiến trúc tổng thể của hệ thống Stock Lakehouse AI",
-          sub="Kiến trúc phân tầng: trình duyệt  ·  máy chủ ứng dụng  ·  nơi lưu trữ  ·  nguồn dữ liệu")
+    fig, ax = newfig(10.8, 5.4)
+    title(ax, "Kiến trúc tổng thể hệ thống Anchor")
 
-    # ================= TRINH DUYET =================
-    band(ax, 2.5, 20, 21, 68, "TRÌNH DUYỆT", C_BLUE)
-    box(ax, 4.5, 64, 17, 15.5,
-        "React 18 + Vite 5\nTypeScript · TailwindCSS\nTanStack Query · Recharts",
-        fc=C_WHITE, ec=C_BLUE, fs=7.8)
-    label(ax, 13, 61, "7 trang người dùng", fs=7.8, bold=True, color=C_BLUE)
+    # 4 cột căn lưới (draw.io)
+    box(ax, 2, 18, 22, 70, "", fc=F_BLUE, ec="#6C8EBF", lw=1.1)
+    label(ax, 13, 82, "Trình duyệt", fs=10, bold=True, color="#1A365D")
+    box(ax, 4, 52, 18, 24, "React 18 + Vite\nTypeScript\n7 trang web",
+        fc=C_WHITE, ec="#6C8EBF", fs=8)
+    box(ax, 4, 24, 18, 22, "Tổng quan\nThị trường\nDự báo / Backtest\nTrợ lý AI",
+        fc=C_WHITE, ec="#6C8EBF", fs=8)
 
-    pages = ["Tổng quan", "Dữ liệu thị trường", "Phân tích kỹ thuật",
-             "Huấn luyện & so sánh mô hình", "Đánh giá chiến lược",
-             "Trợ lý AI", "Trạng thái hệ thống"]
-    box(ax, 4.5, 24, 17, 34, "", fc=C_WHITE, ec=C_BORDER)
-    label(ax, 13, 54.5, "Danh sách trang", fs=7.4, bold=True, color=C_MUTED)
-    for i, pg in enumerate(pages):
-        yy = 50.5 - i * 3.7
-        ax.add_patch(Rectangle((5.6, yy - 1.5), 1.1, 1.1, color=C_BLUE,
-                               zorder=4, alpha=0.75))
-        label(ax, 14.2, yy - 1.0, pg, fs=7.3, ha="left", color=C_TEXT)
+    box(ax, 30, 18, 38, 70, "", fc=F_GREEN, ec="#82B366", lw=1.1)
+    label(ax, 49, 82, "Máy chủ  ·  FastAPI", fs=10, bold=True, color="#27632A")
+    box(ax, 32, 62, 16, 14, "API\nđọc Gold", fc=C_WHITE, ec="#82B366", fs=8)
+    box(ax, 50, 62, 16, 14, "Trợ lý\ncông cụ kho", fc=F_ORANGE, ec="#D79B00", fs=8)
+    box(ax, 32, 44, 16, 14, "Thử mô hình\nLR · ARIMA · LSTM", fc=C_WHITE, ec="#82B366", fs=8)
+    box(ax, 50, 44, 16, 14, "Chiến lược\nSMA · RSI", fc=C_WHITE, ec="#82B366", fs=8)
+    box(ax, 32, 24, 34, 16, "Lakehouse  Bronze → Silver → Gold\nCổng chất lượng",
+        fc=C_WHITE, ec="#82B366", fs=8)
 
-    # ================= MAY CHU UNG DUNG =================
-    band(ax, 26, 8, 42, 80, "MÁY CHỦ ỨNG DỤNG  ·  PYTHON 3.11", C_GREEN)
+    box(ax, 74, 48, 24, 40, "", fc=F_BLUE, ec="#6C8EBF", lw=1.1)
+    label(ax, 86, 82, "Lưu trữ", fs=10, bold=True, color="#1A365D")
+    box(ax, 76, 64, 20, 14, "MinIO / Parquet\nbronze · silver · gold",
+        fc=C_WHITE, ec="#6C8EBF", fs=8)
+    box(ax, 76, 50, 20, 12, "MySQL 8\nmetadata · sổ dự báo",
+        fc=C_WHITE, ec="#6C8EBF", fs=8)
 
-    box(ax, 27.5, 68.5, 12.5, 11, "FastAPI\n71 route\n12 nhóm API",
-        fc="#E8F5E9", ec=C_GREEN, fs=7.8, bold=True)
-    box(ax, 41.5, 68.5, 12.5, 11, "Lớp nghiệp vụ\n12 module\nservice",
-        fc="#E8F5E9", ec=C_GREEN, fs=7.8)
-    box(ax, 55.5, 68.5, 11, 11, "AI Agent\n17 tool\n4 nhóm",
-        fc="#FFF4E5", ec=C_ORANGE, fs=7.6, bold=True)
+    box(ax, 74, 18, 24, 26, "", fc=F_ORANGE, ec="#D79B00", lw=1.1)
+    label(ax, 86, 38, "Nguồn EOD", fs=10, bold=True, color="#7A4F00")
+    box(ax, 76, 21, 20, 13, "Yahoo · Finnhub\nSSI · CafeF …",
+        fc=C_WHITE, ec="#D79B00", fs=8)
 
-    # 3 nhom chuc nang
-    fn = [
-        (27.5, "Dự báo", "Linear Regression\nARIMA (5,1,0)\nLSTM (PyTorch)", C_BLUE),
-        (41.5, "Backtest", "MA Crossover (20,50)\nRSI Strategy (14)\nWalk-forward đa mã", C_PURPLE),
-        (55.5, "Chỉ báo", "SMA · EMA · RSI\nMACD · Bollinger\nATR · ADX", C_TEAL),
-    ]
-    for x0, t, s, c in fn:
-        box(ax, x0, 53, 12.5, 12, "", fc=C_WHITE, ec=c, lw=1.3)
-        label(ax, x0 + 6.25, 62.3, t, fs=8.2, bold=True, color=c)
-        label(ax, x0 + 6.25, 57.6, s, fs=7.1, color=C_TEXT)
+    arrow(ax, (24, 50), (30, 50))
+    label(ax, 27, 54, "REST", fs=7, color="#6C8EBF", bold=True)
+    arrow(ax, (68, 70), (74, 70))
+    label(ax, 71, 74, "ghi", fs=7, color="#6C8EBF")
+    arrow(ax, (74, 56), (68, 50))
+    label(ax, 71, 52, "đọc", fs=7, color="#6C8EBF")
+    arrow(ax, (86, 44), (86, 48), color="#D79B00")
 
-    box(ax, 27.5, 37, 39, 11.5,
-        "Lakehouse Medallion  ·  Bronze → Silver → Gold   |   "
-        "Cổng chất lượng 7 lớp",
-        fc="#F3E9FB", ec=C_PURPLE, fs=7.9, bold=True)
-
-    box(ax, 27.5, 22, 39, 10.5,
-        "Tác vụ nền & điều phối\nRefresh theo cấu hình · Request Gate · Process Pool · Cache LRU",
-        fc="#FFF8E1", ec=C_ORANGE, fs=7.6)
-
-    # ================= NOI LUU TRU =================
-    band(ax, 71, 34, 26.5, 54, "NƠI LƯU TRỮ", "#0277BD")
-    box(ax, 73, 66, 22.5, 17,
-        "MinIO  (S3-compatible)\nBucket: bronze / silver / gold\nĐịnh dạng Parquet",
-        fc="#E1F5FE", ec="#0277BD", fs=7.8)
-    box(ax, 73, 50, 22.5, 12,
-        "MySQL 8\nMetadata · sổ dự báo\nSổ kiểm chứng",
-        fc="#E1F5FE", ec="#0277BD", fs=7.8)
-    label(ax, 84.2, 43.5, "Sổ kiểm chứng dự báo: mỗi dự báo\nđều được chấm điểm bằng giá đóng cửa thật",
-          fs=7.0, color=C_MUTED)
-
-    # ================= NGUON DU LIEU =================
-    band(ax, 71, 8, 26.5, 22, "NGUỒN DỮ LIỆU", C_ORANGE)
-    box(ax, 73, 11.5, 22.5, 14.5,
-        "8 nhà cung cấp\nYahoo (2) · Finnhub · Alpha Vantage\nStooq · SSI iBoard · web · multi",
-        fc="#FFF4E5", ec=C_ORANGE, fs=7.5)
-
-    # ================= MUI TEN =================
-    # trinh duyet <-> may chu
-    arrow(ax, (23.5, 62), (27.5, 74), color=C_BLUE)
-    label(ax, 25.4, 71.5, "REST", fs=6.8, color=C_BLUE, bold=True)
-    arrow(ax, (27.5, 70), (23.5, 55), color="#9AAABD")
-    label(ax, 25.4, 58.5, "JSON", fs=6.8, color=C_MUTED)
-
-    # may chu <-> noi luu
-    arrow(ax, (66.5, 76), (73, 76), color=C_BLUE)
-    label(ax, 69.7, 78.6, "ghi Parquet", fs=6.6, color=C_MUTED)
-    arrow(ax, (73, 62), (66.5, 70), color=C_BLUE)
-    label(ax, 69.7, 68.0, "ghi metadata", fs=6.6, color=C_MUTED)
-    arrow(ax, (73, 53), (66.5, 61), color="#9AAABD")
-    label(ax, 69.7, 58.6, "đọc", fs=6.6, color=C_MUTED)
-
-    # noi luu <-> nguon du lieu
-    arrow(ax, (84.2, 26), (84.2, 34), color=C_ORANGE)
-    label(ax, 91.5, 31.8, "nạp EOD", fs=6.8, color=C_ORANGE, ha="left")
-
-    # trong may chu: xuong
-    arrow(ax, (33.7, 68.5), (33.7, 65.5), color="#9AAABD")
-    arrow(ax, (47.7, 68.5), (47.7, 65.5), color="#9AAABD")
-    arrow(ax, (61.0, 68.5), (61.0, 65.5), color="#9AAABD")
-    arrow(ax, (47.0, 53), (47.0, 48.8), color="#9AAABD")
-    arrow(ax, (47.0, 37), (47.0, 32.8), color="#9AAABD")
-
-    caption(ax, "Mũi tên xám: luồng nội bộ trong máy chủ  ·  Mũi tên màu: giao tiếp giữa các khối",
-            y=3.0)
+    caption(ax, "Nguồn nạp vào Bronze; máy chủ đọc Gold và MySQL; trình duyệt chỉ gọi REST.", y=6)
     save(fig, "fig01_kien_truc_tong_the.png")
 
 
 # ================================================================ Hinh 1b (moi)
 # Kien truc phan tang - dung cho chuong 4 (thay cho Hinh 6 trung)
 def fig_deployment():
-    fig, ax = newfig(13.4, 7.2)
-    title(ax, "Kiến trúc triển khai trên môi trường vận hành",
-          sub="Launcher: MySQL và MinIO trong WSL; FastAPI và Vite trên Windows")
-
-    # Hang 1: ha tang (tieu de tren dai mau, hop con nam duoi dai)
-    band(ax, 2.5, 60, 95, 26, "TẦNG HẠ TẦNG", "#0277BD")
-    infra = [
-        (5.0,  "Máy chủ ứng dụng", "FastAPI + Uvicorn\nPython 3.11", C_GREEN),
-        (28.5, "Kho đối tượng", "MinIO\nS3-compatible", "#0277BD"),
-        (52.0, "Cơ sở dữ liệu", "MySQL 8\nMetadata + dự báo", "#0277BD"),
-        (75.5, "Bộ nhớ đệm", "Cache LRU\ntrong bộ nhớ", C_ORANGE),
-    ]
-    for x0, t, s, c in infra:
-        box(ax, x0, 62.0, 20.5, 18, "", fc=C_WHITE, ec=c, lw=1.3)
-        label(ax, x0 + 10.25, 75.5, t, fs=8.8, bold=True, color=c)
-        label(ax, x0 + 10.25, 67.0, s, fs=7.6, color=C_TEXT)
-
-    band(ax, 2.5, 28, 95, 28, "TẦNG XỬ LÝ", C_PURPLE)
-    steps = [
-        ("1 · Nạp dữ liệu", "Refresh theo\ncấu hình"),
-        ("2 · Làm sạch", "Bronze → Silver\n→ Gold"),
-        ("3 · Chấm chất lượng", "7 lớp kiểm tra\n_quality.json"),
-        ("4 · Dự báo", "3 mô hình\nphiên kế tiếp"),
-        ("5 · Kiểm chứng", "Chấm điểm bằng\ngiá đóng cửa thật"),
-    ]
-    w = 16.0
-    for i, (t, s) in enumerate(steps):
-        x0 = 5.0 + i * (w + 2.4)
-        box(ax, x0, 30.5, w, 19.5, "", fc=C_WHITE, ec=C_PURPLE, lw=1.3)
-        label(ax, x0 + w / 2, 45.5, t, fs=8.0, bold=True, color=C_PURPLE)
-        label(ax, x0 + w / 2, 36.5, s, fs=7.2, color=C_TEXT)
-        if i < len(steps) - 1:
-            arrow(ax, (x0 + w + 0.2, 40.0), (x0 + w + 2.2, 40.0), color=C_PURPLE)
-
-    band(ax, 2.5, 7, 95, 17, "DỊCH VỤ NGOÀI & GIAO DIỆN", C_ORANGE)
-    box(ax, 5.5, 8.5, 27, 10, "8 nhà cung cấp dữ liệu EOD",
-        fc="#FFF4E5", ec=C_ORANGE, fs=7.8)
-    box(ax, 36.5, 8.5, 27, 10, "Gemini API (tool calling)\n+ đường dự phòng cục bộ",
-        fc="#FFF4E5", ec=C_ORANGE, fs=7.8)
-    box(ax, 67.5, 8.5, 27, 10, "Giao diện React 18\n7 trang · Tiếng Việt & English",
-        fc="#E8F5E9", ec=C_GREEN, fs=7.8)
-
-    caption(ax, "Launcher dừng scheduler container; cron là phương án tùy chọn, không tự áp dụng",
-            y=3.6)
+    fig, ax = newfig(10.8, 5.0)
+    title(ax, "Kiến trúc triển khai")
+    box(ax, 2, 62, 22, 24, "FastAPI\nWindows", fc=F_GREEN, ec="#82B366", fs=9, bold=True)
+    box(ax, 28, 62, 22, 24, "Vite / React\nWindows", fc=F_BLUE, ec="#6C8EBF", fs=9, bold=True)
+    box(ax, 54, 62, 22, 24, "MySQL 8\nWSL / Docker", fc=F_YELLOW, ec="#D6B656", fs=9, bold=True)
+    box(ax, 80, 62, 18, 24, "MinIO\nWSL / Docker", fc=F_YELLOW, ec="#D6B656", fs=9, bold=True)
+    arrow(ax, (24, 74), (28, 74))
+    arrow(ax, (39, 62), (39, 50))
+    arrow(ax, (65, 62), (65, 50))
+    arrow(ax, (89, 62), (89, 50))
+    box(ax, 2, 22, 96, 28, "", fc=F_GRAY, ec="#666666")
+    label(ax, 50, 44, "Luồng xử lý (backend)", fs=9, bold=True, color=C_TEXT)
+    steps = ["Nạp EOD", "Bronze→Gold", "Chất lượng", "Dự báo", "Chấm điểm"]
+    for i, t in enumerate(steps):
+        x = 6 + i * 18.5
+        box(ax, x, 26, 16, 12, t, fc=C_WHITE, ec="#9673A6", fs=8)
+        if i < 4:
+            arrow(ax, (x + 16, 32), (x + 18.5, 32), color="#9673A6")
+    caption(ax, "start-all.ps1: MySQL + MinIO trong WSL; API và giao diện trên Windows.", y=8)
     save(fig, "fig15_kien_truc_trien_khai.png")
 
 
 # ================================================================ Hinh 2
 # Luong du lieu 3 tang
 def fig_dataflow():
-    fig, ax = newfig(13.6, 7.4)
-    title(ax, "Luồng dữ liệu ba tầng theo kiến trúc Medallion",
-          sub="Mỗi tầng có một trách nhiệm riêng: ghi thô  ·  làm sạch  ·  dựng đặc trưng")
+    fig, ax = newfig(10.8, 5.2)
+    title(ax, "Luồng dữ liệu ba tầng Medallion")
 
-    # Nguon
-    box(ax, 1.5, 40, 13, 24,
-        "11 NHÀ CUNG CẤP\nYahoo · Finnhub\nAlpha Vantage\nSSI iBoard · CafeF",
-        fc="#FFF4E5", ec=C_ORANGE, fs=7.3, bold=True)
+    box(ax, 2, 38, 14, 28, "Nguồn EOD\nYahoo\nFinnhub\nSSI …",
+        fc=F_ORANGE, ec="#D79B00", fs=8, bold=True)
+    arrow(ax, (16, 52), (20, 52), color="#D79B00")
 
-    tiers = [
-        (17.5, 21, "TẦNG BRONZE", "Ghi thô · bất biến (append-only)", C_BLUE, [
-            ("Kiểm tra hợp lý", "plausibility guard\n2 mốc tham chiếu"),
-            ("Ghi Parquet", "partition:\nsymbol=/year=/month="),
-            ("Dedupe phiên", "loại giao dịch\ntrùng trong ngày"),
-            ("Lineage", "_lineage.json\nnguồn + thời điểm"),
-        ]),
-        (42.0, 21, "TẦNG SILVER", "Làm sạch · chuẩn hoá", C_GREEN, [
-            ("Loại dòng hỏng", "OHLC sai · vol ≤ 0"),
-            ("Chuẩn hoá múi giờ", "UTC + session\ntheo sàn giao dịch"),
-            ("Scale repair", "sửa giá do\nchia tách cổ phiếu"),
-            ("Ghi _errors/", "bản ghi lỗi\nđược giữ lại"),
-        ]),
-        (66.5, 23, "TẦNG GOLD", "Phân tích · sẵn sàng dùng", C_PURPLE, [
-            ("Chỉ báo kỹ thuật", "SMA EMA RSI MACD\nBollinger"),
-            ("Đặc trưng giá & nâng cao", "ATR ADX momentum\nVPVR nến"),
-            ("Đặc trưng macro", "USD/VND · vàng · dầu\nphân loại regime"),
-            ("Target an toàn", "target_close_next\n= close.shift(-1)"),
-        ]),
+    cols = [
+        (20, F_BLUE, "#6C8EBF", "Bronze", "Ghi thô\nParquet\n_lineage.json"),
+        (46, F_GREEN, "#82B366", "Silver", "Lọc OHLC\nMúi giờ\nSửa chia tách"),
+        (72, F_PURPLE, "#9673A6", "Gold", "SMA RSI MACD\nTarget = shift(-1)"),
     ]
-
-    for x0, w, name, sub, col, items in tiers:
-        band(ax, x0, 12, w, 74, name, col)
-        label(ax, x0 + w / 2, 81.5, sub, fs=7.6, color=C_MUTED)
-        for i, (t, s) in enumerate(items):
-            y = 68 - i * 14.5
-            fc = "#FDE7E9" if "Target" in t else C_WHITE
-            ec = C_RED if "Target" in t else C_BORDER
-            box(ax, x0 + 2, y, w - 4, 11.5, "", fc=fc, ec=ec, lw=1.2)
-            label(ax, x0 + w / 2, y + 8.4, t, fs=7.8,
-                  bold=True, color=C_RED if "Target" in t else C_TEXT)
-            label(ax, x0 + w / 2, y + 3.6, s, fs=6.9, color=C_MUTED)
-
-    # Mu i ten giua cac tang
-    arrow(ax, (14.5, 52), (17.5, 52), color=C_ORANGE)
-    label(ax, 16, 55, "nạp", fs=7.0, color=C_ORANGE, bold=True)
-    arrow(ax, (38.5, 52), (42.0, 52), color=C_BLUE)
-    label(ax, 40.2, 55, "làm\nsạch", fs=6.6, color=C_BLUE, bold=True)
-    arrow(ax, (63.0, 52), (66.5, 52), color=C_GREEN)
-    label(ax, 64.7, 55, "đặc\ntrưng", fs=6.6, color=C_GREEN, bold=True)
-
-    caption(ax,
-            "Truy vết ngược: từ một dòng dữ liệu ở tầng Gold về đúng bản ghi ở tầng Bronze đã tạo ra nó",
-            y=4.5, fs=8.2, color="#8A5A10")
+    for x, fc, ec, name, body in cols:
+        box(ax, x, 18, 22, 64, "", fc=fc, ec=ec, lw=1.1)
+        label(ax, x + 11, 74, name, fs=11, bold=True, color=C_TEXT)
+        box(ax, x + 2, 26, 18, 40, body, fc=C_WHITE, ec=ec, fs=8)
+    arrow(ax, (42, 52), (46, 52), color="#6C8EBF")
+    arrow(ax, (68, 52), (72, 52), color="#82B366")
+    caption(ax, "Từ Gold có thể lần ngược về tệp Bronze gốc.", y=8)
 
     save(fig, "fig02_luong_du_lieu_3_tang.png")
 
 
 # ================================================================ Hinh 3
 # So do use case
+def _stick(ax, x, y, name, sub=""):
+    """Hình người UML (actor) — đầu, thân, tay, chân."""
+    head = plt.Circle((x, y + 9.2), 1.35, fill=False, ec=C_TEXT, lw=1.4, zorder=5)
+    ax.add_patch(head)
+    ax.plot([x, x], [y + 7.85, y + 3.4], color=C_TEXT, lw=1.4, zorder=5)
+    ax.plot([x - 2.2, x + 2.2], [y + 6.4, y + 6.4], color=C_TEXT, lw=1.4, zorder=5)
+    ax.plot([x, x - 1.8], [y + 3.4, y + 0.6], color=C_TEXT, lw=1.4, zorder=5)
+    ax.plot([x, x + 1.8], [y + 3.4, y + 0.6], color=C_TEXT, lw=1.4, zorder=5)
+    label(ax, x, y - 1.6, name, fs=7.6, bold=True, color=C_TEXT)
+    if sub:
+        label(ax, x, y - 4.0, sub, fs=6.4, color=C_MUTED)
+
+
+def _oval(ax, x, y, w, h, text):
+    from matplotlib.patches import Ellipse
+    e = Ellipse((x, y), w, h, facecolor=F_BLUE, edgecolor="#6C8EBF", lw=1.0, zorder=3)
+    ax.add_patch(e)
+    label(ax, x, y, text, fs=6.8, color=C_TEXT, bold=True)
+    return (x, y)
+
+
 def fig_usecase():
-    fig, ax = newfig(13.0, 7.4)
-    title(ax, "Sơ đồ Use Case tổng quát của hệ thống",
-          sub="Mối quan hệ giữa bốn tác nhân bên ngoài và các nhóm chức năng bên trong")
+    """UML 2: actor hình người, use case elip, association nét liền,
+    «include»/«extend» nét đứt mũi tên hở."""
+    from matplotlib.patches import FancyArrowPatch
+    fig, ax = newfig(11.0, 6.4)
+    title(ax, "Sơ đồ use case hệ thống Anchor")
 
-    # ---- Tac nhan
-    actors = [
-        (2.5, 70, "NGƯỜI DÙNG", "Khách hàng", C_ORANGE),
-        (2.5, 48, "QUẢN TRỊ VIÊN", "Admin", C_ORANGE),
-        (2.5, 26, "BỘ ĐIỀU PHỐI", "Refresh tùy cấu hình", C_BLUE),
-        (2.5, 8, "TRỢ LÝ AI", "Gemini + tool calling", C_PURPLE),
-    ]
-    for x0, y0, t, s, c in actors:
-        box(ax, x0, y0, 15, 16, "", fc="#FFF4E5" if c == C_ORANGE else
-            ("#EAF2FB" if c == C_BLUE else "#F3E9FB"), ec=c, lw=1.4)
-        label(ax, x0 + 7.5, y0 + 11.5, t, fs=8.2, bold=True, color=c)
-        label(ax, x0 + 7.5, y0 + 5.5, s, fs=7.4, color=C_MUTED)
+    box(ax, 22, 10, 56, 78, "", fc="#FFFBEB", ec="#6C8EBF", lw=1.1)
+    label(ax, 50, 84, "Hệ thống Anchor", fs=10, bold=True, color=C_TEXT)
 
-    # ---- He thong (nam duoi tieu de/phu de, khong de chu chong)
-    box(ax, 22, 3, 75, 82, "", fc="#FBFCFD", ec="#4A6B8A", lw=1.6)
-    label(ax, 59.5, 80.5, "HỆ THỐNG STOCK LAKEHOUSE AI", fs=10.5, bold=True, color=C_TEXT)
+    _stick(ax, 9, 62, "Người dùng")
+    _stick(ax, 9, 22, "Quản trị viên")
+    _stick(ax, 91, 48, "Bộ lịch")
 
-    # ---- Nhom chuc nang
-    groups = [
-        (26, 48, 33, 28, "CHỨC NĂNG NGƯỜI DÙNG", C_BLUE, [
-            "Xem bảng giá & dữ liệu thị trường",
-            "Phân tích kỹ thuật (SMA/EMA/RSI/MACD)",
-            "Huấn luyện & so sánh 3 mô hình dự báo",
-            "Chạy backtest & walk-forward",
-            "Hỏi đáp qua trợ lý AI (17 công cụ)",
-        ]),
-        (62, 48, 32, 28, "CHỨC NĂNG QUẢN TRỊ", C_PURPLE, [
-            "Quản lý pipeline nạp dữ liệu",
-            "Giám sát cổng chất lượng 7 lớp",
-            "Theo dõi trạng thái & tài nguyên hệ thống",
-        ]),
-        (26, 10, 33, 32, "TÁC VỤ TỰ ĐỘNG", C_BLUE, [
-            "Làm mới dữ liệu theo cấu hình",
-            "Dự báo phiên kế tiếp → MySQL",
-            "Chấm điểm dự báo bằng giá thật",
-        ]),
-        (62, 10, 32, 32, "TRUY VẾT & KIỂM CHỨNG", C_PURPLE, [
-            "Sổ dự báo đã công bố",
-            "Sổ kiểm chứng dự báo",
-            "Ma trận truy vết yêu cầu",
-        ]),
-    ]
-    for x0, y0, w, h, name, col, items in groups:
-        box(ax, x0, y0, w, h, "", fc=C_WHITE, ec=col, lw=1.35)
-        ax.add_patch(Rectangle((x0, y0 + h - 1.3), w, 1.3, color=col, zorder=4))
-        label(ax, x0 + 1.4, y0 + h - 3.0, name, fs=8.4, bold=True, color=col, ha="left")
-        for i, it in enumerate(items):
-            yy = y0 + h - 6.2 - i * 4.4
-            ax.add_patch(Rectangle((x0 + 1.8, yy - 0.9), 0.9, 0.9, color=col,
-                                   zorder=4, alpha=0.7))
-            label(ax, x0 + 3.6, yy - 0.5, it, fs=7.2, ha="left", color=C_TEXT)
+    # elip: (cx, cy, w, h, name)
+    ovals = {
+        "gia": (38, 72, 20, 9, "Xem bảng giá"),
+        "kt": (62, 72, 22, 9, "Phân tích KT"),
+        "train": (38, 56, 22, 9, "Huấn luyện MH"),
+        "bt": (62, 56, 20, 9, "Chạy backtest"),
+        "ai": (50, 40, 22, 9, "Hỏi trợ lý AI"),
+        "pipe": (38, 24, 22, 9, "Quản lý pipeline"),
+        "qa": (62, 24, 22, 9, "Giám sát CL"),
+        "ref": (38, 12, 22, 8, "Làm mới dữ liệu"),
+        "score": (62, 12, 22, 8, "Chấm điểm DB"),
+    }
+    pos = {}
+    for k, (x, y, w, h, t) in ovals.items():
+        _oval(ax, x, y, w, h, t)
+        pos[k] = (x, y)
 
-    arrow(ax, (17.5, 78), (26, 68), color=C_ORANGE)
-    arrow(ax, (17.5, 56), (26, 62), color=C_ORANGE)
-    arrow(ax, (17.5, 34), (26, 26), color=C_BLUE)
-    arrow(ax, (17.5, 16), (62, 26), color=C_PURPLE)
+    def assoc(a, b):
+        ax.plot([a[0], b[0]], [a[1], b[1]], color="#000000", lw=0.9, zorder=1)
 
-    caption(ax, "Đường nét màu cam: thao tác của con người  ·  màu xanh: tác vụ tự động theo lịch  ·  màu tím: trợ lý AI",
-            y=1.4)
+    def stereo(p1, p2, text, color="#000000"):
+        a = FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=9,
+                            linewidth=0.9, color=color, linestyle=(0, (4, 2.5)),
+                            zorder=2, shrinkA=6, shrinkB=8)
+        ax.add_patch(a)
+        mx, my = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + 2.2
+        label(ax, mx, my, text, fs=6.4, color="#27632A", bold=True)
+
+    # Association (nét liền, không mũi tên) — UML 2
+    assoc((12.5, 68), pos["gia"])
+    assoc((12.5, 68), pos["kt"])
+    assoc((12.5, 68), pos["train"])
+    assoc((12.5, 68), pos["bt"])
+    assoc((12.5, 68), pos["ai"])
+    assoc((12.5, 26), pos["pipe"])
+    assoc((12.5, 26), pos["qa"])
+    assoc((87.5, 50), pos["ref"])
+    assoc((87.5, 50), pos["score"])
+
+    # «include»: nét đứt, mũi tên từ use case gốc → use case được include
+    stereo(pos["kt"], pos["gia"], "«include»")
+    stereo(pos["bt"], pos["gia"], "«include»")
+    stereo(pos["ai"], pos["gia"], "«include»")
+    # «extend»: nét đứt, mũi tên từ use case mở rộng → use case gốc
+    stereo(pos["score"], pos["ref"], "«extend»")
+
+    caption(ax,
+            "Nét liền: association.  Nét đứt «include»: bắt buộc gọi use case kia.  "
+            "Nét đứt «extend»: bổ sung tùy điều kiện.",
+            y=3.2)
     save(fig, "fig03_use_case.png")
 
 
@@ -521,15 +434,15 @@ def fig_leakage():
 # Luu do AI agent
 def fig_agent():
     fig, ax = newfig(13.2, 7.0)
-    title(ax, "Luồng xử lý của trợ lý AI: từ câu hỏi tiếng Việt đến con số truy vết được",
-          sub="Mô hình ngôn ngữ không tự sinh ra số liệu — mọi con số đến từ phép tính thật trên backend")
+    title(ax, "Trợ lý: câu hỏi → công cụ kho → câu trả lời",
+          sub="Ưu tiên bộ định tuyến local; LLM chỉ chọn công cụ. Mọi số đến từ Gold/API, không do mô hình ngôn ngữ bịa.")
 
     steps = [
-        ("1 · Câu hỏi tiếng Việt", "“Phân tích kỹ thuật\nAAPL 3 tháng gần nhất”", "#F3E9FB", C_PURPLE),
-        ("2 · LLM chọn công cụ", "Tool calling dựa trên\nfunction schema + prompt", "#FFF4E5", C_ORANGE),
-        ("3 · Backend thực thi", "Đọc MinIO → tầng Gold\nTính toán thật, không bịa", "#EAF2FB", C_BLUE),
-        ("4 · Trả kết quả có số liệu", "JSON kèm tool trace\nghi lại từng lệnh gọi", "#E8F5E9", C_GREEN),
-        ("5 · Diễn giải thành câu trả lời", "Số liệu do backend tính\nLLM chỉ kể lại", "#F3E9FB", C_PURPLE),
+        ("1 · Câu hỏi", "“Giá AAPL hôm nay?”", "#F3E9FB", C_PURPLE),
+        ("2 · Chọn công cụ", "Local trước;\nLLM tùy chọn", "#FFF4E5", C_ORANGE),
+        ("3 · Đọc kho", "MinIO Gold\nMySQL metadata", "#EAF2FB", C_BLUE),
+        ("4 · Số thật", "JSON từ backend\nkhông bịa giá", "#E8F5E9", C_GREEN),
+        ("5 · Trả lời", "Kể lại số kho\nđã lấy được", "#F3E9FB", C_PURPLE),
     ]
     w = 17.4
     for i, (t, s, fc, ec) in enumerate(steps):
@@ -559,10 +472,10 @@ def fig_agent():
         label(ax, gx + gw / 2, 26.5, tools, fs=7.0, color=C_TEXT)
 
     label(ax, 50, 12.5,
-          "Nguyên tắc: mọi con số trong câu trả lời đến thẳng từ backend — mô hình ngôn ngữ không tự nghĩ ra số liệu.",
+          "Không có khóa API vẫn hỏi được giá và chỉ báo — bộ định tuyến local gọi cùng công cụ.",
           fs=8.6, color=C_TEXT, bold=True)
     label(ax, 50, 7.5,
-          "Khi hết khoá API: chuyển sang bộ định tuyến từ khoá cục bộ → hệ thống vẫn hoạt động để demo offline trước giám khảo.",
+          "LLM không bắt buộc. Tắt khóa: trợ lý vẫn đọc Gold.",
           fs=8.0, color=C_MUTED)
 
     save(fig, "fig12_luu_do_ai_agent.png")

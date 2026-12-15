@@ -26,6 +26,8 @@ from typing import Sequence
 
 import pandas as pd
 
+from app.core.config import settings
+from app.core.constants import currency_for_symbol
 from app.core.exceptions import DataSourceError
 from app.core.logging_config import get_logger
 
@@ -95,7 +97,16 @@ class MultiSourceProvider:
         # Lazy import to avoid a circular dependency with factory.py.
         from app.data_sources.factory import get_data_provider
 
-        self._sources = list(sources or DEFAULT_CHAINS["1d"])
+        if not sources:
+            optional_keys = {
+                "finnhub": settings.finnhub_api_key,
+                "alpha_vantage": settings.alpha_vantage_api_key,
+            }
+            sources = [
+                name for name in DEFAULT_CHAINS["1d"]
+                if name not in optional_keys or optional_keys[name]
+            ]
+        self._sources = list(sources)
         self._providers = {name: get_data_provider(name) for name in self._sources}
         # provider name -> (consecutive_failures, disabled_until_monotonic)
         self._breaker: dict[str, tuple[int, float]] = {}
@@ -167,7 +178,7 @@ class MultiSourceProvider:
         """Return the first non-empty frame from any provider in the chain."""
 
         errors: dict[str, str] = {}
-        for name in self._sources:
+        for name in self._sources_for(symbol):
             if not self._is_available(name):
                 # Already in cooldown; record it as skipped so the final
                 # "all providers failed" message still explains the gap.
@@ -208,11 +219,20 @@ class MultiSourceProvider:
             f"All providers failed for {symbol} ({interval}): {errors}"
         )
 
+    def _sources_for(self, symbol: str):
+        vietnam = currency_for_symbol(symbol) == "VND"
+        for name in self._sources:
+            if name == "ssi_vn" and not vietnam:
+                continue
+            if vietnam and name in {"stooq", "alpha_vantage", "finnhub"}:
+                continue
+            yield name
+
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         return self.get_historical_data(symbol=symbol, interval=interval).tail(1).reset_index(drop=True)
 
     def validate_symbol(self, symbol: str) -> bool:
-        for name in self._sources:
+        for name in self._sources_for(symbol):
             try:
                 if self._providers[name].validate_symbol(symbol):
                     return True

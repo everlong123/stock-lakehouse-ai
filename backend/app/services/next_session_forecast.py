@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.core.constants import require_supported_symbol
 from app.core.exceptions import NotFoundError
+from app.services.publication_quality import validate_publication_input
 from app.core.logging_config import get_logger
 from app.database.repositories.prediction_repository import PredictionRepository
 from app.database.session import check_database_connection, get_session_factory
@@ -129,16 +130,19 @@ def build_next_session_forecast(
         from app.lakehouse.gold import GoldLayer
 
         # Bảng Gold rỗng không đủ dữ liệu đầu vào để tính dự báo.
-        gold = GoldLayer().read(symbol)
+        layer = GoldLayer()
+        gold = layer.read(symbol)
         if gold.empty:
             return {
                 "available": False,
                 "symbol": symbol,
                 "model_name": model_name,
                 "reason": f"No Gold data available for {symbol}.",
+                "failed": True,
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             }
         # horizon là số bước dự báo; kết quả không khả dụng được trả kèm lý do và độ trễ.
+        validate_publication_input(symbol, gold, layer.storage)
         point = light_forecast.next_point(symbol, model_name, gold, horizon=horizon)
         if not point.get("available"):
             return {
@@ -174,7 +178,8 @@ def build_next_session_forecast(
             "available": False,
             "symbol": symbol,
             "model_name": model_name,
-            "reason": f"The model could not produce a forecast: {exc}",
+            "reason": str(exc),
+            "failed": True,
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
 
@@ -189,6 +194,7 @@ def build_next_session_forecast(
         "target_open_at": point.get("target_open_at"),
         "input_data_end": point.get("input_data_end"),
         "model_version": point.get("model_version"),
+        "data_version": gold.attrs["data_version"],
         "reference_close": reference_close,
         "predicted_close": predicted_close,
         "predicted_return": predicted_return,
@@ -270,6 +276,7 @@ def store_next_session_forecast(
                 "target_open_at": forecast.get("target_open_at"),
                 "input_data_end": forecast.get("input_data_end"),
                 "model_version": forecast.get("model_version"),
+                "data_version": forecast.get("data_version"),
             }
         )
         # Phiên bên ngoài tự quản lý giao dịch; phiên được tạo tại đây cần commit.

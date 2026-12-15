@@ -11,7 +11,11 @@ from app.features.advanced_features import (
     add_volume_profile_features,
     add_composite_signals,
 )
-from app.features.macro_features import MacroFeatureBuilder, add_market_regime_features
+from app.features.macro_features import (
+    MacroFeatureBuilder,
+    add_market_asof_features,
+    add_market_regime_features,
+)
 from app.features.price_features import add_price_features
 from app.features.target_features import add_target_features
 from app.features.technical_features import add_technical_features
@@ -24,6 +28,7 @@ from app.features.technical_features import add_technical_features
 _BASE_INPUT_COLUMNS = (
     "symbol",
     "timestamp",
+    "available_at",
     "open",
     "high",
     "low",
@@ -37,7 +42,11 @@ _BASE_INPUT_COLUMNS = (
 )
 
 
-def build_gold_features(frame: pd.DataFrame, include_macro: bool = True) -> pd.DataFrame:
+def build_gold_features(
+    frame: pd.DataFrame,
+    include_macro: bool = True,
+    market_index: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """
     Build Gold features per symbol, sorted by timestamp, with no future leakage.
 
@@ -70,6 +79,7 @@ def build_gold_features(frame: pd.DataFrame, include_macro: bool = True) -> pd.D
         # Core features (basic technical indicators)
         ordered = add_technical_features(ordered)
         ordered = add_price_features(ordered)
+        ordered = add_market_asof_features(ordered, market_index)
         # Tạo nhãn dự báo riêng từ giá phiên sau. Khi huấn luyện, nhãn là đầu ra cần học.
         ordered = add_target_features(ordered)
 

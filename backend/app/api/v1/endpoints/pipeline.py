@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from app.core.constants import SUPPORTED_INTERVALS, GLOBAL_SYMBOLS
+from app.core.constants import SUPPORTED_INTERVALS, configured_universe
 from app.core.config import settings
 from app.lakehouse.storage_factory import get_storage_backend
 from app.lakehouse.local_storage import LocalStorageBackend
@@ -122,7 +122,7 @@ async def run_lakehouse_pipeline(request: PipelineRunRequest) -> PipelineRunResp
     the pipeline runs.
     """
     # Build config
-    symbols = request.symbols or GLOBAL_SYMBOLS
+    symbols = request.symbols or configured_universe()
     config = PipelineConfig(
         use_minio=request.use_minio if request.use_minio is not None else settings.storage_backend == "minio",
         symbols=symbols,
@@ -257,9 +257,10 @@ def get_storage_status() -> StorageStatusResponse:
 @router.get("/symbols/supported")
 def get_supported_symbols() -> dict:
     """Get list of supported symbols."""
+    symbols = configured_universe()
     return {
-        "symbols": GLOBAL_SYMBOLS,
-        "count": len(GLOBAL_SYMBOLS),
+        "symbols": symbols,
+        "count": len(symbols),
         "intervals": SUPPORTED_INTERVALS,
     }
 

@@ -1,0 +1,13 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart TB
+  Q["Câu hỏi tiếng Việt"] --> T["Chọn công cụ"]
+  T --> R["Thực thi trên Gold / MySQL"]
+  R --> S["Trả số + nhật ký"]
+  S -.->|"hết API"| F["Định tuyến từ khóa cục bộ"]
+  subgraph G["17 công cụ"]
+    G1["Thị trường"]
+    G2["Chỉ báo"]
+    G3["Dự báo / backtest"]
+    G4["Báo cáo tài chính"]
+  end
+  T --> G

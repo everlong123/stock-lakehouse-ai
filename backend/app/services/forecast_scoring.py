@@ -47,16 +47,20 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import math
+from functools import lru_cache
 from typing import Any
 
 import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.core.logging_config import get_logger
+from app.core.constants import currency_for_symbol
+from app.lakehouse.market_hours import session_bounds
 from app.database.repositories.prediction_repository import PredictionRepository
 from app.database.session import check_database_connection, get_session_factory
 from app.lakehouse.gold import GoldLayer
-from app.lakehouse.exchange_timezone import session_day_of
+from app.lakehouse.exchange_timezone import session_day_of, session_days
+from app.lakehouse.session import DAILY_BAR_SOURCES
 
 logger = get_logger(__name__)
 
@@ -114,6 +118,96 @@ def _closes_by_session(frame: pd.DataFrame) -> dict[date, float]:
         # open-stamped bar first and settle it at the close.
         closes[day] = float(row.close)
     return closes
+
+
+@lru_cache(maxsize=256)
+def _pxs_input_is_vietnamese(version: str) -> bool:
+    # The ledger spans an issuer correction. Read the immutable input, since
+    # the latest Gold snapshot can already belong to the correct company.
+    gold = GoldLayer()
+    if not gold.storage.exists("gold", f"_manifests/{version}/PXS.json"):
+        return False
+    frame = gold.read_version("PXS", version)
+    return (not frame.empty and {"source", "symbol"}.issubset(frame)
+            and frame.symbol.eq("PXS").all() and frame.source.isin(VN_DAILY_SOURCES).all())
+
+
+VN_DAILY_SOURCES = frozenset({"yahoo_http", "ssi_vn", "yfinance_python_vn", "web_scraper_vn"})
+
+
+def has_valid_issuer(forecast: Any) -> bool:
+    if forecast.symbol != "PXS":
+        return True
+    return bool(forecast.data_version and _pxs_input_is_vietnamese(forecast.data_version))
+
+
+def published_before_open(row: Any) -> bool:
+    bounds = session_bounds(row.symbol, row.target_session)
+    return bool(row.created_at and row.target_open_at and bounds
+                and row.created_at < row.target_open_at
+                and row.created_at < bounds[0].tz_localize(None)
+                and session_day_of(row.target_open_at, row.symbol) == row.target_session)
+
+
+def _can_score(row: Any) -> bool:
+    if row.source in ("manual_api", "auto_eod_batch"):
+        return published_before_open(row) and has_valid_issuer(row) and has_settled_reference(row)
+    return has_valid_issuer(row)
+
+
+def observation_cutoff(symbol: str, day: date) -> pd.Timestamp | None:
+    """Earliest UTC receipt time accepted as evidence for this session."""
+    bounds = session_bounds(symbol, day)
+    return bounds[1] if bounds else None
+
+
+def settled_closes(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> dict[date, float]:
+    """Accept a daily Gold observation only if it was received after the cutoff."""
+    required = {"timestamp", "symbol", "close", "source", "ingestion_time"}
+    if not required.issubset(frame) or frame.empty:
+        return {}
+    bars = frame.loc[frame.symbol.eq(symbol) & frame.source.isin(DAILY_BAR_SOURCES)].copy()
+    if currency_for_symbol(symbol) == "VND":
+        # Old unqualified fallbacks could resolve a different issuer abroad.
+        bars = bars.loc[bars.source.isin(VN_DAILY_SOURCES)]
+    if bars.empty:
+        return {}
+    bars["timestamp"] = pd.to_datetime(bars.timestamp, utc=True, errors="coerce")
+    days = session_days(bars)
+    cutoffs = {day: observation_cutoff(symbol, day) for day in days.dropna().unique()}
+    earliest = pd.to_datetime(days.map(cutoffs), utc=True)
+    received = pd.to_datetime(bars.ingestion_time, utc=True, errors="coerce")
+    now = pd.Timestamp.now(tz="UTC") if now is None else now
+    eligible = received.ge(earliest) & received.le(now) & received.ge(bars.timestamp)
+    return _closes_by_session(bars.loc[eligible])
+
+
+@lru_cache(maxsize=4096)
+def _input_reference(symbol: str, version: str) -> tuple[pd.Timestamp, pd.Timestamp, float] | None:
+    gold = GoldLayer()
+    if not gold.storage.exists("gold", f"_manifests/{version}/{symbol}.json"):
+        return None
+    frame = gold.read_version(symbol, version, last_partition_only=True).tail(1)
+    if frame.empty or "ingestion_time" not in frame:
+        return None
+    received = pd.to_datetime(frame.ingestion_time.iloc[0], errors="coerce", utc=True)
+    closes = settled_closes(frame, symbol, now=received)
+    if not closes:
+        return None
+    row = frame.iloc[0]
+    return pd.to_datetime(row.timestamp, utc=True), pd.to_datetime(row.ingestion_time, utc=True), float(row.close)
+
+
+def has_settled_reference(row: Any) -> bool:
+    if not row.data_version or not row.input_data_end or not row.created_at or row.reference_close is None:
+        return False
+    anchor = _input_reference(row.symbol, row.data_version)
+    if anchor is None:
+        return False
+    stamp, received, close = anchor
+    return (stamp == pd.to_datetime(row.input_data_end, utc=True)
+            and received <= pd.to_datetime(row.created_at, utc=True)
+            and math.isclose(close, row.reference_close, rel_tol=1e-8))
 
 
 # Tính sai số và độ đúng hướng cho một dự báo, chưa tự ghi vào cơ sở dữ liệu.
@@ -210,7 +304,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
         return {"symbol": symbol, "scored": 0, "reason": "Gold holds no usable bar."}
 
     # Chuẩn bị giá thực tế theo ngày; không có giá hợp lệ thì dừng.
-    closes = _closes_by_session(frame)
+    closes = settled_closes(frame, symbol)
     if not closes:
         return {"symbol": symbol, "scored": 0, "reason": "Gold holds no usable bar."}
 
@@ -232,7 +326,7 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
     # Lấy dự báo chưa chấm, ghép giá theo phiên mục tiêu rồi cập nhật từng bản ghi.
     try:
         repository = PredictionRepository(session)
-        pending = repository.unscored(symbol=symbol)
+        pending = repository.unscored(symbol=symbol, limit=None)
         if not pending:
             return {"symbol": symbol, "scored": 0, "reason": "No unscored forecast."}
 
@@ -246,6 +340,8 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
                 continue
             # Không có giá phiên mục tiêu thì giữ dự báo ở trạng thái chưa chấm.
             actual = closes.get(forecast.target_session)
+            if actual is not None and not _can_score(forecast):
+                actual = None
             if actual is None:
                 # The target session has not been ingested yet. It stays
                 # unscored, and it will be picked up by a later pass.
@@ -256,8 +352,8 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
             payload["symbol"] = forecast.symbol
             payload["model_name"] = forecast.model_name
             payload["target_session"] = forecast.target_session
-            repository.score(payload)
-            scored += 1
+            if repository.score(payload) is not None:
+                scored += 1
 
         # Session bên ngoài được bên gọi quyết định thời điểm commit.
         if owns_session:
@@ -314,8 +410,6 @@ def score_all(
     owns_session = db is None
     session = db
 
-    # Giai đoạn 0: lấy danh sách dự báo chưa chấm; mặc định tối đa 200.000 bản ghi.
-    # Khi có danh sách mã, truy vấn riêng từng mã theo giới hạn mặc định của repository.
     # ---- Phase 0: find out what is pending ---------------------------
     # A short read-only transaction. It is committed immediately so it
     # holds no locks while the Gold reads happen.
@@ -330,11 +424,11 @@ def score_all(
     try:
         repository = PredictionRepository(session)
         if symbols is None:
-            pending = repository.unscored(limit=200_000)
+            pending = repository.unscored(limit=None)
         else:
             pending = []
             for symbol in symbols:
-                pending.extend(repository.unscored(symbol=symbol))
+                pending.extend(repository.unscored(symbol=symbol, limit=None))
 
         if not pending:
             return {"scored": 0, "symbols": 0, "reason": "Nothing to score."}
@@ -384,7 +478,7 @@ def score_all(
             logger.warning("Scoring: cannot read Gold for %s (%s)", symbol, exc)
             failed.append({"symbol": symbol, "reason": str(exc)})
             continue
-        closes = _closes_by_session(frame)
+        closes = settled_closes(frame, symbol)
         if closes:
             closes_by_symbol[symbol] = closes
 
@@ -422,14 +516,16 @@ def score_all(
                 if symbol.endswith((".AX", ".NZ")) and forecast.target_open_at is None:
                     continue
                 actual = closes.get(forecast.target_session)
+                if actual is not None and not _can_score(forecast):
+                    actual = None
                 if actual is None:
                     continue
                 payload = score_forecast(forecast, actual)
                 payload["symbol"] = forecast.symbol
                 payload["model_name"] = forecast.model_name
                 payload["target_session"] = forecast.target_session
-                repository.score(payload)
-                total += 1
+                if repository.score(payload) is not None:
+                    total += 1
 
         # Chỉ commit session do hàm tạo; session truyền vào thuộc trách nhiệm bên gọi.
         if owns_session:

@@ -1,0 +1,7 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"17px","primaryColor":"#edf4f8","primaryBorderColor":"#537790","primaryTextColor":"#17354a","lineColor":"#506777","tertiaryColor":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#647c8e"},"flowchart":{"htmlLabels":false,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":9},"nodeSpacing":10,"rankSpacing":32,"padding":12},"block":{"padding":10}}}%%
+flowchart LR
+  D["Dữ liệu cuối phiên"] --> B["Bronze<br/>Bản ghi nguồn và<br/>dấu vết thu thập"]
+  B --> S["Silver<br/>Chuẩn hóa phiên, lọc bản ghi<br/>và xử lý thang giá"]
+  S --> G["Gold<br/>Tính chỉ báo và<br/>tạo biến mục tiêu"]
+  classDef data fill:#e5f0e9,stroke:#58816c,color:#1b3b2b
+  class B,S,G data

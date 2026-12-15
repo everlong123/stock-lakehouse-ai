@@ -103,15 +103,16 @@ def list_gold_symbols() -> list[str]:
     names would cost ~6 minutes of MinIO round-trips.
     """
     layer = GoldLayer()
-    symbols: list[str] = []
-    for key in layer.storage.list_objects("gold"):
+    symbols: set[str] = set()
+    for key in layer.storage.list_objects("gold", "symbol="):
+        key = str(key).replace("\\", "/")
         marker = "symbol="
         if marker not in key:
             continue
         tail = key.split(marker, 1)[1]
         symbol = tail.split("/", 1)[0]
-        if symbol and symbol not in symbols:
-            symbols.append(symbol)
+        if symbol:
+            symbols.add(symbol)
     return sorted(symbols)
 
 
@@ -237,6 +238,8 @@ def _has_fresh_model(
     except Exception:  # noqa: BLE001
         return False
 
+    if registry.get("status") == "blocked":
+        return False
     train_end = registry.get("train_end")
     if not train_end:
         return False

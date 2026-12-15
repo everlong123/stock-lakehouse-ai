@@ -23,7 +23,7 @@ PY
 
 echo "[entrypoint] Running Alembic upgrade head..."
 # Áp dụng migration đến revision mới nhất trước khi khởi động API.
-alembic upgrade head || echo "[entrypoint] alembic skipped (no migrations yet)"
+alembic upgrade head
 
 echo "[entrypoint] Bootstrapping infrastructure (MinIO buckets)..."
 # Chuẩn bị các bucket để pipeline có thể ghi dữ liệu vào MinIO.

@@ -8,11 +8,13 @@ export function AIAgentPage() {
   const { locale } = useI18n();
   return (
     <div className="space-y-4">
-      <PageHeader
-        section="Công cụ"
-        title={t("agent.title", locale)}
-        subtitle={t("agent.subtitle", locale)}
-      />
+      <div className="hidden md:block">
+        <PageHeader
+          section={t("nav.tools", locale)}
+          title={t("agent.title", locale)}
+          subtitle={t("agent.subtitle", locale)}
+        />
+      </div>
       {/* Khung hội thoại quản lý phần trao đổi với tác nhân AI. */}
       <ChatBox />
     </div>

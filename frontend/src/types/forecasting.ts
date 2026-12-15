@@ -32,6 +32,7 @@ export interface ForecastBaseline {
   mae?: number | null;
   rmse?: number | null;
   mape?: number | null;
+  directional_accuracy?: number | null;
   reason?: string;
 }
 
@@ -78,6 +79,17 @@ export interface ForecastBand {
   contains_point_estimate?: boolean | null;
 }
 
+/** One replayed path built from measured hold-out residuals. */
+export interface ForecastScenario {
+  name: string;
+  label: string;
+  source?: string;
+  points: Array<{
+    timestamp: string;
+    predicted: number;
+  }>;
+}
+
 /**
  * How the model's error spread compares with the naive baseline's.
  *
@@ -117,6 +129,7 @@ export interface ForecastUncertainty {
   anchor_timestamp?: string | null;
   residual_samples?: number | null;
   bands?: ForecastBand[];
+  scenarios?: ForecastScenario[];
   levels?: Record<string, ForecastBandLevel>;
   probability_above_anchor?: number | null;
   band_source?: string | null;
@@ -187,7 +200,26 @@ export interface VerifiedForecast {
   /** 1 when the direction matched, 0 when it did not. */
   direction_correct: number | null;
   source: string | null;
-  scored_at: string | null;
+  scored_at?: string | null;
+}
+
+export interface VerifiedPublications {
+  symbol: string;
+  gold_version: string | null;
+  excluded: { timing: number; price: number; no_settled_close: number; issuer?: number; reference?: number };
+  series: Array<VerifiedForecast & {
+    prediction_id: number;
+    created_at: string;
+    target_open_at: string;
+    input_gold_version: string;
+  }>;
+  summary: {
+    verified: number;
+    direction_hits: number;
+    direction_count: number;
+    directional_accuracy: number | null;
+    median_error_pct: number | null;
+  };
 }
 
 /** The aggregate over the verified forecasts. */

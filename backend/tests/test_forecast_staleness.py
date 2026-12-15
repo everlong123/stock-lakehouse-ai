@@ -146,6 +146,14 @@ class TestStalenessCounting:
         assert light_forecast.staleness_days(frame, None) is None
 
 
+def test_staleness_reason_is_plain_vietnamese() -> None:
+    one = light_forecast.describe_input_lag(1)
+    many = light_forecast.describe_input_lag(3)
+    assert "trading session" not in one
+    assert "trễ 1 phiên" in one
+    assert "3 phiên" in many
+
+
 class TestStalenessOnRealData:
     """On real Gold data, a current symbol must report a lag of 0."""
 

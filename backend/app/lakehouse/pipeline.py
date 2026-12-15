@@ -243,6 +243,7 @@ class LakehousePipeline:
                 
                 # Ghi dữ liệu cùng nguồn, mã và khoảng tải để có thể truy vết.
                 metadata = self.bronze.append(frame, lineage={
+                    "run_id": self.current_run.run_id,
                     "source": self.config.data_source,
                     "symbol": symbol,
                     "type": "ohlcv",
@@ -319,7 +320,7 @@ class LakehousePipeline:
                     continue
                 
                 # Write to Gold
-                result = self.gold.write(gold_frame)
+                result = self.gold.write(gold_frame, run_id=self.current_run.run_id)
                 
                 total_records += result["records"]
                 

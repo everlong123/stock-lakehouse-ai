@@ -23,13 +23,16 @@ Chi tiết đầy đủ về rủi ro nhãn hiệu: mục 10.17 của
 Cần WSL2 `Ubuntu-24.04` có Docker Engine, Python virtualenv tại
 `backend/.venv` và Node dependencies tại `frontend/node_modules`.
 Từ thư mục gốc, chạy `start-all.bat` trong CMD hoặc `.\start-all.ps1` trong
-PowerShell. Launcher bật MySQL + MinIO trong WSL, backend + frontend và tác vụ
-cập nhật, rồi tự mở http://127.0.0.1:5173. Chỉ báo thành công khi API, MySQL,
-storage thực tế là MinIO và web/proxy đều sẵn sàng. Log dịch vụ nằm tại
-`backend/logs/dev-backend.log` và `backend/logs/dev-frontend.log`.
-Launcher tự lấy IP WSL và dùng cổng Compose 3307/9000, kể cả khi `.env.local`
-còn cấu hình storage local hay cổng relay cũ. Lịch cập nhật chạy trong backend;
-container scheduler được tắt để tránh chạy trùng.
+PowerShell. Launcher khởi động MySQL, MinIO, Airflow và dịch vụ xuất trạng thái
+trong WSL2 qua profile `orchestration`. FastAPI và Vite chạy trên Windows.
+Trang chính ở http://127.0.0.1:5173, Airflow ở http://127.0.0.1:8088.
+Launcher lấy IP của WSL, dùng cổng 3307 và 9000, tắt cron cũ và đặt
+`ORCHESTRATOR=airflow` để API không tự chạy thêm lịch cập nhật.
+Xem log tại `backend/logs/dev-backend.log` và `backend/logs/dev-frontend.log`.
+Xem [kiến trúc triển khai](docs/architecture.md) và [giải trình kỹ thuật](docs/LY_DO_KIENTRUC.md).
+
+Khi thay mã Python đóng gói trong image tác vụ, chạy `.\start-all.ps1 -RebuildBatch` để dựng lại image trước khi dùng lịch mới.
+
 Dừng bằng `stop-all.bat` hoặc `.\stop-all.ps1`: mặc định tắt backend, frontend,
 workers, tác vụ cập nhật, containers và WSL để giải phóng RAM, giữ nguyên dữ liệu.
 Không cần `-All`; dùng `-DevOnly` nếu muốn giữ Docker/WSL chạy.
@@ -54,7 +57,7 @@ Nền tảng phân tích thị trường, dự báo chứng khoán và đánh gi
 
 OHLCV được nạp từ các nhà cung cấp thị trường (Yahoo Finance, Finnhub, Alpha Vantage, SSI iBoard). Pipeline Bronze - Silver - Gold lưu Parquet trên MinIO (S3-compatible); metadata nghiệp vụ lưu trong MySQL. Iceberg đã được gỡ khỏi triển khai hiện tại. Backend FastAPI phục vụ dữ liệu, mô hình và backtest; frontend React/Vite hiển thị dashboard và AI Agent gọi công cụ backend.
 
-> Trạng thái triển khai và giới hạn kiểm chứng: xem [báo cáo sửa lỗi và kiểm tra lại](docs/audits/KET_QUA_SUA_LOI_2026-11-19.md). Đây là prototype theo kiến trúc medallion; không cung cấp giao dịch bảng ACID hay time-travel. Không phải mọi mã lịch sử đều còn nguồn cập nhật hoặc đủ điều kiện dự báo.
+> Prototype medallion hỗ trợ đọc lại từng phiên bản Gold theo mã. Giao dịch ACID toàn bảng nằm ngoài phạm vi triển khai. Khả năng cập nhật và dự báo phụ thuộc vào nguồn dữ liệu của từng mã. Xem [kiến trúc và hướng dẫn nâng cấp](docs/architecture.md) và [báo cáo kiểm tra tháng 11](docs/audits/KET_QUA_SUA_LOI_2026-11-19.md).
 
 ---
 
@@ -76,16 +79,16 @@ OHLCV được nạp từ các nhà cung cấp thị trường (Yahoo Finance, F
 |------|-----------|---------|
 | **Backend API** | Python 3.11, FastAPI, Pydantic v2 | REST API (`/api/v1/...`) |
 | **ORM / Migration** | SQLAlchemy 2, Alembic | Metadata MySQL + schema version |
-| **Metadata DB** | MySQL 8 (`stock_lakehouse`) | Lưu `users`, `pipeline_runs`, `model_runs`, `backtest_runs`, `agent_conversations` |
+| **Metadata DB** | MySQL 8.4 (`stock_lakehouse`) | Lưu `users`, `pipeline_runs`, `model_runs`, `backtest_runs`, `agent_conversations` |
 | **Object Storage** | MinIO (S3-compatible) | Bucket `stock-bronze`, `stock-silver`, `stock-gold`, `stock-models`, `stock-backtests` |
-| **Định dạng lưu trữ** | Apache Parquet trên MinIO | Partition theo `symbol/year/month`; chưa có table snapshot/time-travel |
-| **Ingest** | Cron-driven batch (`backend/crontab`) | Đọc thẳng từ provider, ghi vào Bronze |
+| **Định dạng lưu trữ** | Apache Parquet trên MinIO | Phân vùng theo `symbol/year/month`. Manifest Gold cho phép đọc lại từng mã theo `data_version`. |
+| **Ingest** | Airflow DAG `lakehouse_daily` (Compose); `auto_refresh` chỉ khi `ORCHESTRATOR=inprocess` | Yahoo HTTP + SSI → Bronze |
 | **ML / Forecasting** | scikit-learn, statsmodels (ARIMA), PyTorch (LSTM) | Train/predict LR, ARIMA, LSTM |
 | **Backtest** | Engine tự viết (`app/backtesting/`) | MA Crossover, RSI Strategy, baseline mua & giữ, walk-forward |
 | **AI Agent** | Gemini Free API (`gemini-2.0-flash-exp`) + tool router | Tool calling vào backend thật |
 | **Data sources** | yfinance, Finnhub, Alpha Vantage, SSI iBoard | Multi-provider + failover |
 | **Frontend** | React 18, Vite 5, TypeScript, TailwindCSS, TanStack Query, Recharts, Lucide | Dashboard, dữ liệu thị trường, kỹ thuật, dự báo, đánh giá chiến lược, agent (7 trang) |
-| **Container** | Docker Compose | mysql, minio, backend, frontend, scheduler theo profile |
+| **Container** | Docker Compose | mysql, minio, backend, frontend, airflow; cron `scheduler` (profile `cron`) |
 
 ---
 
@@ -106,7 +109,8 @@ stock-lakehouse-ai/
 ├── docs/                       # Documentation (architecture, lakehouse, ai agent, ...)
 │   └── BAN_DO_MA_NGUON.md      # Bản đồ: mỗi file/thư mục dùng để làm gì
 ├── scripts/                    # Công cụ bảo trì (docs/ = sửa tài liệu, system/ = máy)
-├── docker-compose.yml          # mysql + minio + backend + frontend + scheduler
+├── docker-compose.yml          # mysql + minio + backend + frontend + airflow
+├── orchestration/              # Airflow image + DAG lakehouse_daily
 ├── .env                        # Backend env (MySQL/MinIO/API keys)
 └── README.md
 ```
@@ -116,22 +120,20 @@ stock-lakehouse-ai/
 
 ---
 
-## Quick Start (5 bước)
+## Khởi động thủ công để phát triển với profile `infra`
 
 ### Bước 0 - Yêu cầu môi trường
 
 | Phần mềm | Phiên bản | Ghi chú |
 |----------|-----------|---------|
-| Docker Desktop | 4.x trở lên | Bắt buộc cho MySQL/MinIO |
+| Docker Engine và Compose | Compose v2 | Có thể dùng Docker Desktop hoặc Docker trong WSL2 |
 | Python | 3.11 | Tạo venv trong `backend/.venv` |
 | Node.js | 18 hoặc 20 LTS | Cho frontend Vite |
 | Git | bất kỳ | Clone repo |
 
-> Toàn bộ hạ tầng chạy bằng Docker Compose (MySQL + MinIO). Backend Python chạy local (không cần Docker cho app). Frontend chạy local qua `npm run dev`.
->
-> **Lưu ý (đo ngày 10/11/2026):** Kafka và Iceberg-REST đã bị gỡ khỏi dự án. Batch
-> pipeline đọc thẳng từ provider nên không cần message broker. Kiến trúc hiện tại:
-> **MySQL + MinIO + backend + frontend + scheduler (cron)**.
+> Các bước dưới đây chỉ bật MySQL và MinIO trong Docker. FastAPI và Vite chạy trên máy chủ.
+> Nếu chạy lịch trong API với `ORCHESTRATOR=inprocess`, hãy giữ Airflow và cron ở trạng thái tắt.
+> Để chạy theo sơ đồ bảo vệ với Airflow, dùng launcher ở đầu tài liệu.
 
 ### Bước 1 - Khởi động Docker Infrastructure
 
@@ -365,30 +367,20 @@ npm run preview     # preview production build
 | SSI iBoard | Không | Cổ phiếu VN (HOSE/HNX/UPCOM) | Public API của SSI |
 | Multi-source | Auto | Failover chain | Set `DATA_SOURCE=multi_source` |
 
-**Universe hiện tại (12/12/2026):** `configured_universe()` = **966 mã** (đã loại 13 mã nguồn không còn nến ổn định). API `GET /api/v1/stocks/symbols` trả đúng 966. Xem [`docs/lakehouse.md`](docs/lakehouse.md). Launcher `start-all.bat`: MySQL/MinIO trong WSL; FastAPI/Vite trên Windows; `AUTO_REFRESH_ON_START=0`, làm mới incremental 1 lần/ngày.
+Tập cấu hình ngày 12/12/2026 có **966 mã**. Số mã đủ dữ liệu, có mô hình và có dự báo cho một phiên phải đo riêng. Xem [tài liệu dữ liệu](docs/lakehouse.md).
 
 ### Storage
 
 - `STORAGE_BACKEND=minio` (mặc định): dùng MinIO container đang chạy ở `localhost:9000`.
-- `STORAGE_BACKEND=local`: fallback về `backend/data/` nếu MinIO lỗi. Không cần Docker để dev nhanh.
+- `STORAGE_BACKEND=local` dùng tệp để phát triển. Tác vụ theo lịch yêu cầu MinIO sẽ báo lỗi nếu tiến trình thực tế chuyển sang kho cục bộ.
 
-### Ingest (cron, không có message broker)
+### Lịch cập nhật và kiểm tra dữ liệu
 
-- Apache Kafka bị gỡ khỏi dự án ngày 10/11/2026; toàn bộ đường dẫn realtime
-  (cache RAM phục vụ SSE, client WebSocket Finnhub + SSI iBoard) bị gỡ ngày
-  11/11/2026.
-- Dữ liệu được nạp bằng batch theo lịch cron trong container `scheduler`
-  (xem `backend/crontab`), đọc thẳng từ provider rồi ghi vào Bronze.
-- Không còn lệnh `run_stream_publisher.py` / `run_stream_consumer.py`.
-
----
-
-## Data Quality Guarantees
-
-- Tất cả OHLCV trong Gold layer đều từ nguồn thật (yfinance / Finnhub / Alpha Vantage / SSI iBoard). Không có synthetic data trong production pipeline.
-- Minimum 5 năm daily data cho mỗi symbol được verify.
-- Walk-forward validation đảm bảo không có future leakage (chia time-series, target dùng `shift(-1)`).
-- Khi Lakehouse trống, API trả về lý do cụ thể chứ không bịa số liệu thay thế.
+- DAG `lakehouse_daily` chạy lúc 08:30 và 21:30 UTC từ thứ Hai đến thứ Sáu. Lịch này không bao phủ đầy đủ cuối tuần của thị trường tiền mã hóa.
+- `eod` nạp giá và dựng Silver, Gold. Trong DAG, chỉ `universe_forecast` công bố dự báo từ mô hình có sẵn. Tác vụ này kiểm tra từng mã và chấm các dự báo đã đến hạn.
+- `quality_gate` kiểm tra nội bộ và đối chiếu luân phiên với nguồn. `walk_forward` đánh giá chiến lược khi `eod` thành công. Các nhánh dùng chung đầu vào và chạy tuần tự trên cấu hình demo.
+- Kiểm tra thời điểm của từng kết quả trên `/system`. Lịch hoạt động bình thường vẫn có thể đi kèm dữ liệu trễ hoặc mã chưa đối chiếu được.
+- Dữ liệu lịch sử phụ thuộc thời điểm niêm yết và độ phủ nguồn. Đánh giá mô hình cần tách thời gian huấn luyện, thời điểm có nhãn và cửa sổ kiểm thử.
 
 Verified datasets (snapshot 2026-09-30):
 - US stocks (AAPL, MSFT, GOOGL, NVDA, ...): ~2500 rows × ~10 năm mỗi mã.

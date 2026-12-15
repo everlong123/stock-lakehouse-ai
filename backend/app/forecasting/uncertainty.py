@@ -95,6 +95,47 @@ _MAX_HORIZON_SPREAD = 3.00
 MIN_RESIDUAL_SAMPLES = 20
 
 
+def build_scenario_paths(
+    history: list[dict[str, Any]],
+    future: list[dict[str, Any]],
+    path_count: int = 3,
+) -> list[dict[str, Any]]:
+    """Replay contiguous blocks of one-step relative errors around the mean path."""
+    length = len(future)
+    if length < 2 or len(history) < max(MIN_RESIDUAL_SAMPLES, length) or path_count < 1:
+        return []
+
+    # Preserve serial dependence. A missing hold-out prediction breaks a block.
+    blocks = []
+    for start in range(len(history) - length + 1):
+        block = history[start:start + length]
+        actual = np.asarray([p.get("actual") for p in block], dtype=float)
+        mean = np.asarray([p.get("predicted") for p in block], dtype=float)
+        previous = np.asarray([p.get("reference_close") for p in block[1:]], dtype=float)
+        if not np.isfinite([actual, mean]).all() or np.any(actual <= 0) or np.any(mean <= 0):
+            continue
+        if not np.array_equal(previous, actual[:-1]):
+            continue
+        blocks.append((block[0]["timestamp"], block[-1]["timestamp"], actual / mean))
+
+    paths = []
+    for start in np.linspace(0, len(blocks) - 1, min(path_count, len(blocks)), dtype=int):
+        first, last, ratios = blocks[start]
+        prices = np.asarray([p["predicted"] for p in future]) * np.cumprod(ratios)
+        if not np.isfinite(prices).all() or np.any(prices <= 0):
+            continue
+        paths.append({
+            "name": f"scenario_{len(paths) + 1}",
+            "label": f"Sai số từ {str(first)[:10]}",
+            "source": "holdout_residual_replay",
+            "source_start": first,
+            "source_end": last,
+            "points": [{"timestamp": p["timestamp"], "predicted": float(price)}
+                       for p, price in zip(future, prices)],
+        })
+    return paths
+
+
 # Tập hợp chênh lệch giữa dự báo và quan sát dùng để ước lượng độ phân tán.
 def collect_residuals(history: list[dict[str, Any]]) -> dict[int, list[float]]:
     """Group the model's real hold-out errors by forecast horizon.

@@ -4,6 +4,68 @@ from __future__ import annotations
 
 import pandas as pd
 
+from app.core.constants import MARKET_INDEXES, US_SYMBOLS, VN_SYMBOLS
+
+_US_SESSIONS = (set(US_SYMBOLS) | set(MARKET_INDEXES)) - set(VN_SYMBOLS)
+
+
+def uses_us_close(symbol: str) -> bool:
+    return symbol.upper() in _US_SESSIONS
+
+
+def _us_close(stamps: pd.Series) -> pd.Series:
+    # Daily bars can be labelled at midnight UTC or at the exchange open.
+    days = stamps.dt.tz_localize(None).dt.normalize()
+    return (days + pd.Timedelta(hours=16)).dt.tz_localize("America/New_York").dt.tz_convert("UTC")
+
+
+def add_market_asof_features(frame: pd.DataFrame, index_df: pd.DataFrame | None) -> pd.DataFrame:
+    """Use only benchmark closes published by the stock observation's cutoff."""
+    result = frame.copy()
+    result["market_return"] = 0.0
+    if "return" in result.columns:
+        result["excess_return"] = pd.to_numeric(result["return"], errors="coerce").fillna(0.0)
+    else:
+        result["excess_return"] = 0.0
+    result["index_close"] = pd.NA
+    if index_df is None or index_df.empty or "close" not in index_df.columns:
+        return result
+    if "timestamp" not in result.columns:
+        return result
+
+    stamps = pd.to_datetime(index_df["timestamp"], utc=True).astype("datetime64[ns, UTC]")
+    published = pd.concat([_us_close(stamps), stamps], axis=1).max(axis=1)
+    if "available_at" in index_df:
+        published = pd.to_datetime(
+            index_df["available_at"], utc=True
+        ).astype("datetime64[ns, UTC]").fillna(published)
+    bench = pd.DataFrame({"published": published, "session": stamps.dt.normalize(),
+                          "index_close": pd.to_numeric(index_df["close"], errors="coerce")})
+    bench = bench.dropna().sort_values("published").drop_duplicates("session", keep="last")
+    bench = bench.sort_values("session")
+    bench["market_return"] = bench["index_close"].pct_change(fill_method=None)
+    # Both closes used in a return must already have been released.
+    bench["published"] = bench["published"].cummax()
+
+    cutoff = pd.to_datetime(result["timestamp"], utc=True).astype("datetime64[ns, UTC]")
+    if "symbol" in result:
+        # Elsewhere the bar stamp is a conservative lower bound on the close.
+        us = result["symbol"].isin(_US_SESSIONS)
+        cutoff = cutoff.where(~us, _us_close(cutoff))
+    if "available_at" in result:
+        cutoff = pd.to_datetime(
+            result["available_at"], utc=True
+        ).astype("datetime64[ns, UTC]").fillna(cutoff)
+    left = pd.DataFrame({"cutoff": cutoff, "position": range(len(result))})
+    merged = pd.merge_asof(left.sort_values("cutoff"), bench, left_on="cutoff",
+                           right_on="published", direction="backward").sort_values("position")
+    result["index_close"] = merged["index_close"].values
+    market = pd.to_numeric(merged["market_return"], errors="coerce").fillna(0.0)
+    result["market_return"] = market.values
+    if "return" in result.columns:
+        result["excess_return"] = pd.to_numeric(result["return"], errors="coerce").fillna(0.0) - result["market_return"]
+    return result
+
 
 # Ghép dữ liệu vĩ mô khả dụng vào bảng đặc trưng theo thời gian.
 def add_macro_features(df: pd.DataFrame, macro_data: dict | None = None) -> pd.DataFrame:

@@ -35,7 +35,12 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
         {isUser ? (
           <div className="whitespace-pre-wrap break-words">{turn.content}</div>
         ) : (
-          <Markdown source={turn.content} />
+          <>
+            {turn.answer_source === "local" || turn.tools?.length ? (
+              <p className="mb-2 text-label text-muted">Số lấy từ kho dữ liệu</p>
+            ) : null}
+            <Markdown source={turn.content} />
+          </>
         )}
       </div>
       {isUser ? (

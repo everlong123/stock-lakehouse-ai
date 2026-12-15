@@ -317,6 +317,10 @@ export interface MultiSymbolReport {
     symbols_tested: number;
     universe_size: number;
     sampling: string;
+    per_exchange?: number | null;
+    limit?: number | null;
+    sampling_rule?: string;
+    grouping_note?: string;
   };
   strategy_distribution?: {
     symbols_with_usable_windows: number;

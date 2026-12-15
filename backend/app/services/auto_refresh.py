@@ -32,15 +32,18 @@ from typing import Iterable
 import pandas as pd
 
 from app.core.config import settings
+from app.core.exceptions import DataValidationError
 from app.core.heavy_worker import run_in_process
 from app.core.logging_config import get_logger
-from app.core.constants import configured_universe
+from app.core.constants import CRYPTO_PAIRS, configured_universe
 from app.core.request_gate import wait_while_user_active
 from app.data_sources.factory import get_data_provider
 from app.lakehouse.bronze import BronzeLayer
+from app.lakehouse.versioning import new_run_id
 from app.lakehouse.silver import SilverLayer
 from app.lakehouse.gold import GoldLayer
-from app.lakehouse.session import newest_bar_session_close, session_date
+from app.lakehouse.session import canonicalize_daily_sessions, newest_bar_session_close, session_date
+from app.services.publication_quality import bar_mismatches, session_bars
 from app.pipelines.orchestrator import transform_to_silver, build_gold_layer
 from app.pipelines.worker import rebuild_gold_job, rebuild_silver_job
 
@@ -175,94 +178,43 @@ def _changed_since_from_result(res: dict) -> date | None:
     return (moment - pd.Timedelta(days=1)).date()
 
 
-# So sánh giá đóng cửa của tối đa năm phiên gần đây xuất hiện ở cả hai lớp.
-# Cách này tránh nhầm phiên crypto đang hình thành với phiên đã hoàn tất.
-# Phát hiện chênh lệch giữa dữ liệu thô và dữ liệu chuẩn hóa để quyết định có dựng lại Silver hay không.
 def _silver_diverged_from_bronze(
     symbol: str,
     bronze: BronzeLayer,
     silver: SilverLayer,
 ) -> bool:
-    """True when Silver holds a different close than Bronze for a shared session.
+    """Catch interrupted rebuilds, including a revised volume with the same close.
 
-    WHY THIS EXISTS
-    ---------------
-    The refresh normally decides to rebuild Silver/Gold from what the Bronze
-    append itself reported: ``new_records > 0`` (the partition grew) or
-    ``updated_records > 0`` (the provider restated a bar that was already
-    stored). Both of those describe a change in **Bronze**.
-
-    They say nothing about **Silver**. Silver and Gold are rebuilt FROM
-    Bronze, so a rebuild always copies whatever Bronze holds at that moment -
-    including a bar that is still FORMING. A daily bar for a market that is
-    still open is stamped at the session OPEN, and the provider serves the
-    price as of the last fetch. So a refresh that runs during the session
-    stores a mid-session snapshot, and Silver/Gold are rebuilt from it.
-
-    The provider then settles that same bar with the closing price. The next
-    refresh overwrites the Bronze row (same symbol+timestamp, different
-    close) and reports ``updated_records = 1``, so Silver/Gold ARE rebuilt
-    and converge. That path works.
-
-    It stops working when the Bronze write happens but the Silver/Gold
-    rebuild does NOT - for example when the process was killed between the
-    two writes, when the rebuild was skipped for lack of memory, or when
-    another writer (an ingest script, the API) updated Bronze directly.
-    Bronze then holds the settled close while Silver and Gold keep the
-    mid-session snapshot.
-
-    From that moment on the divergence is INVISIBLE to the refresh: the next
-    pass fetches the same settled bar, Bronze already holds it, so the
-    append reports ``new_records = 0`` AND ``updated_records = 0`` - nothing
-    changed in Bronze - and the trading-day watermark guard compares equal
-    because both layers carry the SAME session date. Silver and Gold are
-    never rebuilt, so the stale close is served to the web FOREVER.
-
-    This was measured on 2026-11-12 on 78 symbols: 0001.HK served close
-    68.95 (the 07:28 mid-session snapshot) while Bronze held 69.35 (the
-    settled close), a relative gap of 0.58% on the newest bar, and the
-    symbol could never recover on its own.
-
-    WHY THE NEWEST SESSIONS ARE COMPARED, NOT JUST THE NEWEST ONE
-    -------------------------------------------------------------
-    The first version of this probe compared the newest close of Bronze
-    against the newest close of Silver. That cannot work for a 24/7
-    instrument: Bronze holds TODAY'S FORMING bar (crypto's daily bar is
-    stamped at 00:00Z of the day it covers), while Silver deliberately skips
-    it. The two layers therefore never share a newest session, the probe
-    saw a different day every time and concluded there was nothing to
-    compare - so the divergence underneath was never detected.
-
-    Measured on 2026-11-22: BTC-USD served 55660.72 for 2026-11-21 while
-    Bronze held the settled 60094.09, a 8.0% gap on a daily bar, and the
-    quality gate reported ``layer_agreement: failed`` for the symbol on
-    every pass. Comparing the newest sessions the two layers SHARE
-    excludes the forming bar and makes the real disagreement visible.
+    The two newest monthly partitions cover a rolling publication window.
+    A forming crypto candle can exist only in Bronze. Compare the shared
+    range and leave a lagging newest session to the watermark check.
     """
+    raw = bronze.read_newest(symbol)
+    if raw.empty:
+        return False
+    clean = silver.read_newest(symbol)
+    if clean.empty:
+        return True
+    daily, _ = canonicalize_daily_sessions(raw)
+    left = session_bars(daily, symbol, "bronze")
     try:
-        bronze_closes = bronze.recent_session_closes(symbol, limit=5)
-        if not bronze_closes:
-            return False
-        silver_closes = silver.recent_session_closes(symbol, limit=5)
-        if not silver_closes:
-            # Silver is missing or empty - that is a rebuild too.
-            return True
+        right = session_bars(clean, symbol, "silver")
+    except DataValidationError:
+        return True
+    end = min(left.index[-1], right.index[-1])
+    if symbol in CRYPTO_PAIRS:
+        end = min(end, datetime.now(timezone.utc).date() - timedelta(days=1))
+    start = max(left.index[0], right.index[0], end - timedelta(days=30))
+    left, right = left.loc[start:end], right.loc[start:end]
+    return not left.index.equals(right.index) or bool(bar_mismatches(left, right).any())
 
-        # Chỉ so sánh các phiên chung; thiếu phiên chung được kiểm tra bằng watermark ở bước khác.
-        shared = [day for day in bronze_closes if day in silver_closes]
-        if not shared:
-            # The layers share no session at all, so there is nothing to
-            # compare on. The watermark guard below covers the case where
-            # Silver simply lags Bronze.
-            return False
 
-        for day in shared:
-            if _closes_differ(bronze_closes[day], silver_closes[day]):
-                return True
-        return False
-    except Exception as exc:  # noqa: BLE001 - a probe failure must not break the pass
-        logger.warning("AutoRefresh: divergence probe failed for %s: %s", symbol, exc)
-        return False
+def refresh_symbols() -> list[str]:
+    """Return the active symbols shared by EOD and scheduled inference."""
+    raw = os.getenv("AUTO_REFRESH_SYMBOLS", "").strip()
+    if raw:
+        return [s.strip().upper() for s in raw.split(",") if s.strip()]
+    return configured_universe()
 
 
 # Quản lý vòng đời luồng nền, trạng thái và từng lượt cập nhật lakehouse.
@@ -276,17 +228,16 @@ class AutoRefreshService:
         self.last_started_at: datetime | None = None
         self.progress: dict = {}
         self._enabled = _env_bool("AUTO_REFRESH_ENABLED", settings.auto_refresh_enabled)
+        orchestrator = (os.getenv("ORCHESTRATOR") or settings.orchestrator or "inprocess").strip().lower()
+        self._orchestrator = orchestrator
+        if orchestrator in ("airflow", "cron"):
+            self._enabled = False
         self._on_start = _env_bool("AUTO_REFRESH_ON_START", True)
         self._interval_seconds = _env_int("AUTO_REFRESH_INTERVAL_SECONDS", 6 * 3600)
         self._batch_size = _env_int("AUTO_REFRESH_BATCH_SIZE", 20)
         self._skip_if_fresh_hours = _env_int("AUTO_REFRESH_SKIP_IF_FRESH_HOURS", 24)
 
-        # Danh sách cấu hình dùng dấu phẩy; chuẩn hóa mã thành chữ hoa.
-        raw = os.getenv("AUTO_REFRESH_SYMBOLS", "").strip()
-        if raw:
-            self._symbols = [s.strip().upper() for s in raw.split(",") if s.strip()]
-        else:
-            self._symbols = configured_universe()
+        self._symbols = refresh_symbols()
 
         # Event báo dừng; các trường còn lại lưu luồng và kết quả lượt gần nhất.
         self._thread: threading.Thread | None = None
@@ -295,10 +246,22 @@ class AutoRefreshService:
         self._last_summary: dict = {}
 
     # ── public API ─────────────────────────────────────────────────────────
+    def schedule(self) -> dict:
+        return {
+            "orchestrator": self._orchestrator,
+            "enabled": self._enabled,
+            "on_startup": self._enabled and self._on_start,
+            "interval_seconds": self._interval_seconds,
+        }
+
     def start(self) -> None:
         """Start the service. Run a one-shot refresh if AUTO_REFRESH_ON_START, then loop."""
         if not self._enabled:
-            logger.info("AutoRefreshService disabled via AUTO_REFRESH_ENABLED=0")
+            logger.info(
+                "AutoRefreshService disabled (orchestrator=%s AUTO_REFRESH_ENABLED=%s)",
+                getattr(self, "_orchestrator", "inprocess"),
+                self._enabled,
+            )
             return
         if self._thread and self._thread.is_alive():
             logger.warning("AutoRefreshService already running")
@@ -376,6 +339,7 @@ class AutoRefreshService:
     def _run_once(self, symbols: Iterable[str] | None = None) -> dict:
         """Run one full incremental refresh pass. Returns summary dict."""
         started = datetime.now(timezone.utc)
+        run_id = new_run_id()
         provider = get_data_provider()
         bronze = BronzeLayer()
 
@@ -451,6 +415,8 @@ class AutoRefreshService:
                     sym, res["updated_rows"],
                 )
                 needs_rebuild = True
+            # Recovery may reach further back than the current provider fetch.
+            recovering = not needs_rebuild
             if not needs_rebuild:
                 # Bronze is unchanged for this symbol, but Silver/Gold can still
                 # hold a DIFFERENT close than Bronze for the same session.
@@ -479,17 +445,10 @@ class AutoRefreshService:
                 # 0001.HK serving 68.95 (07:28 mid-session) while Bronze held
                 # 69.35 (settled close) - a 0.58% gap on the newest bar that
                 # no amount of re-fetching would fix.
-                try:
-                    diverged = _silver_diverged_from_bronze(sym, bronze, _silver)
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(
-                        "AutoRefresh: divergence probe failed for %s: %s", sym, exc
-                    )
-                    diverged = False
-                if diverged:
+                if _silver_diverged_from_bronze(sym, bronze, _silver):
                     logger.info(
                         "AutoRefresh: %s Silver disagrees with Bronze on the "
-                        "newest session, rebuilding Silver/Gold",
+                        "recent sessions, rebuilding Silver/Gold",
                         sym,
                     )
                     needs_rebuild = True
@@ -499,7 +458,10 @@ class AutoRefreshService:
                 # leaves Gold lagging Bronze forever unless we repair it here.
                 try:
                     # So sánh ngày phiên thay vì giờ thô để tránh tái tạo lặp do khác giờ đóng dấu.
-                    bronze_ts = bronze.latest_timestamp(sym)
+                    if sym in CRYPTO_PAIRS:
+                        bronze_ts = bronze.latest_settled_timestamp(sym)
+                    else:
+                        bronze_ts = bronze.latest_timestamp(sym)
                     gold_ts = _gold.latest_timestamp(sym) if bronze_ts is not None else None
                     # Compare by trading day, not by raw timestamp: Bronze can
                     # hold an after-hours bar at 20:00 UTC for a session that
@@ -509,6 +471,8 @@ class AutoRefreshService:
                     gold_day = session_date(gold_ts, sym)
                     needs_rebuild = bronze_day is not None and (
                         gold_day is None or gold_day < bronze_day
+                        or (sym in CRYPTO_PAIRS and gold_day > bronze_day)
+                        or _gold.silver_changed(sym)
                     )
                     if needs_rebuild:
                         logger.info(
@@ -518,8 +482,7 @@ class AutoRefreshService:
                             bronze_day,
                         )
                 except Exception as exc:
-                    logger.warning("AutoRefresh: watermark compare failed for %s: %s", sym, exc)
-                    return
+                    raise RuntimeError(f"{sym} watermark check failed") from exc
             if not needs_rebuild:
                 return
             # Do not start a rebuild if the machine is already starved of RAM.
@@ -544,6 +507,8 @@ class AutoRefreshService:
                     "(the rebuild workers would be killed).",
                     sym,
                 )
+                with _counts_lock:
+                    rebuild_errors.append({"symbol": sym, "stage": "rebuild", "error": "Insufficient RAM"})
                 return
             # The rebuild itself runs in a CHILD PROCESS.
             #
@@ -573,7 +538,7 @@ class AutoRefreshService:
             # new bar and a RESTATED one. One extra day of slack covers the
             # timezone edge between the fetch window and the session stamp.
             # Tính giới hạn partition cần ghi; tác vụ Silver và Gold chạy trong tiến trình con.
-            changed_since = _changed_since_from_result(res)
+            changed_since = None if recovering else _changed_since_from_result(res)
             try:
                 run_in_process(
                     rebuild_silver_job,
@@ -595,6 +560,7 @@ class AutoRefreshService:
                     rebuild_gold_job,
                     sym,
                     changed_since,
+                    run_id,
                     pool_name="background",
                 )
                 with _counts_lock:
@@ -644,6 +610,10 @@ class AutoRefreshService:
                     if forecast.get("stored"):
                         with _counts_lock:
                             predicted_done += 1
+                    elif forecast.get("failed") or forecast.get("available"):
+                        with _counts_lock:
+                            rebuild_errors.append({"symbol": sym, "stage": "forecast",
+                                                   "error": forecast.get("reason") or "Forecast store failed"})
                     else:
                         logger.info(
                             "AutoRefresh: no next-session forecast for %s (%s)",
@@ -654,13 +624,15 @@ class AutoRefreshService:
                     # A forecast failure must NEVER take the refresh pass
                     # down. The price layers are already rebuilt; the
                     # forecast is an addition to that, not a precondition.
+                    with _counts_lock:
+                        rebuild_errors.append({"symbol": sym, "stage": "forecast", "error": str(exc)})
                     logger.warning("AutoRefresh: forecast failed for %s: %s", sym, exc)
 
         # Rebuilds run on their own pool so a slow Silver/Gold write for one
         # symbol never stalls the HTTP fetch of the next ~950.
         # Hai nhóm luồng độc lập giúp tải dữ liệu tiếp tục trong lúc Silver/Gold đang ghi.
         rebuild_count = max(1, _env_int("AUTO_REFRESH_REBUILD_WORKERS", 4))
-        rebuild_futures = []
+        rebuild_futures = {}
         with ThreadPoolExecutor(max_workers=worker_count) as pool, ThreadPoolExecutor(
             max_workers=rebuild_count,
         ) as rebuild_pool:
@@ -681,7 +653,7 @@ class AutoRefreshService:
                         "new_rows": 0,
                         "is_new_symbol": False,
                     }
-                return self._refresh_symbol(bronze, provider, symbol, now)
+                return self._refresh_symbol(bronze, provider, symbol, now, run_id)
 
             # Ánh xạ future về vị trí ban đầu vì tác vụ có thể hoàn tất không theo thứ tự.
             futures = {
@@ -702,9 +674,7 @@ class AutoRefreshService:
                 # Queue the rebuild immediately so a WSL-initiated kill can only
                 # lose the symbols in flight, never the whole backlog.
                 # Đưa mã đã tải xong vào hàng đợi tái tạo ngay, không chờ toàn bộ mã khác.
-                rebuild_futures.append(
-                    rebuild_pool.submit(_rebuild_layers, sym, results[idx])
-                )
+                rebuild_futures[rebuild_pool.submit(_rebuild_layers, sym, results[idx])] = sym
                 completed += 1
                 self.progress = {"symbols_total": len(target_symbols), "fetched": completed, "silver_rebuilt": silver_done, "gold_rebuilt": gold_done}
                 if completed % self._batch_size == 0:
@@ -718,6 +688,7 @@ class AutoRefreshService:
                 try:
                     rf.result()
                 except Exception as exc:  # noqa: BLE001
+                    rebuild_errors.append({"symbol": rebuild_futures[rf], "stage": "rebuild", "error": str(exc)})
                     logger.warning("AutoRefresh: rebuild task failed: %s", exc)
 
         # Tổng hợp số mã có hàng mới; hàng điều chỉnh được xử lý riêng khi xét tái tạo.
@@ -733,6 +704,7 @@ class AutoRefreshService:
         finished = datetime.now(timezone.utc)
         # Lưu thời gian, số lượng xử lý, lỗi và danh sách mã nhận dữ liệu rỗng.
         summary = {
+            "run_id": run_id,
             "started_at": started.isoformat(),
             "finished_at": finished.isoformat(),
             "duration_seconds": (finished - started).total_seconds(),
@@ -758,6 +730,7 @@ class AutoRefreshService:
         provider,
         symbol: str,
         now: datetime,
+        run_id: str | None = None,
     ) -> dict:
         """Incrementally fetch one symbol. Returns dict with details."""
         # Lấy mốc phiên đã hoàn tất gần nhất, tránh coi nến đang hình thành là dữ liệu mới nhất ổn định.
@@ -775,7 +748,7 @@ class AutoRefreshService:
             latest_ts = bronze.latest_settled_timestamp(symbol)
         except Exception as exc:
             logger.warning("AutoRefresh: bronze watermark read failed for %s: %s", symbol, exc)
-            latest_ts = None
+            return {"symbol": symbol, "stage": "bronze_watermark", "error": str(exc), "new_rows": 0}
 
         # Không có mốc thì tải lịch sử theo lookback; có mốc thì xét độ mới và tải chồng lấn.
         is_new_symbol = latest_ts is None
@@ -863,6 +836,7 @@ class AutoRefreshService:
                 frame,
                 lineage={
                     "source": "auto_refresh",
+                    "run_id": run_id,
                     "provider": provider.source_name,
                     "symbol": symbol,
                     "interval": "1d",

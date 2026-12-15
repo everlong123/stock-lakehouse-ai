@@ -1,54 +1,4 @@
-"""Entrypoint for the cron jobs.
-
-WHY A SCRIPT AND NOT THE `schedule` LIBRARY
---------------------------------------------
-The project used to run its batch through ``scripts/schedule_batch.py``,
-which uses the ``schedule`` package inside a standalone Python process. That
-process dies with the machine, and it is not supervised by Docker: if the
-container is recreated, the schedule is gone.
-
-A real cron inside a container is supervised by the container runtime: the
-``scheduler`` service in ``docker-compose.yml`` runs ``cron -f``, and
-``backend/crontab`` holds the timetable. The container restarts with
-``restart: unless-stopped``, so the timetable survives a crash and a
-reboot.
-
-WHAT THIS SCRIPT DOES
----------------------
-It is the entrypoint cron calls. It takes a job name and runs exactly that
-job, writing a dated log so a run can be audited afterwards:
-
-    python scripts/run_scheduled_job.py eod
-
-THE JOBS
---------
-``eod``
-    The end-of-day batch: refresh the price layers for every symbol, then
-    produce the next-session forecast for the symbols that have a trained
-    model. This is the "closed the market, what happens next" pass.
-
-``universe-forecast``
-    Forecast the next session for EVERY symbol that has a trained model,
-    then score the older forecasts against the closes that have since
-    happened. This is the pass that closes the loop: it publishes the
-    prediction and, a day later, checks whether it was right.
-
-``quality-gate``
-    Run the data quality gate: check that the layers agree with each
-    other, that the stored rows still obey the market's rules, that the
-    symbols are current, and that a slice of the universe still matches
-    the live provider. This is the pass that answers "is the data we are
-    serving actually right?".
-
-``walk-forward``
-    Run the multi-symbol walk-forward report and store it in the
-    lakehouse's ``backtests`` layer. This is the pass that produces the
-    research evidence for the strategy layer: the strategy measured
-    against a buy-and-hold baseline across many symbols, on paired
-    windows. It used to be a hand-written snapshot; running it on a
-    schedule is what makes the numbers on the page current.
-"""
-
+"""Run one Airflow or legacy cron task. Nonzero exit signals failure."""
 # Chọn công việc định kỳ cần chạy và ghi log kết quả để theo dõi lịch.
 from __future__ import annotations
 
@@ -88,7 +38,7 @@ def _log_line(message: str) -> None:
 
 
 def run_eod(args: argparse.Namespace) -> dict:
-    """The end-of-day batch: refresh the price layers, then forecast."""
+    """Refresh the layers. Only legacy configurations may also predict here."""
     from app.services.auto_refresh import AutoRefreshService
 
     service = AutoRefreshService()
@@ -103,23 +53,8 @@ def run_eod(args: argparse.Namespace) -> dict:
 
 
 def run_universe_forecast(args: argparse.Namespace) -> dict:
-    """Forecast the next session for EVERY symbol, then score the old ones.
-
-    WHY A SEPARATE JOB AND NOT PART OF ``eod``
-    -------------------------------------------
-    The EOD batch refreshes the price layers for ~950 symbols, and it does
-    so while people are using the site. The universe forecast has to TRAIN
-    the symbols whose models have gone stale, and a training pass over the
-    whole universe takes minutes. Folding that into the refresh pass would
-    make the refresh much longer and harder to reason about.
-
-    Splitting them keeps each job with one job:
-      * ``eod``                 - make the data current,
-      * ``universe-forecast``   - predict from it, then verify the past.
-
-    The two are scheduled a few hours apart, so the forecast runs on data
-    that is already settled.
-    """
+    """Publish eligible forecasts, then score past targets. Airflow passes --no-train."""
+    from app.services.auto_refresh import refresh_symbols
     from app.services.universe_forecast import run_universe_forecast as _run
 
     # `--model` accepts a comma-separated list so the batch can publish
@@ -129,6 +64,8 @@ def run_universe_forecast(args: argparse.Namespace) -> dict:
         models = ["linear_regression"]
 
     summary = _run(
+        # Gold also holds historical tickers outside the current EOD universe.
+        symbols=refresh_symbols() if args.no_train else None,
         model_name=models if len(models) > 1 else models[0],
         train=not args.no_train,
     )
@@ -143,21 +80,7 @@ def run_universe_forecast(args: argparse.Namespace) -> dict:
 
 
 def run_quality_gate(args: argparse.Namespace) -> dict:
-    """Run the data quality gate and store its verdict.
-
-    WHY THIS IS A SEPARATE JOB
-    --------------------------
-    The gate is the only pass that asks "is the data we are serving
-    correct?". It is also the only pass that makes a NETWORK CALL to the
-    provider, so it must not be folded into the EOD batch: a provider
-    outage would then stall the price refresh instead of only the
-    verification.
-
-    The provider comparison runs on a ROTATION - each pass checks a slice
-    of the universe and remembers where it stopped - so a full sweep
-    completes over several passes while each individual pass stays short
-    enough to fit between the EOD runs.
-    """
+    """Audit the lakehouse and compare a rotating sample with the provider."""
     from app.services.quality_gate_service import run_and_persist
 
     payload = run_and_persist(provider_name=args.provider)
@@ -170,27 +93,7 @@ def run_quality_gate(args: argparse.Namespace) -> dict:
 
 
 def run_walk_forward(args: argparse.Namespace) -> dict:
-    """Run the multi-symbol walk-forward report and store it.
-
-    WHY THIS IS A SEPARATE JOB
-    ---------------------------
-    The report is the research evidence for the whole strategy layer:
-    it is the only place where the strategy is compared with a
-    buy-and-hold baseline across MANY symbols, on PAIRED windows. It
-    used to be a snapshot - a file that somebody had produced once and
-    nobody refreshed - so the numbers on the page were whatever was
-    true on the day the file was written.
-
-    It is also expensive: the run replays ~100 symbols over ~37
-    windows each, which took 75.5 s measured on 18/11/2026. That is
-    fine for a nightly job and far too slow for a request handler.
-
-    So it runs once a day, after the price layers have settled, and it
-    writes the result into the lakehouse's ``backtests`` layer - the
-    one place the ``scheduler`` container and the ``backend`` container
-    can both reach. The API then serves the stored report instead of
-    recomputing it.
-    """
+    """Compare strategies with buy and hold on paired windows."""
     from app.services.walk_forward_report_service import (
         format_summary,
         persist_report,
@@ -214,9 +117,9 @@ def run_walk_forward(args: argparse.Namespace) -> dict:
             step_days=args.step_days,
             progress=lambda message: _log_line(f"walk-forward: {message}"),
         )
-        persist_report(strategy, payload)
-
         head = payload["head_to_head"]
+        if not payload["errors"] and head["paired_windows"] > 0:
+            persist_report(strategy, payload)
         _log_line(
             f"walk-forward: strategy={strategy} "
             f"symbols={payload['config']['symbols_tested']} "
@@ -325,6 +228,12 @@ def main(argv: list[str] | None = None) -> int:
     _log_line(f"start job={args.job}")
 
     try:
+        from app.core.config import settings
+        from app.lakehouse.storage_factory import get_storage_backend
+
+        # Local files in an ephemeral worker disappear after DockerOperator exits.
+        if settings.storage_backend == "minio" and get_storage_backend().backend_name != "minio":
+            raise RuntimeError("Scheduled work requires the configured MinIO store")
         result = JOBS[args.job](args)
     except Exception as exc:  # noqa: BLE001
         # A failing job must not take cron down. cron keeps running the
@@ -336,9 +245,20 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     elapsed = (datetime.now(timezone.utc) - started).total_seconds()
-    _log_line(f"done job={args.job} elapsed={elapsed:.1f}s")
-    print(json.dumps({"job": args.job, "ok": True, "elapsed_seconds": elapsed, "result": result}, default=str))
-    return 0
+    ok = not result.get("errors") and not result.get("skipped")
+    if args.job == "quality-gate":
+        ok = ok and result.get("verdict") in {"passed", "warning"}
+    elif args.job == "walk-forward":
+        reports = result.get("reports") or []
+        ok = ok and bool(reports) and all(
+            not r["errors"] and r["paired_windows"] > 0 for r in reports
+        )
+    elif args.job == "universe-forecast":
+        # Individual symbols may lack a model. Empty output needs attention.
+        ok = ok and result.get("stored", 0) > 0
+    _log_line(f"done job={args.job} ok={ok} elapsed={elapsed:.1f}s")
+    print(json.dumps({"job": args.job, "ok": ok, "elapsed_seconds": elapsed, "result": result}, default=str))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

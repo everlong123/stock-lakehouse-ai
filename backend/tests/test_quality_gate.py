@@ -263,8 +263,8 @@ def test_the_gate_runs_and_reports_every_check() -> None:
     ):
         assert name in report.checks, f"the {name} check did not run"
 
-    # The verdict must be one of the three it is allowed to be.
-    assert report.verdict in {"passed", "warning", "failed"}
+    # A provider outage is distinct from a price mismatch.
+    assert report.verdict == _worst(check.status for check in report.checks.values())
 
     # The serialised form must carry the numbers, not a placeholder.
     payload = report.to_dict()

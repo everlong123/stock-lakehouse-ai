@@ -180,7 +180,7 @@ class MinioStorageBackend(StorageBackend):
         keys = [key for key in self.list_objects(layer, prefix) if key.endswith(".parquet")]
         if not keys:
             return pd.DataFrame()
-        return self._read_partitions(layer, keys)
+        return self.read_partitions(layer, keys)
 
     # Giới hạn phân vùng cần đọc theo khoảng thời gian.
     def read_prefix_window(
@@ -207,14 +207,14 @@ class MinioStorageBackend(StorageBackend):
         if not keys:
             return pd.DataFrame()
         if since is None and until is None:
-            return self._read_partitions(layer, keys)
+            return self.read_partitions(layer, keys)
         selected = filter_keys_by_window(keys, since=since, until=until)
         if not selected:
             return pd.DataFrame()
-        return self._read_partitions(layer, selected)
+        return self.read_partitions(layer, selected)
 
     # Đọc các đối tượng Parquet đã chọn và ghép thành một bảng.
-    def _read_partitions(self, layer: str, keys: list[str]) -> pd.DataFrame:
+    def read_partitions(self, layer: str, keys: list[str]) -> pd.DataFrame:
         """Download a set of partitions CONCURRENTLY and concatenate them."""
         # WHY CONCURRENTLY: a long-history symbol (e.g. AAPL, 2016-2026) is split into ~120
         # monthly parquet partitions. Reading them one after another meant ~120
@@ -237,9 +237,8 @@ class MinioStorageBackend(StorageBackend):
                 idx = futures[future]
                 try:
                     frames[idx] = future.result()
-                except Exception as exc:  # noqa: BLE001 - one bad partition must not kill the read
-                    logger.warning("Failed to read partition %s: %s", keys[idx], exc)
-                    frames[idx] = None
+                except Exception as exc:
+                    raise StorageError(f"Cannot read complete {layer} history: {keys[idx]}") from exc
         usable = [f for f in frames if f is not None and not f.empty]
         if not usable:
             return pd.DataFrame()
@@ -258,8 +257,12 @@ class MinioStorageBackend(StorageBackend):
         try:
             self.client.stat_object(bucket, relative_path)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            from minio.error import S3Error
+
+            if isinstance(exc, S3Error) and exc.code in {"NoSuchKey", "NoSuchObject"}:
+                return False
+            raise StorageError(f"Cannot determine whether {layer}/{relative_path} exists") from exc
 
     def write_json(self, layer: str, relative_path: str, payload: dict) -> str:
         body = json.dumps(payload, indent=2, default=str).encode("utf-8")

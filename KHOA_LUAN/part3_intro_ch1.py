@@ -15,241 +15,105 @@ def build_introduction():
 
     T.h1("1. Tính cấp thiết của đề tài")
     T.p(
-        "Sự bùng nổ của dữ liệu tài chính trong thập kỷ vừa qua đã tạo ra một mâu "
-        "thuẫn mà các tổ chức nghiên cứu và các công ty môi giới phải đối mặt: "
-        "lượng dữ liệu tăng nhanh hơn tốc độ phân tích. Chỉ riêng tại thị trường "
-        "chứng khoán Việt Nam, mỗi phiên giao dịch của Sàn giao dịch chứng khoán "
-        "Hà Nội và Thành phố Hồ Chí Minh tạo ra hàng nghìn mã niêm yết, mỗi mã lại "
-        "có chuỗi dữ liệu giá mở cửa, giá cao nhất, giá thấp nhất, giá đóng cửa và "
-        "khối lượng giao dịch. Dữ liệu thô này hoàn toàn có giá trị, nhưng chỉ khi "
-        "nó được hệ thống hoá, kiểm chứng và khai thác bằng các thuật toán phù "
-        "hợp mới trở thành thông tin ra quyết định.")
+        "Khi làm bài tập học máy trên giá cổ phiếu, em thấy dữ liệu công khai "
+        "dùng được nhưng khó tin. Cùng một mã, các nhà cung cấp ghi khác múi giờ, "
+        "khác đơn vị, đôi khi trùng phiên. Sau ngày chia tách, chuỗi giá nhảy "
+        "mạnh; SMA và RSI tính trên chuỗi đó sai. Có số trên báo cáo thì không "
+        "biết lấy từ tệp nào.")
     T.p(
-        "Tuy nhiên, phần lớn các dữ liệu tài chính được cung cấp công khai trên "
-        "thị trường đều tồn tại ba vấn đề mang tính hệ thống. Thứ nhất, dữ liệu bị "
-        "phân mảnh: một mã cổ phiếu có thể được cung cấp bởi nhiều nhà cung cấp "
-        "với quy ước định dạng, múi giờ và cơ chế điều chỉnh khác nhau, nên việc "
-        "tổng hợp thủ công dễ dẫn tới sai lệch âm thầm. Thứ hai, dữ liệu bị bẩn: "
-        "tồn tại các dòng có giá bằng không hoặc âm do đổi đơn vị tiền tệ, các "
-        "phiên bị ghi trùng do chạy lại tác vụ, các mốc thời gian lệch khỏi giờ "
-        "mở cửa của sàn giao dịch, và đặc biệt là các mốc giá bị nhân lên do "
-        "cổ phiếu bị chia tách – một hiện tượng mà nếu không phát hiện sẽ làm "
-        "sai lệch toàn bộ chỉ báo kỹ thuật tính từ đó. Thứ ba, dữ liệu thiếu "
-        "truy vết: khi một con số trên báo cáo bị nghi ngờ, người phân tích "
-        "thường không trả lời được câu hỏi con số đó đến từ nguồn nào, được tải "
-        "về lúc nào và đã đi qua những bước xử lý nào.")
+        "Em chọn kiến trúc Lakehouse, cụ thể là Medallion ba tầng Bronze – Silver "
+        "– Gold, lưu Parquet. Tầng thô ghi nguyên bản; tầng sạch có nhật ký loại "
+        "bản ghi; tầng phân tích mới tính chỉ báo và cột giá phiên sau. Mục tiêu "
+        "của khóa luận là đo mô hình và chiến lược trên dữ liệu thật, đúng thứ "
+        "tự thời gian. Dự báo đúng chiều giá ngày, theo tài liệu, vốn rất khó "
+        "[7], [45].")
     T.p(
-        "Đó là bối cảnh cho sự ra đời của khái niệm Data Lakehouse – kiến trúc kho "
-        "dữ liệu kết hợp ưu điểm của kho dữ liệu dạng tệp (data lake) với khả năng "
-        "tổ chức dữ liệu có cấu trúc của kho dữ liệu phân tích (data warehouse). "
-        "Nếu bài toán dữ liệu đã được giải quyết ở mức hạ tầng, thì câu hỏi tiếp "
-        "theo mà một đồ án khoa học máy thực sự cần trả lời là: làm thế nào để "
-        "kiểm chứng một mô hình dự báo hay một chiến lược giao dịch trên dữ liệu "
-        "thật mà không rơi vào bẫy tự đánh giá quá mức. Nhiều công trình học thuật "
-        "và cả nhiều báo cáo nội bộ trong ngành tài chính đã mắc phải lỗi này: "
-        "chiến lược được chọn sau khi đã xem toàn bộ lịch sử, rồi được đánh giá "
-        "trên chính lịch sử đó, và kết quả là những con số lợi nhuận rất đẹp nhưng "
-        "không có giá trị dự báo.")
-    T.p(
-        "Bài toán cốt lõi của đề tài này vì vậy không phải là “dự báo giá chính "
-        "xác”, một mục tiêu mà các nghiên cứu học thuật thường biết là không khả "
-        "thi trên tần suất ngày, mà là xây dựng một nền tảng nghiên cứu đo lường "
-        "đúng: dữ liệu phải là dữ liệu thật và truy vết được; mô hình phải được "
-        "đánh giá trên dữ liệu nó chưa từng thấy; và hệ thống phải dám báo cáo "
-        "cả những kết quả bất lợi cho chính nó. Xây dựng được nền tảng như vậy "
-        "không có nghĩa là phủ nhận khả năng dự báo của học sâu, mà ngược lại là "
-        "điều kiện tiên quyết để phần học sâu trong đồ án được đánh giá một cách "
-        "công bằng.")
-    T.p(
-        "Xét từ góc độ hiệu quả thị trường, giả định mà phần lớn mô hình dự báo "
-        "chứng khoán ngầm đặt ra – rằng thông tin lịch sử có thể được khai thác để "
-        "sinh ra lợi nhuận vượt trội – đã bị các công trình phê bình nổi tiếng "
-        "bác bỏ: trong mô hình thị trường hiệu quả, giá hiện tại đã phản ánh toàn bộ "
-        "thông tin sẵn có [7]; tín hiệu đơn giản dựa trên giá và khối lượng có thể "
-        "được giải thích bằng hành vi của các nhà đầu tư nhỏ chứ không phải bởi "
-        "năng lực dự báo [45]; và ngay cả trong mô hình có thông tin nội bộ, phần lớn "
-        "lợi nhuận của nhà đầu tư chuyên nghiệp đến từ quy mô và chi phí giao dịch "
-        "hơn là từ năng lực chọn cổ phiếu [12].")
-    T.p(
-        "Bên cạnh đó, một xu hướng mới đang dần thay đổi cách con người tiếp cận "
-        "với dữ liệu tài chính là sự xuất hiện của các trợ lý hội thoại dựa trên "
-        "mô hình ngôn ngữ lớn. Điểm mấu chốt là mô hình ngôn ngữ không thể tự biết "
-        "giá cổ phiếu AAPL ngày hôm nay, và cũng không thể tự tính tỷ lệ đúng "
-        "hướng của một mô hình dự báo. Giải pháp là trao cho nó quyền gọi các "
-        "hàm tính toán thật trong hệ thống nghiệp vụ – tức là kiến trúc dựa trên "
-        "cơ chế gọi công cụ (tool calling) [4], [12]. Với kiến trúc đó, mọi con số "
-        "trong câu trả lời đều có nguồn gốc truy vết được từ kho dữ liệu, thay vì "
-        "là con số do mô hình tự suy diễn. Đây là hướng tiếp cận mà đề tài lựa chọn "
-        "để hợp thức hoá phần trợ lý AI trong một hệ thống nghiên cứu tài chính.")
+        "Nhiều bài backtest chọn tham số sau khi đã xem hết lịch sử rồi đánh giá "
+        "lại trên chính lịch sử đó. Em làm ngược: tách tập theo thời gian, khớp "
+        "lệnh ở phiên kế tiếp, so với mua và giữ trên cùng những phiên, và ghi "
+        "cả kết quả kém. Trợ lý hội thoại chỉ được trả lời khi gọi hàm lấy số "
+        "từ kho [4], [12].")
 
     T.h1("2. Mục đích của đề tài")
     T.p(
-        "Mục tiêu tổng quát của đề tài là xây dựng một nền tảng kho dữ liệu phân "
-        "tích và dự báo chứng khoán hoàn chỉnh, vận hành được trên dữ liệu thật, "
-        "có khả năng truy vết nguồn gốc, kiểm chứng được kết quả dự báo và đo lường "
-        "được hiệu quả của các chiến lược giao dịch.")
-    T.p("Các mục tiêu cụ thể được đề ra như sau:")
+        "Đề tài xây dựng một hệ thống kho dữ liệu chứng khoán, dự báo giá và "
+        "kiểm tra chiến lược trên dữ liệu thật, có thể lần lại nguồn từng con số.")
+    T.p("Công việc cụ thể gồm:")
     T.bullet(
-        "Xây dựng kiến trúc kho dữ liệu ba tầng theo mô hình Medallion "
-        "(Bronze – Silver – Gold) trên nền tảng lưu trữ đối tượng tương thích "
-        "S3, với định dạng Parquet phân vùng theo mã cổ phiếu, năm và tháng; "
-        "đảm bảo nguyên tắc bất biến ở tầng ghi thô và khả năng truy vết ngược "
-        "từ một dòng dữ liệu phân tích về đúng bản ghi gốc đã tạo ra nó.")
+        "Kho ba tầng Medallion trên object storage tương thích S3, Parquet "
+        "chia theo mã, năm, tháng; tầng Bronze không sửa đè.")
     T.bullet(
-        "Xây dựng cơ chế quản lý chất lượng dữ liệu gồm bộ lọc hợp lý giá, phát "
-        "hiện và sửa lỗi gãy thang giá, chuẩn hoá múi giờ theo phiên giao dịch "
-        "từng sàn, loại bỏ bản ghi trùng lặp và cổng chất lượng bảy lớp; đảm bảo "
-        "mọi bản ghi bị loại đều được đếm và ghi lại chứ không bị loại bỏ âm thầm.")
+        "Lọc giá bất hợp lý, sửa gãy thang do chia tách, chuẩn múi giờ theo "
+        "sàn, loại trùng; bản ghi loại được ghi lại, không xóa im lặng.")
     T.bullet(
-        "Cài đặt ba nhóm mô hình dự báo giá gồm hồi quy tuyến tính, mô hình ARIMA "
-        "và mạng nơ-ron hồi quy LSTM, kèm bộ đánh giá trên tập dữ liệu hold-out "
-        "với bốn chỉ số: sai số tuyệt đối trung bình, sai số bình phương trung "
-        "bình căn bậc hai, sai số phần trăm tuyệt đối trung bình và tỷ lệ đúng "
-        "hướng.")
+        "Ba mô hình: hồi quy tuyến tính, ARIMA, LSTM. Đánh giá trên tập hold-out "
+        "theo thời gian với MAE, RMSE, MAPE và tỷ lệ đúng hướng.")
     T.bullet(
-        "Xây dựng khung backtest trung thực với nguyên tắc thực thi ở bar kế "
-        "tiếp, mô phỏng phí giao dịch và trượt giá, cùng hai chiến lược mẫu là "
-        "giao cắt đường trung bình động và chiến lược chỉ số sức mạnh tương đối; "
-        "xây dựng đường cơ sở mua và giữ để làm chuẩn so sánh.")
+        "Backtest khớp lệnh phiên sau, có phí và trượt giá; hai chiến lược "
+        "mẫu (giao cắt SMA, RSI); đường mua và giữ làm mốc so sánh.")
     T.bullet(
-        "Xây dựng phương pháp kiểm định walk-forward đánh giá chiến lược ngoài "
-        "mẫu trên nhiều cửa sổ trượt theo thời gian, chạy trên quy mô đa mã "
-        "với lấy mẫu phân tầng theo nhóm thị trường.")
+        "Walk-forward trên nhiều mã, lấy mẫu theo nhóm thị trường.")
     T.bullet(
-        "Xây dựng trợ lý AI dựa trên cơ chế gọi công cụ, với các công cụ đọc và "
-        "tính toán trực tiếp trên kho dữ liệu để bảo đảm mọi số liệu trong câu "
-        "trả lời đều truy vết được và không bị bịa đặt.")
-    T.bullet(
-        "Xây dựng giao diện web phục vụ tra cứu và trực quan hoá kết quả, đồng "
-        "thời vận dụng và phát huy các kiến thức đã học về cơ sở dữ liệu, phân "
-        "tích dữ liệu lớn, học sâu và kiểm thử phần mềm; rèn luyện kỹ năng làm "
-        "việc nhóm, quản lý dự án và tự nghiên cứu công nghệ mới.")
+        "Trợ lý AI gọi công cụ trên kho; giao diện web để xem số liệu và biểu đồ.")
 
     T.h1("3. Đối tượng và phạm vi nghiên cứu")
     T.h2("3.1. Đối tượng nghiên cứu")
     T.p(
-        "Đối tượng nghiên cứu của đề tài là dữ liệu chứng khoán dạng bar ngày "
-        "(OHLCV – giá mở cửa, giá cao nhất, giá thấp nhất, giá đóng cửa và khối "
-        "lượng giao dịch) của các mã cổ phiếu niêm yết thuộc mười bốn nhóm thị "
-        "trường trên năm châu lục, cùng với bộ chỉ báo kỹ thuật và đặc trưng phái "
-        "sinh từ dữ liệu đó. Phương pháp nghiên cứu thuộc loại nghiên cứu ứng "
-        "dụng: đề tài xây dựng một sản phẩm phần mềm hoàn chỉnh, có kiểm chứng "
-        "số liệu, và được đánh giá bằng phép thực nghiệm trên dữ liệu thật.")
+        "Đối tượng là chuỗi giá ngày OHLCV (mở, cao, thấp, đóng, khối lượng) "
+        "của các mã niêm yết thuộc 14 nhóm thị trường, kèm chỉ báo kỹ thuật tính "
+        "từ chuỗi đó. Đề tài thuộc dạng ứng dụng: viết phần mềm chạy được, đo "
+        "trên dữ liệu thật.")
 
     T.h2("3.2. Phạm vi nghiên cứu")
-    T.p("Phạm vi nghiên cứu được giới hạn cụ thể như sau:")
+    T.p("Phạm vi được giới hạn như sau.")
     T.bullet(
-        "Về dữ liệu: dữ liệu bar ngày tải từ các nhà cung cấp công khai, đồng "
-        "thời có trả phí miễn phí theo giới hạn sử dụng; dữ liệu tài chính cơ "
-        "bản của các mã cổ phiếu Việt Nam; và bộ chỉ báo kỹ thuật cùng đặc trưng "
-        "macro được tính toán từ dữ liệu giá. Đề tài sử dụng tám nguồn dữ liệu "
-        "với cơ chế chuyển đổi dự phòng tự động.")
+        "Dữ liệu: bar ngày từ nguồn công khai (một số nguồn có hạn mức miễn phí), "
+        "báo cáo cơ bản một số mã Việt Nam, chỉ báo tính từ giá. Tám nguồn, có "
+        "chuyển nguồn khi một bên lỗi.")
     T.bullet(
-        "Về mô hình: ba nhóm mô hình dự báo nêu trên, được huấn luyện và đánh giá "
-        "riêng biệt trên tập hold-out; không sử dụng mạng học sâu quy mô lớn hay "
-        "mô hình ngôn ngữ tự sinh để trực tiếp dự báo giá.")
+        "Mô hình: hồi quy tuyến tính, ARIMA, LSTM trên tập hold-out theo thời "
+        "gian. Không dùng mạng lớn hay mô hình ngôn ngữ để đoán giá.")
     T.bullet(
-        "Về chiến lược: hai chiến lược mẫu với tham số cấu hình được, trong đó "
-        "danh mục chỉ được mua (long-only) và chỉ giữ một vị thế tại một thời điểm; "
-        "không xử lý bán khống hay đòn bẩy.")
+        "Chiến lược: hai quy tắc mẫu, chỉ mua, một vị thế. Không bán khống, "
+        "không đòn bẩy.")
     T.bullet(
-        "Về phần mềm: hệ thống được xây dựng cho môi trường nghiên cứu cá nhân "
-        "với một người dùng, không phải hệ thống nhiều người dùng hay hệ thống "
-        "giao dịch tiền thật. Đề tài không tuyên bố khả năng giao dịch chứng "
-        "khoán và không cam kết lợi nhuận.")
+        "Phần mềm phục vụ nghiên cứu một người dùng. Không kết nối sàn thật, "
+        "không cam kết lợi nhuận.")
 
     T.h1("4. Phân tích các công trình có liên quan")
     T.p(
-        "Nhóm nghiên cứu trước đây có thể chia thành ba hướng tiếp cận khác nhau, "
-        "mỗi hướng giải quyết được một phần của bài toán và để lại một khoảng "
-        "trống mà đề tài này hướng tới.")
+        "Tài liệu liên quan em chia theo việc làm: dự báo giá, kiểm tra chiến "
+        "lược, và kho dữ liệu kèm trợ lý hỏi đáp.")
     T.h2("4.1. Hướng tiếp cận dự báo giá chứng khoán")
     T.p(
-        "Hướng nghiên cứu phổ biến nhất là dự báo giá tương lai dựa trên dữ liệu "
-        "lịch sử. Các mô hình thống kê kinh điển như ARIMA và các biến thể của nó "
-        "được sử dụng rộng rãi vì tính giải thích được và yêu cầu lượng dữ liệu "
-        "vừa phải [3], [14], [37]. Trong những năm gần đây, các mô hình học sâu như "
-        "mạng nơ-ron hồi quy LSTM và các kiến trúc biến đổi (transformer) được áp "
-        "dụng vào bài toán này với kỳ vọng nắm b được các quan hệ phi tuyến phức tạp "
-        "mà mô hình tuyến tính không thể hiện được [6], [20], [28], [42], [47]. Một "
-        "hướng tiếp cận thứ ba là khai thác dữ liệu văn bản đi kèm cổ phiếu, "
-        "chẳng hạn thông điệp doanh nghiệp hay tin tức, với giả định rằng từ ngữ "
-        "có tín hiệu về sắc thái tài chính của doanh nghiệp [22]. Tuy nhiên, "
-        "các nghiên cứu đánh giá lại trên dữ liệu thị trường chứng khoán đều chỉ ra "
-        "một điều mà các bài báo ban đầu thường không đề cập tới: trên tần suất "
-        "ngày, tỷ lệ đúng hướng của phần lớn mô hình dự báo giá nằm quanh 50%, tức "
-        "gần như không có kỹ năng dự đoán chiều đi thị trường vượt quá mức ngẫu "
-        "nhiên [7], [11], [35], [45]. Hệ quả là giá trị thực sự của một mô hình dự báo giá "
-        "nằm ở sai số tuyệt đối nhỏ chứ không nằm ở khả năng đoán đúng hướng.")
-    T.p(
-        "Hai bài học rút ra từ hướng này được đề tài tiếp nhận trực tiếp. Thứ nhất, "
-        "việc đánh giá phải dựa trên một tập kiểm tra tách theo thứ tự thời gian, "
-        "vì hàm chia ngẫu nhiên đưa dữ liệu tương lai vào tập huấn luyện và làm "
-        "hỏng mọi kết luận rút ra [2], [21]. Thứ hai, khi đánh giá một mô hình trên "
-        "dữ liệu có quy mô lớn, cần báo cáo cả phân phối lỗi chứ không chỉ một "
-        "điểm ước lượng tối ưu, và cần cung cấp khoảng tin sai số để người dùng biết "
-        "mức độ bất định của dự báo [8], [32].")
+        "ARIMA và biến thể vẫn dùng nhiều vì dễ giải thích, không đòi hỏi dữ liệu "
+        "quá lớn [3], [14], [37]. LSTM và transformer được thử với kỳ vọng bắt quan hệ "
+        "phi tuyến [6], [20], [28], [42], [47]. Có công trình gắn thêm tin tức, giả định "
+        "sắc thái văn bản chứa tín hiệu [22]. Khi đánh giá lại trên giá ngày, tỷ lệ "
+        "đúng hướng thường quanh 50% [7], [11], [35], [45]. Em lấy hai điểm thực hành: "
+        "chia tập theo thời gian, không chia ngẫu nhiên [2], [21]; báo cáo sai số kèm "
+        "phân phối, không chỉ một con số đẹp [8], [32].")
     T.h2("4.2. Hướng tiếp cận kiểm thử chiến lược giao dịch")
     T.p(
-        "Hướng thứ hai quan tâm tới việc đánh giá một quy tắc giao dịch trên lịch "
-        "sử. Các thư viện mã nguồn mở phổ biến như Backtrader hay Zipline cung cấp "
-        "khung mô phỏng đầy đủ, nhưng bản thân khung chỉ là công cụ trung tính: nó "
-        "đúng hay sai phụ thuộc hoàn toàn vào cách người dùng thiết lập phép thử. "
-        "Về mặt phương pháp luận, hướng này đã trải qua một quá trình tiến hoá "
-        "đáng chú ý: từ backtest trên toàn bộ lịch sử, ngành nghiên cứu dần chuyển "
-        "sang phương pháp kiểm định walk-forward, trong đó mô hình được huấn luyện "
-        "và đánh giá liên tục trên các đoạn dữ liệu trượt theo thời gian, nhằm mô "
-        "phỏng sát nhất tình huống ra quyết định trong thực tế [21]. Song song với đó, "
-        "việc so sánh với đường cơ sở mua và giữ trở thành chuẩn mực bắt buộc, và "
-        "nguyên tắc thực thi ở bar kế tiếp được xem là điều kiện tiên quyết để kết "
-        "quả backtest có ý nghĩa [21], [36].")
-    T.p(
-        "Một bài học cụ thể đến từ cảnh báo về các nguy cơ của backtest trong tài "
-        "chính: do dữ liệu tài chính có tính chu kỳ, một phép backtest có thể tạo ra "
-        "kết quả tốt đẹp chỉ vì chiến lược đã “biết” trước các điều kiện thị "
-        "trường của kỳ kiểm tra, và nếu không có đường cơ sở so sánh cùng điều kiện "
-        "thì con số thu được không mang ý nghĩa gì [21]. Đề tài vì vậy đặt đường cơ "
-        "sở mua và giữ vào một mô-đun dùng chung với bộ backtest, để hai bên chắc "
-        "chắn được đo trên cùng những phiên, cùng mức phí và cùng quy ước khớp lệnh.")
+        "Backtrader và Zipline mô phỏng lệnh khá đủ, nhưng kết quả đúng hay sai "
+        "phụ thuộc cách lập phép thử. Tài liệu khuyến nghị walk-forward: huấn luyện "
+        "rồi đo trên đoạn chưa thấy, trượt dần theo thời gian [21]. Mua và giữ phải "
+        "tính trên cùng phiên, cùng phí; lệnh khớp ở bar sau [21], [36]. Em để đường "
+        "cơ sở chung một mô-đun với backtest để tránh so hai phép đo khác nhau.")
     T.h2("4.3. Hướng tiếp cận kiến trúc kho dữ liệu và trợ lý AI")
     T.p(
-        "Hướng thứ ba đến từ ngành kho dữ liệu. Kiến trúc Medallion với ba tầng "
-        "Bronze – Silver – Gold đã trở thành mô hình de facto cho các đường ống "
-        "dữ liệu lớn, nhờ khả năng truy vết, tái dựng được và tách biệt rõ ràng "
-        "giữa dữ liệu thô với dữ liệu đã sẵn sàng phân tích [43]. Bên cạnh đó, các "
-        "chuẩn định dạng lưu trữ dạng cột như Apache Parquet và Apache Iceberg cho "
-        "phép ghi bổ sung, phân vùng và truy vấn theo thời gian trên nền tảng lưu "
-        "trữ đối tượng giá rẻ [25], [27], [40]. Nghiên cứu về giá trị của dữ liệu trong học máy "
-        "cũng chỉ ra rằng chất lượng và tính nhất quán của dữ liệu có ảnh hưởng "
-        "đến hiệu quả mô hình không kém gì việc lựa chọn thuật toán [18]. Ở lớp trên "
-        "cùng, ngành công nghệ đã chuyển từ mô hình trợ lý dựa trên truy xuất tài "
-        "liệu (retrieval) sang kiến trúc dựa trên cơ chế gọi công cụ, trong đó mô "
-        "hình ngôn ngữ được quyền gọi hàm tính toán thật để lấy số liệu [4], [11], [23].")
+        "Medallion tách dữ liệu thô và dữ liệu dùng để phân tích [43]. Parquet "
+        "và Iceberg ghi theo cột, phân vùng, đọc trên object storage [25], [27], [40]. "
+        "Chất lượng dữ liệu ảnh hưởng mô hình không kém chọn thuật toán [18]. Trợ "
+        "lý hỏi đáp gần đây hay gọi hàm thay vì chỉ tìm đoạn văn [4], [11], [23].")
     T.p(
-        "Các công trình trong ba hướng trên tuy khác nhau về công nghệ nhưng chung "
-        "một điểm mạnh và điểm yếu. Điểm mạnh là mỗi hướng đều đưa ra một lý thuyết "
-        "nền tảng có kiểm chứng được: hiệu quả thị trường và độ nhiễu thị trường "
-        "giải thích vì sao tỷ lệ đúng hướng không vượt quá mức ngẫu nhiên [7], [35]; "
-        "các nghiên cứu về thanh khoản cho thấy tác động của khủng hoảng đến độ "
-        "sâu thị trường khác nhau giữa các thời kỳ [5]; mô hình xếp hạng thời gian "
-        "và mạng nơ-ron hồi quy cải thiện dự báo trong các bài toán phân tích "
-        "quan hệ giữa các chuỗi [9]. Điểm yếu chung là phần lớn các công trình này "
-        "dùng dữ liệu mẫu hoặc dữ liệu tải sẵn một lần, không có cơ chế kiểm chứng "
-        "chất lượng dữ liệu, và phần lớn kết quả backtest được báo cáo mà không có "
-        "đường cơ sở so sánh cùng điều kiện.")
-    T.p(
-        "Khoảng trống mà đề tài này hướng tới nằm ở chỗ ba hướng trên thường "
-        "được phát triển độc lập, trong khi phần lớn công trình dùng dữ liệu mẫu "
-        "hoặc dữ liệu tải sẵn một lần mà không có cơ chế kiểm chứng chất lượng, và "
-        "phần lớn kết quả backtest được báo cáo mà không có đường cơ sở so sánh "
-        "cùng điều kiện. Đề tài hướng tới việc kết nối ba hướng này thành một "
-        "nền tảng thống nhất, với nguyên tắc bất di bất dịch: mọi con số trên "
-        "màn hình phải là dữ liệu thật, và hệ thống phải báo cáo trung thực cả "
-        "khi kết quả bất lợi.")
+        "Phần lớn bài em đọc dùng một bộ dữ liệu tải sẵn, ít ghi nguồn từng dòng, "
+        "backtest ít khi kèm mua và giữ cùng điều kiện. Khóa luận gắn kho, mô hình "
+        "và phép đo vào một hệ thống; số trên màn hình phải lấy từ kho đã nạp.")
 
     T.h1("5. Phương pháp nghiên cứu")
     T.p(
-        "Để thực hiện đề tài, nhóm sử dụng kết hợp năm phương pháp nghiên cứu sau:")
+        "Em kết hợp các cách làm sau.")
     T.bullet(
         "Phương pháp nghiên cứu tài liệu và kế thừa công nghệ: đọc tài liệu kỹ "
         "thuật chính thức, các bài báo khoa học và mã nguồn mở của các thư viện "
@@ -283,18 +147,10 @@ def build_introduction():
 
     T.h1("6. Kết quả dự kiến đạt được")
     T.p(
-        "Kết quả dự kiến của đề tài bao gồm một nền tảng phần mềm hoàn chỉnh với "
-        "ba khối chức năng: nền tảng dữ liệu có truy vết và cổng chất lượng; bộ "
-        "phân tích gồm ba mô hình dự báo, hai chiến lược kiểm thử và phương pháp "
-        "kiểm định walk-forward đa mã; cùng giao diện web bảy trang và trợ lý AI "
-        "gọi được các công cụ nghiệp vụ. Bên cạnh sản phẩm, đề tài kỳ vọng đạt "
-        "được một bộ số liệu kiểm chứng đo được trên dữ liệu thật, qua đó trả lời "
-        "bằng số liệu các câu hỏi cốt lõi: mô hình dự báo nào cho sai số nhỏ hơn "
-        "trên tập hold-out, tỷ lệ đúng hướng thực tế là bao nhiêu, chiến lược giao "
-        "dịch có vượt được đường cơ sở mua và giữ hay không, và mức độ quá khớp "
-        "tham số của chiến lược là bao nhiêu. Nếu kết quả trả lời là không, đề tài "
-        "vẫn hoàn thành mục tiêu của mình – đó là cung cấp một công cụ đo lường "
-        "đúng, thay vì một con số đẹp.")
+        "Sản phẩm gồm kho có nguồn, ba mô hình, hai chiến lược, walk-forward, "
+        "giao diện và trợ lý gọi công cụ. Số liệu cần trả lời: mô hình nào sai số "
+        "nhỏ hơn trên hold-out, tỷ lệ đúng hướng bao nhiêu, chiến lược có hơn mua "
+        "và giữ hay không. Nếu câu trả lời là không, báo cáo vẫn ghi đúng số đo được.")
 
 
 # =====================================================================
@@ -306,46 +162,22 @@ def build_chapter1():
 
     T.h1("1.1. Khảo sát thực trạng")
     T.p(
-        "Nghiên cứu dữ liệu chứng khoán trên quy mô lớn hiện nay phụ thuộc vào ba "
-        "không gian làm việc song song: không gian lưu trữ dữ liệu lịch sử, không "
-        "gian tính toán mô hình, và không gian trình bày kết quả cho người sử "
-        "dụng. Bài toán của đồ án nằm ở chỗ kết nối ba không gian này sao cho logic "
-        "chỉ tồn tại ở một nơi, mọi con số đều truy vết được nguồn gốc, và phép "
-        "đo luôn được thực hiện với cùng một quy ước.")
+        "Khi nghiên cứu giá cổ phiếu, em phải có chỗ lưu lịch sử, chỗ chạy mô "
+        "hình, và chỗ xem kết quả. Nếu mỗi chỗ tự tính một kiểu, số liệu sẽ lệch.")
     T.p(
-        "Khảo sát các nền tảng phân tích chứng khoán phổ biến cho thấy ba khoảng "
-        "trống lặp lại. Một là khoảng trống về tính tái lập: nhiều công cụ cho "
-        "phép người dùng tải dữ liệu về máy và tự điều chỉnh mọi tham số của phép "
-        "tính, nhưng không cho biết dữ liệu đó đã qua xử lý những gì. Hai là "
-        "khoảng trống về sự cô lập giữa các mô hình: khi so sánh ba mô hình dự "
-        "báo, nhiều báo cáo dùng các tập dữ liệu khác nhau cho từng mô hình, khiến "
-        "phép so sánh trở nên không có ý nghĩa. Ba là khoảng trống về kiểm định: "
-        "kết quả backtest thường được trình bày như một con số đơn lẻ, thiếu "
-        "đường cơ sở so sánh và thiếu phép đo ngoài mẫu.")
+        "Các công cụ phổ biến cho tải dữ liệu về máy nhưng ít ghi đã xử lý những "
+        "gì. So sánh mô hình đôi khi dùng tập khác nhau. Backtest hay in một con "
+        "số lợi nhuận, thiếu mua và giữ, thiếu đo ngoài mẫu.")
     T.p(
-        "Ở phía hạ tầng, các bài toán về tính nhất quán dữ liệu cũng tồn tại "
-        "những hình thức riêng. Khi dữ liệu được thu thập từ nhiều nhà cung cấp, "
-        "mỗi bên quy ước khác nhau về đơn vị tiền tệ, múi giờ ghi nhận và cách "
-        "xử lý ngày nghỉ lễ. Nếu không chuẩn hoá, cùng một phiên giao dịch sẽ bị "
-        "ghi nhận thành nhiều bản ghi khác nhau. Nghiêm trọng hơn, hiện tượng gãy "
-        "thang giá do cổ phiếu bị chia tách có thể làm giá tăng gấp nhiều lần chỉ "
-        "trong một ngày; nếu dữ liệu này đi vào tính toán chỉ báo mà không được "
-        "sửa, các đường trung bình động, chỉ số sức mạnh tương đối và biên độ "
-        "thật sẽ mang giá trị hoàn toàn sai.")
-    T.p(
-        "Từ khảo sát này, hệ thống được xây dựng của đồ án tập trung giải quyết "
-        "bốn yêu cầu cốt lõi: chuẩn hoá dữ liệu về một biểu diễn thống nhất có "
-        "kiểm soát chất lượng; đảm bảo mọi phép so sánh mô hình diễn ra trên "
-        "cùng một tập dữ liệu; cung cấp đường cơ sở so sánh cho mọi phép đo chiến "
-        "lược; và thực hiện phép đo chiến lược ngoài mẫu để đánh giá mức độ quá "
-        "khớp tham số.")
+        "Nhiều nguồn thì lệch đơn vị, múi giờ, ngày nghỉ. Chia tách cổ phiếu làm "
+        "giá nhảy trong một phiên; nếu không sửa, SMA, RSI, ATR đều sai. Hệ thống "
+        "trong đồ án chuẩn hóa một lần, so mô hình trên cùng tập, có đường cơ sở, "
+        "và đo chiến lược bằng walk-forward.")
 
     T.h1("1.2. Hệ thống tương tự và ưu nhược điểm")
     T.p(
-        "Để định vị rõ đóng góp của đề tài, nhóm đối chiếu với các hệ thống và "
-        "thư viện đại diện cho ba nhóm nhu cầu: nền tảng phân tích dữ liệu tài "
-        "chính, thư viện kiểm thử chiến lược giao dịch, và trợ lý hội thoại trên "
-        "dữ liệu doanh nghiệp. Bảng so sánh tổng hợp được trình bày tại Bảng 1.")
+        "Em đối chiếu với LEAN, Zipline/Backtrader, Delta Lake/Iceberg, nguồn "
+        "giá mở và một số trợ lý hội thoại. Chi tiết ở Bảng 1.1.")
 
     T.table(
         ["Hệ thống / Thư viện", "Nhóm nhu cầu", "Ưu điểm", "Hạn chế"],
@@ -373,7 +205,7 @@ def build_chapter1():
              "Thường trả lời bằng kiến thức đã học, không truy xuất dữ liệu sống; "
              "khó kiểm chứng nguồn số liệu; dễ sinh con số bịa"],
         ],
-        "Bảng 1. So sánh hệ thống tương tự và ưu nhược điểm",
+        "Bảng 1.1. So sánh hệ thống tương tự và ưu nhược điểm",
         widths=[3.7, 3.5, 4.3, 4.5], size=12,
         note="Bảng tổng hợp từ khảo sát tài liệu chính thức của các hệ thống nêu trên.")
 
@@ -431,7 +263,7 @@ def build_chapter1():
 
     T.h2("1.3.3. Yêu cầu về công nghệ")
     T.p(
-        "Các yêu cầu trên dẫn tới lựa chọn công nghệ cụ thể, trình bày tại Bảng 2. "
+        "Các yêu cầu trên dẫn tới lựa chọn công nghệ cụ thể, trình bày tại Bảng 1.2. "
         "Tiêu chí lựa chọn là: có cộng đồng và tài liệu đầy đủ, có thể vận hành "
         "trên hạ tầng phổ biến, không đòi hỏi giấy phép thương mại, và phù hợp với "
         "quy mô dữ liệu của một đồ án nghiên cứu.")
@@ -460,25 +292,15 @@ def build_chapter1():
              "Launcher chạy MySQL và MinIO trong WSL, FastAPI và Vite trên Windows; "
              "cron là phương án tùy chọn"],
         ],
-        "Bảng 2. Danh mục công nghệ sử dụng trong hệ thống", widths=[2.8, 4.6, 8.6],
+        "Bảng 1.2. Danh mục công nghệ sử dụng trong hệ thống", widths=[2.8, 4.6, 8.6],
         size=12)
 
     T.h1("1.4. Phân tích yêu cầu")
     T.p(
-        "Từ bốn nhóm yêu cầu đã xác định, kiến trúc của hệ thống được chia thành "
-        "ba khối chức năng với ranh giới trách nhiệm rõ ràng. Khối nền tảng dữ "
-        "liệu chịu trách nhiệm thu thập, kiểm soát chất lượng và tổ chức dữ liệu. "
-        "Khối bộ phân tích chịu trách nhiệm huấn luyện, dự báo và kiểm định chiến "
-        "lược. Khối giao diện và trợ lý AI chịu trách nhiệm trình bày và tra cứu. "
-        "Mỗi khối giao tiếp với khối bên dưới qua một giao diện duy nhất – đường dẫn "
-        "REST với định dạng trả về thống nhất.")
-    T.p(
-        "Ranh giới này mang lại một lợi ích cụ thể quan trọng: logic chỉ tồn tại ở "
-        "một nơi. Chẳng hạn, chỉ số sức mạnh tương đối được tính đúng một lần ở "
-        "tầng dữ liệu; giao diện chỉ đọc kết quả chứ không tự tính lại. Nhờ vậy, "
-        "tình trạng biểu đồ mâu thuẫn với bảng số liệu – một lỗi rất hay gặp khi "
-        "cùng một phép tính được viết lại ở nhiều nơi – không thể xảy ra.")
+        "Hệ thống tách ba khối: kho dữ liệu, bộ phân tích, và giao diện kèm trợ lý. "
+        "Giao tiếp qua REST. RSI chỉ tính một lần ở tầng dữ liệu; trang web đọc "
+        "kết quả, không tính lại, để biểu đồ khớp bảng.")
 
     T.figure(os.path.join(FIG, "fig01_kien_truc_tong_the.png"),
-              "Hình 1. Kiến trúc tổng thể của hệ thống Stock Lakehouse AI",
+              "Hình 1.1. Kiến trúc tổng thể hệ thống Anchor",
               width_cm=16.0)

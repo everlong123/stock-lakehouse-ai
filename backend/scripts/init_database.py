@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 from app.core.config import settings
 from app.core.logging_config import get_logger
@@ -55,6 +55,10 @@ def run_migrations() -> None:
         command.upgrade(cfg, "head")
         logger.info("Alembic upgrade head complete.")
     except Exception as exc:
+        # create_all cannot add columns to existing tables. Stamping those
+        # tables at head would hide a failed ownership (or earlier) migration.
+        if set(inspect(get_engine()).get_table_names()) - {"alembic_version"}:
+            raise
         logger.warning("Alembic upgrade failed (%s). Falling back to metadata.create_all.", exc)
         Base.metadata.create_all(bind=get_engine())
         command.stamp(cfg, "head")

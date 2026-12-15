@@ -46,23 +46,29 @@ class _FakeStorage:
     def __init__(self, name: str) -> None:
         self.backend_name = name
 
+    def health(self):
+        return {"available": True}
+
 
 def _status_with(storage_name: str) -> dict:
     """Call ``system_status`` with the storage backend faked."""
     original_storage = health.get_storage_backend
-    original_counts = health._layer_counts
+    original_counts = health._layer_counts_snapshot
+    original_backend = health.settings.storage_backend
+    health.settings.storage_backend = "minio"
     original_mysql = health.check_database_connection
     original_gate = health._quality_gate_status
 
     health.get_storage_backend = lambda: _FakeStorage(storage_name)
-    health._layer_counts = lambda: {"bronze": 0, "silver": 0, "gold": 0}
+    health._layer_counts_snapshot = lambda: ({}, "ready")
     health.check_database_connection = lambda: True
     health._quality_gate_status = lambda: {"verdict": "unknown"}
     try:
         envelope = health.system_status()
     finally:
         health.get_storage_backend = original_storage
-        health._layer_counts = original_counts
+        health._layer_counts_snapshot = original_counts
+        health.settings.storage_backend = original_backend
         health.check_database_connection = original_mysql
         health._quality_gate_status = original_gate
     # ``system_status`` returns the standard response envelope

@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ForecastBand, ForecastPoint, ForecastUncertainty } from "@/types/forecasting";
+import { ForecastBand, ForecastPoint, ForecastScenario, ForecastUncertainty } from "@/types/forecasting";
 import { shortDate } from "@/utils/format";
 
 const tooltipStyle = {
@@ -70,11 +70,13 @@ export function ForecastChart({
   // a percentage, which is the only way the forecast region is visible
   // when the forecast moves 0.02% on a price that spans two years.
   // Chọn cách hiển thị dự báo theo giá hoặc mức thay đổi.
-  const [view, setView] = useState<"price" | "change">("price");
+  const [view, setView] = useState<"price" | "change">("change");
   // Which confidence level the band is drawn at. The reader picks how
   // much room they want to see; the numbers behind each level are the
   // empirical quantiles of the model's real errors.
   // Lưu mức khoảng dự báo đang được chọn.
+  const [fullHistory, setFullHistory] = useState(false);
+  const [showScenarios, setShowScenarios] = useState(false);
   const [bandLevel, setBandLevel] = useState<"p50" | "p80" | "p95">("p80");
 
   const {
@@ -143,12 +145,22 @@ export function ForecastChart({
     // edges are absolute prices, so they are placed on the same rows as
     // the forecast they belong to.
     const bands: ForecastBand[] = uncertainty?.bands ?? [];
+    const scenarios: ForecastScenario[] = uncertainty?.scenarios ?? [];
+    const scenarioByTimestamp = new Map(
+      scenarios.map((scenario) => [
+        scenario.name,
+        new Map(scenario.points.map((point) => [point.timestamp, point.predicted])),
+      ]),
+    );
     const byTimestamp = new Map(bands.map((b) => [b.timestamp, b]));
     const bandRows = rows.map((r, index) => {
       const band = index >= splitIndex ? byTimestamp.get(r.timestamp) : undefined;
       const level = band?.levels?.[bandLevel];
       return {
         ...r,
+        scenarios: Object.fromEntries(scenarios.map(({ name }) => [
+          name, index === splitIndex - 1 ? anchorValue : scenarioByTimestamp.get(name)?.get(r.timestamp) ?? null,
+        ])),
         // Recharts draws a range area from a dataKey that resolves to a
         // [low, high] pair, which is the only way to shade a band that
         // is not centred on zero.
@@ -180,6 +192,7 @@ export function ForecastChart({
           predicted: rebase(r.predicted),
           forecast: rebase(r.forecast),
           baseline: rebase(r.baseline),
+          scenarios: Object.fromEntries(Object.entries(r.scenarios).map(([name, value]) => [name, rebase(value)])),
           bandRange: rebaseRange(r.bandRange),
         })),
         boundary: firstFutureIndex > 0 ? data[splitIndex - 1]?.timestamp : undefined,
@@ -200,22 +213,24 @@ export function ForecastChart({
 
   if (!data.length) return null;
 
+  const firstFuture = data.findIndex(p => p.actual == null);
+  const visibleData = firstFuture > 5 && !fullHistory ? chartData.slice(firstFuture - 5) : chartData;
   const isChange = view === "change";
   const suffix = isChange ? " %" : "";
   const digits = isChange ? 3 : 2;
   const seriesLabels: Record<string, string> = {
     actual: "Giá thật",
-    predicted: "Ước lượng (hold-out)",
-    forecast: "Dự báo",
-    baseline: "Baseline mùa (hôm nay = mai)",
-    bandRange: "Dải bất định",
+    predicted: "Ước lượng (phiên đã xảy ra)",
+    forecast: "Kỳ vọng phiên tới",
+    baseline: "Mai = hôm nay",
+    bandRange: "Khoảng giá ước tính",
   };
   const bandLabel =
     bandLevel === "p50"
-      ? "Dải bất định 50%"
+      ? "Khoảng nửa số phiên"
       : bandLevel === "p80"
-        ? "Dải bất định 80%"
-        : "Dải bất định 95%";
+        ? "Khoảng 4 trên 5 phiên"
+        : "Khoảng hầu hết phiên";
 
   return (
     <div className="w-full">
@@ -248,14 +263,14 @@ export function ForecastChart({
         </div>
         <p className="text-small text-muted">
           {isChange
-            ? "Mọi điểm được tính lại so với giá đóng cửa cuối cùng đã xảy ra, nên biến động nhỏ ở vùng dự báo vẫn nhìn thấy."
-            : "Đường liền là giá thật, đường đứt là ước lượng trên tập hold-out, đường đậm nét là dự báo, đường xám là baseline mùa."}
+            ? "Mỗi điểm tính lại so với đóng cửa cuối, nên lệch nhỏ ở vùng kỳ vọng vẫn nhìn thấy."
+            : "Đường liền thể hiện giá thực tế, nét đứt là ước tính trên lịch sử. Đường đậm là dự báo, đường xám là mốc giữ nguyên giá."}
         </p>
       </div>
 
       {hasBand && bandLevels.length > 0 ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="text-small text-muted">Mức tin cậy của dải bất định:</span>
+          <span className="text-small text-muted">Độ rộng khoảng giá ước tính:</span>
           <div className="flex items-center gap-1 rounded border border-hairline bg-surface-2 p-0.5">
             {bandLevels.map((level) => (
               <button
@@ -269,19 +284,29 @@ export function ForecastChart({
                     : "text-muted hover:text-ink"
                 }`}
               >
-                {level.replace("p", "")}%
+                {level === "p50" ? "Nửa số phiên" : level === "p80" ? "4 trên 5" : "Hầu hết"}
               </button>
             ))}
           </div>
           <span className="text-small text-muted">
-            Dải dựng từ sai số thực nghiệm của mô hình, không phải đường giá mô phỏng.
+            Khoảng này lấy từ sai số thật của mô hình, không phải đường nến giả.
           </span>
         </div>
       ) : null}
 
+      {firstFuture > 5 && <label className="mb-2 flex items-center gap-2 text-small">
+        <input type="checkbox" checked={fullHistory} onChange={e => setFullHistory(e.target.checked)} />
+        Hiện toàn bộ lịch sử kiểm thử
+      </label>}
+      {Boolean(uncertainty?.scenarios?.length) && (
+        <label className="mb-2 flex items-center gap-2 text-small">
+          <input type="checkbox" checked={showScenarios} onChange={e => setShowScenarios(e.target.checked)} />
+          Hiện kịch bản mô phỏng từ các chuỗi sai số lịch sử
+        </label>
+      )}
       <div className="h-80 w-full">
         <ResponsiveContainer>
-          <ComposedChart data={chartData} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
+          <ComposedChart data={visibleData} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
             <defs>
               <linearGradient id="bandGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.28} />
@@ -305,7 +330,7 @@ export function ForecastChart({
                 seriesLabels[String(name)] ?? String(name),
               ]}
             />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <Legend wrapperStyle={{ fontSize: 12 }} formatter={value => seriesLabels[value] ?? value} />
             {boundary ? (
               <ReferenceLine
                 x={boundary}
@@ -377,6 +402,11 @@ export function ForecastChart({
               isAnimationActive={data.length <= 200}
               animationDuration={600}
             />
+            {showScenarios && uncertainty?.scenarios?.map((scenario, index) => (
+              <Line key={scenario.name} type="linear" dataKey={`scenarios.${scenario.name}`}
+                name={`Mô phỏng · ${scenario.label}`} stroke={["#9467bd", "#b56b16", "#168578"][index]}
+                strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={false} />
+            ))}
             {hasBaseline ? (
               <Line
                 type="monotone"

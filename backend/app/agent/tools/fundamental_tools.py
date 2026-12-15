@@ -3,7 +3,7 @@
 # Cung cấp schema và hàm lấy báo cáo tài chính, chỉ số thị trường và sổ lệnh cho Agent.
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,7 +33,7 @@ class CashFlowInput(BaseModel):
 
 # Giá trị mặc định của mô hình đầu vào chỉ số khác mặc định của hàm bên dưới.
 class MarketIndexInput(BaseModel):
-    symbol: str = Field(default="^GSPC", description="US Index symbol: ^GSPC (S&P500), ^DJI, ^IXIC (NASDAQ)")
+    symbol: Literal["^GSPC", "^DJI", "^IXIC"] = "^GSPC"
 
 
 class OrderBookInput(BaseModel):
@@ -104,7 +104,7 @@ def get_cash_flow(symbol: str, years: int = 4) -> dict[str, Any]:
     }
 
 
-def get_market_index(symbol: str = "VNINDEX") -> dict[str, Any]:
+def get_market_index(symbol: str = "^GSPC") -> dict[str, Any]:
     """Lấy dữ liệu chỉ số thị trường."""
     # Nạp nguồn dữ liệu chỉ số tại thời điểm gọi công cụ, sau đó lấy bản tóm tắt.
     from app.data_sources.market_index_provider import MarketIndexProvider

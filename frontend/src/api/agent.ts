@@ -1,6 +1,16 @@
 import { api, ApiEnvelope } from "@/api/client";
 import { AgentChatResponse, ChatSession, StoredTurn } from "@/types/agent";
 
+function chatAccess() {
+  const storageKey = "anchorChatOwner";
+  let token = localStorage.getItem(storageKey);
+  if (!token) {
+    token = crypto.randomUUID();
+    localStorage.setItem(storageKey, token);
+  }
+  return { headers: { "X-Anchor-Chat": token } };
+}
+
 // Gửi nội dung và mã phiên; mã cổ phiếu có thể không được cung cấp.
 // Gửi tin nhắn cùng mã phiên để backend nối lượt trả lời vào đúng cuộc trò chuyện.
 export async function sendChat(sessionId: string, message: string, symbol?: string) {
@@ -8,14 +18,14 @@ export async function sendChat(sessionId: string, message: string, symbol?: stri
     session_id: sessionId,
     message,
     symbol,
-  });
+  }, chatAccess());
   return data.data;
 }
 
 // Lấy các lượt hội thoại đã lưu theo mã phiên.
 // Tải các lượt đã lưu để mở lại phiên được chọn.
 export async function fetchChatHistory(sessionId: string) {
-  const { data } = await api.get<ApiEnvelope<StoredTurn[]>>(`/agent/history/${sessionId}`);
+  const { data } = await api.get<ApiEnvelope<StoredTurn[]>>(`/agent/history/${sessionId}`, chatAccess());
   return data.data;
 }
 
@@ -27,7 +37,7 @@ export async function fetchChatHistory(sessionId: string) {
  */
 // Lấy danh sách phiên để hiển thị lịch sử hội thoại.
 export async function fetchChatSessions(): Promise<ChatSession[]> {
-  const { data } = await api.get<ApiEnvelope<ChatSession[]>>("/agent/sessions");
+  const { data } = await api.get<ApiEnvelope<ChatSession[]>>("/agent/sessions", chatAccess());
   return data.data;
 }
 
@@ -35,7 +45,7 @@ export async function fetchChatSessions(): Promise<ChatSession[]> {
 // Xóa phiên và trả về số lượt hội thoại đã xóa.
 export async function deleteChatSession(sessionId: string): Promise<number> {
   const { data } = await api.delete<ApiEnvelope<{ deleted: number }>>(
-    `/agent/sessions/${sessionId}`,
+    `/agent/sessions/${sessionId}`, chatAccess(),
   );
   return data.data.deleted;
 }
@@ -44,7 +54,7 @@ export async function deleteChatSession(sessionId: string): Promise<number> {
 // Xóa một lượt hội thoại theo mã định danh.
 export async function deleteChatMessage(messageId: number): Promise<number> {
   const { data } = await api.delete<ApiEnvelope<{ deleted: number }>>(
-    `/agent/messages/${messageId}`,
+    `/agent/messages/${messageId}`, chatAccess(),
   );
   return data.data.deleted;
 }

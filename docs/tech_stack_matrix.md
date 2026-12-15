@@ -16,8 +16,8 @@ Python / config chịu trách nhiệm implementation.
 | ORM / Migration | SQLAlchemy 2, Alembic | `backend/requirements.txt` |
 | Metadata DB | MySQL 8 | `docker-compose.yml` (`mysql` service) |
 | Object Storage | MinIO (S3-compatible) | `docker-compose.yml` (`minio` service) |
-| Lakehouse format | Apache Parquet + Apache Iceberg (REST) | `docker-compose.yml` (`iceberg-rest` service) |
-| Streaming | Apache Kafka 3.8 (KRaft) | `docker-compose.yml` (`kafka` service) |
+| Lakehouse format | Apache Parquet trên MinIO; manifest / `data_version` | `backend/app/lakehouse/` — **không** Iceberg (đã gỡ 10/11/2026) |
+| Lịch EOD | Airflow `lakehouse_daily` **hoặc** `auto_refresh` in-process, khóa bởi `ORCHESTRATOR` | `docker-compose.yml` + `app/services/auto_refresh.py` |
 | ML | scikit-learn, statsmodels (ARIMA), PyTorch (LSTM) | `backend/requirements.txt` |
 | AI Agent | Gemini Free API (`gemini-2.0-flash-exp`) | `.env` -> `GEMINI_API_KEY` |
 | Frontend | React 18, Vite 5, TypeScript, TailwindCSS, TanStack Query, Recharts, Lucide | `frontend/package.json` |
@@ -49,8 +49,7 @@ Python / config chịu trách nhiệm implementation.
 | **Bronze**  | `backend/app/lakehouse/bronze.py`, `parquet_manager.py`, `storage_base.py` | Append raw OHLCV, partition theo `symbol/year/month`, dedupe, lineage tracking (`_lineage.json`). |
 | **Silver**  | `backend/app/lakehouse/silver.py`                                          | Clean OHLCV (engine = **Pandas**), validate timestamp/OHLC/volume, write `_errors/` cho invalid rows. |
 | **Gold**    | `backend/app/lakehouse/gold.py` + `app/features/*`                          | Build features không look-ahead (technical, price, target, advanced, candlestick, macro). |
-| **Pipeline**| `backend/app/lakehouse/pipeline.py`                                        | `LakehousePipeline.run(symbols)` orchestrates Bronze -> Silver -> Gold. |
-| **Iceberg** | `backend/app/lakehouse/iceberg_manager.py`                                 | Schema Bronze/Silver/Gold, REST catalog, time-travel queries. |
+| **Pipeline**| `backend/app/pipelines/` + `app/services/pipeline_service.py` | Bronze → Silver → Gold. |
 | **Storage** | `backend/app/lakehouse/storage_factory.py`, `minio_storage.py`, `local_storage.py` | MinIO (S3-compatible) + local fallback. |
 
 > Engine transform là **Pandas** (in-process). Không dùng Spark - giữ hạ tầng Docker tối giản (4 service).
@@ -72,7 +71,7 @@ Realtime cũng chưa bao giờ ghi vào Bronze, nên việc gỡ không mất b�
 | `backend/app/services/stream_service.py` | In-memory cache -> REST `/stream/latest`. |
 | `backend/app/api/v1/endpoints/stream.py` | REST: latest / history / stats / ingest. |
 
-**Thay thế bằng:** batch EOD theo lịch cron (`backend/crontab`) đọc thẳng từ
+**Thay thế bằng** batch EOD theo DAG Airflow `lakehouse_daily` đọc thẳng từ
 provider rồi ghi Bronze -> Silver -> Gold. Giao diện đọc giá qua
 `GET /api/v1/stocks/tape`.
 

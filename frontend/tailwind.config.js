@@ -70,11 +70,11 @@ export default {
         // The document's own base size was ALSO wrong: `body` was set to
         // `--fs-small`, so every element without an explicit size
         // inherited 14px. It now inherits `--fs-body`.
-        display: ["44px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "600" }],
-        heading: ["28px", { lineHeight: "1.25", letterSpacing: "-0.01em", fontWeight: "600" }],
-        body: ["17px", { lineHeight: "1.6" }],
-        small: ["15px", { lineHeight: "1.55" }],
-        label: ["13px", { lineHeight: "1.45", letterSpacing: "0.04em", fontWeight: "600" }],
+        display: ["36px", { lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }],
+        heading: ["22px", { lineHeight: "1.3", letterSpacing: "-0.01em", fontWeight: "600" }],
+        body: ["16px", { lineHeight: "1.55" }],
+        small: ["15px", { lineHeight: "1.5" }],
+        label: ["14px", { lineHeight: "1.4", letterSpacing: "0", fontWeight: "500" }],
       },
       boxShadow: {
         // A deliberate elevation SCALE rather than one flat strategy.

@@ -421,12 +421,12 @@ class LLMClient:
             # Tạo yêu cầu POST JSON tới phương thức generateContent của mô hình.
             url = (
                 f"{settings.gemini_base_url.rstrip('/')}/models/"
-                f"{model_name}:generateContent?key={settings.gemini_api_key}"
+                f"{model_name}:generateContent"
             )
             req = urllib.request.Request(
                 url,
                 data=payload,
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
                 method="POST",
             )
             try:
@@ -437,8 +437,10 @@ class LLMClient:
                 return _parse_gemini_response(body)
             # Lỗi hạn mức hoặc xác thực dừng ngay; lỗi HTTP khác chuyển sang ứng viên kế tiếp.
             except urllib.error.HTTPError as exc:
-                err_body = exc.read().decode("utf-8", errors="replace")
-                wrapped = AgentError(f"Gemini API error {exc.code}: {err_body[:200]}")
+                err_body = exc.read(8192).decode("utf-8", errors="replace")
+                hard_quota = _is_hard_quota_error(AgentError(err_body))
+                category = "daily limit" if hard_quota else "provider error"
+                wrapped = AgentError(f"Gemini API error {exc.code}: {category}")
                 # Only fall through to the next model on transient capacity
                 # errors. Hard-quota errors should bubble up immediately.
                 if _is_hard_quota_error(wrapped) or exc.code in (400, 401, 403):

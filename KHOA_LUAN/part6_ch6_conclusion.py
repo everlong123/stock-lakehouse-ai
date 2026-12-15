@@ -14,20 +14,14 @@ def build_chapter6():
     T.chapter("CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ")
 
     T.p(
-        "Chương này trình bày kết quả kiểm thử và đánh giá của hệ thống. Tất cả số "
-        "liệu trong chương đều được trích từ các lần chạy thật, có dấu vết lưu lại "
-        "trong hệ thống. Điểm đáng chú ý nhất của chương là phép đo đa mã: kết quả "
-        "của nó bất lợi cho các chiến lược được xây dựng trong đồ án, và đề tài báo "
-        "cáo nguyên văn.")
+        "Số trong chương này lấy từ lần chạy đã lưu. Walk-forward đa mã bất lợi "
+        "cho hai chiến lược mẫu; em vẫn ghi đủ.")
 
     T.h1("6.1. Kiểm thử tự động")
     T.h2("6.1.1. Phạm vi và kết quả")
     T.p(
-        "Bộ kiểm thử được viết trong nền tảng pytest, tổ chức theo nguyên tắc mỗi "
-        "bất biến quan trọng có ít nhất một kiểm thử chứng minh. Kết quả thu thập "
-        "thật ngày 24/11/2026 ghi nhận một nghìn bảy trăm tám mươi hai kiểm thử được "
-        "thu thập, với không có kiểm thử nào thất bại, không có lỗi và không có kiểm "
-        "thử nào bị bỏ qua.")
+        "pytest, ngày 24/11/2026: 1.782 test thu thập, 0 fail, 0 error, 0 skip. "
+        "Mỗi bất biến em coi là quan trọng thì có ít nhất một test.")
     T.p(
         "Một ghi chú về cách đếm: con số trên là tổng số kiểm thử được pytest thu "
         "thập trên toàn bộ thư mục kiểm thử của máy chủ. Trong tổng đó, hai nhóm "
@@ -70,7 +64,7 @@ def build_chapter6():
              "dịch, hiệu năng, bất biến đường dẫn sáng và tối, và tính toàn vẹn bài "
              "đăng"],
         ],
-        "Bảng 19. Cơ cấu bộ kiểm thử theo nhóm nội dung được phủ",
+        "Bảng 6.1. Cơ cấu bộ kiểm thử theo nhóm nội dung được phủ",
         widths=[5.0, 2.0, 9.0], size=12,
         note="Nguồn: kết quả thu thập kiểm thử ngày 24/11/2026, tổng 1.782 kiểm thử.")
 
@@ -94,14 +88,13 @@ def build_chapter6():
     T.p(
         "Kiểm thử này chứng minh đường cơ sở mua và giữ được tính trên đúng những "
         "phiên, với đúng mức phí và trượt giá, và theo đúng quy ước khớp lệnh mà "
-        "chiến lược sử dụng. Đây là điều kiện tiên quyết để phép so sánh ở chương 6 có "
-        "ý nghĩa.")
+        "chiến lược sử dụng. Thiếu điều này thì số ở chương 6 không so được với nhau.")
 
     T.h1("6.2. Đánh giá bộ dự báo")
     T.h2("6.2.1. Kết quả trên tập kiểm tra")
     T.p(
         "Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL đã được trình bày ở "
-        "Bảng 17 của chương 5. Tổng hợp lại, sai số tuyệt đối trung bình của ba mô "
+        "Bảng 5.1 của chương 5. Tổng hợp lại, sai số tuyệt đối trung bình của ba mô "
         "hình nằm trong khoảng 2,99 đến 3,29 đơn vị, sai số phần trăm tuyệt đối trung "
         "bình trong khoảng 1,10% đến 1,16%, và tỷ lệ đúng hướng trong khoảng 46,86% "
         "đến 53,48%.")
@@ -133,8 +126,8 @@ def build_chapter6():
     T.p(
         "Phép kiểm thử chiến lược trên AAPL với chiến lược giao cắt đường trung bình "
         "động ba mươi và tám mươi phiên, trên toàn bộ mười năm lịch sử có sẵn, với "
-        "phí giao dịch một phần nghìn và trượt giá năm phần nghìn, cho kết quả tại "
-        "Bảng 20.")
+        "phí giao dịch 0,1% và trượt giá 0,5%, cho kết quả tại "
+        "Bảng 6.2.")
     T.table(
         ["Chỉ số", "Giá trị"],
         [
@@ -148,7 +141,7 @@ def build_chapter6():
             ["Lợi nhuận đường cơ sở mua và giữ", "+1.117,86%"],
             ["Chênh lệch so với đường cơ sở", "−800,91 điểm phần trăm"],
         ],
-        "Bảng 20. Kết quả kiểm thử chiến lược giao cắt đường trung bình động trên AAPL",
+        "Bảng 6.2. Kết quả kiểm thử chiến lược giao cắt đường trung bình động trên AAPL",
         widths=[6.0, 10.0], size=12,
         note="Nguồn: tệp kết quả `backend/data/backtests/AAPL_ma_crossover_latest.json`, "
              "đo ngày 24/11/2026, phí 0,1%, trượt giá 0,05%.")
@@ -200,7 +193,7 @@ def build_chapter6():
     T.p(
         "Cấu hình kiểm định là huấn luyện ba trăm sáu mươi lăm ngày, kiểm tra chín mươi "
         "ngày, trượt chín mươi ngày; vốn khởi đầu mười nghìn đơn vị; phí giao dịch một "
-        "phần nghìn và trượt giá năm phần nghìn. Kết quả được ghi ra tệp báo cáo, và "
+        "0,1% và trượt giá 0,5%. Kết quả được ghi ra tệp báo cáo, và "
         "đường dẫn API chỉ đọc tệp đó.")
     T.p(
         "Cách tổ chức này là bắt buộc về mặt kỹ thuật: phép đo mất khoảng hai phút, "
@@ -212,7 +205,7 @@ def build_chapter6():
     T.h2("6.4.2. Kết quả đo được")
     T.p(
         "Phép đo ngày 20/11/2026 thực hiện trên ba nghìn bảy trăm hai mươi hai cửa sổ "
-        "kiểm tra với không có mã nào lỗi. Kết quả tổng hợp tại Bảng 21.")
+        "kiểm tra với không có mã nào lỗi. Kết quả tổng hợp tại Bảng 6.3.")
     T.table(
         ["Chỉ số", "MA Crossover", "RSI", "Mua và giữ"],
         [
@@ -226,7 +219,7 @@ def build_chapter6():
             ["Trung vị chênh lệch theo mã", "−1,93%", "−2,04%", "—"],
             ["Tỷ lệ mã có lợi nhất quán", "29,7%", "13,5%", "—"],
         ],
-        "Bảng 21. Kết quả kiểm định walk-forward đa mã trên 102 mã thuộc 14 nhóm thị "
+        "Bảng 6.3. Kết quả kiểm định walk-forward đa mã trên 102 mã thuộc 14 nhóm thị "
         "trường",
         widths=[6.4, 3.2, 3.2, 3.2], size=12,
         note="Nguồn: tệp kết quả `backend/data/multi_symbol_walkforward.json` và "
@@ -283,7 +276,7 @@ def build_chapter6():
     T.h2("6.4.5. Giới hạn của phép đo")
     T.p(
         "Đề tài nêu trước các giới hạn của phép đo, thay vì chờ đến khi thầy đặt câu "
-        "hỏi. Bảng 22 liệt kê các giới hạn và hướng mở rộng tương ứng.")
+        "hỏi. Bảng 6.4 liệt kê các giới hạn và hướng mở rộng tương ứng.")
     T.table(
         ["Giới hạn", "Lý do có", "Hướng mở rộng"],
         [
@@ -306,12 +299,12 @@ def build_chapter6():
              "Bản đồ án chỉ nạp dữ liệu cổ phiếu",
              "Thêm chỉ số để có đường cơ sở ở cấp thị trường"],
         ],
-        "Bảng 22. Giới hạn của phép đo đa mã và hướng mở rộng",
+        "Bảng 6.4. Giới hạn của phép đo đa mã và hướng mở rộng",
         widths=[4.6, 5.2, 6.2], size=12)
 
     T.h1("6.5. Đánh giá chất lượng dữ liệu")
     T.p(
-        "Cổng chất lượng bảy lớp được chạy theo lịch luân phiên trên tập mã. Bảng 23 "
+        "Cổng chất lượng bảy lớp được chạy theo lịch luân phiên trên tập mã. Bảng 6.5 "
         "trình bày ý nghĩa của từng lớp và dấu hiệu có thể quan sát được trên giao diện "
         "trạng thái hệ thống.")
     T.table(
@@ -332,7 +325,7 @@ def build_chapter6():
             ["Sửa thang giá", "Phát hiện điểm gãy chưa được xử lý",
              "Chạy lại quy trình sửa thang giá cho mã bị ảnh hưởng"],
         ],
-        "Bảng 23. Bảy lớp kiểm tra chất lượng và hành động tương ứng",
+        "Bảng 6.5. Bảy lớp kiểm tra chất lượng và hành động tương ứng",
         widths=[3.6, 6.4, 6.0], size=12)
     T.figure(os.path.join(FIG, "fig14_cong_chat_luong_du_lieu.png"),
               "Hình 14. Bảy lớp kiểm tra chất lượng dữ liệu và trạng thái tức thời",
@@ -352,20 +345,19 @@ def build_chapter6():
 
     T.h1("6.7. Đánh giá hiệu năng và khả năng vận hành")
     T.p(
-        "Số đo hiệu năng đã được trình bày tại Bảng 15 và Bảng 16 của chương 4. Tổng "
+        "Số đo hiệu năng đã được trình bày tại Bảng 4.5 và Bảng 4.6 của chương 4. Tổng "
         "hợp: phần lớn các thao tác tương tác có độ trễ dưới một giây khi bộ nhớ đệm "
         "có hiệu lực; các phép tính nặng được chuyển sang tiến trình con hoặc chạy "
         "ngoài và ghi ra tệp.")
     T.p(
         "Một hạn chế được ghi nhận là hiệu năng giảm khi kho đối tượng đang bận, do "
         "tác vụ nền vẫn ghi vào kho trong khi người dùng đang đọc. Cơ chế cổng ưu tiên "
-        "người dùng đã cải thiện đáng kể trong các tình huống tương tự, nhưng chưa giải "
-        "quyết triệt để. Đề tài ghi nhận đây là hạn chế và đề xuất hướng khắc phục ở "
-        "phần hướng phát triển.")
+        "người dùng đã giảm trễ trong vài tình huống đo được, nhưng khi MinIO bận "
+        "ghi nặng thì đọc vẫn chậm. Đây là hạn chế; hướng xử lý ghi ở mục phát triển.")
 
     T.h1("6.8. Đánh giá tổng hợp")
     T.p(
-        "Bảng 24 tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài, kèm trạng "
+        "Bảng 6.6 tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài, kèm trạng "
         "thái đạt được.")
     T.table(
         ["Mục tiêu", "Kết quả đo được", "Trạng thái"],
@@ -400,7 +392,7 @@ def build_chapter6():
              "đổi lại giảm sụt giảm lớn nhất từ −12,14% xuống −4,71% và −2,12%",
              "Không đạt – và đề tài báo cáo trung thực"],
         ],
-        "Bảng 24. Tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài",
+        "Bảng 6.6. Tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài",
         widths=[4.2, 8.4, 3.4], size=12)
 
 
@@ -413,49 +405,34 @@ def build_conclusion():
     T.h1("1. Kết quả đạt được")
     T.h2("1.1. Về kiến thức chuyên môn")
     T.p(
-        "Qua quá trình thực hiện đề tài, nhóm đã nắm được các kiến thức chuyên môn "
-        "trong ba lĩnh vực. Về cơ sở dữ liệu và kiến trúc hệ thống, nhóm hiểu rõ cách "
-        "tổ chức dữ liệu theo kiến trúc Lakehouse với mô hình Medallion, vì sao định "
-        "dạng lưu trữ theo chiều cột phù hợp với bài toán phân tích chuỗi thời gian, "
-        "và cách thiết kế để dữ liệu luôn truy vết được tới tệp gốc. Về phân tích dữ "
-        "liệu và học máy, nhóm nắm được nguyên tắc chia tập dữ liệu theo thứ tự thời "
-        "gian, cách xây dựng đặc trưng không rò rỉ, và đặc điểm của ba nhóm mô hình "
-        "dự báo trên dữ liệu thị trường thực tế. Về kiểm thử phần mềm, nhóm hiểu vì "
-        "sao phải kiểm chứng bằng bất biến thay vì kiểm tra bằng mắt, và vì sao một "
-        "bài kiểm thử phải chứng minh điều gì đó cụ thể chứ không chỉ chạy không lỗi.")
+        "Qua đồ án, em nắm rõ hơn ba mảng. Thứ nhất, cách tổ chức kho Lakehouse "
+        "theo Medallion và vì sao Parquet (cột) hợp với truy vấn chuỗi thời gian, "
+        "kèm dấu vết về tệp gốc. Thứ hai, chia tập theo thời gian, đặc trưng không "
+        "rò rỉ, và hành vi thực tế của hồi quy, ARIMA, LSTM trên giá ngày. Thứ ba, "
+        "kiểm thử bằng bất biến (hạch toán P&L, cửa sổ walk-forward) thay vì chỉ "
+        "nhìn màn hình chạy không lỗi.")
 
     T.h2("1.2. Về kỹ năng")
     T.p(
-        "Nhóm đã rèn luyện và nâng cao các kỹ năng sau. Kỹ năng phân tích yêu cầu và "
-        "thiết kế: từ một đề tài mang tính nghiên cứu mở, nhóm đã hình thành được "
-        "cách đặt câu hỏi sao cho câu trả lời có thể kiểm chứng được bằng số liệu. "
-        "Kỹ năng lập trình và thiết kế hệ thống phân tầng: xây dựng một hệ thống gồm "
-        "bốn tầng với ranh giới trách nhiệm rõ ràng. Kỹ năng làm việc với dữ liệu thật: "
-        "xử lý những vấn đề mà chỉ xuất hiện khi làm việc với dữ liệu lấy từ nhiều "
-        "nhà cung cấp khác nhau. Kỹ năng tìm và sửa lỗi: nhóm đã gặp và sửa các lỗi "
-        "mà mô tả lại thành nguyên nhân gốc sẽ giúp ích nhiều hơn một danh sách lỗi.")
+        "Em luyện được cách đặt câu hỏi có số liệu trả lời được, tách tầng backend "
+        "– pipeline – mô hình – giao diện, và xử lý lệch nguồn khi nạp nhiều nhà "
+        "cung cấp. Phần sửa lỗi (thiếu phí mua, cửa sổ huấn luyện phình dần, ngữ "
+        "cảnh khởi động) chiếm nhiều thời gian hơn phần viết mô hình.")
     T.p(
-        "Kỹ năng làm việc nhóm và quản lý dự án cũng được cải thiện rõ rệt. Nhiều quy "
-        "ết định trong đồ án là quyết định cân bằng giữa phạm vi và thời gian, và "
-        "việc thống nhất được các tiêu chí chấp nhận từ đầu giúp nhóm tránh được "
-        "việc đi lại nhiều lần về cuối kỳ. Kỹ năng trình bày kết quả khoa học – bao gồm "
-        "cả khả năng trình bày một kết quả bất lợi mà không làm suy yếu giá trị của "
-        "công trình – là kỹ năng nhóm đạt được nhiều nhất trong quá trình này.")
+        "Vì làm một mình, em phải tự cắt phạm vi: không giao dịch tiền thật, không "
+        "bán khống. Việc ghi kết quả walk-forward bất lợi vào báo cáo là lựa chọn "
+        "cố ý, không phải thiếu số liệu.")
 
     T.h2("1.3. Về sản phẩm")
     T.p(
-        "Đề tài đã tạo ra một hệ thống hoàn chỉnh gồm ba khối chức năng: nền tảng kho "
-        "dữ liệu ba tầng với cơ chế truy vết và cổng chất lượng bảy lớp; bộ phân tích "
-        "gồm ba mô hình dự báo, hai chiến lược kiểm thử, khung backtest trung thực và "
-        "phương pháp kiểm định walk-forward đa mã; cùng giao diện web bảy trang và "
-        "trợ lý AI với mười bảy công cụ.")
+        "Sản phẩm gồm kho ba tầng và cổng chất lượng bảy lớp; ba mô hình dự báo, "
+        "hai chiến lược, backtest và walk-forward; giao diện bảy trang; trợ lý AI "
+        "17 công cụ.")
     T.p(
-        "Kết quả cụ thể của từng khối đã được trình bày ở chương 6, và nhóm tự đánh "
-        "giá là phần đáng chú ý nhất là tầng kiểm định. Phép kiểm định walk-forward "
-        "trên 102 mã thuộc 14 nhóm thị trường, với 3.722 cửa sổ kiểm tra và không có mã "
-        "lỗi, đã cho kết luận rõ ràng: cả hai chiến lược đều không vượt được đường cơ "
-        "sở mua và giữ trên phần lớn mã, và giá trị thật của chúng nằm ở việc giảm "
-        "mức sụt giảm lớn nhất. Kết luận này không đổi theo nhóm thị trường.")
+        "Phần em coi là trọng tâm nằm ở chương 6: walk-forward 102 mã, 14 nhóm "
+        "thị trường, 3.722 cửa sổ, không mã lỗi. Hai chiến lược không thắng "
+        "mua-và-giữ trên phần lớn mã; chúng chủ yếu làm giảm sụt giảm. Kết luận "
+        "không đổi khi tách theo nhóm thị trường.")
 
     T.h1("2. Ưu điểm và hạn chế của đề tài")
     T.h2("2.1. Ưu điểm")
@@ -498,7 +475,7 @@ def build_conclusion():
         "xác thực người dùng, giới hạn tần suất, nhật ký kiểm tra và lưu trữ có khả "
         "năng chịu lỗi.",
         "Hiệu năng giảm khi kho đối tượng đang bận; cơ chế cổng ưu tiên người dùng đã "
-        "cải thiện nhưng chưa giải quyết triệt để.",
+        "cải thiện độ trễ trong vài phép đo, nhưng chưa hết khi kho đang ghi nặng.",
     ]:
         T.bullet(x, level=0)
 
@@ -532,11 +509,11 @@ def build_conclusion():
              "Mở đường cho các đặc trưng ngoài giá, nơi phần lớn giá trị dự báo có "
              "khả năng nằm"],
         ],
-        "Bảng 25. Bốn hướng phát triển tiếp theo của đề tài",
+        "Bảng 6.7. Bốn hướng phát triển tiếp theo của đề tài",
         widths=[3.6, 7.0, 5.4], size=12)
 
     T.p(
-        "Nhóm cũng ghi nhận một hướng phát triển về phương pháp: mở rộng khung kiểm "
+        "Em cũng ghi nhận một hướng phát triển về phương pháp: mở rộng khung kiểm "
         "định sang bài toán phân bổ danh mục đa tài sản với ước lượng rủi ro theo "
         "danh mục. Khi đó, câu hỏi “một chiến lược đơn lẻ có đáng dùng không” sẽ "
         "được trả lời ở cấp độ danh mục, và đó là cấp độ mà quyết định thực tế được "
@@ -721,7 +698,7 @@ def build_appendix():
 
     T.h1("Phụ lục A. Bản đồ mã nguồn theo chương")
     T.p(
-        "Bảng 26 giúp người đọc đối chiếu từng phần trình bày trong đồ án với vị trí "
+        "Bảng 6.8 giúp người đọc đối chiếu từng phần trình bày trong đồ án với vị trí "
         "hiện thực trong mã nguồn.")
 
     T.table(
@@ -762,12 +739,12 @@ def build_appendix():
              "backend/scripts/run_multi_symbol_walkforward.py, "
              "backend/data/multi_symbol_walkforward.json", "6"],
         ],
-        "Bảng 26. Bản đồ từ nội dung đồ án tới mã nguồn hiện thực",
+        "Bảng 6.8. Bản đồ từ nội dung đồ án tới mã nguồn hiện thực",
         widths=[4.4, 8.0, 2.6], size=12)
 
     T.h1("Phụ lục B. Ma trận truy vết yêu cầu đề tài")
     T.p(
-        "Bảng 27 đối chiếu từng mục tiêu đề ra ở Phần Mở đầu với phần thực hiện và "
+        "Bảng 6.9 đối chiếu từng mục tiêu đề ra ở Phần Mở đầu với phần thực hiện và "
         "bằng chứng tương ứng, nhằm chứng minh rằng mọi mục tiêu đều có sản phẩm cụ "
         "thể.")
 
@@ -779,11 +756,11 @@ def build_appendix():
             ["Cơ chế quản lý chất lượng", "Mục 2.2, mục 4.3.3",
              "Bảy lớp kiểm tra; bảy mươi bốn kiểm thử liên quan"],
             ["Ba nhóm mô hình dự báo", "Mục 4.4, mục 6.2",
-             "Bảng 17; kiểm thử cho LSTM và ARIMA"],
+             "Bảng 5.1; kiểm thử cho LSTM và ARIMA"],
             ["Khung backtest trung thực", "Mục 2.4, mục 4.5, mục 5.2",
              "Mười kiểm thử hạch toán; sáu kiểm thử đường cơ sở"],
             ["Phương pháp kiểm định walk-forward", "Mục 2.5, mục 5.3, mục 6.4",
-             "Bảng 18, Bảng 21; sáu kiểm thử hồi quy"],
+             "Bảng 5.2, Bảng 6.3; sáu kiểm thử hồi quy"],
             ["Trợ lý AI gọi công cụ", "Mục 2.6, mục 3.6, mục 5.4",
              "Mười bảy công cụ; nhật ký lần gọi công cụ; đường dự phòng tất định"],
             ["Giao diện người dùng", "Mục 3.7, mục 4.8",
@@ -791,7 +768,7 @@ def build_appendix():
             ["Bộ kiểm thử tự động", "Mục 6.1",
              "1.782 kiểm thử thu thập được, không thất bại; ba bất biến then chốt"],
         ],
-        "Bảng 27. Ma trận truy vết giữa mục tiêu, phần thực hiện và bằng chứng",
+        "Bảng 6.9. Ma trận truy vết giữa mục tiêu, phần thực hiện và bằng chứng",
         widths=[4.6, 4.0, 6.4], size=12)
 
     T.h1("Phụ lục C. Câu hỏi phản biện thường gặp khi bảo vệ")
@@ -822,26 +799,24 @@ def build_appendix():
          "sớm dùng tập kiểm định và tập kiểm tra chỉ dùng để đo một lần cuối. Lưu ý "
          "rằng trong phiên bản hiện tại, tham số của hai chiến lược được giữ cố định "
          "theo giá trị mặc định chứ chưa tối ưu tự động trên đoạn huấn luyện – đây là "
-         "một hạn chế đã được nêu tường minh trong Bảng 22."),
+         "một hạn chế đã được nêu tường minh trong Bảng 6.4."),
         ("Con số lợi nhuận hơn ba trăm phần trăm có thật không?",
          "Con số đó đúng về mặt kế toán: hệ thống tự kiểm tra rằng tổng lãi lỗ của "
          "các giao dịch bằng đúng vốn cuối trừ vốn đầu, và sai số tuyệt đối nhỏ hơn "
          "một nghìn phần triệu. Nhưng nó không phải thành tựu của chiến lược: AAPL "
          "tăng mạnh trong thập kỷ đó, và chiến lược mua và giữ cũng được gần như vậy. "
          "Chính vì thế hệ thống có tầng kiểm định walk-forward, và kết quả đa mã của nó "
-         "nói rằng trên 91,1% số mã, chiến lược không vượt được đường cơ sở. Nhóm báo "
+         "nói rằng trên 91,1% số mã, chiến lược không vượt được đường cơ sở. Em báo "
          "cáo cả hai."),
         ("Kết quả walk-forward không tốt, vậy đồ án có ích không?",
-         "Đó là đóng góp chứ không phải hạn chế. Nếu hệ thống chỉ báo con số hơn ba "
-         "trăm phần trăm mà thiếu tầng kiểm định này, nó sẽ tạo ấn tượng giả – và "
-         "đó chính là lỗi phổ biến nhất trong các đồ án cùng chủ đề. Tầng kiểm định ở "
-         "đây đóng hai vai trò: đo xu hướng quá khớp của chiến lược, và chứng minh "
-         "tính trung thực của bộ backtest – nếu tầng kiểm định trả về toàn số không, đó "
-         "là dấu hiệu bộ backtest sai chứ không phải chiến lược kém."),
+         "Kết quả này cho thấy hệ thống không chỉ in hiệu suất backtest mà còn chỉ "
+         "ra khi chiến lược không vượt mua và giữ. Nếu chỉ báo hơn 300% mà không "
+         "có walk-forward, người đọc dễ hiểu nhầm. Walk-forward vừa đo quá khớp, "
+         "vừa kiểm tra bộ backtest: nếu mọi cửa sổ trả về 0 thì nghi ngờ cài đặt."),
         ("Mô hình nào tốt nhất?",
          "Trên tập kiểm tra của AAPL, hồi quy tuyến tính có sai số tuyệt đối trung bình "
-         "thấp nhất, là 2,994 đơn vị. Nhưng nhóm không tuyên bố mô hình nào tốt nhất "
-         "nói chung, vì cả ba mô hình đều có tỷ lệ đúng hướng quanh năm mươi phần "
+         "thấp nhất, là 2,994 đơn vị. Em không tuyên bố mô hình nào tốt nhất "
+         "nói chung, vì cả ba mô hình đều có tỷ lệ đúng hướng quanh 50% "
          "trăm, tức gần như không có kỹ năng dự đoán hướng vượt quá mức ngẫu nhiên. "
          "Hệ thống hiển thị cả ba mô hình cùng bốn chỉ số trên cùng một tập kiểm tra "
          "để người đọc tự đánh giá."),
@@ -850,7 +825,7 @@ def build_appendix():
          "bộ nhớ đệm dung lượng 256 mục kèm thời gian sống 900 giây, ghi phân vùng "
          "song song, đếm số đối tượng trong tiến trình con, cổng ưu tiên người dùng, "
          "và nhóm tiến trình riêng cho việc nặng. Phép kiểm định một mã rút từ chín "
-         "mươi sáu giây xuống khoảng hai giây. Nhóm ghi rõ đây là thiết kế cho môi "
+         "mươi sáu giây xuống khoảng hai giây. Em ghi rõ đây là thiết kế cho môi "
          "trường nghiên cứu một người dùng, không phải hệ thống nhiều người dùng."),
         ("Nếu kho đối tượng không hoạt động thì sao?",
          "Hệ thống có phương án dự phòng lưu trên tệp cục bộ. Một nhà máy chọn phương "

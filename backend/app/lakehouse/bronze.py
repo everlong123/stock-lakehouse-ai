@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from app.core.constants import OHLCV_COLUMNS
+from app.core.constants import OHLCV_COLUMNS, currency_for_symbol
 from app.core.exceptions import DataValidationError, StorageError
 from app.core.logging_config import get_logger
 from app.lakehouse.dedupe import dedupe_same_bars
@@ -20,6 +20,7 @@ from app.lakehouse.plausibility import (
 )
 from app.lakehouse.storage_base import StorageBackend
 from app.lakehouse.storage_factory import get_storage_backend
+from app.lakehouse.versioning import new_run_id
 
 logger = get_logger(__name__)
 
@@ -65,7 +66,10 @@ class BronzeLayer:
         if missing:
             raise DataValidationError(f"Bronze schema missing columns: {missing}")
         # Chuẩn hóa mã sang chữ hoa và mốc thời gian về UTC trên một bản sao.
-        result = frame[OHLCV_COLUMNS].copy()
+        columns = list(OHLCV_COLUMNS)
+        if "available_at" in frame:
+            columns.append("available_at")
+        result = frame[columns].copy()
         result["symbol"] = result["symbol"].astype(str).str.upper()
         result["timestamp"] = pd.to_datetime(result["timestamp"], utc=True)
         result["ingestion_time"] = pd.to_datetime(result["ingestion_time"], utc=True)
@@ -150,6 +154,8 @@ class BronzeLayer:
                     continue
                 if stored is None or stored.empty or "close" not in stored.columns:
                     continue
+                if currency_for_symbol(symbol) == "VND" and "source" in stored:
+                    stored = stored.loc[stored.source.ne("yfinance_python")]
                 values = pd.to_numeric(stored["close"], errors="coerce").dropna()
                 closes.extend(float(v) for v in values[values > 0])
                 if len(closes) >= PRICE_REFERENCE_SAMPLE:
@@ -206,7 +212,13 @@ class BronzeLayer:
 
         # Tách dữ liệu theo mã, năm và tháng để khi cập nhật chỉ ghi lại các phần có dữ liệu mới tải.
         partitions = split_by_partition(clean)
-        written_paths: list[str] = []
+        run_id = (lineage or {}).get("run_id") or new_run_id()
+        if not isinstance(run_id, str) or not run_id.replace("-", "").replace("_", "").isalnum():
+            raise DataValidationError("Invalid Bronze run_id")
+        write_id = new_run_id()
+        manifest = f"_manifests/{run_id}/{write_id}.json"
+        versions = {}
+        pending: dict[str, pd.DataFrame] = {}
         records_written = 0
         new_records = 0
         updated_records = 0
@@ -218,7 +230,13 @@ class BronzeLayer:
             existing_count = len(existing)
             # Count duplicates on the COMBINED frame so we catch dups between
             # the incoming batch and existing storage, not just within the batch.
-            combined = pd.concat([existing, group], ignore_index=True)
+            usable = existing
+            # Unqualified legacy yfinance requests for VN tickers resolved foreign
+            # issuers. Keep their immutable "before" version in the manifest.
+            if existing_count and currency_for_symbol(str(group.symbol.iloc[0])) == "VND":
+                usable = existing.loc[existing.source.ne("yfinance_python")]
+                updated_records += existing_count - len(usable)
+            combined = pd.concat([usable, group], ignore_index=True)
             before = len(combined)
             # Count how many rows this batch RESTATES: the (symbol, timestamp)
             # already exists in storage but carries a different price payload.
@@ -238,7 +256,17 @@ class BronzeLayer:
             # Counting restated rows separately lets the refresh rebuild on
             # "the stored value for this bar changed", not merely on "a new
             # bar appeared".
-            updated_records += _count_restated_rows(existing, group)
+            restated = _count_restated_rows(existing, group)
+            updated_records += restated
+            base = f"_versions/{run_id}/{write_id}"
+            previous = None
+            if existing_count:
+                refs = existing.get("bronze_version")
+                if refs is not None and refs.notna().all() and refs.nunique() == 1:
+                    previous = refs.iloc[0]
+                else:
+                    previous = f"{base}/before/{relative_path}"
+                    self.storage.write_parquet(self.layer_name, previous, existing)
             # Khi mã và thời điểm trùng nhau, giữ dòng cuối để dữ liệu vừa tải thay thế bản cũ.
             combined = combined.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
             # Two providers can describe the SAME session under different
@@ -251,8 +279,11 @@ class BronzeLayer:
             combined, same_bar_dropped = dedupe_same_bars(combined)
             dropped = before - len(combined)
             duplicate_count += int(dropped)
-            path = self.storage.write_parquet(self.layer_name, relative_path, combined)
-            written_paths.append(path)
+            version = f"{base}/after/{relative_path}"
+            combined["bronze_version"] = version
+            self.storage.write_parquet(self.layer_name, version, combined)
+            versions[relative_path] = {"previous": previous, "current": version}
+            pending[relative_path] = combined
             records_written += len(group)
             # Rows that are genuinely NEW to storage, i.e. the growth of the
             # partition after dedupe. This is NOT the same as
@@ -276,6 +307,9 @@ class BronzeLayer:
                 )
         # Gom số liệu lần nhập và nguồn dữ liệu để ghi vào tệp truy vết của từng mã.
         metadata = {
+            "run_id": run_id,
+            "manifest": manifest,
+            "partition_versions": versions,
             "layer": self.layer_name,
             "records_received": int(len(clean)),
             "records_written": records_written,
@@ -285,12 +319,16 @@ class BronzeLayer:
             "plausibility_rejected": int(plausibility.rejected_rows),
             "plausibility_reasons": dict(plausibility.reasons),
             "partitions": list(partitions.keys()),
-            "paths": written_paths,
-            "lineage": lineage or {},
+            "paths": list(pending),
+            "lineage": {**(lineage or {}), "run_id": run_id},
             "ingestion_time": datetime.now(timezone.utc).isoformat(),
             "storage_backend": self.storage.backend_name,
         }
         symbols = sorted(clean["symbol"].unique().tolist())
+        # Every visible version has its immutable manifest even if a later PUT fails.
+        self.storage.write_json(self.layer_name, manifest, {**metadata, "symbols": symbols})
+        metadata["paths"] = [self.storage.write_parquet(self.layer_name, key, rows)
+                             for key, rows in pending.items()]
         for symbol in symbols:
             self.storage.write_json(
                 self.layer_name,
@@ -301,7 +339,7 @@ class BronzeLayer:
             "Bronze append complete: received=%s duplicates=%s paths=%s",
             len(clean),
             duplicate_count,
-            len(written_paths),
+            len(pending),
         )
         return metadata
 
@@ -310,7 +348,10 @@ class BronzeLayer:
         frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
         if frame.empty:
             return frame
-        return self.validate_schema(frame).sort_values("timestamp").reset_index(drop=True)
+        validated = self.validate_schema(frame)
+        if "bronze_version" in frame:
+            validated["bronze_version"] = frame["bronze_version"]
+        return validated.sort_values("timestamp").reset_index(drop=True)
 
     def read_window(
         self,
@@ -551,10 +592,9 @@ class BronzeLayer:
         return int(self.storage.count_objects(self.layer_name, prefix))
 
 
-# The price fields that identify a bar's content. A restatement is detected
-# on these; `volume` alone moving is a revision of turnover, not of the bar.
+# Any revision to an input used by Silver or Gold must trigger a rebuild.
 _RESTATEMENT_KEY_COLUMNS = ("symbol", "timestamp")
-_RESTATEMENT_PRICE_COLUMNS = ("open", "high", "low", "close")
+_RESTATEMENT_VALUE_COLUMNS = ("open", "high", "low", "close", "adj_close", "volume")
 
 
 def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
@@ -585,15 +625,15 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
     if not all(col in incoming.columns for col in _RESTATEMENT_KEY_COLUMNS):
         return 0
 
-    price_columns = [
-        col for col in _RESTATEMENT_PRICE_COLUMNS
+    value_columns = [
+        col for col in _RESTATEMENT_VALUE_COLUMNS
         if col in existing.columns and col in incoming.columns
     ]
-    if not price_columns:
+    if not value_columns:
         return 0
 
-    old = existing.loc[:, list(_RESTATEMENT_KEY_COLUMNS) + price_columns].copy()
-    new = incoming.loc[:, list(_RESTATEMENT_KEY_COLUMNS) + price_columns].copy()
+    old = existing.loc[:, list(_RESTATEMENT_KEY_COLUMNS) + value_columns].copy()
+    new = incoming.loc[:, list(_RESTATEMENT_KEY_COLUMNS) + value_columns].copy()
     old["timestamp"] = pd.to_datetime(old["timestamp"], utc=True, errors="coerce")
     new["timestamp"] = pd.to_datetime(new["timestamp"], utc=True, errors="coerce")
     old = old.dropna(subset=["timestamp"])
@@ -614,9 +654,12 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
         return 0
 
     changed = pd.Series(False, index=merged.index)
-    for column in price_columns:
+    for column in value_columns:
         a = pd.to_numeric(merged[f"{column}_new"], errors="coerce")
         b = pd.to_numeric(merged[f"{column}_old"], errors="coerce")
+        if column == "volume":
+            changed |= a.ne(b) & (a.notna() | b.notna())
+            continue
         # The comparison is RELATIVE, and uses the same 1e-6 tolerance the
         # verifier applies, so "restated" here means exactly what a
         # verification mismatch means there. An absolute floor would be wrong:
@@ -626,6 +669,6 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
         # revision.
         diff = (a - b).abs()
         scale = b.abs().clip(lower=1e-9)
-        changed |= (diff / scale) > 1e-6
+        changed |= ((diff / scale) > 1e-6) | (a.isna() != b.isna())
 
     return int(changed.sum())

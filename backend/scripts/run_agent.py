@@ -26,8 +26,9 @@ if str(ROOT) not in sys.path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run AI Agent headless (CLI).")
     parser.add_argument("query", nargs="*", help="Câu hỏi / yêu cầu phân tích")
+    parser.add_argument("--fallback", action="store_true", help="Chạy hoàn toàn bằng bộ định tuyến cục bộ.")
     parser.add_argument("--session-id", default=None,
-                        help="Session ID để lưu lịch sử hội thoại.")
+                        help="Mã phiên cho lượt chạy CLI.")
     return parser.parse_args(argv)
 
 
@@ -44,6 +45,8 @@ def main(argv: list[str] | None = None) -> None:
     from app.core.config import settings
     from app.services.agent_service import AgentService
 
+    if args.fallback:
+        settings.llm_provider = "local"
     service = AgentService()
     session_id = args.session_id or "cli-session"
 

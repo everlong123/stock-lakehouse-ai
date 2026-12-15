@@ -68,6 +68,7 @@ between the start of the frame and the first row the model can score.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import numpy as np
@@ -216,6 +217,8 @@ def forecast_ahead(
     gold: pd.DataFrame,
     model_name: str,
     horizon: int,
+    *,
+    calendar_floor: date | None = None,
 ) -> list[dict[str, Any]]:
     """Produce `horizon` FUTURE sessions from the last known close.
 
@@ -233,6 +236,11 @@ def forecast_ahead(
     feature_cols = _feature_columns(model_name, frame)
     if not feature_cols:
         raise ValueError(f"No forecast features available for model {model_name}.")
+
+    expected = getattr(model, "feature_names", None)
+    missing = [col for col in (expected or []) if col not in feature_cols]
+    if missing:
+        raise PredictionError(f"Gold thiếu đặc trưng của mô hình đã lưu: {', '.join(missing)}. Hãy dựng lại Gold và huấn luyện lại.")
 
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
 
@@ -264,7 +272,7 @@ def forecast_ahead(
     # history. Nothing is hard-coded, so it works for a US, a
     # Vietnamese, a Hong Kong or a Korean listing alike.
     future_sessions = sessions.future_session_timestamps(
-        frame, current_ts, horizon, floor=None
+        frame, current_ts, horizon, floor=calendar_floor
     )
     if len(future_sessions) < horizon:
         logger.warning(

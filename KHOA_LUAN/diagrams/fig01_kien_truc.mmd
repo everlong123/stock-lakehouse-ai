@@ -1,0 +1,32 @@
+%%{init: {"theme": "base", "themeVariables": {
+  "primaryColor": "#DAE8FC",
+  "primaryBorderColor": "#6C8EBF",
+  "primaryTextColor": "#000000",
+  "lineColor": "#6C8EBF",
+  "fontFamily": "Arial"
+}}}%%
+flowchart LR
+  subgraph B["Trình duyệt"]
+    R["React 18 · 7 trang"]
+  end
+  subgraph S["Máy chủ FastAPI"]
+    API["71 API"]
+    AI["AI Agent · 17 công cụ"]
+    F["LR · ARIMA · LSTM"]
+    BT["Backtest · Walk-forward"]
+    LH["Bronze → Silver → Gold"]
+  end
+  subgraph ST["Lưu trữ"]
+    M["MinIO / Parquet"]
+    Q["MySQL 8"]
+  end
+  subgraph SRC["Nguồn EOD"]
+    Y["Yahoo · Finnhub · SSI"]
+  end
+  R -->|"REST"| API
+  API --> F
+  API --> BT
+  API --> AI
+  LH --> M
+  API --> Q
+  Y -->|"nạp"| LH

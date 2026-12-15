@@ -19,6 +19,7 @@ from app.lakehouse.exchange_timezone import session_day_of, session_days
 from app.lakehouse.spark_session import get_spark_session, spark_enabled
 from app.lakehouse.storage_base import StorageBackend
 from app.lakehouse.storage_factory import get_storage_backend
+from app.lakehouse.versioning import new_run_id, source_versions
 
 logger = get_logger(__name__)
 
@@ -38,8 +39,11 @@ class SilverLayer:
         # Dùng Spark khi được bật và khởi tạo được phiên. Các trường hợp còn lại xử lý bằng Pandas.
         spark = get_spark_session() if spark_enabled() else None
         if spark is not None:
-            return self._transform_spark(bronze_frame, spark)
-        return self._transform_pandas(bronze_frame)
+            frame, quality = self._transform_spark(bronze_frame, spark)
+        else:
+            frame, quality = self._transform_pandas(bronze_frame)
+        quality["bronze_inputs"] = source_versions(bronze_frame, "bronze_version")
+        return frame, quality
 
     def write(
         self,
@@ -73,7 +77,9 @@ class SilverLayer:
         do.
         """
         # Chia dữ liệu theo mã và tháng rồi ghi song song từ tháng có thể bị ảnh hưởng.
-        partitions = split_by_partition(silver_frame)
+        manifest = f"_manifests/{new_run_id()}.json"
+        self.storage.write_json(self.layer_name, manifest, quality_report)
+        partitions = split_by_partition(silver_frame.assign(silver_manifest=manifest))
         selected = partitions_from(partitions, changed_since)
         paths = _write_partitions_concurrently(self.storage, self.layer_name, selected)
         # Cập nhật báo cáo chất lượng từng mã và xóa bản đọc cũ khỏi bộ nhớ đệm.
@@ -81,7 +87,7 @@ class SilverLayer:
             self.storage.write_json(
                 self.layer_name,
                 f"symbol={symbol}/_quality.json",
-                quality_report,
+                {**quality_report, "silver_manifest": manifest},
             )
             # The stored data just changed, so the cached copy of this
             # symbol is stale and has to go.
@@ -99,8 +105,11 @@ class SilverLayer:
         partitions.
         """
         # Dùng lại dữ liệu đầy đủ đã đọc để tránh tải lại các tệp Parquet.
+        marker = f"{symbol_prefix(symbol)}_quality.json"
+        generation = (self.storage.read_json("silver", marker).get("silver_manifest")
+                      if self.storage.exists("silver", marker) else None)
         cached = frame_cache.get_cached(self.layer_name, symbol)
-        if cached is not None:
+        if cached is not None and generation and cached.attrs.get("silver_manifest") == generation:
             return cached
 
         frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
@@ -109,6 +118,7 @@ class SilverLayer:
         frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
         frame = frame.loc[:, ~frame.columns.duplicated()]
         frame = frame.sort_values("timestamp").reset_index(drop=True)
+        frame.attrs["silver_manifest"] = generation
         frame_cache.put_cached(self.layer_name, symbol, frame)
         return frame
 

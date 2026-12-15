@@ -1,0 +1,68 @@
+{
+  "checked_utc": "2026-12-15T23:13:41.393944+00:00",
+  "execution": "score_all on SQLite in memory, original MySQL publications, current MinIO Gold, Vite HTTP",
+  "symbol": "FPT",
+  "session": "2026-12-15",
+  "open_utc": "2026-12-15 02:00:00+00:00",
+  "cutoff_utc": "2026-12-15 08:15:00+00:00",
+  "received_utc": "2026-12-15 09:17:43.179134+00:00",
+  "source": "yahoo_http",
+  "gold_version": "20261215T092415Z-40e0c47bb9804ea6a8e77d84b1b48006",
+  "gold_close": 48700.0,
+  "dashboard": {
+    "verified": 6,
+    "direction_hits": 1,
+    "direction_count": 6,
+    "directional_accuracy": 0.16666666666666666,
+    "median_error_pct": 0.013870524421702904
+  },
+  "rows": [
+    {
+      "id": 55876,
+      "model": "linear_regression",
+      "input_gold_version": "20261214T083821Z-aed00b23474b41a382d63a1d707eb562",
+      "reference_received_utc": "2026-12-14 08:33:27.019131+00:00",
+      "issued_utc": "2026-12-14 08:38:26",
+      "reference_close": 47700.0,
+      "predicted_close": 47615.43359130295,
+      "original_mysql_score_utc": "2026-12-15 04:54:14",
+      "original_mysql_close": 47500.0,
+      "original_mysql_direction": 1,
+      "replay_close": 48700.0,
+      "replay_direction": 0,
+      "web_matches_replay": true
+    },
+    {
+      "id": 56046,
+      "model": "arima",
+      "input_gold_version": "20261214T083821Z-aed00b23474b41a382d63a1d707eb562",
+      "reference_received_utc": "2026-12-14 08:33:27.019131+00:00",
+      "issued_utc": "2026-12-14 08:55:56",
+      "reference_close": 47700.0,
+      "predicted_close": 47709.47812910549,
+      "original_mysql_score_utc": "2026-12-15 04:54:14",
+      "original_mysql_close": 47500.0,
+      "original_mysql_direction": 0,
+      "replay_close": 48700.0,
+      "replay_direction": 1,
+      "web_matches_replay": true
+    },
+    {
+      "id": 56047,
+      "model": "lstm",
+      "input_gold_version": "20261214T083821Z-aed00b23474b41a382d63a1d707eb562",
+      "reference_received_utc": "2026-12-14 08:33:27.019131+00:00",
+      "issued_utc": "2026-12-14 08:55:56",
+      "reference_close": 47700.0,
+      "predicted_close": 47698.409564433874,
+      "original_mysql_score_utc": "2026-12-15 04:54:14",
+      "original_mysql_close": 47500.0,
+      "original_mysql_direction": 1,
+      "replay_close": 48700.0,
+      "replay_direction": 0,
+      "web_matches_replay": true
+    }
+  ],
+  "first_pass": 3,
+  "retry": 0
+}

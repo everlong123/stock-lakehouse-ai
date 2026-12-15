@@ -1,0 +1,25 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"18px","primaryColor":"#ecf2f6","primaryBorderColor":"#456578","primaryTextColor":"#142e41","lineColor":"#57707e","edgeLabelBackground":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#758a97"},"flowchart":{"htmlLabels":false,"curve":"linear","subGraphTitleMargin":{"top":4,"bottom":8},"nodeSpacing":9,"rankSpacing":30,"padding":12}}}%%
+flowchart LR
+  U["«actor»<br/>Người dùng"]:::actor
+  A["«actor»<br/>Quản trị viên"]:::actor
+  C["«actor»<br/>Bộ lập lịch cron"]:::actor
+  subgraph SYS["ỨNG DỤNG ANCHOR"]
+    P["Tra cứu giá<br/>và chỉ báo"]:::uc
+    M["Huấn luyện và so sánh<br/>mô hình dự báo"]:::uc
+    B["Kiểm định<br/>chiến lược"]:::uc
+    Q["Hỏi đáp với<br/>trợ lý AI"]:::uc
+    S["Xem trạng thái<br/>hệ thống"]:::uc
+    H["Tra cứu lịch sử<br/>kiểm tra chất lượng"]:::uc
+    R["Quản lý tác vụ<br/>nạp dữ liệu"]:::uc
+    D["Cập nhật dữ liệu<br/>thị trường"]:::uc
+    F["Lập và chấm điểm<br/>dự báo"]:::uc
+    P ~~~ H
+    M ~~~ R
+    Q ~~~ D
+    S ~~~ F
+  end
+  U --- P & M & B & Q & S
+  H & R --- A
+  D & F --- C
+  classDef actor fill:#fff,stroke:#385265,stroke-width:1.5px,color:#172f47
+  classDef uc fill:#edf4f8,stroke:#456579,stroke-width:1.3px,color:#142e45,rx:50%,ry:50%

@@ -59,31 +59,31 @@ export function RecentActivity({ pipeline, model, backtest }: RecentActivityProp
       <ul>
         <StatusRow
           icon={<Zap size={14} />}
-          title={locale === "vi" ? "Pipeline" : "Pipeline run"}
+          title={locale === "vi" ? "Luồng dữ liệu" : "Data pipeline"}
           detail={
             pipeline
               ? `${locale === "vi" ? "Trạng thái:" : "Status:"} ${String(pipeline.status ?? "ok")}`
-              : locale === "vi" ? "Chưa chạy pipeline nào" : "No pipeline runs yet"
+              : locale === "vi" ? "Chưa chạy lần nào" : "No pipeline runs yet"
           }
           ok={Boolean(pipeline)}
         />
         <StatusRow
           icon={<FlaskConical size={14} />}
-          title={locale === "vi" ? "Model gần nhất" : "Latest model"}
+          title={locale === "vi" ? "Mô hình gần nhất" : "Latest model"}
           detail={
             model
-              ? `${String(model.model_name)} · MAE ${String(model.mae ?? "—")}`
-              : locale === "vi" ? "Chưa train model" : "No model trained"
+              ? `${String(model.model_name)} · ${locale === "vi" ? "lệch TB" : "typical miss"} ${String(model.mae ?? "—")}`
+              : locale === "vi" ? "Chưa huấn luyện mô hình" : "No model trained"
           }
           ok={Boolean(model)}
         />
         <StatusRow
           icon={<History size={14} />}
-          title={locale === "vi" ? "Backtest gần nhất" : "Latest backtest"}
+          title={locale === "vi" ? "Chạy thử gần nhất" : "Latest strategy test"}
           detail={
             backtest
               ? `${String(backtest.strategy ?? "—")} · ${String(backtest.total_return != null ? `${(Number(backtest.total_return) * 100).toFixed(1)}%` : "—")}`
-              : locale === "vi" ? "Chưa chạy backtest" : "No backtest run"
+              : locale === "vi" ? "Chưa chạy thử chiến lược" : "No strategy test yet"
           }
           ok={Boolean(backtest)}
         />

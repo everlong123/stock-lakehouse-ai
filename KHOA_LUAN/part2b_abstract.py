@@ -16,53 +16,31 @@ def _abstract_body(lang="vi"):
     """Noi dung tom tat. lang='vi' hoac 'en'."""
     if lang == "vi":
         paras = [
-            "Đề tài xây dựng một nền tảng kho dữ liệu và dự báo chứng khoán hoàn "
-            "chỉnh, vận hành trên dữ liệu thật của 966 mã cổ phiếu thuộc "
-            "mười bốn nhóm thị trường trên năm châu lục. Điểm khởi đầu của đề tài "
-            "không phải là một mô hình dự báo mới, mà là nhận ra rằng phần lớn các "
-            "kết quả dự báo và kiểm thử chiến lược được công bố trên thị trường "
-            "không đủ điều kiện để tin được, vì chúng được đo trên dữ liệu mà mô "
-            "hình hoặc chiến lược đã “biết” trước.",
+            "Khóa luận xây dựng nền tảng kho dữ liệu chứng khoán và công cụ đo "
+            "mô hình dự báo, chiến lược giao dịch trên dữ liệu thật. Hệ thống nạp "
+            "966 mã thuộc 14 nhóm thị trường. Em không đề xuất mô hình dự báo mới; "
+            "mục tiêu là đo đúng: không đánh giá trên dữ liệu mô hình đã thấy.",
 
-            "Về kiến trúc, hệ thống hiện thực mô hình Medallion ba tầng trên nền tảng "
-            "lưu trữ đối tượng tương thích S3, định dạng Parquet phân vùng theo mã "
-            "cổ phiếu, năm và tháng. Tầng ghi thô bất biến và mang theo tên nhà cung "
-            "cấp cùng thời điểm thu thập; tầng làm sạch hiện thực bộ lọc hợp lý, "
-            "phát hiện và sửa lỗi gãy thang giá do chia tách cổ phiếu, chuẩn hoá múi "
-            "giờ theo phiên giao dịch từng sàn và loại bỏ bản ghi trùng lặp; tầng "
-            "phân tích tính toán chỉ báo kỹ thuật và đặc trưng phái sinh. Một cổng "
-            "chất lượng bảy lớp chạy theo lịch luân phiên trên tập mã, trả lời câu "
-            "hỏi dữ liệu hiện tại trong kho có sạch không và sạch từ khi nào.",
+            "Kho dữ liệu theo Medallion ba tầng, lưu Parquet trên object storage "
+            "tương thích S3, phân vùng theo mã, năm, tháng. Bronze ghi thô kèm "
+            "nguồn và thời điểm. Silver lọc giá bất hợp lý, sửa gãy thang do chia "
+            "tách, chuẩn múi giờ theo sàn, loại trùng. Gold tính chỉ báo kỹ thuật "
+            "và đặc trưng. Cổng chất lượng bảy lớp chạy luân phiên trên tập mã.",
 
-            "Về phân tích, hệ thống cài đặt ba nhóm mô hình dự báo giá gồm hồi quy "
-            "tuyến tính, mô hình ARIMA và mạng nơ-ron hồi quy LSTM, cùng một bộ "
-            "đánh giá trên tập kiểm tra tách theo thời gian và một sổ kiểm chứng "
-            "độc lập cho các dự báo đã công bố. Về kiểm thử chiến lược, đề tài xây "
-            "dựng khung backtest trung thực với nguyên tắc thực thi ở bar kế tiếp, "
-            "mô phỏng phí giao dịch và trượt giá, đường cơ sở mua và giữ tính trên "
-            "đúng những phiên và cùng điều kiện với chiến lược, và phương pháp kiểm "
-            "định walk-forward trượt theo thời gian. Cuối cùng, trợ lý AI được xây "
-            "dựng theo kiến trúc gọi công cụ với mười bảy công cụ, bảo đảm mọi con "
-            "số trong câu trả lời đến từ phép tính thật trên kho dữ liệu.",
+            "Ba mô hình dự báo: hồi quy tuyến tính, ARIMA, LSTM; đánh giá trên tập "
+            "tách theo thời gian. Backtest khớp lệnh ở phiên sau, có phí và trượt "
+            "giá, so với mua-và-giữ trên cùng phiên. Walk-forward trượt cửa sổ theo "
+            "thời gian. Trợ lý AI gọi 17 công cụ; số liệu lấy từ kho, không tự sinh.",
 
-            "Kết quả thu được trong đồ án được báo cáo nguyên văn, kể cả khi bất lợi. "
-            "Trên tập kiểm tra của AAPL, sai số tuyệt đối trung bình của ba mô hình "
-            "nằm trong khoảng 2,99 đến 3,28 đơn vị, còn tỷ lệ đúng hướng chỉ quanh "
-            "năm mươi phần trăm – gần như không có kỹ năng dự đoán chiều đi thị "
-            "trường vượt quá mức ngẫu nhiên ở tần suất ngày. Phép kiểm định walk-"
-            "forward đa mã trên 102 mã và 3.722 cửa sổ kiểm tra cho thấy cả hai "
-            "chiến lược đều không vượt được đường cơ sở mua và giữ: trung vị chênh "
-            "lệch theo cửa sổ là âm 2,45 phần trăm cho chiến lược giao cắt đường "
-            "trung bình động và âm 0,56 phần trăm cho chiến lược chỉ số sức mạnh tương "
-            "đối. Điều chiến lược thu được là giảm rủi ro, không phải tăng lợi nhuận: "
-            "trung vị sụt giảm lớn nhất là âm 4,71 và âm 2,12 phần trăm so với âm "
-            "12,14 phần trăm của đường cơ sở. Kết luận này không đổi theo nhóm thị "
-            "trường.",
+            "Trên tập kiểm tra AAPL, MAE ba mô hình khoảng 2,99–3,28; tỷ lệ đúng "
+            "hướng quanh 50%, tức gần mức đoán ngẫu nhiên trên bar ngày. Walk-forward "
+            "102 mã, 3.722 cửa sổ: hai chiến lược không vượt mua-và-giữ (trung vị "
+            "chênh lệch −2,45% giao cắt SMA và −0,56% RSI). Điểm thu được là giảm "
+            "sụt giảm (trung vị MDD −4,71% và −2,12% so với −12,14% của mua-và-giữ). "
+            "Kết luận giữ khi tách theo nhóm thị trường.",
 
-            "Ý nghĩa của đề tài không nằm ở một con số lợi nhuận đẹp, mà ở việc xây "
-            "dựng được một nền tảng đo lường đúng: dữ liệu thật và truy vết được, mô "
-            "hình được đánh giá trên dữ liệu chưa từng thấy, và hệ thống dám báo cáo "
-            "kết quả bất lợi cho chính mình.",
+            "Đóng góp chính là nền tảng đo: dữ liệu có nguồn, mô hình chỉ đánh giá "
+            "ngoài mẫu, kết quả xấu vẫn được ghi trong báo cáo.",
         ]
         keywords = ("Từ khóa: kho dữ liệu, kiến trúc Medallion, dự báo chứng khoán, "
                     "mạng nơ-ron hồi quy LSTM, kiểm thử chiến lược, kiểm định "

@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n";
 // So sai số của mô hình và phương pháp tham chiếu để đánh giá mức cải thiện.
 import { ForecastBaseline } from "@/types/forecasting";
 import { formatNumber, formatPercent } from "@/utils/format";
@@ -31,11 +32,12 @@ export function ForecastBaselinePanel({
   metrics: Record<string, number | null> | undefined;
   baseline: ForecastBaseline | null | undefined;
 }) {
+  const vi = useI18n().locale === "vi";
   if (!baseline?.available) {
     if (!baseline) return null;
     return (
       <div className="rounded border border-hairline bg-surface-2 p-4 text-small text-muted">
-        {baseline.reason ?? "Không đủ dữ liệu hold-out để tính baseline mùa."}
+        {vi ? "Chưa đủ dữ liệu để so sánh với phương pháp giữ nguyên giá." : baseline.reason ?? "Baseline unavailable."}
       </div>
     );
   }
@@ -47,62 +49,50 @@ export function ForecastBaselinePanel({
     modelMae != null && baselineMae != null && baselineMae > 0
       ? 1 - modelMae / baselineMae
       : null;
+  const modelDir = metrics?.directional_accuracy ?? null;
+  const naiveDir = baseline.directional_accuracy ?? null;
 
   // Chọn kết luận theo thông tin đánh giá hiện có.
-  const verdict = (() => {
-    if (skill === null) return null;
-    if (skill > 0.05) {
-      return {
-        tone: "text-up",
-        text: `Mô hình tốt hơn baseline mùa ${formatPercent(skill)}. Nó thực sự thêm thông tin so với cách đơn giản là "giá mai bằng giá hôm nay".`,
-      };
-    }
-    if (skill < -0.05) {
-      return {
-        tone: "text-negative",
-        text: `Mô hình TỆ hơn baseline mùa (${formatPercent(skill)}). Ở dữ liệu này, cách đơn giản là "giá mai bằng giá hôm nay" lại chính xác hơn mô hình.`,
-      };
-    }
-    return {
-      tone: "text-muted",
-      text: `Mô hình gần như ngang bằng baseline mùa (${formatPercent(skill)}). Đường dự báo gần như thẳng là kết quả đúng của một chuỗi giá hành xử như ngẫu nhiên, không phải lỗi vẽ biểu đồ.`,
-    };
-  })();
+  const difference = skill == null ? null : formatPercent(Math.abs(skill));
+  const verdict = skill == null ? null : skill === 0
+    ? (vi ? "Hai phương pháp có cùng MAE." : "Both methods have the same MAE.")
+    : vi
+      ? `Trên cùng tập kiểm tra, MAE của mô hình ${skill > 0 ? "thấp" : "cao"} hơn ${difference} so với phương pháp giữ nguyên giá.`
+      : `On this test set, model MAE is ${difference} ${skill > 0 ? "lower" : "higher"} than the baseline.`;
 
   return (
     <div className="rounded border border-hairline bg-surface-2 p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-display text-body font-semibold text-ink">
-          So với baseline mùa (hôm nay = mai)
+          {vi ? "Nếu giữ nguyên giá đóng cửa của phiên trước thì sao?" : "What if the next close equals the previous close?"}
         </h3>
         {baseline.sessions ? (
-          <span className="text-small text-muted">{baseline.sessions} phiên hold-out</span>
+          <span className="text-small text-muted">{baseline.sessions} {vi ? "phiên kiểm tra" : "test sessions"}</span>
         ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <div className="label">MAE mô hình</div>
+          <div className="label">{vi ? "MAE · mô hình" : "Model MAE"}</div>
           <div className="font-mono text-body font-semibold tabular-nums text-ink">
             {formatNumber(modelMae)}
           </div>
         </div>
         <div>
-          <div className="label">MAE baseline</div>
+          <div className="label">{vi ? "MAE · giữ nguyên giá" : "Baseline MAE"}</div>
           <div className="font-mono text-body font-semibold tabular-nums text-ink">
             {formatNumber(baselineMae)}
           </div>
         </div>
-        <div>
-          <div className="label">Skill score (1 - MAE mô hình / MAE baseline)</div>
-          <div className="font-mono text-body font-semibold tabular-nums text-ink">
-            {skill === null ? "—" : formatPercent(skill)}
-          </div>
-        </div>
       </div>
+      {modelDir != null || naiveDir != null ? (
+        <p className="mt-3 text-small text-muted">
+          {vi ? "Tỷ lệ đúng hướng của mô hình" : "Model direction accuracy"} {formatPercent(modelDir)} · {vi ? "Giữ nguyên giá" : "Baseline"} {formatPercent(naiveDir)}.
+        </p>
+      ) : null}
 
       {verdict ? (
-        <p className={`mt-3 text-small ${verdict.tone}`}>{verdict.text}</p>
+        <p className="mt-3 text-small text-ink">{verdict}</p>
       ) : null}
     </div>
   );

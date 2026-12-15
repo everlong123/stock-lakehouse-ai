@@ -60,6 +60,7 @@ class Prediction(Base):
     target_open_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     input_data_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    data_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     #: The last close the forecast was anchored on (the close of the session
     #: BEFORE the target session).
     reference_close: Mapped[float | None] = mapped_column(Double, nullable=True)

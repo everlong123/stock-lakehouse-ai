@@ -99,10 +99,10 @@ export function TechnicalAnalysisPage() {
 
   // Lưu lựa chọn bật chỉ báo và chu kỳ RSI.
   const [sma, setSma] = useState(true);
-  const [ema, setEma] = useState(true);
+  const [ema, setEma] = useState(false);
   const [rsiOn, setRsiOn] = useState(true);
-  const [macdOn, setMacdOn] = useState(true);
-  const [bb, setBb] = useState(true);
+  const [macdOn, setMacdOn] = useState(false);
+  const [bb, setBb] = useState(false);
   const [rsiPeriod, setRsiPeriod] = useState(14);
   // Truy vấn lại chỉ báo khi mã hoặc các tùy chọn thay đổi.
   const query = useQuery({
@@ -167,6 +167,8 @@ export function TechnicalAnalysisPage() {
           <span className="label">{t("analysis.rsi_period", locale)}</span>
           <Input
             type="number"
+            disabled={!rsiOn}
+            min={2}
             value={rsiPeriod}
             onChange={(e) => setRsiPeriod(Number(e.target.value))}
             className="w-16 font-mono"
@@ -206,17 +208,22 @@ export function TechnicalAnalysisPage() {
           <div className="section-head">
             <h2 className="section-title">RSI ({rsiPeriod})</h2>
             {latestRSI !== null ? (
-              <Badge variant={latestRSI > 70 ? "negative" : "default"}>
+              <Badge variant={latestRSI >= 70 ? "negative" : "default"}>
                 {latestRSI.toFixed(2)} ·{" "}
-                {latestRSI > 70
+                {latestRSI >= 70
                   ? t("analysis.overbought", locale)
-                  : latestRSI < 30
+                  : latestRSI <= 30
                     ? t("analysis.oversold", locale)
                     : t("analysis.neutral", locale)}
               </Badge>
             ) : null}
           </div>
           <div className="pt-4">
+              <p className="my-2 text-small leading-relaxed text-muted">
+                {locale === "vi"
+                  ? "RSI từ 70 trở lên cho thấy đà tăng mạnh, từ 30 trở xuống cho thấy đà giảm mạnh. Hai mốc này không xác nhận giá sắp đảo chiều."
+                  : "An RSI of 70 or more indicates strong gains, 30 or less strong losses. Neither threshold confirms a reversal."}
+              </p>
             {/*
               WHY THE RSI LINE IS INK AND NOT THE BRAND GREEN: RSI is a
               measure of the same direction the candles already use (blue

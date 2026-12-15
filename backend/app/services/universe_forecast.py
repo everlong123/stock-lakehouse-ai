@@ -19,6 +19,8 @@ from app.forecasting import light_forecast
 from app.forecasting.model_registry import model_directory
 from app.lakehouse import frame_cache
 from app.lakehouse.gold import GoldLayer
+from app.core.exceptions import NotFoundError
+from app.services.publication_quality import validate_publication_input
 
 # Logger ghi nhận tiến trình và lỗi theo tên mô-đun.
 logger = get_logger(__name__)
@@ -179,7 +181,8 @@ def run_universe_forecast(
         # Đọc dữ liệu Gold theo nhóm; dữ liệu rỗng hoặc lỗi đọc được tính là một lần thất bại.
         for symbol, gold in _forecast_frames(layer, target):
             symbol = symbol.upper()
-            if gold is None or gold.empty:
+            if isinstance(gold, Exception):
+                summary.errors.append(f"read {symbol}: {gold}")
                 summary.forecast_failed += 1
                 continue
 
@@ -192,6 +195,12 @@ def run_universe_forecast(
                 continue
 
             # Dùng cùng dữ liệu Gold cho từng mô hình có sẵn của mã.
+            try:
+                validate_publication_input(symbol, gold, layer.storage)
+            except Exception as exc:
+                summary.errors.append(f"quality {symbol}: {exc}")
+                summary.forecast_failed += 1
+                continue
             for name in available:
                 try:
                     # horizon=1 yêu cầu dự báo cho một phiên tiếp theo.
@@ -219,6 +228,7 @@ def run_universe_forecast(
                             "target_open_at": point.get("target_open_at"),
                             "input_data_end": point.get("input_data_end"),
                             "model_version": point.get("model_version"),
+                            "data_version": gold.attrs["data_version"],
                         }
                         try:
                             # Giao dịch lồng nhau cô lập lỗi của từng bản ghi; upsert thêm mới hoặc cập nhật.
@@ -235,9 +245,13 @@ def run_universe_forecast(
                                 name,
                                 exc,
                             )
+                            session.rollback()
                             summary.errors.append(f"store {symbol}/{name}: {exc}")
                 # Lỗi của một mô hình không dừng xử lý các mô hình hoặc mã còn lại.
+                except NotFoundError:
+                    summary.forecast_failed += 1
                 except Exception as exc:  # noqa: BLE001 - one model must not stop the pass
+                    summary.errors.append(f"forecast {symbol}/{name}: {exc}")
                     logger.warning(
                         "Universe forecast failed for %s/%s: %s", symbol, name, exc
                     )
@@ -272,6 +286,8 @@ def run_universe_forecast(
         # Chấm các dự báo đến hạn chưa được chấm và thu thập lỗi theo mã.
         scored = score_all()
         summary.scored = int(scored.get("scored") or 0)
+        if scored.get("reason") and scored["reason"] != "Nothing to score.":
+            summary.errors.append(f"score: {scored['reason']}")
         for failure in scored.get("failed") or []:
             summary.errors.append(f"score {failure.get('symbol')}: {failure.get('reason')}")
     except Exception as exc:  # noqa: BLE001
@@ -312,8 +328,7 @@ def _forecast_frames(layer, symbols, batch_size: int = 32):
                     frames[symbol] = future.result()
                 except Exception as exc:
                     logger.warning("Cannot read forecast input for %s: %s", symbol, exc)
-                    # Đánh dấu lỗi đọc bằng None để vòng dự báo xử lý như dữ liệu thiếu.
-                    frames[symbol] = None
+                    frames[symbol] = exc
             # Trả dữ liệu theo thứ tự mã ban đầu, không theo thứ tự các tác vụ hoàn thành.
             for symbol in group:
                 yield symbol, frames[symbol]

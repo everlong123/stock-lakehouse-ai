@@ -154,6 +154,9 @@ class Settings(BaseSettings):
     #     (966 symbols) once per day; keep AUTO_REFRESH_ON_START=0 so boot stays fast.
     # Bật làm mới dữ liệu tự động trong nền.
     auto_refresh_enabled: bool = True
+    # Who owns the EOD batch. `inprocess` = FastAPI thread (start-all.ps1).
+    # `airflow` / `cron` = dedicated orchestrator; the API must not also refresh.
+    orchestrator: Literal["inprocess", "airflow", "cron"] = "inprocess"
 
     # Automatic next-session forecasting.
     #

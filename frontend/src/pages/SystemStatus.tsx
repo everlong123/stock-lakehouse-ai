@@ -13,6 +13,7 @@ import { errorMessage } from "@/api/client";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Loading } from "@/components/common/Loading";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PipelineStatus } from "@/components/quality/PipelineStatus";
 import { QualityGatePanel } from "@/components/quality/QualityGatePanel";
 import { Badge } from "@/components/ui/badge";
 import { useI18n, t } from "@/lib/i18n";
@@ -69,6 +70,13 @@ function ServiceRow({
   sublabel?: string;
 }) {
   const ok = isHealthy(status);
+  const failed = ["disconnected", "failed", "unavailable"].includes(status);
+  const vi = useI18n().locale === "vi";
+  const labels: Record<string, string> = {
+    multi_source: "Nhiều nguồn", online: "Hoạt động", connected: "Đã kết nối", disconnected: "Mất kết nối",
+    local_storage_mode: "Lưu cục bộ", local_tool_router: "Xử lý cục bộ", gemini_free: "Cục bộ và Gemini",
+    unavailable: "Chưa kiểm tra được", passed: "Đạt", warning: "Cảnh báo", failed: "Không đạt", unknown: "Chưa rõ",
+  };
 
   return (
     <li className="flex items-center gap-4 border-b border-hairline py-3 last:border-b-0">
@@ -81,17 +89,17 @@ function ServiceRow({
       </span>
 
       <div className="min-w-0 flex-1">
-        <div className="truncate text-small font-semibold text-ink">{label}</div>
+        <div className="break-words text-small font-semibold text-ink">{label}</div>
         {sublabel ? (
-          <div className="truncate font-mono text-label text-muted">{sublabel}</div>
+          <div className="text-small text-muted">{sublabel}</div>
         ) : null}
       </div>
 
       <div className="shrink-0 text-right">
         <div
-          className={`font-mono text-label capitalize ${ok ? "text-primary" : "text-muted"}`}
+          className={`text-small ${failed ? "text-negative" : ok ? "text-primary" : "text-muted"}`}
         >
-          {status.replaceAll("_", " ")}
+          {(vi && labels[status]) || status.replaceAll("_", " ")}
         </div>
       </div>
 
@@ -119,6 +127,7 @@ export function SystemStatusPage() {
     return <ErrorState message={errorMessage(query.error, t("dashboard.err_connect", locale))} />;
 
   const data = query.data || {};
+  const vi = locale === "vi";
   const counts = (data.counts as Record<string, number>) || {};
   // Hiển thị nguyên văn cảnh báo của máy chủ khi MinIO gián đoạn và dữ liệu đang đọc là bản lưu cục bộ.
   const freshnessWarning = data.data_freshness_warning as string | undefined;
@@ -136,32 +145,25 @@ export function SystemStatusPage() {
       key: "mysql",
       label: t("system.mysql", locale),
       icon: <Database size={15} />,
-      sublabel: "PostgreSQL / MySQL",
+      sublabel: vi ? "Cơ sở dữ liệu" : "Database",
     },
     {
       key: "minio",
-      label: t("system.minio", locale),
+      label: vi ? "Kho lưu trữ" : "Storage",
       icon: <HardDrive size={15} />,
-      sublabel: data.storage_backend === "minio" ? "S3 Compatible" : "Local filesystem",
+      sublabel: data.storage_backend === "minio" ? "MinIO (S3)" : (vi ? "Tệp trên máy chủ" : "Local files"),
     },
     {
       key: "data_source",
       label: t("system.data_source", locale),
       icon: <Activity size={15} />,
-      // WHY the guard: `/system/status` returns `data_source` as an OBJECT
-      // ({label, status}), like every other service entry - not as a plain
-      // string. `String(obj)` on it renders the literal text "[object
-      // Object]", which is what this page used to show.
-      sublabel:
-        typeof data.data_source === "object" && data.data_source !== null
-          ? String((data.data_source as { status?: string })?.status ?? "?")
-          : String(data.data_source || "?"),
+      sublabel: vi ? "Nguồn được cấu hình" : "Configured provider",
     },
     {
       key: "ai_agent",
       label: t("system.ai_agent", locale),
       icon: <Sparkles size={15} />,
-      sublabel: String((data.ai_agent as { status?: string })?.status || "?"),
+      sublabel: vi ? "Cách xử lý câu hỏi" : "Question routing",
     },
     {
       // WHY THE DATA QUALITY ROW IS IN THE SERVICE LIST: every other row
@@ -180,10 +182,15 @@ export function SystemStatusPage() {
   ];
 
   // Tổng hợp số lượng theo từng lớp dữ liệu lakehouse.
+  const stats = (data.layer_stats ?? {}) as Record<string, Record<string, number>>;
+  const fmt = (value: number) => value.toLocaleString(vi ? "vi-VN" : "en-US");
   const layerCounts = [
-    { key: "bronze", label: t("system.bronze", locale) },
-    { key: "silver", label: t("system.silver", locale) },
-    { key: "gold", label: t("system.gold", locale) },
+    { key: "bronze", name: "Bronze", title: vi ? "Tiếp nhận" : "Ingest",
+      detail: vi ? "Lưu dữ liệu gốc từ nhà cung cấp cùng thời điểm thu thập." : "Preserve source data and the time of collection." },
+    { key: "silver", name: "Silver", title: vi ? "Làm sạch" : "Clean",
+      detail: vi ? "Chuẩn hóa dữ liệu theo phiên và loại bỏ bản ghi trùng." : "Standardize trading sessions and remove duplicate records." },
+    { key: "gold", name: "Gold", title: vi ? "Phân tích" : "Analyze",
+      detail: vi ? "Tính chỉ báo và tạo các biến đầu vào cho mô hình dự báo." : "Compute indicators and prepare inputs for forecasting models." },
   ];
 
   return (
@@ -199,7 +206,7 @@ export function SystemStatusPage() {
         title={t("system.title", locale)}
         subtitle={
           locale === "vi"
-            ? "Trạng thái các dịch vụ của Anchor. Tự làm mới mỗi 15 giây."
+            ? "Trang đọc trạng thái mỗi 15 giây. Kết quả kiểm tra dữ liệu có thời điểm riêng. Xem phiên gần nhất của từng mã để biết độ mới của giá."
             : "Status of all Anchor services. Auto-refresh every 15s."
         }
         aside={
@@ -207,7 +214,7 @@ export function SystemStatusPage() {
             <span className="dot dot-live" />
             {query.isFetching
               ? (locale === "vi" ? "Đang làm mới" : "Refreshing")
-              : (locale === "vi" ? "Trực tiếp" : "Live")}
+              : (locale === "vi" ? "Tự cập nhật" : "Auto-refresh")}
           </span>
         }
       />
@@ -238,34 +245,62 @@ export function SystemStatusPage() {
             <div className="text-body font-semibold text-negative">
               {locale === "vi" ? "Dữ liệu có thể đã cũ" : "The data may be out of date"}
             </div>
-            <p className="mt-1 text-body leading-relaxed text-ink">{freshnessWarning}</p>
+            <p className="mt-1 text-body leading-relaxed text-ink">{vi ? "Hệ thống đang đọc bản lưu cục bộ. Giá có thể chưa bao gồm các phiên mới nhất." : freshnessWarning}</p>
           </div>
         </div>
       )}
 
-      {/* ── The layer counts ─────────────────────────────────────────
-          Three numbers that answer "how much data does this system
-          actually hold". They are the first thing a reader of a status
-          page wants, so they sit above the service checklist rather
-          than beside it in a narrow column. */}
-      <div className="grid grid-cols-3 gap-6 border-y border-hairline py-6">
-        {layerCounts.map(({ key, label }) => (
-          <div key={key} className="min-w-0">
-            <div className="label">{label}</div>
-            <div className="mt-1 font-mono text-heading font-semibold tabular-nums text-ink">
-              {(counts[key] ?? 0).toLocaleString("en-US")}
-            </div>
-          </div>
-        ))}
-      </div>
+      <section>
+        <h2 className="section-title">{vi ? "Dữ liệu đi qua ba tầng như thế nào?" : "How data moves through the lakehouse"}</h2>
+        <ol className="mt-4 grid gap-5 md:grid-cols-3">
+          {layerCounts.map(({ key, name, title, detail }, index) => (
+            <li key={key} className="relative flex flex-col rounded-lg border border-hairline bg-surface p-4">
+              <div className="flex items-center gap-3">
+                <span className="rounded bg-primary/10 px-2 py-1 font-mono text-small font-semibold text-primary">0{index + 1}</span>
+                <h3 className="font-semibold text-ink">{name} · {title}</h3>
+              </div>
+              <p className="my-3 flex-1 text-small leading-relaxed text-muted">{detail}</p>
+              <div className="border-t border-hairline pt-3 text-small tabular-nums">
+                {stats[key] ? <>
+                  <div className="font-semibold text-ink">{fmt(stats[key].symbols)} {vi ? "mã" : "symbols"} · {fmt(stats[key].partitions)} {vi ? "phân vùng tháng" : "monthly partitions"}</div>
+                  <div className="my-1 text-muted">{fmt(Math.round(stats[key].bytes / 1e7) / 100)} GB · {vi ? "toàn tầng" : "entire layer"}</div>
+                  {stats[key].missing > 0 && <p className="text-negative">{vi ? "Thiếu tệp được tham chiếu" : "Missing references"} · {stats[key].missing}</p>}
+                </> : <div>{data.counts_state === "ready"
+                  ? (vi ? "Chưa có thống kê phân vùng" : "Partition statistics unavailable")
+                  : (vi ? "Đang thống kê phân vùng" : "Counting partitions")}</div>}
+                <details className="mt-2 text-muted">
+                  <summary className="cursor-pointer">{vi ? "Chi tiết lưu trữ" : "Storage details"}</summary>
+                  <p className="mt-2">{data.counts_state === "pending" || !(counts[key] >= 0) ? "—" : fmt(counts[key])} {vi ? "tệp, gồm cả siêu dữ liệu" : "files including metadata"}</p>
+                  {key === "gold" && <p className="mt-2">{vi
+                    ? "Gold lưu cả tệp dữ liệu và các phiên bản của chúng. Danh sách tệp đang dùng cho từng mã giúp hệ thống đọc đúng phiên bản."
+                    : "Gold retains versions for reproducible forecasts. Each symbol has a list of active files."}
+                    {stats[key]?.versions != null && <strong> {fmt(stats[key].versions)} {vi ? "tệp trong kho phiên bản." : "versioned files."}</strong>}
+                  </p>}
+                </details>
+              </div>
+              {index < 2 && <span aria-hidden className="absolute -bottom-6 left-1/2 rotate-90 text-primary md:-right-5 md:bottom-auto md:left-auto md:top-1/2 md:rotate-0">→</span>}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-small leading-relaxed text-muted">
+          {data.counts_state === "stale" && (vi ? "Đang cập nhật số liệu từ lần đếm trước. " : "Refreshing previous counts. ")}
+          {vi ? "Mỗi phân vùng chứa dữ liệu một tháng của một mã đang hỗ trợ. Dung lượng bao gồm cả lịch sử và phiên bản lưu trữ." : "Each partition covers one month for one supported symbol. Storage includes archived data and versions."}
+        </p>
+      </section>
+
+      {data.orchestrator === "airflow" ? <PipelineStatus value={data.airflow} /> : (
+        <p className="text-small text-muted">
+          {vi ? "Cơ chế lập lịch" : "Scheduling mode"} · {String(data.orchestrator ?? "—")}
+        </p>
+      )}
 
       {/* Services: one checklist column, on the left. */}
-      <div className="grid gap-12 xl:grid-cols-3">
-        <section className="xl:col-span-2">
+      <div className="grid gap-10 xl:grid-cols-2">
+        <section className="min-w-0">
           <div className="section-head">
-            <h2 className="section-title">Services</h2>
+            <h2 className="section-title">{vi ? "Trạng thái hệ thống" : "Services"}</h2>
             <span className="font-mono text-label uppercase text-muted">
-              {services.length} mã
+              {services.length} {vi ? "thành phần" : "components"}
             </span>
           </div>
           <ul className="pt-2">
@@ -274,7 +309,7 @@ export function SystemStatusPage() {
               return (
                 <ServiceRow
                   key={s.key}
-                  label={info?.label || s.label}
+                  label={s.label}
                   status={info?.status || "unknown"}
                   icon={s.icon}
                   sublabel={s.sublabel}
@@ -289,7 +324,7 @@ export function SystemStatusPage() {
               is right. It moved into this column because it is the
               counterpart of the service checklist: "the services are up"
               and "the data is good" are two different claims. */}
-          <QualityGatePanel />
+          <QualityGatePanel latestRunId={(data.airflow as { run_id?: string } | undefined)?.run_id} />
         </aside>
       </div>
 
@@ -300,17 +335,17 @@ export function SystemStatusPage() {
             <div className="flex items-center gap-3">
               <Activity size={16} className="text-primary" />
               <h2 className="section-title">
-                {locale === "vi" ? "Lần chạy pipeline gần nhất" : "Last pipeline run"}
+                {locale === "vi" ? "Lượt nạp gần nhất có nhật ký cục bộ" : "Latest locally logged ingestion"}
               </h2>
             </div>
             <Badge variant={lastRun.status === "success" ? "primary" : "negative"}>
-              {String(lastRun.status ?? "?")}
+              {vi && lastRun.status === "success" ? "Thành công" : vi && lastRun.status === "failed" ? "Thất bại" : String(lastRun.status ?? "—")}
             </Badge>
           </div>
 
           <div className="mt-4 grid gap-6 border-y border-hairline py-6 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <div className="label">Run ID</div>
+              <div className="label">{vi ? "Mã lần chạy" : "Run ID"}</div>
               <div className="mt-1 truncate font-mono text-small font-medium text-ink">
                 {String(lastRun.run_id ?? "?")}
               </div>
@@ -319,7 +354,7 @@ export function SystemStatusPage() {
               </div>
             </div>
             <div>
-              <div className="label">Symbols</div>
+              <div className="label">{vi ? "Các mã đã xử lý" : "Symbols"}</div>
               <div className="mt-1 truncate font-mono text-small font-medium text-ink">
                 {Array.isArray(lastRun.symbols_processed)
                   ? (lastRun.symbols_processed as string[]).join(", ")
@@ -327,15 +362,15 @@ export function SystemStatusPage() {
               </div>
             </div>
             <div>
-              <div className="label">Bronze records</div>
+              <div className="label">{vi ? "Số bản ghi gốc" : "Bronze records"}</div>
               <div className="mt-1 font-mono text-small font-medium tabular-nums text-ink">
-                {Number(lastRun.bronze_records ?? 0).toLocaleString()}
+                {lastRun.bronze_records == null ? "—" : Number(lastRun.bronze_records).toLocaleString()}
               </div>
             </div>
             <div>
-              <div className="label">Quality</div>
+              <div className="label">{vi ? "Điểm chất lượng của lần chạy" : "Quality score"}</div>
               <div className="mt-1 font-mono text-small font-medium tabular-nums text-ink">
-                {(Number(lastRun.quality_score ?? 0)).toFixed(1)}%
+                {lastRun.quality_score == null ? "—" : Number(lastRun.quality_score).toFixed(1) + "%"}
               </div>
             </div>
           </div>

@@ -1,0 +1,15 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF", "lineColor": "#6C8EBF"}}}%%
+flowchart TB
+  subgraph L1["Dự báo"]
+    A["target = close.shift(-1)"] --> B["Chia tập theo thời gian"]
+    B --> C["Scaler chỉ fit trên train"]
+  end
+  subgraph L2["Backtest"]
+    D["Tín hiệu bar t"] --> E["Khớp lệnh bar t+1"]
+    E --> F["Tham số chọn trên train"]
+  end
+  subgraph L3["Kiểm chứng"]
+    G["Tổng PnL = vốn cuối − vốn đầu"]
+    H["Mua và giữ cùng phiên, cùng phí"]
+  end
+  L1 --> L2 --> L3

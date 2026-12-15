@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useI18n } from "@/lib/i18n";
 import { shortDate } from "@/utils/format";
 
 interface PriceChartProps {
@@ -58,6 +59,7 @@ const tooltipStyle = {
  */
 export function PriceChart({ data }: PriceChartProps) {
   // Giảm chi phí hiển thị bằng cách tắt hiệu ứng với nhiều điểm dữ liệu.
+  const vi = useI18n().locale === "vi";
   const animate = data.length <= 200;
   return (
     <div className="h-80 w-full">
@@ -80,7 +82,7 @@ export function PriceChart({ data }: PriceChartProps) {
             stroke="hsl(var(--primary))"
             strokeWidth={2}
             dot={false}
-            name="Close"
+            name={vi ? "Giá đóng cửa" : "Close"}
             connectNulls
             isAnimationActive={animate}
             animationDuration={600}
@@ -100,7 +102,7 @@ export function PriceChart({ data }: PriceChartProps) {
             strokeWidth={1}
             strokeDasharray="2 4"
             dot={false}
-            name="BB Upper"
+            name={vi ? "Biên trên Bollinger" : "BB Upper"}
             connectNulls
             isAnimationActive={animate}
             animationDuration={600}
@@ -112,7 +114,7 @@ export function PriceChart({ data }: PriceChartProps) {
             strokeWidth={1}
             strokeDasharray="2 4"
             dot={false}
-            name="BB Lower"
+            name={vi ? "Biên dưới Bollinger" : "BB Lower"}
             connectNulls
             isAnimationActive={animate}
             animationDuration={600}

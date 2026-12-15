@@ -172,6 +172,25 @@ def test_no_window_is_reported_as_a_failure_for_missing_bars() -> None:
         )
 
 
+def test_sixty_calendar_train_days_still_scores_windows(monkeypatch) -> None:
+    """UI minimum train=60 is calendar days; do not demand 60 trading bars."""
+    frame = _frame()
+    validator = WalkForwardValidator(
+        train_period_days=60,
+        test_period_days=120,
+        step_days=60,
+        min_train_bars=60,
+        min_test_bars=20,
+    )
+    monkeypatch.setattr(
+        validator, "_load_data", lambda symbol, start_date, end_date: frame.copy()
+    )
+    result = validator.run("TEST", "ma_crossover", parameters={"short_window": 20, "long_window": 50})
+    summary = result["summary"]
+    assert summary["windows_compared"] > 0
+    assert summary["failed_windows"] == 0
+
+
 def test_the_full_run_produces_no_failed_windows(monkeypatch) -> None:
     """The end-to-end run must not report failed windows."""
     frame = _frame()

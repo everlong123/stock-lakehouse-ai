@@ -96,6 +96,7 @@ def test_training_windows_include_the_last_valid_sequence():
 
 def test_full_fit_evaluates_before_refit_and_cannot_see_beyond_cutoff(monkeypatch, tmp_path):
     frame = make_ohlcv(220)
+    frame.attrs["data_version"] = "test-gold-version"
     frame["target_close_next"] = frame.close.shift(-1)
     boundary = frame.timestamp.iloc[160]
     traces = []
@@ -117,6 +118,7 @@ def test_full_fit_evaluates_before_refit_and_cannot_see_beyond_cutoff(monkeypatc
     monkeypatch.setattr(trainer, "save_registry_record", MagicMock())
     record = trainer.train_model("AAPL", "linear_regression", end_date=boundary, full_fit=True)
     assert [x[0] for x in traces] == ["fit", "evaluate", "fit"]
+    assert record["data_version"] == frame.attrs["data_version"]
     assert traces[-1][2] == pytest.approx(frame.close.iloc[160])
     assert record["test_target_end"] <= boundary
     assert (tmp_path / "evaluation" / "model.joblib").exists()
@@ -270,7 +272,7 @@ def test_symbol_enumeration_only_returns_stored_unique_tickers(monkeypatch, tmp_
     storage = LocalStorageBackend(root=tmp_path)
     storage.write_parquet("bronze", "symbol=AAPL/year=2026/month=11/part.parquet", make_ohlcv(2))
     monkeypatch.setattr(stocks, "get_storage_backend", lambda: storage)
-    monkeypatch.setattr(stocks, "GLOBAL_SYMBOLS", ["AAPL", "AAPL", "MSFT"])
+    monkeypatch.setattr(stocks, "configured_universe", lambda: ["AAPL", "MSFT"])
     assert stocks._available_symbols() == ["AAPL"]
 
 

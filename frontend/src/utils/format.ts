@@ -159,10 +159,10 @@ const VN_TICKERS = new Set([
   "SSI", "VCI", "HCM", "BCM", "VJC", "ACB", "SHB", "VPB", "EIB", "OCB",
   "LPB", "STB", "BMP", "DGC", "GMD", "PVT", "DPM", "DCM", "REE", "KDH",
   "NLG", "PC1", "PNJ", "FRT", "VGC", "CTR", "SBT", "HSG", "NKG", "GVR",
-  "VCS", "TNH", "DHA", "DXG", "HNG", "PVD", "PVS", "PVC", "PGS", "PXS",
+  "VCS", "TNH", "DHA", "DXG", "HNG", "PVD", "PVS", "PVC", "PGS", "NSC", "PXS",
   "PVE", "PVB", "BFC", "DBC", "HAB", "TSC", "LIX", "NET", "VTO", "SGT",
   "VIB", "MSB", "CII", "DIG", "HDG", "HQC", "IDC", "KBC", "LDG", "PHR",
-  "SZC",
+  "SZC", "CMG",
 ]);
 
 /**

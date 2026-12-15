@@ -50,15 +50,15 @@
 @layer base {
   :root {
     /* ── Colour roles · LIGHT ──────────────────────────────────────── */
-    --canvas:      222 24% 96%;   /* #F1F3F8 — page background         */
-    --surface:     222 33% 99.4%; /* #FCFDFF — cards, panels            */
-    --surface-2:   222 22% 94.5%; /* #EFF1F6 — recessed, table heads    */
-    --surface-3:   222 20% 91%;   /* #E4E8F0 — hover, active tint      */
-    --ink:         223 42% 11%;   /* #121828 — headings, body           */
-    --muted:       221 12% 42%;   /* #5C6578 — secondary text          */
-    --hairline:    222 20% 88%;   /* #DFE3EC — 1px borders             */
-    --primary:     226 68% 42%;   /* #2B4BC4 — the one accent          */
-    --primary-2:   228 66% 34%;   /* #1E37A6 — gradient end, hover      */
+    --canvas:      210 18% 97%;   /* giấy xám lạnh, không kem cliché   */
+    --surface:     0 0% 100%;
+    --surface-2:   210 16% 94.5%;
+    --surface-3:   210 14% 90%;
+    --ink:         215 32% 14%;
+    --muted:       215 10% 38%;
+    --hairline:    214 14% 86%;
+    --primary:     204 72% 32%;   /* teal-navy: thị trường, không neon */
+    --primary-2:   204 74% 24%;
     --on-primary:  0 0% 100%;     /* #FFFFFF — text on primary         */
     --negative:    0 72% 48%;     /* #D92D20 — falling prices only     */
     --up:          152 58% 34%;   /* #1F9D57 — rising prices only       */
@@ -85,11 +85,11 @@
        so `label` is a caption size, and the display size grew because the
        quote price is the biggest object on a quote page and it was losing
        to the chrome around it. */
-    --fs-display: 44px;
-    --fs-heading: 28px;
-    --fs-body:    17px;
+    --fs-display: 36px;
+    --fs-heading: 22px;
+    --fs-body:    16px;
     --fs-small:   15px;
-    --fs-label:   13px;
+    --fs-label:   14px;
 
     /* ── Spacing — base 4px ──────────────────────────────────────── */
     --sp-1:  4px;
@@ -133,15 +133,15 @@
    * as loud as it is in light mode.
    */
   [data-theme="dark"] {
-    --canvas:      223 26% 7.5%;  /* #0B0E16 — page background        */
-    --surface:     223 22% 11%;   /* #141824 — cards, panels          */
-    --surface-2:   223 19% 14.5%; /* #1C2130 — recessed, table heads  */
-    --surface-3:   223 17% 19%;   /* #262C3D — hover, active tint     */
-    --ink:         220 30% 95%;   /* #F0F3FA — headings, body          */
-    --muted:       220 14% 66%;   /* #A2AABD — secondary text         */
-    --hairline:    223 16% 21%;   /* #2B3142 — 1px borders            */
-    --primary:     222 92% 68%;   /* #7FA8FF — the accent, lightened  */
-    --primary-2:   226 88% 60%;   /* #5C8BF5 — gradient end           */
+    --canvas:      210 18% 8%;
+    --surface:     210 16% 11.5%;
+    --surface-2:   210 14% 15%;
+    --surface-3:   210 12% 20%;
+    --ink:         210 20% 94%;
+    --muted:       210 10% 68%;
+    --hairline:    210 12% 22%;
+    --primary:     186 48% 48%;
+    --primary-2:   186 50% 38%;
     --on-primary:  225 50% 9%;    /* #0C1224 — dark text on the accent*/
     --negative:    0 84% 63%;     /* #FF6B5E — falling prices         */
     --up:          150 62% 52%;   /* #3DD68C — rising prices          */
@@ -190,7 +190,7 @@
     letter-spacing: -0.01em;
     margin: 0;
   }
-  h1 { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; }
+  h1 { font-size: var(--fs-display); line-height: 1.15; font-weight: 600; }
   h2 { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; }
   h3 { font-size: var(--fs-body); line-height: 1.6; font-weight: 600; }
 
@@ -264,12 +264,11 @@
     @apply font-display text-heading font-semibold text-ink;
   }
   .section-sub {
-    @apply mt-1.5 text-small text-muted;
+    @apply mt-1 max-w-2xl text-small text-muted;
   }
 
-  /* ── The label: uppercase, tracked, 13px. Every UI caption. ─────── */
   .label {
-    @apply font-mono text-label uppercase text-muted;
+    @apply text-label font-medium tracking-normal text-muted;
   }
 
   /* ── Buttons: four variants, one filled accent per view ──────────── */
@@ -316,7 +315,7 @@
   }
   .table thead th {
     @apply whitespace-nowrap border-b border-hairline bg-surface-2 px-4 py-3
-           text-label font-semibold uppercase text-muted;
+           text-label font-medium text-muted;
   }
   .table tbody td {
     @apply border-b border-hairline px-4 py-2.5 align-middle;
@@ -354,7 +353,7 @@
     @apply inline-flex items-center rounded border border-hairline bg-surface p-1;
   }
   .segmented-item {
-    @apply rounded px-3 py-1 font-mono text-label uppercase text-muted transition-colors;
+    @apply rounded px-3 py-1.5 text-small font-medium text-muted transition-colors;
   }
   .segmented-item:hover { @apply bg-surface-2 text-ink; }
   .segmented-item[aria-selected="true"],
@@ -385,9 +384,9 @@
      surface is neutral and only applies to the inactive items.
      ─────────────────────────────────────────────────────────────────── */
   .navtab {
-    @apply inline-flex min-h-10 min-w-max items-center justify-center gap-2
+    @apply inline-flex min-h-11 min-w-max items-center justify-center gap-2
            whitespace-nowrap rounded-lg border border-transparent bg-transparent
-           px-4 text-small font-medium text-muted transition-colors;
+           px-3.5 text-small font-medium text-muted transition-colors;
   }
   .navtab:hover { @apply bg-surface-2 text-ink; }
   .navtab[aria-current="page"] {
@@ -542,19 +541,7 @@
      still one colour to the eye, and nothing casts a shadow over the
      data. */
   .app-canvas {
-    background:
-      radial-gradient(
-        1200px 600px at 12% -8%,
-        hsl(var(--primary) / 0.07) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        1000px 500px at 92% 0%,
-        hsl(var(--primary) / 0.045) 0%,
-        transparent 55%
-      ),
-      hsl(var(--canvas));
-    background-attachment: fixed;
+    background: hsl(var(--canvas));
   }
 
   /* ── The hover lift ───────────────────────────────────────────────

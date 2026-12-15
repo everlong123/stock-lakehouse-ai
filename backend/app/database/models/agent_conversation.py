@@ -18,6 +18,7 @@ class AgentConversation(Base):
     __tablename__ = "agent_conversations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    owner_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     # WHY MEDIUMTEXT AND NOT TEXT
     # --------------------------

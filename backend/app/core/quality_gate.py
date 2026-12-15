@@ -1,93 +1,13 @@
-"""The data quality gate: what the lakehouse knows about its own cleanliness.
+"""Six internal checks plus a rotating comparison with the provider.
 
-WHY THIS FILE EXISTS
---------------------
-The lakehouse had excellent verification TOOLS:
+The internal checks cover rejected rows, layer agreement, OHLCV integrity,
+freshness, source agreement and possible mid-session snapshots. A separate
+check compares shared sessions on a rotating sample plus previous problems.
+Selection does not imply successful verification. Provider totals distinguish
+symbols from sessions.
 
-* ``scripts/verify_against_source.py`` re-fetches every symbol from the live
-  provider and compares Bronze/Silver/Gold/API bar by bar;
-* ``app/lakehouse/plausibility.py`` rejects rows that cannot be real market
-  data (a VND quote divided by 1000, a 1970 timestamp);
-* ``scripts/check_layer_divergence.py`` compares the three layers against each
-  other.
-
-All three are correct, and all three are MANUAL. Nobody runs them before
-shipping, and when they are run, their output lands in a terminal nobody
-reads again. So the system could be wrong and would still look fine - which
-is exactly the failure mode this project is not allowed to have.
-
-What was missing is the QUESTION, not the machinery:
-
-    "Is the data currently in the lakehouse clean, and since WHEN?"
-
-This module answers it, continuously, from evidence the lakehouse already
-carries. It answers it WITHOUT inventing a number: every metric below is
-computed from stored rows, stored quality reports, or a live provider call.
-
-WHAT THE GATE CHECKS
---------------------
-Six independent checks, because they fail for different reasons:
-
-1. ``plausibility``   - the rows that Bronze's screen rejected, per symbol,
-   read from ``bronze/_quality/rejected_rows.json``.
-2. ``layer_agreement``- do Bronze, Silver and Gold hold the SAME close for the
-   same trading session? A provider restatement that Bronze absorbed but
-   Silver never rebuilt is invisible to every other check.
-3. ``integrity``      - do the stored rows still satisfy the market's own
-   rules (``low <= open/close <= high``, ``volume >= 0``, one bar per
-   session, a monotonic series)?
-4. ``freshness``      - does each symbol hold a bar for a recent session? A
-   symbol whose newest bar is a month old is not wrong, but it IS stale, and
-   a stale symbol silently poisons every indicator computed over it.
-5. ``source_agreement`` - do two providers that both serve a symbol agree on
-   its close?
-6. ``forming_snapshots`` - does Bronze hold a daily bar that was captured
-   while its session was still running? A frozen mid-session snapshot looks
-   like a provider disagreement but is a different defect, so it is named
-   separately - see the module docstring of
-   ``app/lakehouse/forming_bar.py``.
-
-WHY THE GATE DOES NOT RE-FETCH THE WHOLE UNIVERSE
--------------------------------------------------
-``verify_against_source.py`` re-fetches the provider for every symbol, which
-is the strongest check available - and it is slow, because it makes a
-network call per symbol. A gate that runs every hour cannot afford that.
-
-So the gate runs on a ROTATION: each pass checks a slice of the universe
-against the live provider, and the slices are cumulative. A full sweep
-therefore completes every N passes while each individual pass stays cheap.
-The rotation is persisted, so a restart does not re-check the same symbols
-and skip others.
-
-The other four checks are cheap enough to run over the WHOLE universe on
-every pass, because they read what is already stored.
-
-HOW THE VERDICT IS DERIVED
---------------------------
-A gate that only produces numbers is a dashboard nobody reads. This one
-produces a VERDICT: ``passed``, ``warning`` or ``failed``, plus the reason.
-
-The rule is deliberately asymmetric, mirroring the one used everywhere else
-in this codebase (see ``app/forecasting/sessions.py``): a false alarm is
-cheap and visible, a missed defect is expensive and silent. So:
-
-* ``failed``    - a symbol holds data that is provably wrong (the three
-  layers disagree on a price, a row violates the OHLC rules, a symbol's
-  newest bar is absent from the layer that serves it). Something must be
-  fixed.
-* ``warning``   - the data is usable but not clean: a symbol is stale, a row
-  was rejected by the plausibility screen, the provider has since revised a
-  bar. Nothing is wrong, but something should be looked at.
-* ``passed``    - every check succeeded.
-
-NO FABRICATED METRICS
----------------------
-Every number here is counted from stored objects or a live provider. If a
-check cannot run - MinIO is down, the provider is unreachable - the gate says
-so and marks the check as ``unavailable``. It does NOT report zero, and it
-does NOT report a passing score for a check that never ran. A gate that
-reports "100% clean" because it could not look at anything is worse than no
-gate at all.
+The aggregate severity is unavailable, failed, warning, then passed. Retain
+every individual result so an outage cannot conceal a known discrepancy.
 """
 
 # Cho phép dùng chú thích kiểu dưới dạng tham chiếu chưa cần đánh giá ngay.
@@ -216,7 +136,7 @@ class CheckResult:
 class QualityGateReport:
     """The whole gate: every check, the verdict, and when it ran."""
 
-    #: ``passed``, ``warning`` or ``failed``.
+    #: ``passed``, ``warning``, ``failed`` or ``unavailable``.
     verdict: str = "passed"
     #: When the gate ran (UTC).
     checked_at: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -226,6 +146,7 @@ class QualityGateReport:
     checks: dict[str, CheckResult] = field(default_factory=dict)
     #: The symbols the provider comparison covered this pass.
     provider_batch: list[str] = field(default_factory=list)
+    airflow_run_id: str | None = None
 
     # Chuyển dữ liệu sang dict để thuận tiện tuần tự hóa và trả về qua API.
     def to_dict(self) -> dict:
@@ -236,6 +157,7 @@ class QualityGateReport:
             "checks": {name: result.to_dict() for name, result in self.checks.items()},
             "provider_batch_size": len(self.provider_batch),
             "provider_batch": list(self.provider_batch),
+            "airflow_run_id": self.airflow_run_id,
         }
 
     # Chuyển báo cáo thành JSON có thụt lề; giá trị đặc biệt được chuyển thành chuỗi.
@@ -249,7 +171,7 @@ def _worst(statuses: Iterable[str]) -> str:
     The ordering is deliberate: a check that could NOT run is worse than a
     check that found a problem, because a problem is visible while a silent
     check is not. An ``unavailable`` check therefore forces the verdict to
-    ``failed`` - the gate says "I do not know", and it does not pretend
+    ``unavailable`` - the gate says "I do not know", and it does not pretend
     otherwise.
     """
     # Xếp mức độ nghiêm trọng; unavailable đứng trên failed trong kết quả tổng hợp.
@@ -912,15 +834,17 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
         if gap > STALE_AFTER_DAYS:
             stale.append(symbol)
 
+    missing = sorted(set(symbols) - newest_by_symbol.keys())
     result.checked = len(newest_by_symbol)
-    result.warned = len(stale)
-    result.offenders = sorted(stale)[:50]
+    result.warned = len(stale) + len(missing)
+    result.offenders = (sorted(stale) + missing)[:50]
     result.details = {
         "newest_session_in_lakehouse": newest_session,
         "stale_after_days": STALE_AFTER_DAYS,
         "stale_symbols": len(stale),
+        "missing_symbols": len(missing),
     }
-    result.status = "warning" if stale else "passed"
+    result.status = "warning" if result.warned else "passed"
     return result
 
 
@@ -1295,12 +1219,15 @@ def check_against_provider(
     except Exception as exc:  # noqa: BLE001
         result.status = "unavailable"
         result.reason = f"provider {provider_name!r} unavailable: {exc}"
-        return result, []
+        result.details = {"unverified_symbols": list(symbols), "batch_symbols": len(symbols),
+                          "provider_errors": len(symbols)}
+        return result, symbols
 
     # Bộ đếm phiên khớp hoàn toàn, trong dung sai, cũ và các mã lỗi/lệch.
     exact = 0
     tolerant = 0
     stale = 0
+    mismatch_sessions = 0
     mismatches: list[str] = []
     errors: list[str] = []
 
@@ -1319,15 +1246,15 @@ def check_against_provider(
         except Exception:  # noqa: BLE001
             return symbol, {"ERROR": 1}
         if frame is None or frame.empty or "timestamp" not in frame.columns:
-            return symbol, tally
+            return symbol, {"ERROR": 1}
         # Chuẩn hóa dữ liệu nhà cung cấp và loại timestamp hoặc giá không hợp lệ.
         live = frame.copy()
         live["timestamp"] = pd.to_datetime(live["timestamp"], utc=True, errors="coerce")
         live = live.dropna(subset=["timestamp"])
         if "symbol" not in live.columns:
             live["symbol"] = symbol
-        if live.empty:
-            return symbol, tally
+        if live.empty or not live["symbol"].eq(symbol).all():
+            return symbol, {"ERROR": 1}
         live["_close"] = pd.to_numeric(live["close"], errors="coerce")
         live = live.dropna(subset=["_close"])
         # The session day is derived in the EXCHANGE's timezone, for the same
@@ -1355,9 +1282,11 @@ def check_against_provider(
         # Đọc thanh Silver tương ứng rồi chỉ so sánh các phiên có ở cả hai phía.
         stored = _stored_bars(symbol, storage, window, indexes)
         if not stored:
-            return symbol, tally
+            return symbol, {"ERROR": 1}
 
         sessions = sorted(set(stored) & set(live.index))[-window:]
+        if not sessions:
+            return symbol, {"ERROR": 1}
         for day in sessions:
             stored_bar = stored[day]
             stored_close = stored_bar["close"]
@@ -1386,23 +1315,8 @@ def check_against_provider(
             if provider_bar is not None and _is_forming_snapshot(stored_bar, provider_bar):
                 tally["STALE"] += 1
                 continue
-            # A difference this large is either a real mismatch or the
-            # provider having revised its own history. The two are told
-            # apart the same way the verifier tells them apart: a stored
-            # close that matches the provider's value for a DIFFERENT
-            # session is a timestamp shift, and a difference under 1% on a
-            # settled session is a provider-side restatement. Neither is a
-            # lakehouse defect, so neither is reported as one.
-            # Tìm giá trùng ở phiên khác hoặc chênh lệch không quá 1% để phân loại STALE.
-            provider_closes = live["_close"].dropna()
-            if not provider_closes.empty:
-                nearest = (provider_closes - stored_close).abs().idxmin()
-                if abs(provider_closes.loc[nearest] - stored_close) / max(stored_close, 1e-9) <= PRICE_TOLERANCE:
-                    tally["STALE"] += 1
-                    continue
-            if diff / max(abs(provider_close), 1e-9) <= 0.01:
-                tally["STALE"] += 1
-                continue
+            # Another day's price or a small difference alone cannot prove a
+            # restatement. Preserve the discrepancy for investigation.
             tally["MISMATCH"] += 1
         return symbol, tally
 
@@ -1422,22 +1336,30 @@ def check_against_provider(
             stale += tally.get("STALE", 0)
             if tally.get("MISMATCH", 0):
                 mismatches.append(symbol)
+                mismatch_sessions += tally["MISMATCH"]
 
-    # checked ở đây cộng số phiên khớp/cũ với số mã có sai lệch.
-    result.checked = exact + tolerant + stale + len(mismatches)
+    # All three top-level counts use symbols. Session counts are separate.
+    result.checked = len(symbols) - len(errors)
     result.failed = len(mismatches)
     result.warned = len(errors)
     result.offenders = sorted(mismatches)[:50]
     result.details = {
         "provider": provider_name,
+        "mismatch_sessions": mismatch_sessions,
+        "mismatched_symbols": sorted(mismatches),
         "exact_sessions": exact,
         "tolerant_sessions": tolerant,
         "stale_sessions": stale,
         "provider_errors": len(errors),
+        "unverified_symbols": sorted(errors),
+        "batch_symbols": len(symbols),
         "window_sessions": window,
     }
     # Ưu tiên failed khi có sai lệch; lỗi truy cập riêng lẻ tạo warning.
-    if errors and not mismatches:
+    if not result.checked:
+        result.status = "unavailable"
+        result.reason = "No symbols could be compared with the provider"
+    elif errors and not mismatches:
         result.status = "warning"
         result.reason = f"{len(errors)} symbol(s) could not be checked against the provider"
     elif mismatches:
@@ -1586,6 +1508,7 @@ def run_gate(
     provider_name: str = "yahoo_http",
     rotation: dict | None = None,
     storage=None,
+    recheck_symbols: list[str] | None = None,
 ) -> QualityGateReport:
     """Run every check and produce the gate's verdict.
 
@@ -1627,7 +1550,7 @@ def run_gate(
                 symbols = lakehouse_symbols(storage)
             except Exception as exc:  # noqa: BLE001
                 report = QualityGateReport(checked_at=started)
-                report.verdict = "failed"
+                report.verdict = "unavailable"
                 report.checks["storage"] = CheckResult(
                     status="unavailable", reason=f"the lakehouse could not be listed: {exc}"
                 )
@@ -1653,10 +1576,13 @@ def run_gate(
 
     # Chọn lô mã kế tiếp để đối chiếu với nhà cung cấp trực tiếp.
     batch = _next_batch(symbols, rotation, provider_batch)
+    # A retry must not bypass the very symbols that failed the previous pass.
+    if recheck_symbols:
+        batch.extend(s for s in recheck_symbols if s in symbols and s not in batch)
     if batch:
         provider_result, batch = check_against_provider(
             batch,
-            batch_size=provider_batch,
+            batch_size=len(batch),
             window=provider_window,
             provider_name=provider_name,
             storage=storage,

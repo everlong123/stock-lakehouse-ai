@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.core.logging_config import get_logger
+from app.core.quality_gate import partition_index
 from app.lakehouse import GoldLayer, SilverLayer
 from app.lakehouse.storage_factory import get_storage_backend
 
@@ -48,18 +49,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def discover_silver_symbols() -> list[str]:
-    storage = get_storage_backend()
-    keys = storage.list_objects("silver", prefix="")
-    symbols: set[str] = set()
-    for key in keys:
-        if key.startswith("symbol="):
-            symbol = key.split("/")[0].split("=", 1)[1]
-            if symbol and not symbol.startswith("_"):
-                symbols.add(symbol.upper())
-    return sorted(symbols)
+    return sorted(partition_index(get_storage_backend(), "silver"))
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.quiet:
         import logging
@@ -86,11 +79,12 @@ def main(argv: list[str] | None = None) -> None:
     total_rows = 0
     started = time.time()
     for index, symbol in enumerate(symbols, start=1):
-        silver_frame = silver.read(symbol)
-        if silver_frame.empty:
-            logger.info("[%d/%d] %s - empty Silver, skipping", index, len(symbols), symbol)
-            continue
         try:
+            silver_frame = silver.read(symbol)
+            if silver_frame.empty:
+                logger.error("[%d/%d] %s - empty Silver", index, len(symbols), symbol)
+                failed += 1
+                continue
             gold_frame = gold.transform(silver_frame)
             if gold_frame is None or gold_frame.empty:
                 logger.warning("[%d/%d] %s - transform produced empty frame", index, len(symbols), symbol)
@@ -120,7 +114,8 @@ def main(argv: list[str] | None = None) -> None:
     logger.info("Gold rows written: %d", total_rows)
     logger.info("Elapsed: %.1fs", elapsed)
     logger.info("=" * 70)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

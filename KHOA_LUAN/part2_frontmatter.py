@@ -140,7 +140,7 @@ def build_toc():
     _no_autospace(p)
     add_complex_field(
         p,
-        r'TOC \o "1-4" \h \z \u',
+        r'TOC \o "1-3" \h \z \u',
         placeholder="Mở Word → cho phép cập nhật trường (F9) để hiện mục lục.",
         size=13,
     )
@@ -156,7 +156,7 @@ def build_list_of_figures():
     danh muc duoc di chuyen (move) ve truoc danh muc tu viet tat.
     """
     T.page_break()
-    center("DANH MỤC CÁC HÌNH ẢNH", size=14, bold=True)
+    center("MỤC LỤC HÌNH ẢNH", size=14, bold=True)
     p = doc.add_paragraph()
     _spacing(p, line=1.5)
     _no_autospace(p)
@@ -168,7 +168,7 @@ def build_list_of_figures():
     )
 
     T.page_break()
-    center("DANH MỤC CÁC BẢNG BIỂU", size=14, bold=True)
+    center("MỤC LỤC BẢNG", size=14, bold=True)
     p = doc.add_paragraph()
     _spacing(p, line=1.5)
     _no_autospace(p)
@@ -198,7 +198,6 @@ def _add_pageref(p):
 def build_abbreviations():
     T.page_break()
     center("DANH MỤC CÁC TỪ VIẾT TẮT", size=14, bold=True)
-    blank(1)
     rows = [
         ["AI", "Artificial Intelligence", "Trí tuệ nhân tạo"],
         ["API", "Application Programming Interface", "Giao diện lập trình ứng dụng"],

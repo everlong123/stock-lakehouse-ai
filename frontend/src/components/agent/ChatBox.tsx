@@ -22,7 +22,7 @@ import { errorMessage } from "@/api/client";
 import { ChatTurn, StoredTurn } from "@/types/agent";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n, t } from "@/lib/i18n";
-import { QUICK_PROMPTS } from "@/utils/constants";
+
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +48,17 @@ export function ChatBox() {
   const [sessionId, setSessionId] = useState(
     () => localStorage.getItem("agentSession") || crypto.randomUUID(),
   );
+  const prompts = locale === "vi" ? [
+    { label: "Giá đóng cửa là gì?", prompt: "Giá đóng cửa là gì?" },
+    { label: `RSI của ${symbol}`, prompt: `Giải thích RSI của ${symbol}` },
+    { label: "Đúng hướng 52%?", prompt: "Đúng hướng 52% có nghĩa là giá có 52% khả năng tăng không?" },
+    { label: "Dữ liệu đến từ đâu?", prompt: "Dữ liệu qua những tầng nào trong Lakehouse?" },
+  ] : [
+    { label: "Closing price", prompt: "What is a closing price?" },
+    { label: `RSI · ${symbol}`, prompt: `Latest RSI for ${symbol}` },
+    { label: "Direction accuracy", prompt: "What is directional accuracy?" },
+    { label: "Lakehouse", prompt: "What is a lakehouse?" },
+  ];
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -59,7 +70,7 @@ export function ChatBox() {
   }, [sessionId]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth" });
+    if (turns.length) bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [turns, busy]);
 
   // The list of past sessions. Refetched whenever a chat is deleted or a
@@ -108,6 +119,7 @@ export function ChatBox() {
           tools: result.tools,
           suggested_questions: result.suggested_questions,
           tool_count: result.tool_count,
+          answer_source: result.answer_source,
         },
       ]);
       // The chat just wrote a new session row, so the sidebar list is out
@@ -165,7 +177,7 @@ export function ChatBox() {
   const sessions = sessionsQuery.data ?? [];
 
   return (
-    <div className="flex h-[calc(100vh-13rem)] flex-col overflow-hidden rounded border border-hairline bg-surface md:flex-row">
+    <div className="flex h-[calc(100dvh-13rem)] min-h-[29rem] md:h-[calc(100dvh-18rem)] md:min-h-[32rem] flex-col overflow-hidden rounded border border-hairline bg-surface md:flex-row">
       {/*
         ── The history rail ───────────────────────────────────────────
         A Gemini-style list of past chats. It is a full-height column on
@@ -250,11 +262,11 @@ export function ChatBox() {
               <Bot size={15} />
             </div>
             <div>
-              <div className="text-small font-semibold text-ink">{t("app.title", locale)} {t("agent.title", locale)}</div>
+              <div className="text-small font-semibold text-ink">{t("agent.title", locale)} · Anchor</div>
               <div className="font-mono text-label uppercase text-muted">
                 {locale === "vi"
-                  ? "Tool-calling · Dữ liệu thật từ backend"
-                  : "Tool-calling · Real data from backend"}
+                  ? `Mã đang chọn · ${symbol}`
+                  : `Selected symbol · ${symbol}`}
               </div>
             </div>
           </div>
@@ -277,14 +289,14 @@ export function ChatBox() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 md:p-6">
           {turns.length === 0 ? (
-            <div className="flex h-full flex-col items-start justify-center">
+            <div className="flex min-h-full flex-col items-start justify-center">
               <h2 className="font-display text-heading text-ink">{t("agent.welcome_title", locale)}</h2>
               <p className="mt-3 max-w-lg text-body text-muted">
                 {t("agent.welcome_body", locale)}
               </p>
-              <p className="mt-4 font-mono text-label uppercase text-negative">
+              <p className="mt-3 text-small leading-relaxed text-muted">
                 {t("agent.welcome_warn", locale)}
               </p>
             </div>
@@ -316,11 +328,12 @@ export function ChatBox() {
         </div>
 
         {/* Quick prompts: text buttons, not chips with icons. */}
-        <div className="flex flex-wrap gap-2 border-t border-hairline px-4 py-3">
-          {QUICK_PROMPTS.map((item) => (
+        <div className="grid grid-cols-2 gap-2 border-t border-hairline p-3 lg:flex lg:flex-wrap">
+          {prompts.map((item) => (
             <button
               key={item.label}
-              className="inline-flex min-h-9 items-center rounded border border-hairline bg-surface px-3 text-small font-medium text-ink transition-colors hover:bg-surface-2"
+              disabled={busy}
+              className="inline-flex min-h-10 items-center justify-center rounded border border-hairline bg-surface px-2 text-small font-medium text-ink transition-colors hover:bg-surface-2"
               onClick={() => void submit(item.prompt)}
               type="button"
             >
@@ -331,7 +344,8 @@ export function ChatBox() {
 
         <form onSubmit={onSubmit} className="flex gap-2 border-t border-hairline p-3">
           <input
-            className="h-9 flex-1 rounded border border-hairline bg-surface px-3 text-small text-ink outline-none placeholder:text-muted focus:border-primary"
+            aria-label={t("agent.placeholder", locale)}
+            className="h-10 min-w-0 flex-1 rounded border border-hairline bg-surface px-3 text-small text-ink outline-none placeholder:text-muted focus:border-primary"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={t("agent.placeholder", locale)}

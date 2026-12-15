@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n";
 // Hiển thị các mục giải thích thuật ngữ hoặc chỉ số gần vùng dữ liệu liên quan.
 import { useState } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
@@ -39,6 +40,7 @@ export function Explainer({
   steps,
   className,
 }: ExplainerProps) {
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
 
   return (
@@ -74,7 +76,7 @@ export function Explainer({
 
           {steps?.length ? (
             <div>
-              <div className="label mb-2">Cách dùng</div>
+              <div className="label mb-2">{locale === "vi" ? "Cách dùng" : "Steps"}</div>
               <ol className="list-inside list-decimal space-y-1.5 text-muted">
                 {steps.map((step) => (
                   <li key={step}>{step}</li>

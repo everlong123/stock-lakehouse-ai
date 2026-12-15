@@ -35,6 +35,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 BASE = "http://127.0.0.1:8000/api/v1"
 
@@ -240,7 +241,7 @@ def check_agent_grounding() -> None:
     req = urllib.request.Request(
         f"{BASE}/agent/chat",
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Content-Type": "application/json", "Accept": "application/json", "X-Anchor-Chat": str(uuid4())},
         method="POST",
     )
     started = time.perf_counter()

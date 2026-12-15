@@ -10,30 +10,13 @@ import requests
 from bs4 import BeautifulSoup
 
 from app.core.config import settings
-from app.core.constants import OHLCV_COLUMNS
+from app.core.constants import OHLCV_COLUMNS, yahoo_ticker
 from app.core.exceptions import DataSourceError, DataValidationError
 from app.core.logging_config import get_logger
 from app.data_sources.base import StockDataProvider
 from app.data_sources.time_utils import as_utc
 
 logger = get_logger(__name__)
-
-# Vietnamese stock suffix mapping for Yahoo Finance
-VN_SYMBOLS = {
-    "VCB", "TCB", "MBB", "ACB", "BID", "SSI", "VND", "VHM", "VRE", "KDH",
-    "FPT", "CMG", "MWG", "PNVN", "HPG", "GAS", "PLX", "POW", "VNM", "SAB", "MSN",
-    "VIC", "VPB", "CTG", "PNJ", "HDB", "STB", "TPB", "MSB", "SHB", "LPB", "EIB", "OCB",
-    "IMP", "PLD", "PDR", "NVL", "BCM", "SBT", "DHG", "IMP", "KDC", "REE", "PC1", "HDG"
-}
-
-# Chuyển mã nội bộ sang quy ước ký hiệu của Yahoo Finance.
-def get_yahoo_symbol(symbol: str) -> str:
-    """Convert VN ticker to Yahoo Finance format (add .VN suffix)."""
-    symbol = symbol.upper()
-    if symbol in VN_SYMBOLS:
-        return f"{symbol}.VN"
-    return symbol
-
 
 class StockScraperProvider(StockDataProvider):
     """Scrape stock data from public websites - no API required."""
@@ -97,7 +80,7 @@ class StockScraperProvider(StockDataProvider):
         end_ts = int(end.timestamp())
         
         # Add .VN suffix for Vietnamese stocks
-        yahoo_symbol = get_yahoo_symbol(symbol)
+        yahoo_symbol = yahoo_ticker(symbol)
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
         params = {
             "period1": start_ts,
@@ -147,7 +130,7 @@ class StockScraperProvider(StockDataProvider):
         
         frame = pd.DataFrame(records)
         frame["symbol"] = symbol
-        frame["source"] = self.source_name
+        frame["source"] = "web_scraper_vn" if yahoo_symbol.endswith(".VN") else self.source_name
         frame["ingestion_time"] = pd.Timestamp.now(tz="UTC")
         frame = frame[OHLCV_COLUMNS].sort_values("timestamp").reset_index(drop=True)
         

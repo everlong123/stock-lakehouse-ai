@@ -1,0 +1,39 @@
+%%{init: {"theme": "base", "themeVariables": {
+  "primaryColor": "#DAE8FC",
+  "primaryBorderColor": "#6C8EBF",
+  "primaryTextColor": "#000000",
+  "lineColor": "#6C8EBF",
+  "fontFamily": "Arial",
+  "fontSize": "14px"
+}}}%%
+flowchart LR
+  U(["Người dùng"])
+  A(["Quản trị viên"])
+  C(["Bộ lịch"])
+
+  subgraph SYS["Hệ thống Anchor"]
+    direction TB
+    UC1(("Xem bảng giá"))
+    UC2(("Phân tích kỹ thuật"))
+    UC3(("Huấn luyện mô hình"))
+    UC4(("Chạy backtest"))
+    UC5(("Hỏi trợ lý AI"))
+    UC6(("Quản lý pipeline"))
+    UC7(("Giám sát chất lượng"))
+    UC8(("Làm mới dữ liệu"))
+    UC9(("Chấm điểm dự báo"))
+    UC2 -.->|"«include»"| UC1
+    UC4 -.->|"«include»"| UC1
+    UC5 -.->|"«include»"| UC1
+    UC9 -.->|"«extend»"| UC8
+  end
+
+  U --- UC1
+  U --- UC2
+  U --- UC3
+  U --- UC4
+  U --- UC5
+  A --- UC6
+  A --- UC7
+  C --- UC8
+  C --- UC9

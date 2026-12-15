@@ -28,8 +28,9 @@ def _truncate(text: str, limit: int) -> str:
 class ConversationRepository:
     """CRUD operations for agent_conversations."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, owner: str) -> None:
         self.session = session
+        self.owner = owner
 
     # Ghi một mục trò chuyện vào phiên tương ứng.
     def create(self, payload: dict[str, Any]) -> AgentConversation:
@@ -48,7 +49,7 @@ class ConversationRepository:
         re-raised for the caller to log. The chat still answers the user;
         only the transcript copy is lost.
         """
-        record = AgentConversation(**payload)
+        record = AgentConversation(**payload, owner_hash=self.owner)
         self.session.add(record)
         try:
             self.session.flush()
@@ -61,7 +62,7 @@ class ConversationRepository:
     def list_by_session(self, session_id: str, limit: int = 100) -> list[AgentConversation]:
         stmt = (
             select(AgentConversation)
-            .where(AgentConversation.session_id == session_id)
+            .where(AgentConversation.owner_hash == self.owner, AgentConversation.session_id == session_id)
             .order_by(AgentConversation.created_at.asc())
             .limit(limit)
         )
@@ -89,6 +90,7 @@ class ConversationRepository:
                 func.max(AgentConversation.created_at).label("last_active"),
                 func.count(AgentConversation.id).label("message_count"),
             )
+            .where(AgentConversation.owner_hash == self.owner)
             .group_by(AgentConversation.session_id)
             .order_by(func.max(AgentConversation.created_at).desc())
             .limit(limit)
@@ -105,7 +107,7 @@ class ConversationRepository:
         for session_id in session_ids:
             stmt = (
                 select(AgentConversation.user_message)
-                .where(AgentConversation.session_id == session_id)
+                .where(AgentConversation.owner_hash == self.owner, AgentConversation.session_id == session_id)
                 .order_by(AgentConversation.created_at.asc())
                 .limit(1)
             )
@@ -127,14 +129,14 @@ class ConversationRepository:
     # Xóa các mục thuộc phiên được xác định bằng mã phiên.
     def delete_session(self, session_id: str) -> int:
         """Delete every turn of one session. Returns the number of rows removed."""
-        stmt = delete(AgentConversation).where(AgentConversation.session_id == session_id)
+        stmt = delete(AgentConversation).where(AgentConversation.owner_hash == self.owner, AgentConversation.session_id == session_id)
         result = self.session.execute(stmt)
         self.session.flush()
         return int(result.rowcount or 0)
 
     def delete_message(self, message_id: int) -> int:
         """Delete one single turn. Returns the number of rows removed."""
-        stmt = delete(AgentConversation).where(AgentConversation.id == message_id)
+        stmt = delete(AgentConversation).where(AgentConversation.owner_hash == self.owner, AgentConversation.id == message_id)
         result = self.session.execute(stmt)
         self.session.flush()
         return int(result.rowcount or 0)

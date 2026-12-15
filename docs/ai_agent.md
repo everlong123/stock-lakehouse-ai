@@ -1,107 +1,29 @@
-# AI Agent
+# Anchor AI Agent
 
-Agent dùng tool calling. LLM không được bịa dữ liệu - mọi con số đều phải lấy từ backend tools (chính là các API `/api/v1/...`).
+Gemini nhận câu hỏi hiện tại, mã ngữ cảnh và schema các công cụ để đề xuất một lượt tra cứu. Backend xét tối đa sáu đề xuất, kiểm tra tên, tham số và danh mục mã rồi dựng câu trả lời từ kết quả. Văn bản do Gemini tự sinh bị bỏ qua. Kết quả công cụ và lịch sử chat nằm ở backend. Khi thiếu khóa, lỗi nhà cung cấp hoặc kế hoạch rỗng, bộ định tuyến cục bộ chọn công cụ qua cùng registry. Câu so sánh giá hai mã được xử lý trực tiếp.
 
-## Tools có sẵn (17 tool, đo ngày 12/11/2026)
+## Dữ liệu và quyền công cụ
 
-| Tool | Mô tả |
-|------|-------|
-| `query_stock_data` | Lịch sử OHLCV theo khoảng thời gian |
-| `get_market_summary` | Tổng quan thị trường (symbol, giá mới nhất, % thay đổi) |
-| `calculate_indicators` | SMA / EMA / RSI / MACD / Bollinger Bands |
-| `forecast_stock` | Dự báo N phiên (horizon 1–30) bằng Linear Regression / ARIMA / LSTM — **không có XGBoost** |
-| `compare_models` | So sánh 3 model trên cùng 1 symbol |
-| `run_backtest` | Chạy MA Crossover hoặc RSI Strategy |
-| `run_walk_forward` | Walk-forward validation cho model |
-| `get_fundamental_metrics` | P/E, P/B, ROE, ROA... |
-| `get_income_statement` | Báo cáo thu nhập |
-| `get_balance_sheet` | Bảng cân đối kế toán |
-| `get_cash_flow` | Báo cáo lưu chuyển tiền tệ |
-| `get_market_index` | Chỉ số US (S&P 500, Dow, Nasdaq) |
-| `get_orderbook` | Sổ lệnh bid/ask |
-| `get_symbols_info` | Thống kê số mã hệ thống hỗ trợ |
-| `get_trained_models` | Liệt kê model ML đã train |
-| `get_system_architecture` | Kiến trúc runtime của hệ thống |
-| `get_storage_stats` | Số object + dung lượng từng bucket MinIO |
+Danh mục ở `backend/app/agent/tool_registry.py` gồm tra cứu giá, chỉ báo, báo cáo tài chính, chỉ số, sổ lệnh, dự báo, so sánh mô hình, backtest, walk-forward và thống kê hệ thống. Backtest trong chat trả kết quả tính trong bộ nhớ. Hướng dẫn công khai về storage, quyền truy cập, dự báo, đánh giá, chỉ báo và phạm vi được quản lý trong `PUBLIC_GUIDES`. Công cụ không nhận câu SQL, câu lệnh hệ điều hành, đường dẫn tệp hay tên biến môi trường để đọc tùy ý.
 
-> **Ghi chú 12/11/2026:** tool `get_news_for_symbol` và 3 tool sentiment đi kèm đã bị **gỡ
-> khỏi dự án** cùng toàn bộ hệ thống tin tức (trước đó là 21 tool, nay còn **17 tool**).
-> Chi tiết ở mục 5B.1 của `docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
+## API và lịch sử
 
-Mỗi tool có Pydantic input/output schema riêng.
+Frontend tạo một UUID v4 ngẫu nhiên trong localStorage và gửi qua header `X-Anchor-Chat` với mọi yêu cầu `/api/v1/agent/*`. Client API tự tạo UUID riêng và giữ bí mật giống bearer token. Bảng `agent_conversations` lưu SHA-256 của UUID để lọc theo chủ sở hữu khi ghi, liệt kê, đọc và xóa. Ai có token đều có quyền truy cập tương ứng. Xóa localStorage sẽ mất quyền truy cập trên trình duyệt đó. Migration `0010_chat_owner` giữ nguyên các bản ghi cũ với chủ sở hữu NULL và API không hiển thị chúng.
 
-**Không trả lời mọi câu.** Chỉ số liệu từ tool (OHLCV, chỉ báo, forecast, backtest, fundamental, vài số hệ thống). Chat tối đa 4000 ký tự. Không login trên API — đủ prototype local, không phải production. Prompt cấm bịa số và cấm lệnh mua bán.
-
-## System prompt
-
-```
-Bạn là trợ lý phân tích chứng khoán phục vụ mục đích nghiên cứu và học thuật.
-Các kết quả phân tích và dự báo không phải khuyến nghị đầu tư.
-```
-
-## LLM Provider (chọn 1 trong `.env`)
-
-| Provider | Key | Free? | Ghi chú |
-|----------|-----|-------|---------|
-| **Gemini** | `GEMINI_API_KEY` | Có (60 req/min) | Khuyến nghị - lấy key tại <https://aistudio.google.com/apikey> |
-| **Local router** | (không cần) | Miễn phí | Auto-fallback khi không có key - vẫn gọi đúng tools |
-
-```bash
-# .env
-LLM_PROVIDER=gemini
-GEMINI_API_KEY=<free-key-from-aistudio.google.com>
-GEMINI_MODEL=gemini-2.0-flash-exp
-# Nếu hết key: local keyword router, vẫn gọi tool backend.
-```
-
-## Local Tool Router (fallback)
-
-Nếu `GEMINI_API_KEY` trống, agent tự dùng **local tool router**:
-
-- Phân tích câu hỏi bằng keyword matching.
-- Chọn tool phù hợp, gọi backend API.
-- Compose câu trả lời từ kết quả tool.
-
-Vẫn **không bịa số** - mọi con số đều từ backend. Chỉ khác là câu trả lời không đi qua LLM sinh tự do.
-
-## Lịch sử chat
-
-Lưu vào MySQL bảng `agent_conversations`:
-
-- `session_id` (UUID)
-- `user_message`
-- `assistant_message`
-- `tool_name` (tool đã gọi)
-- `tool_arguments` (input JSON)
-- `tool_result` (output JSON)
-- `created_at`
-
-## API
-
-`POST /api/v1/agent/chat`
+`POST /api/v1/agent/chat` nhận thân JSON như sau.
 
 ```json
-{
-  "session_id": "uuid-or-null",
-  "message": "RSI hiện tại của VCB là bao nhiêu?"
-}
+{"session_id":"demo-01","message":"So sánh AAPL và BID","symbol":"AAPL"}
 ```
 
-Response:
+Trường `data` của phản hồi chứa `session_id`, `assistant_message`, `tools`, `suggested_questions` và `tool_count`. Mỗi tin nhắn tối đa 4.000 ký tự. Mỗi tiến trình backend xử lý tối đa bốn lượt chat đồng thời. Tác vụ còn chạy sau timeout vẫn chiếm một chỗ cho đến khi hoàn tất.
 
-```json
-{
-  "session_id": "uuid",
-  "reply": "...",
-  "tool_used": "calculate_indicators",
-  "tool_result": {...}
-}
-```
+## Chạy thử
 
-## Test headless
+Từ thư mục backend, lệnh sau chạy cục bộ và không lưu lịch sử.
 
 ```powershell
-python scripts\run_agent.py --symbol VCB --question "RSI hiện tại bao nhiêu?"
+.\.venv\Scripts\python.exe scripts\run_agent.py --fallback "So sánh AAPL và BID"
 ```
 
-Hoặc mở <http://127.0.0.1:5173/agent> trong browser để chat trực tiếp với Agent.
+Khi triển khai, cập nhật cả frontend và backend. Entrypoint Docker chạy `alembic upgrade head` và FastAPI cũng thử migration lúc startup. Kiểm tra revision `0010_chat_owner` cùng cột `owner_hash` trên đúng MySQL của ứng dụng trước khi dùng lịch sử.

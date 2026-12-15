@@ -68,14 +68,8 @@ function Invoke-ProjectWsl {
 
         if ($attempt -gt $Retries) { break }
 
-        # A timed-out session may leave a stale wsl.exe behind. Clear it
-        # before retrying, otherwise the retry queues behind the corpse.
+        # Invoke-ProjectWslOnce cleans up its own process. Keep the WSL keepalive running.
         Write-Host ("  [wsl] attempt {0} timed out, retrying in 3s..." -f $attempt) -ForegroundColor Yellow
-        Get-Process wsl -ErrorAction SilentlyContinue |
-            Where-Object { $_.StartTime -gt (Get-Date).AddMinutes(-2) } |
-            ForEach-Object {
-                try { & taskkill.exe /PID $_.Id /T /F 2>&1 | Out-Null } catch { }
-            }
         Start-Sleep -Seconds 3
     }
 
@@ -92,7 +86,7 @@ function Invoke-ProjectWslOnce {
 
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = Join-Path $env:SystemRoot "System32\wsl.exe"
-    $info.Arguments = "-d $Distro -u root -- bash -c `"echo $Encoded | base64 -d | bash`""
+    $info.Arguments = "-d $Distro -u root --cd / -- bash -c `"echo $Encoded | base64 -d | bash`""
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
@@ -146,7 +140,7 @@ function Invoke-ProjectWslOnce {
             Output = @($output -split '\r?\n' | Where-Object { $_.Length -gt 0 })
             ExitCode = $process.ExitCode
             Ok = ($process.ExitCode -eq 0)
-            TimedOut = $false
+            TimedOut = ($process.ExitCode -ne 0 -and $output -match 'WSAETIMEDOUT')
         }
     } finally {
         $process.Dispose()

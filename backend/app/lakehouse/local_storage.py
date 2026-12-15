@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
+from tempfile import NamedTemporaryFile
 from datetime import date
 from pathlib import Path
 
@@ -28,6 +30,18 @@ LAYER_FOLDERS = {
     # its own subfolder so reads via ``read_prefix`` stay scoped.
     "silver_fundamentals": "silver_fundamentals",
 }
+
+
+@contextmanager
+def _atomic_destination(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        yield temporary
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 # Backend lưu dữ liệu lakehouse thành tệp trong hệ thống tệp cục bộ.
@@ -56,8 +70,8 @@ class LocalStorageBackend(StorageBackend):
         # Tạo thư mục cha rồi ghi Parquet; bọc lỗi bằng StorageError và giữ nguyên nguyên nhân.
         path = self._path(layer, relative_path)
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            frame.to_parquet(path, engine="pyarrow", index=False)
+            with _atomic_destination(path) as temporary:
+                frame.to_parquet(temporary, engine="pyarrow", index=False)
         except Exception as exc:
             raise StorageError(f"Failed to write parquet {path}: {exc}") from exc
         # Ghi log số hàng sau khi lưu thành công, rồi trả đường dẫn dạng chuỗi.
@@ -177,7 +191,8 @@ class LocalStorageBackend(StorageBackend):
         path = self._path(layer, relative_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         # Ghi JSON UTF-8 dễ đọc; giá trị không mã hóa trực tiếp được chuyển thành chuỗi.
-        path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+        with _atomic_destination(path) as temporary:
+            temporary.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
         return str(path)
 
     # Đọc metadata JSON từ tệp trong layer.

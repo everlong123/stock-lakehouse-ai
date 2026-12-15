@@ -5,7 +5,7 @@ import { api, ApiEnvelope } from "@/api/client";
  *
  * WHY A DEDICATED TYPE
  * --------------------
- * The gate reports six checks, each with its own status, and the page
+ * The gate reports seven checks, each with its own status, and the page
  * renders them as a checklist. A `Record<string, unknown>` would make every
  * field access a cast, and the casts are where a typo becomes a silently
  * wrong number on screen.
@@ -23,9 +23,12 @@ export interface QualityCheck {
 
 // Tổng hợp kết luận, các phép kiểm tra và lịch sử cổng chất lượng.
 export interface QualityGateSummary {
-  verdict: "passed" | "warning" | "failed" | "unknown";
+  verdict: "passed" | "warning" | "failed" | "unavailable" | "unknown";
   checked_at: string | null;
+  airflow_run_id?: string | null;
   elapsed_seconds?: number;
+  provider_batch_size?: number;
+  universe_size?: number;
   checks: Record<string, QualityCheck>;
   history: Array<{ checked_at: string | null; verdict: string }>;
   verdict_trend?: "improving" | "degrading" | "flat";
@@ -40,6 +43,11 @@ export async function fetchQualityGate(): Promise<QualityGateSummary> {
   return data.data;
 }
 
+type QualityGateRun = Pick<QualityGateSummary, "verdict" | "checked_at" | "checks" | "provider_batch_size"> & {
+  scope: "universe" | "selected";
+  symbols_count: number;
+};
+
 /**
  * Run the gate now and return the fresh snapshot.
  *
@@ -49,8 +57,9 @@ export async function fetchQualityGate(): Promise<QualityGateSummary> {
  */
 // Chạy kiểm tra chất lượng; danh sách mã lọc là tùy chọn.
 // Yêu cầu chạy lại phép kiểm tra trên phạm vi mã được chọn.
-export async function runQualityGate(symbols?: string): Promise<QualityGateSummary> {
-  const { data } = await api.post<ApiEnvelope<QualityGateSummary>>("/quality/gate/run", null, {
+export async function runQualityGate(symbols?: string): Promise<QualityGateRun> {
+  const { data } = await api.post<ApiEnvelope<QualityGateRun>>("/quality/gate/run", null, {
+    timeout: 900000,
     params: symbols ? { symbols } : {},
   });
   return data.data;

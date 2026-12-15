@@ -25,24 +25,28 @@ export function SymbolUniverse() {
   }, [query, symbols]);
 
   return (
-    <section className="rounded-lg border border-hairline bg-surface p-4">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <details className="rounded-lg border border-hairline bg-surface px-4 py-3">
+      <summary className="cursor-pointer text-small font-medium text-ink">
+        {locale === "vi" ? `Đang xem ${symbol} · Chọn mã khác` : `Viewing ${symbol} · Change symbol`}
+      </summary>
+      <div className="my-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-small font-semibold uppercase tracking-wide text-muted">
             {locale === "vi" ? "Danh sách mã đang hỗ trợ" : "Supported tickers"}
           </h2>
           <p className="mt-1 text-small text-ink">
             {locale === "vi"
-              ? `${count} mã đã rà soát nguồn còn nến gần đây. Chọn một mã để xem dữ liệu.`
+              ? `${count} mã trong danh mục. Nhập một phần mã để tìm nhanh.`
               : `${count} tickers with recent source bars. Pick one to load.`}
           </p>
           {groups ? (
             <p className="mt-1 font-mono text-label text-muted">
-              Global {groups.global} · VN {groups.vn} · Crypto {groups.crypto} · Index {groups.index}
+              {locale === "vi" ? "Quốc tế" : "Global"} {groups.global} · VN {groups.vn} · {locale === "vi" ? "Tiền mã hóa" : "Crypto"} {groups.crypto} · {locale === "vi" ? "Chỉ số" : "Indices"} {groups.index}
             </p>
           ) : null}
         </div>
         <input
+          aria-label={locale === "vi" ? "Lọc mã" : "Filter tickers"}
           value={query}
           onChange={(event) => setQuery(event.target.value.toUpperCase())}
           placeholder={locale === "vi" ? "Lọc mã…" : "Filter…"}
@@ -60,7 +64,16 @@ export function SymbolUniverse() {
               <li key={item}>
                 <button
                   type="button"
-                  onClick={() => setSymbol(item)}
+                  aria-pressed={item === symbol}
+                  onClick={(event) => {
+                    const details = event.currentTarget.closest("details");
+                    if (details) {
+                      details.open = false;
+                      details.querySelector("summary")?.focus();
+                    }
+                    setQuery("");
+                    setSymbol(item);
+                  }}
                   className={cn(
                     "rounded border px-2 py-1 font-mono text-label",
                     item === symbol
@@ -80,6 +93,6 @@ export function SymbolUniverse() {
           ) : null}
         </div>
       )}
-    </section>
+    </details>
   );
 }

@@ -10,7 +10,12 @@ both the live Gemini client and the keyword router fallback.
 from __future__ import annotations
 
 from collections.abc import Callable
+import re
 from typing import Any
+from pydantic import ValidationError
+from app.core.constants import ALL_SYMBOLS
+from app.core.logging_config import get_logger
+from app.services.symbol_catalog import stored_symbols
 
 # Nhập hàm thực thi cùng model kiểm tra đầu vào theo từng nhóm công cụ.
 from app.agent.tools.fundamental_tools import (
@@ -32,6 +37,7 @@ from app.agent.tools.stock_tools import (
     calculate_indicators,
     CompareInput,
     compare_models,
+    compare_five_session_paths,
     forecast_stock,
     ForecastInput,
     IndicatorInput,
@@ -42,6 +48,8 @@ from app.agent.tools.stock_tools import (
     query_stock_data,
 )
 from app.agent.tools.system_tools import (
+    PublicGuideInput,
+    get_public_guide,
     get_storage_stats,
     get_symbols_info,
     get_system_architecture,
@@ -55,6 +63,7 @@ from app.agent.tools.walkforward_tools import WalkForwardInput, run_walk_forward
 
 # Ánh xạ tên công cụ do mô hình chọn sang hàm Python thực tế.
 TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
+    "get_public_guide": get_public_guide,
     # Stock data
     "query_stock_data": query_stock_data,
     "get_market_summary": get_market_summary,
@@ -62,6 +71,7 @@ TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
     "calculate_indicators": calculate_indicators,
     # Forecasting
     "forecast_stock": forecast_stock,
+    "compare_five_session_paths": compare_five_session_paths,
     "compare_models": compare_models,
     # Backtesting
     "run_backtest": run_backtest,
@@ -83,10 +93,12 @@ TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
 
 # Ánh xạ cùng tên sang model dùng để kiểm tra và chuẩn hóa đối số.
 TOOL_MODELS = {
+    "get_public_guide": PublicGuideInput,
     "query_stock_data": StockQueryInput,
     "get_market_summary": MarketSummaryInput,
     "calculate_indicators": IndicatorInput,
     "forecast_stock": ForecastInput,
+    "compare_five_session_paths": CompareInput,
     "compare_models": CompareInput,
     "run_backtest": BacktestInput,
     "run_walk_forward": WalkForwardInput,
@@ -105,10 +117,12 @@ TOOL_MODELS = {
 
 # Mô tả chức năng được đưa vào schema để mô hình chọn công cụ phù hợp.
 TOOL_DESCRIPTIONS = {
+    "get_public_guide": "Kiến thức đã duyệt về lưu trữ, quyền truy cập, dự báo, chỉ báo, đánh giá mô hình và khả năng của Anchor. Dùng cho câu hỏi khái niệm hoặc hướng dẫn.",
     "query_stock_data": "Lấy dữ liệu OHLCV thật từ lakehouse, không được bịa giá.",
     "get_market_summary": "Tóm tắt giá, biến động và RSI hiện tại từ dữ liệu lakehouse.",
     "calculate_indicators": "Tính SMA, EMA, RSI, MACD, Bollinger từ dữ liệu thật.",
-    "forecast_stock": "Chạy dự báo bằng mô hình đã train. Báo lỗi nếu chưa train.",
+    "forecast_stock": "Chạy dự báo mean close bằng mô hình đã train. Trả giá kỳ vọng, lệch so với đóng cửa mốc, khoảng không bất ngờ, đúng chiều. Không phải lệnh mua. Báo lỗi nếu chưa train.",
+    "compare_five_session_paths": "Đánh giá hồi cứu 5 phiên trên Gold. So hồi quy trực tiếp, đệ quy, ARIMA, LSTM khả dụng và giữ nguyên giá, lấy MAE T+1..5, đúng chiều từng bước và ngày sai nhiều nhất.",
     "compare_models": "So sánh MAE/RMSE/MAPE/Directional Accuracy của các mô hình đã train.",
     "run_backtest": "Chạy backtest lịch sử MA Crossover hoặc RSI. Không phải giao dịch thật.",
     "run_walk_forward": "Chạy walk-forward validation - phương pháp backtest nghiêm ngặt, đánh giá trên nhiều windows để tránh overfitting.",
@@ -121,7 +135,7 @@ TOOL_DESCRIPTIONS = {
     # System / project metadata tools (NEW)
     "get_symbols_info": "Trả về thống kê số mã hệ thống hỗ trợ (US, global, VN, crypto, indexes) kèm danh sách data providers. Dùng khi user hỏi 'có bao nhiêu mã?', 'track những mã nào?', 'có mã Việt Nam không?'.",
     "get_trained_models": "Liệt kê các mô hình ML đã train trong hệ thống (linear_regression, arima, lstm) kèm MAE/RMSE/MAPE/DA. Lọc theo symbol nếu cần. Dùng khi user hỏi 'đã train model nào?', 'model nào đã train cho VCB?'.",
-    "get_system_architecture": "Mô tả kiến trúc runtime của hệ thống: Bronze/Silver/Gold, providers, tech stack (FastAPI/MinIO/MySQL), auto-refresh, danh sách 17 tool. Dùng khi user hỏi 'kiến trúc?', 'stack gì?', 'hệ thống gồm gì?'.",
+    "get_system_architecture": "Mô tả kiến trúc runtime của hệ thống: Bronze/Silver/Gold, providers, tech stack (FastAPI/MinIO/MySQL), auto-refresh, danh sách công cụ. Dùng khi user hỏi 'kiến trúc?', 'stack gì?', 'hệ thống gồm gì?'.",
     "get_storage_stats": "Thống kê số object + dung lượng từng bucket MinIO (bronze/silver/gold/models/backtests/fundamentals) + số symbol có dữ liệu thật ở mỗi layer. Dùng khi user hỏi 'MinIO có bao nhiêu file?', 'Bronze có dữ liệu chưa?'.",
 }
 
@@ -152,18 +166,25 @@ def openai_tools() -> list[dict[str, Any]]:
 # Tìm công cụ theo tên, kiểm tra tham số theo schema và gọi hàm tương ứng.
 def execute_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     # Từ chối tên chưa đăng ký trước khi kiểm tra đối số hoặc thực thi.
-    if name not in TOOL_FUNCTIONS:
-        return {"error": f"Unknown tool: {name}"}
+    if name not in TOOL_FUNCTIONS or name not in TOOL_MODELS:
+        return {"error": "Công cụ này chưa được cấp cho agent."}
+    model = TOOL_MODELS[name]
+    if not isinstance(arguments, dict) or arguments.keys() - model.model_fields.keys():
+        return {"error": "Tham số nằm ngoài phạm vi của công cụ."}
     try:
-        # Kiểm tra và chuẩn hóa đầu vào bằng model; thiếu model thì giữ nguyên đối số.
-        model = TOOL_MODELS.get(name)
-        if model is not None:
-            payload = model.model_validate(arguments)
-            kwargs = payload.model_dump()
-        else:
-            kwargs = arguments
-        # Gọi hàm đã đăng ký với đối số từ điển được giải nén theo tên.
+        kwargs = model.model_validate(arguments).model_dump()
+    except ValidationError:
+        return {"error": "Tham số công cụ không hợp lệ."}
+    symbol = kwargs.get("symbol")
+    if symbol is not None:
+        symbol = symbol.strip().upper()
+        if not re.fullmatch(r"\^?[A-Z0-9]+(?:[.=\-][A-Z0-9]+)*", symbol, flags=re.ASCII):
+            return {"error": "Mã chứng khoán không hợp lệ."}
+        if symbol not in ALL_SYMBOLS and symbol not in stored_symbols():
+            return {"error": "Mã này chưa có trong danh mục Anchor."}
+        kwargs["symbol"] = symbol
+    try:
         return TOOL_FUNCTIONS[name](**kwargs)
-    # Trả lỗi dưới dạng dữ liệu thống nhất cho tầng gọi công cụ.
     except Exception as exc:
-        return {"error": str(exc)}
+        get_logger(__name__).warning("Agent tool %s failed (%s)", name, type(exc).__name__)
+        return {"error": "Công cụ chưa lấy được kết quả cho yêu cầu này."}

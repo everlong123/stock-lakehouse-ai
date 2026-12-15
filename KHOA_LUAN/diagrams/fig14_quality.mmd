@@ -1,0 +1,14 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart LR
+  D["Dữ liệu Gold"] --> Q
+  subgraph Q["Cổng chất lượng 7 lớp"]
+    direction TB
+    Q1["Phân kỳ tầng"]
+    Q2["Toàn vẹn"]
+    Q3["Thống nhất nguồn"]
+    Q4["Hợp lệ giá"]
+    Q5["Gãy thang"]
+    Q6["Trùng phiên"]
+    Q7["Bar giữa phiên"]
+  end
+  Q --> O["_quality.json"]

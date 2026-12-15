@@ -1,0 +1,12 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"17px","primaryColor":"#edf4f8","primaryBorderColor":"#537790","primaryTextColor":"#17354a","lineColor":"#506777","tertiaryColor":"#ffffff","clusterBkg":"#ffffff","clusterBorder":"#647c8e"},"flowchart":{"htmlLabels":false,"curve":"linear","nodeSpacing":12,"rankSpacing":32,"padding":8},"block":{"padding":10}}}%%
+block-beta
+  columns 8
+  W1["Lượt 1"] A1["Huấn luyện · 365 ngày"]:4 B1["Kiểm tra<br/>90 ngày"]:1 space:2
+  W2["Lượt 2"] space A2["Huấn luyện · 365 ngày"]:4 B2["Kiểm tra<br/>90 ngày"]:1 space
+  W3["Lượt 3"] space:2 A3["Huấn luyện · 365 ngày"]:4 B3["Kiểm tra<br/>90 ngày"]:1
+  classDef train fill:#e4eff5,stroke:#49708b,color:#19364b
+  classDef test fill:#e3f1e9,stroke:#517761,color:#234432
+  classDef axis fill:#ffffff,stroke:#ffffff,color:#253e50
+  class A1,A2,A3 train
+  class B1,B2,B3 test
+  class W1,W2,W3 axis

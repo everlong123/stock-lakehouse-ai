@@ -2,8 +2,10 @@
 #
 # Chạy theo profile:
 #   docker compose --profile infra up -d   (chỉ MySQL/MinIO)
-#   docker compose --profile app  up -d   (backend + frontend + scheduler, kèm infra)
+#   docker compose --profile orchestration up -d --build (Airflow + batch + infra)
+#   docker compose --profile app  up -d   (backend + frontend + airflow, kèm infra)
 #   docker compose --profile all  up -d   (mọi thứ, mặc định cho demo)
+#   docker compose --profile cron up -d   (cron scheduler cũ, không dùng cùng airflow)
 #
 # Hoặc dùng Makefile:
 #   make up-infra / up-app / up-all / down / logs / health
@@ -39,7 +41,7 @@ services:
 
   # MySQL lưu metadata, trạng thái tác vụ và thông tin tài khoản qua volume mysql_data.
   mysql:
-    profiles: ["minimal", "infra", "app", "all"]
+    profiles: ["minimal", "infra", "app", "all", "orchestration"]
     image: mirror.gcr.io/library/mysql:8.4
     container_name: stock-lakehouse-mysql
     restart: unless-stopped
@@ -65,7 +67,7 @@ services:
 
   # MinIO lưu đối tượng cho từng lớp dữ liệu lakehouse và các sản phẩm phân tích.
   minio:
-    profiles: ["minimal", "infra", "app", "all"]
+    profiles: ["minimal", "infra", "app", "all", "orchestration"]
     build:
       context: ./minio
       dockerfile: Dockerfile
@@ -122,6 +124,9 @@ services:
       CORS_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80"
       LLM_PROVIDER: gemini
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      # Batch is owned by Airflow (profile app/all). The API must not also refresh.
+      ORCHESTRATOR: "${ORCHESTRATOR:-airflow}"
+      AUTO_REFRESH_ENABLED: "${AUTO_REFRESH_ENABLED:-false}"
     env_file:
       - path: ./backend/.env
         required: false
@@ -134,6 +139,7 @@ services:
       # MinIO, running on the host network, is listening on that host.
       - "minio:172.18.0.1"
     volumes:
+      - ./backend/logs/monitor:/app/logs/monitor:ro
       # Backend's main.py loads .env from parents[1] (i.e. /app/.env).
       # Mount the project .env there so runtime config matches local dev.
       - type: bind
@@ -183,8 +189,90 @@ services:
       - app_net
 
   # ════════════════════════════════════════════════════════════════════════════
-  # SCHEDULER — the 24/7 cron that drives the batch jobs
-  # Profile: app | all
+  # AIRFLOW — DAG orchestration (replaces in-process refresh on Compose stacks)
+  # Profiles: orchestration | app | all
+  # UI: http://localhost:8088  (8080 is taken on this host)
+  # ════════════════════════════════════════════════════════════════════════════
+  # The orchestration-only profile has no API service to build the job image.
+  # Validate the batch entry point before the scheduler can launch DockerOperator.
+  batch-init:
+    profiles: ["orchestration"]
+    image: stock-lakehouse-backend:latest
+    pull_policy: never
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    entrypoint: ["python", "scripts/run_scheduled_job.py", "--help"]
+    restart: "no"
+
+  airflow-status:
+    profiles: ["orchestration", "app", "all"]
+    image: stock-lakehouse-airflow:latest
+    pull_policy: never
+    depends_on: [airflow]
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    entrypoint: ["python", "/status.py"]
+    volumes:
+      - ./orchestration/status.py:/status.py:ro
+      - /var/lib/docker-data/airflow:/db:ro
+      - ./backend/logs/monitor:/status
+
+  airflow:
+    profiles: ["orchestration", "app", "all"]
+    build:
+      context: ./orchestration
+      dockerfile: Dockerfile
+    image: stock-lakehouse-airflow:latest
+    container_name: stock-lakehouse-airflow
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      batch-init:
+        condition: service_completed_successfully
+        required: false
+    environment:
+      TZ: UTC
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      AIRFLOW__WEBSERVER__WEB_SERVER_PORT: "8088"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/sqlite/airflow.db
+      AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+      AIRFLOW_BATCH_IMAGE: stock-lakehouse-backend:latest
+      AIRFLOW_BATCH_NETWORK: stock-lakehouse-ai_app_net
+      HOST_MODELS_DIR: ${PWD}/backend/data/models
+      HOST_LOGS_DIR: ${PWD}/backend/logs
+      MINIO_HOST_IP: "172.18.0.1"
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+    ports:
+      - "8088:8088"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./orchestration/dags:/opt/airflow/dags:ro
+      - /var/lib/docker-data/airflow:/opt/airflow/sqlite
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --username admin --password admin --firstname Admin --lastname Anchor --role Admin --email admin@localhost || true
+        airflow scheduler &
+        exec airflow webserver --port 8088
+    extra_hosts:
+      - "minio:172.18.0.1"
+    networks:
+      - app_net
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # SCHEDULER — legacy cron (profile cron only; do not run with airflow)
   # ════════════════════════════════════════════════════════════════════════════
   #
   # WHY A SEPARATE CONTAINER
@@ -212,7 +300,7 @@ services:
   # different zone would otherwise run the EOD batch at the wrong hour.
   # Container lập lịch đọc crontab để chạy tác vụ dữ liệu và đánh giá tự động.
   scheduler:
-    profiles: ["app", "all"]
+    profiles: ["cron"]
     image: stock-lakehouse-backend:latest
     container_name: stock-lakehouse-scheduler
     restart: unless-stopped

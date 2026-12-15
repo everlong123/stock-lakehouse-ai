@@ -79,7 +79,7 @@ export function NavBar() {
   return (
     <div className="glass-bar sticky top-16 z-30 border-b border-hairline">
       <nav
-        className="mx-auto hidden max-w-[1600px] px-4 sm:px-6 lg:block"
+        className="mx-auto hidden max-w-[1440px] px-4 sm:px-6 lg:block"
         aria-label={locale === "vi" ? "Điều hướng chính" : "Main navigation"}
       >
         <ul className="flex w-full items-center gap-2 py-2">
@@ -126,6 +126,7 @@ export function NavBar() {
         >
           <active.icon size={18} className="shrink-0 text-primary" aria-hidden="true" />
           <span className="flex-1">{t(active.labelKey, locale)}</span>
+          <span className="text-small text-muted">{locale === "vi" ? "Chuyển trang" : "Menu"}</span>
           <ChevronDown
             size={18}
             className={cn("shrink-0 text-muted transition-transform", open && "rotate-180")}
@@ -155,7 +156,7 @@ export function NavBar() {
                     }
                   >
                     <link.icon size={17} className="shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t(link.labelKey, locale)}</span>
+                    <span className="leading-snug">{t(link.labelKey, locale)}</span>
                   </NavLink>
                 </li>
               ))}

@@ -60,6 +60,11 @@ class StorageBackend(ABC):
     def list_objects(self, layer: str, prefix: str = "") -> list[str]:
         """List object keys under a prefix."""
 
+    def read_partitions(self, layer: str, keys: list[str]) -> pd.DataFrame:
+        """Read every immutable object in a manifest or raise on failure."""
+        frames = [self.read_parquet(layer, key) for key in keys]
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
     # Lấy dữ liệu từ tối đa hai khóa Parquet cuối theo thứ tự đường dẫn giảm dần.
     def read_newest_partition(self, layer: str, prefix: str) -> pd.DataFrame:
         """Read ONLY the newest Parquet partition(s) under a prefix.
@@ -86,38 +91,11 @@ class StorageBackend(ABC):
         The second partition supplies the previous session's close, so
         the figure is the same one the full history reports.
 
-        The default implementation returns an empty frame, so a backend
-        that cannot do it still behaves correctly - just not quickly.
+        Propagate listing and read errors. A partial response can otherwise
+        make a failed read look like an older, successfully loaded history.
         """
-        # Chỉ xét tệp Parquet; lỗi liệt kê được biểu diễn bằng bảng rỗng.
-        try:
-            keys = [
-                key
-                for key in self.list_objects(layer, prefix)
-                if key.endswith(".parquet")
-            ]
-        except Exception:  # noqa: BLE001 - never fail a "latest bar" read over a listing
-            return pd.DataFrame()
-
-        # Thứ tự giảm dần lấy tối đa hai khóa mới nhất, hỗ trợ lấy giá đóng cửa trước đó.
-        frames: list[pd.DataFrame] = []
-        for key in sorted(keys, reverse=True)[:2]:
-            try:
-                frame = self.read_parquet(layer, key)
-            # Phân vùng lỗi được bỏ qua để tiếp tục thử phân vùng còn lại.
-            except Exception:  # noqa: BLE001 - try the previous partition
-                continue
-            # Chỉ giữ bảng có dữ liệu; bảng rỗng không đóng góp vào kết quả.
-            if frame is not None and not frame.empty:
-                frames.append(frame)
-            if len(frames) >= 2:
-                break
-        # Không có dữ liệu thì trả bảng rỗng; hai bảng được nối và đánh lại chỉ số.
-        if not frames:
-            return pd.DataFrame()
-        if len(frames) == 1:
-            return frames[0]
-        return pd.concat(frames, ignore_index=True)
+        keys = [key for key in self.list_objects(layer, prefix) if key.endswith(".parquet")]
+        return self.read_partitions(layer, sorted(keys)[-2:])
 
     # Các thao tác sau do backend cụ thể triển khai cho kiểm tra, metadata và thống kê.
     # Kiểm tra sự tồn tại của đối tượng tại đường dẫn trong layer.

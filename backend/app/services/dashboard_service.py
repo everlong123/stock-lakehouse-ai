@@ -186,8 +186,10 @@ class DashboardService:
                 # forecasting page shows the table. One source, two levels
                 # of detail - not two sources.
                 # Đọc dự báo đã công bố thay vì tính lại trong lúc mở trang.
-                stored_prediction = PredictionRepository(db).latest_for_symbol(symbol)
-                if stored_prediction:
+                from app.services.verified_publications import latest_publications
+                rows = latest_publications(PredictionRepository(db), symbol)
+                if rows:
+                    stored_prediction = max(rows, key=lambda row: (row.created_at, row.id))
                     next_session_forecast = {
                         "symbol": stored_prediction.symbol,
                         "model_name": stored_prediction.model_name,
@@ -230,9 +232,6 @@ class DashboardService:
                     # Lấy dự báo của các mô hình khác cho cùng phiên giao dịch.
                     target_session = stored_prediction.target_session
                     if target_session is not None:
-                        rows = PredictionRepository(db).for_symbol_and_session(
-                            symbol, target_session
-                        )
                         published_forecasts = [
                             {
                                 "model_name": row.model_name,

@@ -20,6 +20,7 @@ function ToolItem({ tool }: { tool: ToolCallTrace }) {
   // Lưu trạng thái mở chi tiết của từng lần gọi công cụ.
   const [open, setOpen] = useState(false);
   const failed = Boolean(tool.error);
+  const symbol = tool.tool_arguments?.symbol;
 
   return (
     <div
@@ -29,6 +30,7 @@ function ToolItem({ tool }: { tool: ToolCallTrace }) {
       )}
     >
       <button
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="flex min-h-9 w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2"
       >
@@ -40,7 +42,9 @@ function ToolItem({ tool }: { tool: ToolCallTrace }) {
         >
           {failed ? <XCircle size={11} /> : <Wrench size={11} />}
         </span>
-        <span className="font-mono text-small font-semibold text-ink">{tool.tool_name}</span>
+        <span className="font-mono text-small font-semibold text-ink">
+          {tool.tool_name}{typeof symbol === "string" && symbol ? ` · ${symbol}` : ""}
+        </span>
         <Badge variant={failed ? "negative" : "primary"}>{failed ? "failed" : "ok"}</Badge>
         <span className="ml-auto text-muted">
           {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

@@ -731,10 +731,10 @@ VN_SYMBOLS: list[str] = [
     "DPM", "DCM", "REE", "KDH", "NLG", "PC1", "PNJ", "FRT", "VGC",
     "CTR", "SBT", "HSG", "NKG", "GVR", "VCS", "TNH", "DHA", "DXG",
     "LDG", "KBC", "IDC", "SZC", "DIG", "CII", "PHR", "HDG", "HQC",
-    "HNG", "PVD", "PVS", "PVC", "PXS", "PVE", "PVB", "BFC",
+    "HNG", "PVD", "PVS", "PVC", "NSC", "PXS", "PVE", "PVB", "BFC",
     # PGS: SSI last bar 2026-12-01, no sessions in the last 7 days.
     # HAB: SSI last bar 2021-06-15, series stopped.
-    "DBC", "TSC", "LIX", "NET", "VTO", "SGT", "VIB", "MSB",
+    "DBC", "TSC", "LIX", "NET", "VTO", "SGT", "VIB", "MSB", "CMG",
 ]
 
 # Market Indexes (for benchmarking)
@@ -753,6 +753,9 @@ CRYPTO_SYMBOLS: list[str] = [
     "COIN",     # Coinbase
 ]
 
+CRYPTO_PAIRS = frozenset(symbol for symbol in CRYPTO_SYMBOLS if symbol.endswith("-USD"))
+
+
 def configured_universe() -> list[str]:
     """Deduped tickers the product supports, in canonical order.
 
@@ -767,8 +770,7 @@ def configured_universe() -> list[str]:
     return list(merged)
 
 
-# Unique supported universe. Do not concatenate the source lists: VN and
-# GLOBAL overlap on four tickers, which inflated ALL_SYMBOLS to 1005.
+# VN and GLOBAL share ticker strings. Keep one listing per symbol.
 ALL_SYMBOLS: list[str] = configured_universe()
 SUPPORTED_UNIVERSE: frozenset[str] = frozenset(ALL_SYMBOLS)
 
@@ -900,6 +902,20 @@ def currency_for_symbol(symbol: str) -> str:
     return "USD"
 
 
+def yahoo_ticker(symbol: str) -> str:
+    """Resolve the dataset identity before querying a Yahoo endpoint."""
+    sym = symbol.strip().upper()
+    # The configured listing takes precedence over historical aliases (e.g. PLD).
+    if sym in SUPPORTED_UNIVERSE:
+        return f"{sym}.VN" if currency_for_symbol(sym) == "VND" else sym
+    # Additional VN codes accepted by the historical Yahoo HTTP endpoint.
+    vn_aliases = {"VND", "PDR", "IMP", "KDC", "DRC", "IDJ", "ITA", "JVC", "LSG",
+                  "MSH", "MBC", "FCN", "CTC", "SMT", "KSC", "BVH", "PNVN", "DHG"}
+    if sym in vn_aliases:
+        return f"{sym}.VN"
+    return sym
+
+
 # Currency symbols used for display. The lakehouse itself always stores the
 # ISO code; this is only for rendering.
 # Ánh xạ mã ISO sang ký hiệu để hiển thị; không thay đổi đơn vị lưu trữ.
@@ -977,6 +993,8 @@ GOLD_FEATURE_COLUMNS: list[str] = [
     "close_lag_2",
     "return_lag_1",
     "volume_lag_1",
+    "market_return",
+    "excess_return",
 ]
 
 # Các mục tiêu dự báo cho kỳ tiếp theo: giá đóng cửa, lợi suất và hướng giá.
@@ -1009,6 +1027,8 @@ LINEAR_REGRESSION_FEATURES: list[str] = [
     "close_lag_2",
     "return_lag_1",
     "volume_lag_1",
+    "market_return",
+    "excess_return",
 ]
 
 # Tập cột đầu vào được chọn cho mô hình LSTM xử lý chuỗi thời gian.
@@ -1022,6 +1042,7 @@ LSTM_FEATURE_COLUMNS: list[str] = [
     "macd",
     "bb_middle",
     "rolling_std_20",
+    "market_return",
 ]
 
 # Thông báo giới hạn sử dụng kết quả phân tích và dự báo.

@@ -1,5 +1,5 @@
 # start-all.ps1
-# Start MySQL + MinIO in WSL, local API + web, and the refresh task.
+# Start MySQL, MinIO and Airflow in WSL, with the API and web on Windows.
 # The launcher exits after checking readiness. Services run in the background;
 # their console output is in backend/logs/dev-backend.log and dev-frontend.log.
 #
@@ -8,9 +8,11 @@
 #   powershell -ExecutionPolicy Bypass -File .\start-all.ps1
 # Hoặc double-click start-all.bat
 #
+# Use -RebuildBatch after changing code or dependencies packaged into the Airflow batch image.
 # Opens http://127.0.0.1:5173 when ready. Stop everything: .\stop-all.ps1
 
-# Khởi động MySQL và MinIO trong WSL, sau đó chạy backend và frontend trực tiếp trên Windows.
+param([switch]$RebuildBatch, [switch]$NoBrowser)
+
 $ErrorActionPreference = "Continue"
 $root      = $PSScriptRoot
 $backend   = Join-Path $root "backend"
@@ -18,6 +20,7 @@ $frontend  = Join-Path $root "frontend"
 $venvPy    = Join-Path $backend  ".venv\Scripts\python.exe"
 $backendPort  = 8000
 $frontendPort = 5173
+$airflowUrl = "http://127.0.0.1:8088"
 . (Join-Path $root "scripts\wsl-command.ps1")
 
 # Dừng tiến trình cũ để bản mới có thể dùng các cổng cần thiết.
@@ -27,7 +30,6 @@ function Stop-Existing {
         Write-Host "[FAIL] Cannot stop the previous dev processes." -ForegroundColor Red
         exit 1
     }
-    Start-Sleep -Seconds 1
 }
 
 function Release-LogFiles {
@@ -155,6 +157,122 @@ function Wait-Ready {
     return $false
 }
 
+function Wait-Airflow {
+    param([int]$TimeoutSec = 120)
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSec) {
+        try {
+            $health = Invoke-RestMethod -Uri "$airflowUrl/health" -TimeoutSec 5 -ErrorAction Stop
+            if ($health.metadatabase.status -eq "healthy" -and $health.scheduler.status -eq "healthy") {
+                Write-Host "  [OK] Airflow webserver, metadata database and scheduler are ready." -ForegroundColor Green
+                return $true
+            }
+            $lastError = "metadata=$($health.metadatabase.status), scheduler=$($health.scheduler.status)"
+        } catch {
+            $lastError = $_.Exception.Message
+        }
+        Start-Sleep -Seconds 2
+    }
+    Write-Host "  [FAIL] Airflow is not ready: $lastError" -ForegroundColor Red
+    return $false
+}
+
+# Probe the published services from Windows. WSL can keep serving requests
+# even while opening a new wsl.exe session times out.
+function Find-ReadyInfra {
+    try {
+        $snapshot = Get-Item (Join-Path $backend "logs\monitor\airflow.json") -ErrorAction Stop
+        if ($snapshot.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-60)) { return }
+        $status = Get-Content -Raw -LiteralPath $snapshot.FullName -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($status.scheduler -ne 'healthy') { return }
+    } catch { return }
+
+    # Containerized app services must release the two native dev ports first.
+    foreach ($entry in @(@($backendPort, '^pythonw?$'), @($frontendPort, '^node$'))) {
+        $owner = Get-PortOwner -Port $entry[0]
+        if ($owner -and $owner -notmatch $entry[1]) { return }
+    }
+    $addresses = @(Get-NetNeighbor -AddressFamily IPv4 -InterfaceAlias "vEthernet (WSL*" -ErrorAction SilentlyContinue |
+        Where-Object { $_.State -in 'Reachable','Stale','Delay','Probe' } |
+        Select-Object -ExpandProperty IPAddress)
+    foreach ($address in (@($addresses) + '127.0.0.1' | Select-Object -Unique)) {
+        $client = New-Object Net.Sockets.TcpClient
+        try {
+            $response = Invoke-WebRequest "http://${address}:9000/minio/health/ready" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+            if ($response.StatusCode -ne 200) { continue }
+            if (-not $client.ConnectAsync($address, 3307).Wait(1000)) { continue }
+            # A stale localhost forwarder can accept TCP but never deliver MySQL's greeting.
+            $stream = $client.GetStream()
+            $stream.ReadTimeout = 1500
+            $reader = New-Object IO.BinaryReader($stream)
+            $header = $reader.ReadBytes(5)
+            if ($header.Length -eq 5 -and $header[3] -eq 0 -and $header[4] -eq 10) { return $address }
+        } catch { continue } finally { $client.Dispose() }
+    }
+}
+
+function Start-ComposeInfra {
+    Write-Host "[docker] Starting MySQL, MinIO and Airflow..." -ForegroundColor Cyan
+    $wslRoot = "/mnt/" + $root.Substring(0, 1).ToLowerInvariant() + $root.Substring(2).Replace('\', '/')
+    $wslRoot = "'" + $wslRoot.Replace("'", "'\''") + "'"
+    # Use one WSL session for Compose and address discovery to avoid flaky reconnects.
+    $startInfra = @"
+set -e
+cd $wslRoot
+docker compose stop --timeout 20 backend frontend scheduler
+docker compose --profile orchestration build batch-init
+docker compose --profile orchestration up -d airflow airflow-status
+ip -4 -o addr show eth0 | tr -s ' ' | cut -d' ' -f4 | cut -d/ -f1
+hostname -I
+"@
+    $probe = Invoke-ProjectWsl -Command 'true' -TimeoutSec 20 -Retries 1
+    if (-not $probe.Ok) {
+        throw "WSL did not accept a startup command. Check Ubuntu-24.04 and run start-all again. $($probe.Output -join ' ')"
+    }
+    $infraStart = Invoke-ProjectWsl -Command $startInfra -TimeoutSec 900 -Retries 0
+    if (-not $infraStart.Ok) {
+        $infraStart.Output | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+        if ($infraStart.TimedOut) {
+            Write-Host "  [FAIL] Compose timed out starting Airflow and its dependencies." -ForegroundColor Red
+        } else {
+            Write-Host "  [FAIL] Compose up returned exit $($infraStart.ExitCode)." -ForegroundColor Red
+        }
+        exit 1
+    }
+
+    # Prefer eth0 for host-networked MinIO, then fall back to non-Docker addresses.
+    $wslHostIp = $infraStart.Output | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } | Select-Object -First 1
+    if (-not $wslHostIp) {
+        $wslHostIp = (($infraStart.Output -join " ") -split '\s+' |
+            Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' -and $_ -notmatch '^172\.(1[0-9]|2[0-9])\.' } |
+            Select-Object -First 1)
+    }
+    if (-not $wslHostIp) {
+        Write-Host "  [FAIL] Cannot determine the current WSL IP address." -ForegroundColor Red
+        $infraStart.Output | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+        exit 1
+    }
+    Write-Host "  [OK] WSL host address: $wslHostIp" -ForegroundColor Green
+
+    # MinIO has no Compose healthcheck. Confirm it is reachable from Windows
+    # before starting an API which would otherwise cache a local-storage fallback.
+    $minioReady = $false
+    $minioWait = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($minioWait.Elapsed.TotalSeconds -lt 60) {
+        try {
+            $response = Invoke-WebRequest -Uri "http://${wslHostIp}:9000/minio/health/ready" -UseBasicParsing -TimeoutSec 4
+            if ($response.StatusCode -eq 200) { $minioReady = $true; break }
+        } catch {}
+        Start-Sleep -Seconds 2
+    }
+    if (-not $minioReady) {
+        Write-Host "  [FAIL] MinIO is not reachable at ${wslHostIp}:9000 from Windows." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "  [OK] MinIO is ready at ${wslHostIp}:9000" -ForegroundColor Green
+    return $wslHostIp
+}
+
 function Start-Window {
     param(
         [string]$Title,
@@ -174,6 +292,7 @@ Write-Host "============================================" -ForegroundColor Cyan
 Write-Host "  Backend:  http://127.0.0.1:$backendPort"      -ForegroundColor Gray
 Write-Host "  Frontend: http://127.0.0.1:$frontendPort"     -ForegroundColor Gray
 Write-Host "  Agent UI: http://127.0.0.1:$frontendPort/agent" -ForegroundColor Gray
+Write-Host "  Airflow:  $airflowUrl" -ForegroundColor Gray
 Write-Host ""
 
 if (-not (Test-Path $venvPy)) {
@@ -187,180 +306,87 @@ if (-not (Test-Path (Join-Path $frontend "node_modules"))) {
     exit 1
 }
 
-Stop-Existing
+# Both launchers would otherwise stop each other's new processes on the same ports.
+$launcherLock = New-Object Threading.Mutex($false, 'Local\AnchorDevStack-8000-5173')
+try {
+    try { $acquired = $launcherLock.WaitOne(0) }
+    catch [Threading.AbandonedMutexException] { $acquired = $true }
+    if (-not $acquired) {
+        Write-Host "[dev] Startup is already in progress." -ForegroundColor Yellow
+        exit 0
+    }
 
-# ---- Re-enable the WSL keepalive task ----
-# `stop-all.ps1` disables it (the trigger fires every minute, so merely
-# stopping the task lets the next repetition re-attach and bring the VM back).
-# Docker lives inside the WSL2 distro, so without this task the distro is torn
-# down when the last wsl.exe client exits, and every container dies with it -
-# which shows up as "connect failed" on the backend and the frontend.
-$keepalive = Get-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction SilentlyContinue
-if ($keepalive -and $keepalive.State -eq "Disabled") {
-    Write-Host "[wsl] Re-enabling 'WSL-Distro-Keepalive'..." -ForegroundColor Cyan
-    Enable-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction Stop | Out-Null
-    # Re-query: the object above still carries the old State.
+    # ---- Re-enable the WSL keepalive task ----
+    # `stop-all.ps1` disables it (the trigger fires every minute, so merely
+    # stopping the task lets the next repetition re-attach and bring the VM back).
+    # Docker lives inside the WSL2 distro, so without this task the distro is torn
+    # down when the last wsl.exe client exits, and every container dies with it -
+    # which shows up as "connect failed" on the backend and the frontend.
     $keepalive = Get-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction SilentlyContinue
-}
-if ($keepalive -and $keepalive.State -eq "Ready") {
-    Write-Host "[wsl] Starting 'WSL-Distro-Keepalive'..." -ForegroundColor Cyan
-    Start-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction Stop | Out-Null
-    Start-Sleep -Seconds 2
-}
+    if ($keepalive -and $keepalive.State -eq "Disabled") {
+        Write-Host "[wsl] Re-enabling 'WSL-Distro-Keepalive'..." -ForegroundColor Cyan
+        Enable-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction Stop | Out-Null
+        # Re-query: the object above still carries the old State.
+        $keepalive = Get-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction SilentlyContinue
+    }
+    if ($keepalive -and $keepalive.State -eq "Ready") {
+        Write-Host "[wsl] Starting 'WSL-Distro-Keepalive'..." -ForegroundColor Cyan
+        Start-ScheduledTask -TaskName "WSL-Distro-Keepalive" -ErrorAction Stop | Out-Null
+        Start-Sleep -Seconds 2
+    }
 
-# ---- Kick the daily refresh off now ----
-# The scheduled task fires at 06:00, when nothing is running yet, so it
-# always found the API down and the day was silently missed. Now that
-# backend/daily_refresh.py waits for the API to come up, the task is safe on
-# its own - but the run is much more useful right after the stack starts, so
-# the launcher triggers it here too. The task itself is Hidden and runs under
-# pythonw.exe, so nothing pops up on screen.
-
-# ---- Bring the infra containers back up ----
-# `docker compose stop` marks a container as manually stopped, so
-# `restart: unless-stopped` will NOT bring it back - only `compose up -d` does.
-# Without this step the infra (mysql/minio) stays down and
-# the backend fails to connect to MySQL.
-#
-# Named services, NOT `--profile all`: the `backend` container publishes
-# 8000:8000 and the `frontend` container 8081:80, so bringing them up steals
-# the port from the local dev uvicorn/vite that this script starts right
-# after. The symptom is subtle: `Wait-Port` sees the port already open (the
-# container owns it) and reports "[OK] Backend listening" even though the
-# local uvicorn died with "address already in use".
-#
-# `--no-deps` is REQUIRED, not just an optimisation: without it, compose
-# pulls the backend container up as a side effect and it takes :8000 away
-# from the local dev backend.
-#
-# WHY ONLY mysql AND minio: Apache Kafka and Apache Iceberg were removed
-# from the project on 10/11/2026, so there is no broker and no catalog to
-# start. Stop the `scheduler` container: this workstation uses the backend's
-# refresh thread, so cron would fetch the same symbols at the same time.
-Write-Host "[docker] Starting infra containers..." -ForegroundColor Cyan
-$wslRoot = "/mnt/" + $root.Substring(0, 1).ToLowerInvariant() + $root.Substring(2).Replace('\', '/')
-$wslRoot = "'" + $wslRoot.Replace("'", "'\''") + "'"
-# Yêu cầu Compose bật hai dịch vụ lưu trữ và đợi chúng báo sẵn sàng.
-$composeUp = "cd $wslRoot && docker compose up -d --no-deps --wait --wait-timeout 120 mysql minio"
-
-# Release :8000 / :8081 first in case the app containers are still up from a
-# previous session - they must not hold those ports.
-$composeDownApp = "cd $wslRoot && docker compose stop --timeout 20 backend frontend scheduler"
-
-function Invoke-Compose {
-    param([string]$Command, [int]$TimeoutSec = 180)
-    return Invoke-ProjectWsl -Command $Command -TimeoutSec $TimeoutSec
-}
-
-# Release :8000 / :8081 first in case the app containers are still up from a
-# previous session - they must not hold those ports.
-$appStop = Invoke-Compose -Command $composeDownApp -TimeoutSec 60
-if ($appStop.ExitCode -ne 0) {
-    $appStop.Output | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
-    Write-Host "  [FAIL] Cannot stop old application containers." -ForegroundColor Red
-    exit 1
-}
-
-$infraStart = Invoke-Compose -Command $composeUp -TimeoutSec 180
-if (-not $infraStart.TimedOut) {
-    if ($infraStart.Ok) {
-        Write-Host "  [OK] Infra containers up." -ForegroundColor Green
+    $wslHostIp = if (-not $RebuildBatch) { Find-ReadyInfra }
+    if ($wslHostIp) {
+        Write-Host "[docker] Reusing MySQL, MinIO and the running Airflow scheduler. Restarting the local app." -ForegroundColor Green
     } else {
-        $infraStart.Output | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
-        Write-Host "  [FAIL] compose up returned exit $($infraStart.ExitCode)." -ForegroundColor Red
+        $wslHostIp = Start-ComposeInfra
+    }
+    Stop-Existing
+    $logDir = Join-Path $backend "logs"
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    Release-LogFiles -LogDir $logDir
+
+    # ---- Start the backend in the background ----
+    Write-Host "[1/2] Starting backend (uvicorn on :$backendPort)..." -ForegroundColor Cyan
+    # Khởi động Uvicorn với địa chỉ WSL để backend trên Windows kết nối được các dịch vụ lưu trữ.
+    $backendCmd = "cd /d `"$backend`" && set `"STOCK_LH_WSL_IP=$wslHostIp`" && set `"ORCHESTRATOR=airflow`" && title Stock-LH Backend :$backendPort && `"$venvPy`" -m uvicorn app.main:app --host 127.0.0.1 --port $backendPort"
+    Start-Window -Title "Stock-LH-Backend" -Command $backendCmd -LogPath (Join-Path $logDir "dev-backend.log")
+
+    # ---- Start the frontend in the background ----
+    Write-Host "[2/2] Starting frontend (vite on :$frontendPort)..." -ForegroundColor Cyan
+    # Khởi động Vite ở cổng đã định để đường dẫn mở trình duyệt trỏ đúng tiến trình.
+    $frontendCmd = "cd /d `"$frontend`" && title Stock-LH Frontend :$frontendPort && npm run dev -- --strictPort"
+    Start-Window -Title "Stock-LH-Frontend" -Command $frontendCmd -LogPath (Join-Path $logDir "dev-frontend.log")
+
+    Write-Host ""
+    Write-Host "[wait] Waiting for services to come up..." -ForegroundColor Yellow
+    $backendUp  = Wait-Port -Port $backendPort  -Name "Backend"  -TimeoutSec 120 -ExpectProcess "python"
+    $frontendUp = Wait-Port -Port $frontendPort -Name "Frontend" -TimeoutSec 45 -ExpectProcess "node"
+    $backendReady = $false
+    if ($backendUp) { $backendReady = Wait-Ready }
+
+    Write-Host ""
+    if ($backendReady -and $frontendUp) {
+        if (-not (Wait-Airflow)) {
+            Write-Host "  Check Airflow logs in WSL: docker logs stock-lakehouse-airflow" -ForegroundColor Yellow
+            exit 1
+        }
+        Write-Host "All services are up." -ForegroundColor Green
+        Write-Host "  - Web: http://127.0.0.1:$frontendPort" -ForegroundColor Green
+        Write-Host "  - Airflow: $airflowUrl/dags/lakehouse_daily/grid" -ForegroundColor Green
+        Write-Host "  - MinIO console: http://${wslHostIp}:9001" -ForegroundColor Green
+        Write-Host "  - Stop everything: .\stop-all.ps1" -ForegroundColor Green
+        if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$frontendPort" }
+    } else {
+        Write-Host "Some services failed to start. Check the logs for errors." -ForegroundColor Red
+        Write-Host "  - Backend:  $logDir\dev-backend.log" -ForegroundColor Gray
+        Write-Host "  - Frontend: $logDir\dev-frontend.log" -ForegroundColor Gray
+        & (Join-Path $root "stop-all.ps1") -DevOnly
         exit 1
     }
-} else {
-    Write-Host "  [FAIL] compose up timed out after 180s." -ForegroundColor Red
-    exit 1
+    Write-Host ""
+    exit 0
+} finally {
+    if ($acquired) { $launcherLock.ReleaseMutex() }
+    $launcherLock.Dispose()
 }
-
-# The WSL address of the HOST side of the virtual NIC, so Windows can reach
-# MinIO (which runs with network_mode: host inside the distro).
-#
-# WHY NOT JUST "hostname -I" AND TAKE THE FIRST ONE:
-# `hostname -I` lists EVERY address, including the Docker bridge interfaces
-# (172.17.0.1, 172.18.0.1). Those point at the container network, not at
-# MinIO - picking one of them by position is a coin flip. The host address
-# is the one on eth0, so read it from there instead.
-$ipResult = Invoke-Compose -Command "ip -4 -o addr show eth0 | tr -s ' ' | cut -d' ' -f4 | cut -d/ -f1" -TimeoutSec 20
-$wslHostIp = (($ipResult.Output -join " ") -split '\s+' | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } | Select-Object -First 1)
-if (-not $wslHostIp) {
-    # Fallback: the first non-Docker address from `hostname -I`.
-    $fallback = Invoke-Compose -Command "hostname -I" -TimeoutSec 20
-    $wslHostIp = (($fallback.Output -join " ") -split '\s+' |
-        Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' -and $_ -notmatch '^172\.(1[0-9]|2[0-9])\.' } |
-        Select-Object -First 1)
-}
-if (-not $wslHostIp) {
-    Write-Host "  [FAIL] Cannot determine the current WSL IP address." -ForegroundColor Red
-    $ipResult.Output | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
-    exit 1
-}
-Write-Host "  [OK] WSL host address: $wslHostIp" -ForegroundColor Green
-
-# MinIO has no Compose healthcheck. Confirm it is reachable from Windows
-# before starting an API which would otherwise cache a local-storage fallback.
-$minioReady = $false
-$minioWait = [System.Diagnostics.Stopwatch]::StartNew()
-while ($minioWait.Elapsed.TotalSeconds -lt 60) {
-    try {
-        $response = Invoke-WebRequest -Uri "http://${wslHostIp}:9000/minio/health/ready" -UseBasicParsing -TimeoutSec 4
-        if ($response.StatusCode -eq 200) { $minioReady = $true; break }
-    } catch {}
-    Start-Sleep -Seconds 2
-}
-if (-not $minioReady) {
-    Write-Host "  [FAIL] MinIO is not reachable at ${wslHostIp}:9000 from Windows." -ForegroundColor Red
-    exit 1
-}
-Write-Host "  [OK] MinIO is ready at ${wslHostIp}:9000" -ForegroundColor Green
-$logDir = Join-Path $backend "logs"
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-Release-LogFiles -LogDir $logDir
-
-# ---- Start the backend in the background ----
-Write-Host "[1/2] Starting backend (uvicorn on :$backendPort)..." -ForegroundColor Cyan
-# Khởi động Uvicorn với địa chỉ WSL để backend trên Windows kết nối được các dịch vụ lưu trữ.
-$backendCmd = "cd /d `"$backend`" && set `"STOCK_LH_WSL_IP=$wslHostIp`" && title Stock-LH Backend :$backendPort && `"$venvPy`" -m uvicorn app.main:app --host 127.0.0.1 --port $backendPort"
-Start-Window -Title "Stock-LH-Backend" -Command $backendCmd -LogPath (Join-Path $logDir "dev-backend.log")
-
-# ---- Start the frontend in the background ----
-Write-Host "[2/2] Starting frontend (vite on :$frontendPort)..." -ForegroundColor Cyan
-# Khởi động Vite ở cổng đã định để đường dẫn mở trình duyệt trỏ đúng tiến trình.
-$frontendCmd = "cd /d `"$frontend`" && title Stock-LH Frontend :$frontendPort && npm run dev -- --strictPort"
-Start-Window -Title "Stock-LH-Frontend" -Command $frontendCmd -LogPath (Join-Path $logDir "dev-frontend.log")
-
-Write-Host ""
-Write-Host "[wait] Waiting for services to come up..." -ForegroundColor Yellow
-$backendUp  = Wait-Port -Port $backendPort  -Name "Backend"  -TimeoutSec 120 -ExpectProcess "python"
-$frontendUp = Wait-Port -Port $frontendPort -Name "Frontend" -TimeoutSec 45 -ExpectProcess "node"
-$backendReady = $false
-if ($backendUp) { $backendReady = Wait-Ready }
-
-Write-Host ""
-if ($backendReady -and $frontendUp) {
-    $dailyRefresh = Get-ScheduledTask -TaskName "Stock-LH-DailyRefresh" -ErrorAction SilentlyContinue
-    if ($dailyRefresh) {
-        if ($dailyRefresh.State -eq "Disabled") {
-            Enable-ScheduledTask -TaskName "Stock-LH-DailyRefresh" -ErrorAction Stop | Out-Null
-        }
-        if ($dailyRefresh.State -ne "Running") {
-            Write-Host "[refresh] Triggering 'Stock-LH-DailyRefresh'..." -ForegroundColor Cyan
-            Start-ScheduledTask -TaskName "Stock-LH-DailyRefresh" -ErrorAction Stop | Out-Null
-        }
-    }
-    Write-Host "All services are up." -ForegroundColor Green
-    Write-Host "  - Web: http://127.0.0.1:$frontendPort" -ForegroundColor Green
-    Write-Host "  - MinIO console: http://${wslHostIp}:9001" -ForegroundColor Green
-    Write-Host "  - Stop everything: .\stop-all.ps1" -ForegroundColor Green
-    Start-Process "http://127.0.0.1:$frontendPort"
-} else {
-    Write-Host "Some services failed to start. Check the logs for errors." -ForegroundColor Red
-    Write-Host "  - Backend:  $logDir\dev-backend.log" -ForegroundColor Gray
-    Write-Host "  - Frontend: $logDir\dev-frontend.log" -ForegroundColor Gray
-    & (Join-Path $root "stop-all.ps1") -DevOnly
-    exit 1
-}
-Write-Host ""
-exit 0

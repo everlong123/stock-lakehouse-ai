@@ -14,6 +14,7 @@ export interface AgentChatResponse {
   tools: ToolCallTrace[];
   suggested_questions?: string[];
   tool_count?: number;
+  answer_source?: "local" | "llm";
 }
 
 // Một lượt hiển thị trong hội thoại, thuộc người dùng hoặc trợ lý.
@@ -23,6 +24,7 @@ export interface ChatTurn {
   tools?: ToolCallTrace[];
   suggested_questions?: string[];
   tool_count?: number;
+  answer_source?: "local" | "llm";
   /** The row id in MySQL. Present only for turns loaded from the server. */
   id?: number;
 }

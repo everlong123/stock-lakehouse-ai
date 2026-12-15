@@ -1,5 +1,11 @@
 import { t, Locale } from "@/lib/i18n";
 
+export function strategyName(id: string, fallback: string, locale: Locale): string {
+  if (id === "ma_crossover") return t("backtest.term_ma", locale);
+  if (id === "rsi_strategy") return t("backtest.term_rsi", locale);
+  return fallback;
+}
+
 /**
  * Look up a server-provided label in the reader's language.
  *

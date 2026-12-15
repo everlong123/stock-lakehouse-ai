@@ -34,7 +34,9 @@ import time
 import urllib.error
 import urllib.request
 from typing import Any
+from uuid import uuid4
 
+CHAT_TOKEN = str(uuid4())
 BASE = "http://127.0.0.1:8000/api/v1"
 TIMEOUT = 90
 
@@ -51,6 +53,8 @@ def call(path: str, method: str = "GET", body: dict | None = None) -> tuple[int,
     url = f"{BASE}{path}"
     data = None
     headers = {"Accept": "application/json"}
+    if path.startswith("/agent/"):
+        headers["X-Anchor-Chat"] = CHAT_TOKEN
     if body is not None:
         data = json.dumps(body).encode("utf-8")
         headers["Content-Type"] = "application/json"

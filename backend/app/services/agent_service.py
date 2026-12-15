@@ -11,13 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.agent.agent import StockAnalysisAgent
 from app.core.config import settings
-from app.core.exceptions import AgentError, AgentTimeoutError
+from app.core.exceptions import AgentTimeoutError
 from app.core.logging_config import get_logger
 from app.database.repositories.conversation_repository import ConversationRepository
 from app.database.session import check_database_connection
 
 # Gắn tên mô-đun vào log để xác định nguồn thông báo.
 logger = get_logger(__name__)
+_active_chats = threading.BoundedSemaphore(4)
 
 # How much of the tool payload is written to MySQL. The column is MEDIUMTEXT
 # (16 MB) so a big payload cannot break the INSERT, but storing every window
@@ -103,16 +104,16 @@ class AgentService:
         self.agent = StockAnalysisAgent()
 
     # Điều phối câu trả lời và ghi lại cuộc trao đổi theo phiên.
-    def chat(self, session_id: str, message: str, symbol: str | None, db: Session | None = None) -> dict:
+    def chat(self, session_id: str, message: str, symbol: str | None, db: Session | None = None, *, owner: str | None = None) -> dict:
         # Tạo câu trả lời trước; lỗi hoặc quá hạn được truyền lên tầng gọi.
         result = self._reply_with_deadline(message, symbol)
         tools = result.get("tools") or []
         # Lưu đối số của công cụ đầu tiên; tên và kết quả bao gồm toàn bộ công cụ.
         first_tool = tools[0] if tools else {}
         # Chỉ ghi lịch sử khi có phiên cơ sở dữ liệu và kết nối khả dụng.
-        if db is not None and check_database_connection():
+        if owner and db is not None and check_database_connection():
             try:
-                ConversationRepository(db).create(
+                ConversationRepository(db, owner).create(
                     {
                         "session_id": session_id,
                         "user_message": message,
@@ -126,7 +127,8 @@ class AgentService:
                 )
             # Lỗi lưu lịch sử chỉ được ghi log, không chặn câu trả lời đã tạo.
             except Exception as exc:
-                logger.warning("Unable to persist agent conversation: %s", exc)
+                db.rollback()
+                logger.warning("Unable to persist agent conversation (%s)", type(exc).__name__)
         return {
             "session_id": session_id,
             "assistant_message": result.get("assistant_message"),
@@ -157,30 +159,23 @@ class AgentService:
         """
         # Giá trị không dương tắt giới hạn và gọi agent trực tiếp.
         timeout = settings.agent_request_timeout_seconds
-        if timeout <= 0:
-            return self.agent.reply(message, default_symbol=symbol)
-
-        # Hộp dùng chung để luồng xử lý ghi kết quả hoặc ngoại lệ cho luồng gọi.
-        box: dict[str, dict] = {}
-
-        def _work() -> None:
+        def _work() -> dict:
+            if not _active_chats.acquire(blocking=False):
+                raise AgentTimeoutError("Agent đang phục vụ các yêu cầu khác. Bạn thử lại sau.")
             try:
-                box["result"] = self.agent.reply(message, default_symbol=symbol)
-            except Exception as exc:  # noqa: BLE001 - surfaced to the caller
-                box["error"] = exc
+                return self.agent.reply(message, default_symbol=symbol)
+            finally:
+                _active_chats.release()
+
+        if timeout <= 0:
+            return _work()
 
         # Chạy một tác vụ trong luồng riêng để có thể chờ với thời hạn.
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent-chat")
         try:
             future = executor.submit(_work)
             try:
-                # `future.result()` returns whatever `_work` RETURNED, and
-                # `_work` returns None (it stashes the answer in `box`).
-                # Reading `box` directly is what actually gets the answer -
-                # using `future.result()` silently produced a None reply and
-                # every agent call blew up with
-                # "'NoneType' object has no attribute 'get'".
-                future.result(timeout=timeout)
+                return future.result(timeout=timeout)
             # Quá hạn: ghi trạng thái luồng, yêu cầu hủy tác vụ và báo lỗi timeout.
             # cancel() không dừng được tác vụ đã bắt đầu chạy.
             except FuturesTimeout:
@@ -194,13 +189,6 @@ class AgentService:
                     f"Yêu cầu vượt quá giới hạn {timeout}s. Backend vẫn đang xử lý — "
                     "hãy thử lại với câu hỏi ngắn hơn hoặc bỏ bớt số mã."
                 )
-            # Truyền lại ngoại lệ từ luồng xử lý; từ chối kết quả rỗng.
-            if "error" in box:
-                raise box["error"]
-            result = box.get("result")
-            if result is None:
-                raise AgentError("Agent returned an empty response.")
-            return result
         finally:
             # Do not block on a still-running worker: the thread is daemonic
             # and will be abandoned when the process exits.
@@ -208,11 +196,11 @@ class AgentService:
 
     # Lấy các lượt trò chuyện của một phiên và chuyển thời gian sang chuỗi ISO.
     # Đọc dữ liệu của một phiên để giao diện khôi phục các lượt trao đổi.
-    def history(self, session_id: str, db: Session | None = None) -> list[dict]:
+    def history(self, session_id: str, db: Session | None = None, *, owner: str) -> list[dict]:
         if db is None or not check_database_connection():
             return []
         # Thiếu kết nối trả danh sách rỗng; repository chịu trách nhiệm truy vấn.
-        rows = ConversationRepository(db).list_by_session(session_id)
+        rows = ConversationRepository(db, owner).list_by_session(session_id)
         return [
             {
                 "id": row.id,
@@ -228,7 +216,7 @@ class AgentService:
         ]
 
     # Liệt kê các phiên đã lưu; thiếu kết nối trả danh sách rỗng.
-    def sessions(self, db: Session | None = None) -> list[dict]:
+    def sessions(self, db: Session | None = None, *, owner: str) -> list[dict]:
         """Every past chat session, newest activity first.
 
         WHY THIS EXISTS: the chat page needs a "past chats" list. Without
@@ -237,18 +225,18 @@ class AgentService:
         """
         if db is None or not check_database_connection():
             return []
-        return ConversationRepository(db).list_sessions()
+        return ConversationRepository(db, owner).list_sessions()
 
     # Xóa toàn bộ lượt của phiên; trả số dòng đã xóa hoặc 0 khi thiếu kết nối.
-    def delete_session(self, session_id: str, db: Session | None = None) -> int:
+    def delete_session(self, session_id: str, db: Session | None = None, *, owner: str) -> int:
         """Delete a whole chat session. Returns the number of turns removed."""
         if db is None or not check_database_connection():
             return 0
-        return ConversationRepository(db).delete_session(session_id)
+        return ConversationRepository(db, owner).delete_session(session_id)
 
     # Xóa một lượt theo mã; trả số dòng đã xóa hoặc 0 khi thiếu kết nối.
-    def delete_message(self, message_id: int, db: Session | None = None) -> int:
+    def delete_message(self, message_id: int, db: Session | None = None, *, owner: str) -> int:
         """Delete a single turn. Returns the number of rows removed."""
         if db is None or not check_database_connection():
             return 0
-        return ConversationRepository(db).delete_message(message_id)
+        return ConversationRepository(db, owner).delete_message(message_id)

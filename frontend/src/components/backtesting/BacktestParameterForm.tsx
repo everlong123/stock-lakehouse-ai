@@ -8,6 +8,7 @@ import { currencyForSymbol } from "@/utils/format";
 import {
   parameterHelp,
   parameterLabel,
+  strategyName,
   strategySummary,
 } from "@/utils/backtestLabels";
 import { StrategyParameterSpec, StrategySpec } from "@/types/backtesting";
@@ -196,7 +197,7 @@ export function BacktestParameterForm({
       <div className="section-head">
         <h2 className="section-title">{`${runLabel} · ${symbol}`}</h2>
         {strategy ? (
-          <span className="font-mono text-label uppercase text-muted">{strategy.label}</span>
+          <span className="font-mono text-label uppercase text-muted">{strategyName(strategy.id, strategy.label, locale)}</span>
         ) : null}
       </div>
       {strategy?.summary ? (
@@ -290,7 +291,7 @@ export function BacktestParameterForm({
             ) : (
               <>
                 <Play size={14} />
-                {runLabel}
+                {runLabel} · {symbol}
               </>
             )}
           </Button>

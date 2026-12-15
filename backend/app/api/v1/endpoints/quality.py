@@ -14,22 +14,19 @@ both slow and pointless.
 
 WHY THE ENDPOINT SERVES A STORED SNAPSHOT
 ------------------------------------------
-The snapshot is written by the cron job, not by the request. Two reasons:
+Scheduled jobs and explicit full checks publish snapshots. Read requests reuse them.
 
   * the gate is slow enough (a provider round-trip per symbol) that
     running it on demand would make the page unusable;
   * a gate that recomputes on every request would show a DIFFERENT answer
     every time, and a quality signal that flickers is not a signal.
 
-The endpoint also accepts ``?run=true`` for the manual case: run the gate
-now, and wait for it. It is off by default because it is an expensive
-operation, and an endpoint that anyone can trigger a thousand times an hour
-is a denial-of-service vector.
+Use POST /gate/run for an explicit check.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.core.logging_config import get_logger
 from app.schemas.common import ok
@@ -39,35 +36,13 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/quality", tags=["quality"])
 
 
-# Mặc định đọc snapshot chất lượng; chỉ chạy kiểm tra mới khi run=true.
-# Đọc kết quả kiểm tra chất lượng mới nhất để hiển thị trên trang hệ thống.
 @router.get("/gate")
-def quality_gate(
-    run: bool = Query(
-        default=False,
-        description="Run the gate now instead of serving the stored snapshot.",
-    ),
-) -> dict:
-    """The lakehouse's own quality verdict.
-
-    Returns the stored snapshot by default. The snapshot carries:
-
-    * ``verdict`` - ``passed``, ``warning`` or ``failed``;
-    * ``checks`` - one entry per check, each with its own status, how many
-      symbols it examined, and the symbols that failed it;
-    * ``history`` - the recent verdicts, so the page can show whether the
-      data is improving or degrading.
-
-    A check whose status is ``unavailable`` means the check COULD NOT RUN.
-    That is never reported as a pass: a gate that says "clean" because it
-    could not look at anything is worse than no gate at all.
-    """
-    from app.services.quality_gate_service import run_and_persist, summary
+def quality_gate(run: bool = False) -> dict:
+    """Read the latest published snapshot without starting a batch."""
+    from app.services.quality_gate_service import summary
 
     if run:
-        payload = run_and_persist()
-        return ok(payload, message="The quality gate was run on request.")
-
+        raise HTTPException(400, "Use POST /quality/gate/run to start a check")
     return ok(summary())
 
 
@@ -92,7 +67,7 @@ def run_quality_gate(
 ) -> dict:
     """Run the gate now, and return the fresh snapshot.
 
-    This is the manual counterpart of the cron job. It is a POST because
+    This is the manual counterpart of the scheduled job. It is a POST because
     it does work that costs minutes on a full universe, and a GET endpoint
     that a browser could trigger by prefetching would be a liability.
     """
@@ -100,5 +75,7 @@ def run_quality_gate(
 
     # Tách và chuẩn hóa mã; None giữ cách chọn tập mã mặc định của dịch vụ.
     targets = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    if symbols is not None and not targets:
+        raise HTTPException(422, "Provide at least one symbol or omit symbols")
     payload = run_and_persist(symbols=targets)
     return ok(payload, message="The quality gate ran.")

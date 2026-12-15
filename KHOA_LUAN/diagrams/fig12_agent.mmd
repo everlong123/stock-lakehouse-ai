@@ -1,0 +1,7 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "primaryColor": "#DAE8FC", "primaryBorderColor": "#6C8EBF"}}}%%
+flowchart LR
+  Q["Câu hỏi"] --> C["LLM chọn công cụ"]
+  C --> X["Backend tính trên kho"]
+  X --> J["JSON + nhật ký gọi"]
+  J --> A["Câu trả lời"]
+  J -.->|"chưa đủ, tối đa 4 vòng"| C

@@ -138,7 +138,7 @@ def backfill_symbol(
         if not points:
             return {"symbol": symbol, "stored": 0, "reason": "The model produced no hold-out history."}
 
-        # Lượt đầu ghi dự báo; điểm thiếu ngày hoặc giá dự báo hay thực tế bị bỏ qua.
+        # Score a replay only when the stored row belongs to that replay.
         repository = PredictionRepository(session)
         stored = 0
         for point in points:
@@ -166,36 +166,12 @@ def backfill_symbol(
             }
             try:
                 # Upsert ghi mới hoặc cập nhật dự báo theo quy tắc của repository.
-                repository.upsert(payload)
-                stored += 1
+                row = repository.upsert(payload)
+                if row.source == BACKFILL_SOURCE:
+                    repository.score({**payload, "actual_close": float(actual)})
+                    stored += 1
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Backfill: cannot store %s/%s (%s)", symbol, target, exc)
-
-        # Lượt thứ hai ghi giá thực tế và kết quả đánh giá cho từng điểm hợp lệ.
-        # The outcome columns are written by the scoring pass, not by the
-        # forecast upsert, so the backfilled scores are applied explicitly.
-        for point in points:
-            target = _session_date(point.get("timestamp"), symbol)
-            actual = point.get("actual")
-            predicted = point.get("predicted")
-            if target is None or actual is None or predicted is None:
-                continue
-            reference = _previous_close(points, point.get("timestamp"))
-            # error_pct là sai lệch có dấu chia giá tham chiếu, không nhân 100.
-            repository.score(
-                {
-                    "symbol": symbol,
-                    "model_name": model_name,
-                    "target_session": target,
-                    "actual_close": float(actual),
-                    "abs_error": abs(float(predicted) - float(actual)),
-                    "error_pct": (
-                        (float(predicted) - float(actual)) / reference if reference else None
-                    ),
-                    "direction_correct": _direction(float(predicted), float(actual), reference),
-                    "scored_at": _now(),
-                }
-            )
 
         # Chỉ commit phiên tự tạo; phiên truyền vào do bên gọi quản lý.
         if owns_session:
@@ -317,23 +293,3 @@ def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | Non
         return float(previous)
     except (TypeError, ValueError):
         return None
-
-
-def _direction(predicted: float, actual: float, reference: float | None) -> int | None:
-    """1 when the forecast and the actual move agree, 0 when they do not."""
-    # Không đánh giá khi thiếu giá tham chiếu hoặc giá tham chiếu bằng 0.
-    if not reference:
-        return None
-    # Hướng tăng là 1, giảm là -1, không đổi là 0; hướng 0 không được chấm.
-    predicted_direction = (predicted > reference) - (predicted < reference)
-    actual_direction = (actual > reference) - (actual < reference)
-    if predicted_direction == 0 or actual_direction == 0:
-        return None
-    return 1 if predicted_direction == actual_direction else 0
-
-
-def _now() -> Any:
-    from datetime import datetime, timezone
-
-    # Lấy thời điểm UTC hiện tại và bỏ thông tin múi giờ khỏi datetime.
-    return datetime.now(timezone.utc).replace(tzinfo=None)
