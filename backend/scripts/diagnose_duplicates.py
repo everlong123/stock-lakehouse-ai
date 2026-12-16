@@ -28,6 +28,7 @@ ACCESS = "minioadmin"
 SECRET = "minioadmin"
 
 
+# Lấy phần (:, ~df.columns.duplicated()) từ df.loc làm kết quả.
 def load(client: Minio, bucket: str, symbol: str, newest_only: int = 6) -> pd.DataFrame:
     keys = [
         o.object_name
@@ -52,6 +53,7 @@ def load(client: Minio, bucket: str, symbol: str, newest_only: int = 6) -> pd.Da
     return df.loc[:, ~df.columns.duplicated()]
 
 
+# Vòng for lấy lần lượt từng phần tử trong sys.argv[1:] or ['AAPL'] và gán vào sym để xử lý.
 def main() -> None:
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
     for sym in sys.argv[1:] or ["AAPL"]:
@@ -81,6 +83,7 @@ def main() -> None:
         diff_payload = 0
         for d in list(dup_days.index)[:200]:
             sub = df[df["day"] == d]
+            # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào prices.
             prices = sub[["open", "high", "low", "close"]].round(6).drop_duplicates()
             if len(prices) == 1:
                 same_payload += 1
@@ -90,6 +93,7 @@ def main() -> None:
 
         for d in list(dup_days.index)[:4]:
             sub = df[df["day"] == d]
+            # Trong biểu thức tạo parts, (_, r) lần lượt nhận từng phần tử của sub.iterrows().
             parts = [
                 f"{r['timestamp']:%H:%M}[{r.get('source','?')}]"
                 f"o={r['open']:.2f} h={r['high']:.2f} l={r['low']:.2f} c={r['close']:.2f} v={r['volume']}"
@@ -101,5 +105,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

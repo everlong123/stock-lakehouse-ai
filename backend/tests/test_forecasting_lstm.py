@@ -32,6 +32,7 @@ from app.forecasting.lstm import LSTMForecastModel
 from app.forecasting.lstm_network import LSTMNetwork
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _rising_frame(rows: int = 400, start: float = 50.0, step: float = 0.35) -> pd.DataFrame:
     """A frame whose price climbs steadily, like a rising market."""
     timestamps = pd.date_range("2020-01-01", periods=rows, freq="B", tz="UTC")
@@ -52,6 +53,7 @@ def _rising_frame(rows: int = 400, start: float = 50.0, step: float = 0.35) -> p
     )
 
 
+# assert yêu cầu điều kiện not model.network.training đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize("rows", [3, 17])
 def test_batched_inference_matches_individual_windows(rows: int) -> None:
     frame = pd.DataFrame({"close": np.linspace(50., 80., rows),
@@ -73,6 +75,7 @@ def test_batched_inference_matches_individual_windows(rows: int) -> None:
     assert not model.network.training
 
 
+# Trả về 3 giá trị theo thứ tự model, test, features.
 def _fit(frame: pd.DataFrame, sequence_length: int = 10, epochs: int = 12) -> tuple:
     features = [
         "close", "volume", "return", "sma_20", "ema_12",
@@ -96,6 +99,7 @@ def _fit(frame: pd.DataFrame, sequence_length: int = 10, epochs: int = 12) -> tu
     return model, test, features
 
 
+# Bài kiểm thử yêu cầu model.target_mode bằng 'relative'.
 def test_lstm_uses_a_relative_target_when_a_close_is_available() -> None:
     """The model must predict a ratio, not an absolute price."""
     frame = _rising_frame()
@@ -105,6 +109,7 @@ def test_lstm_uses_a_relative_target_when_a_close_is_available() -> None:
     )
 
 
+# assert yêu cầu điều kiện 1.9 < ratio < 2.1 đúng để phép kiểm tra này đạt.
 def test_lstm_predictions_scale_with_the_price_level() -> None:
     """The same model applied to a doubled price level must double its output.
 
@@ -130,6 +135,7 @@ def test_lstm_predictions_scale_with_the_price_level() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu abs(prediction - last_close) / last_close nhỏ hơn 0.25.
 def test_lstm_forecast_stays_close_to_the_current_price() -> None:
     """A trained model must not predict a price far from the last close.
 
@@ -149,6 +155,7 @@ def test_lstm_forecast_stays_close_to_the_current_price() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu fitted_max bằng pytest.approx(expected_max, rel=1e-06).
 def test_lstm_target_scaler_is_not_refit_on_the_validation_split() -> None:
     """The validation split must not leak into the target scaler."""
     frame = _rising_frame()
@@ -186,6 +193,7 @@ def test_lstm_target_scaler_is_not_refit_on_the_validation_split() -> None:
     )
 
 
+# assert yêu cầu điều kiện np.all(np.isfinite(predictions)) đúng để phép kiểm tra này đạt.
 def test_lstm_falls_back_to_absolute_target_without_a_close_column() -> None:
     """A model trained WITHOUT a `close` feature keeps the absolute target.
 
@@ -212,6 +220,7 @@ def test_lstm_falls_back_to_absolute_target_without_a_close_column() -> None:
     assert np.all(np.isfinite(predictions))
 
 
+# assert yêu cầu điều kiện 0.0 <= metrics['directional_accuracy'] <= 1.0 đúng để phép kiểm tra này đạt.
 def test_lstm_metrics_are_finite_on_the_holdout_split() -> None:
     """The reported metrics must be finite and consistent."""
     frame = _rising_frame()

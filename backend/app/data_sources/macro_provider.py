@@ -30,6 +30,7 @@ class MacroDataProvider:
     # Oil prices (WTI/Brent)
     OIL_API = "https://api.eia.gov/v2/petroleum/pri/spt/data/"
     
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -37,6 +38,7 @@ class MacroDataProvider:
             "Accept": "application/json, text/html",
         })
     
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_exchange_rate(self, pair: str = "USD/VND") -> pd.DataFrame:
         """Get historical exchange rate."""
         records = []
@@ -103,6 +105,7 @@ class MacroDataProvider:
         
         return frame
     
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_gold_price(self) -> pd.DataFrame:
         """Get historical gold prices in Vietnam."""
         records = []
@@ -150,6 +153,7 @@ class MacroDataProvider:
             if gold_response.status_code == 200:
                 data = gold_response.json()
                 result = data.get("chart", {}).get("result", [{}])[0]
+                # Tra 'timestamp' trong result. Nếu thiếu khóa, timestamps nhận [].
                 timestamps = result.get("timestamp", [])
                 quotes = result.get("indicators", {}).get("quote", [{}])[0]
                 
@@ -177,6 +181,7 @@ class MacroDataProvider:
         
         return frame
     
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_oil_price(self) -> pd.DataFrame:
         """Get oil prices (WTI and Brent)."""
         records = []
@@ -187,6 +192,7 @@ class MacroDataProvider:
             "BZ=F": "BRENT_OIL",  # Brent Crude
         }
         
+        # items() lấy từng cặp khóa và giá trị của symbols để gán vào (symbol, name).
         for symbol, name in symbols.items():
             try:
                 response = self.session.get(
@@ -223,6 +229,7 @@ class MacroDataProvider:
         
         return frame
     
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_interest_rates(self) -> pd.DataFrame:
         """Get interest rates (Vietnam central bank rates)."""
         records = []
@@ -286,6 +293,7 @@ class MacroDataProvider:
         
         return frame
     
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_cpi(self) -> pd.DataFrame:
         """Get Consumer Price Index (CPI) data."""
         records = []

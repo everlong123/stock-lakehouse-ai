@@ -1,9 +1,13 @@
 """Forecasting endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime, timezone
+from secrets import compare_digest
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db, get_forecasting_service
+from app.core.config import settings
 from app.core.data_integrity import is_impossible_price
 from app.schemas.common import ok
 from app.schemas.forecasting import PredictRequest, TrainRequest
@@ -12,9 +16,16 @@ from app.services.forecasting_service import ForecastingService
 router = APIRouter(prefix="/forecast", tags=["forecasting"])
 
 
-# Huấn luyện mô hình dự báo theo dữ liệu yêu cầu.
-# Lấy cấu hình huấn luyện từ yêu cầu và chuyển sang dịch vụ mô hình.
-@router.post("/train")
+# Đối chiếu token của yêu cầu với token đã cấu hình trước khi cho phép huấn luyện qua API.
+def require_training_access(x_anchor_train: str | None = Header(default=None)) -> None:
+    """Only an explicitly configured operator can replace a saved model via HTTP."""
+    expected = settings.forecast_train_token.strip()
+    if not expected or not x_anchor_train or not compare_digest(expected.encode(), x_anchor_train.encode()):
+        raise HTTPException(status_code=403, detail="Huấn luyện qua API cần quyền vận hành.")
+
+
+# FastAPI gọi hàm này khi nhận yêu cầu POST tại đường dẫn con '/train'.
+@router.post("/train", dependencies=[Depends(require_training_access)])
 def train_forecast(
     payload: TrainRequest,
     db: Session | None = Depends(get_db),
@@ -33,6 +44,7 @@ def predict_forecast(
     return ok(service.predict(payload.symbol.upper(), payload.model_name, payload.horizon))
 
 
+# FastAPI gọi hàm này khi nhận yêu cầu GET tại đường dẫn con '/path-replay/{symbol}'.
 @router.get("/path-replay/{symbol}")
 def forecast_path_replay(symbol: str, version: str | None = Query(default=None, pattern=r"^[A-Za-z0-9_-]{1,96}$")) -> dict:
     from app.forecasting.path_replay import path_replay
@@ -125,6 +137,8 @@ def published_forecasts(symbol: str) -> dict:
     try:
         repository = PredictionRepository(session)
         registry = list_trained_models(symbol)
+        # Trong biểu thức tạo trained, record lần lượt nhận từng phần tử của registry. Phần if giữ lại các
+        # phần tử thỏa điều kiện.
         trained = [
             {**{key: record.get(key) for key in ("model_name", "mae", "rmse", "mape", "directional_accuracy")},
              "trained_at": record.get("created_at")}
@@ -164,10 +178,13 @@ def published_forecasts(symbol: str) -> dict:
                     "direction_correct": row.direction_correct,
                 }
             )
+        from app.lakehouse.market_hours import session_bounds
+        bounds = session_bounds(symbol, rows[0].target_session)
         return ok(
             {
                 "symbol": symbol,
                 "target_session": rows[0].target_session.isoformat(),
+                "target_closed": bool(bounds[1] <= datetime.now(timezone.utc)) if bounds else None,
                 "forecasts": published,
                 "trained_models": trained,
             }
@@ -191,6 +208,7 @@ def verified_symbol_forecasts(symbol: str, limit: int = Query(default=180, ge=1,
         raise HTTPException(503, "Không đọc được dữ liệu để đối chiếu dự báo.") from exc
 
 
+# FastAPI gọi hàm này khi nhận yêu cầu GET tại đường dẫn con '/accuracy'.
 @router.get("/accuracy")
 def forecast_accuracy(
     symbol: str | None = Query(default=None, description="Restrict to one symbol."),
@@ -257,6 +275,7 @@ def forecast_accuracy(
             symbol=symbol, model_name=model_name
         )
 
+        # Trong biểu thức tạo series, row lần lượt nhận từng phần tử của rows.
         series = [
             {
                 "symbol": row.symbol,
@@ -310,6 +329,7 @@ def forecast_accuracy(
         session.close()
 
 
+# Kết quả là từ điển với các khóa như verified, mae, mean_error_pct, median_error_pct.
 def _empty_summary() -> dict:
     return {
         "verified": 0,
@@ -328,6 +348,7 @@ def _empty_summary() -> dict:
     }
 
 
+# Kết quả là từ điển với các khóa như verified, mae, mean_error_pct, median_error_pct.
 def _summarise(rows: list) -> dict:
     """Aggregate a set of scored rows in Python.
 
@@ -354,6 +375,8 @@ def _summarise(rows: list) -> dict:
     if not rows:
         return _empty_summary()
 
+    # Trong biểu thức tạo clean, row lần lượt nhận từng phần tử của rows. Phần if giữ lại các phần tử thỏa
+    # điều kiện.
     clean = [row for row in rows if not _is_impossible_row(row)]
     excluded = len(rows) - len(clean)
     if not clean:
@@ -361,6 +384,8 @@ def _summarise(rows: list) -> dict:
         summary["excluded_impossible"] = excluded
         return summary
 
+    # Trong biểu thức tạo errors, row lần lượt nhận từng phần tử của clean. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     errors = [row.abs_error for row in clean if row.abs_error is not None]
     relative = [row.error_pct for row in clean if row.error_pct is not None]
     directions = [row.direction_correct for row in clean if row.direction_correct is not None]
@@ -401,6 +426,8 @@ def _summarise(rows: list) -> dict:
     #
     # This is REPORTED, not used as a filter: excluding the stale rows
     # would silently shrink the sample the accuracy is computed over.
+    # Trong biểu thức tạo recorded_staleness, row lần lượt nhận từng phần tử của clean. Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     recorded_staleness = [
         row.data_staleness_days
         for row in clean
@@ -432,6 +459,7 @@ def _summarise(rows: list) -> dict:
     }
 
 
+# Chuyển kết quả của is_impossible_price về nơi gọi hàm.
 def _is_impossible_row(row) -> bool:
     """True when a scored row's forecast price could not exist.
 

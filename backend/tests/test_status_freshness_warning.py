@@ -34,6 +34,7 @@ from app.api.v1.endpoints import health  # noqa: E402
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -42,14 +43,18 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Lớp _FakeStorage gom các thao tác như health vào cùng một kiểu đối tượng.
 class _FakeStorage:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.backend_name.
     def __init__(self, name: str) -> None:
         self.backend_name = name
 
+    # Kết quả là từ điển với khóa available.
     def health(self):
         return {"available": True}
 
 
+# Biến envelope giữ kết quả được chuyển về nơi gọi.
 def _status_with(storage_name: str) -> dict:
     """Call ``system_status`` with the storage backend faked."""
     original_storage = health.get_storage_backend
@@ -78,6 +83,7 @@ def _status_with(storage_name: str) -> dict:
     return envelope
 
 
+# Trong thân hàm có lời gọi print('all checks passed').
 def main() -> int:
     print("status freshness warning")
 
@@ -130,5 +136,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -11,6 +11,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
+// Dấu | liệt kê các giá trị hợp lệ của Locale. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 export type Locale = "vi" | "en";
 
 // ── Dictionary ──────────────────────────────────────────────────────────────
@@ -29,12 +30,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.agent": "Agent",
     "nav.platform": "Hệ thống",
     "nav.dashboard": "Tổng quan",
-    "nav.market": "Giá",
-    "nav.analysis": "Chỉ báo",
+    "nav.market": "Lịch sử giá",
+    "nav.analysis": "Xu hướng",
     "nav.forecast": "Dự báo",
     "nav.backtesting": "Mô phỏng",
-    "nav.agent_full": "Hỏi",
+    "nav.agent_full": "Trợ lý AI",
     "nav.system": "Hệ thống",
+    "nav.screener": "Lọc cổ phiếu",
+    "nav.verification": "Kiểm chứng",
     "nav.tools": "Công cụ",
 
     // Dashboard
@@ -82,7 +85,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "market.col_volume": "Khối lượng",
     "market.csv": "CSV",
     "market.empty": "Không có dữ liệu cho",
-    "market.stats_title": "Hồ sơ thống kê",
+    "market.stats_title": "Thống kê giá",
     "market.stats_sub": "Tính từ các phiên đã lưu trong kho dữ liệu",
     "market.stats_empty": "Chưa tính được thống kê cho khung này",
     "market.stat_return": "Tổng lợi nhuận",
@@ -105,15 +108,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     "market.compare_col_return": "Lợi nhuận khoảng",
 
     // Technical analysis
-    "analysis.title": "Chỉ báo kỹ thuật",
-    "analysis.subtitle": "Chọn chỉ báo để xem xu hướng và mức biến động của giá trong quá khứ.",
+    "analysis.title": "Xu hướng giá",
+    "analysis.subtitle": "Xem giá thay đổi qua các phiên giao dịch.",
     "analysis.indicator_label": "Chỉ báo",
     "analysis.window_label": "Cửa sổ",
     "analysis.compute": "Tính toán",
     "analysis.no_data": "Chưa có dữ liệu. Bấm Tính toán để chạy.",
     "analysis.rsi_period": "Số kỳ tính RSI",
     "analysis.bars": "nến",
-    "analysis.price_title": "Giá và các chỉ báo đã chọn",
+    "analysis.price_title": "Giá qua các phiên",
     "analysis.summary_title": "Tóm tắt chỉ báo",
     "analysis.trend": "Xu hướng",
     "analysis.momentum": "Động lượng",
@@ -206,19 +209,19 @@ const DICT: Record<Locale, Record<string, string>> = {
     "forecast.hint_direction": "Tỷ lệ đúng hướng trên tập kiểm tra",
 
     // Backtesting
-    "backtest.title": "Mô phỏng chiến lược",
-    "backtest.subtitle": "So quy tắc với mua rồi giữ.",
+    "backtest.title": "Mô phỏng giao dịch",
+    "backtest.subtitle": "Thử một quy tắc trên dữ liệu cũ và so với việc mua rồi giữ.",
     "backtest.scope_label": "Phạm vi đánh giá",
-    "backtest.tab_single": "Một mã cổ phiếu",
-    "backtest.tab_windows": "Một mã qua nhiều giai đoạn",
-    "backtest.tab_population": "Nhiều mã cùng lúc",
-    "backtest.strategy_title": "Chiến lược",
+    "backtest.tab_single": "Một mã",
+    "backtest.tab_windows": "Nhiều giai đoạn",
+    "backtest.tab_population": "Nhiều mã",
+    "backtest.strategy_title": "Quy tắc mua bán",
     "backtest.strategy_label": "Chiến lược",
     "backtest.explainer_title": "Cách đọc kết quả mô phỏng",
     "backtest.explainer_intro": "Hệ thống mô phỏng các giao dịch trong quá khứ. Tín hiệu được tính sau khi phiên kết thúc và lệnh được mô phỏng ở giá mở cửa phiên sau. Kết quả phụ thuộc vào giai đoạn, chi phí và quy tắc bạn chọn.",
-    "backtest.term_ma": "Giao cắt đường trung bình",
+    "backtest.term_ma": "Theo giá trung bình",
     "backtest.term_ma_meaning": "Quy tắc mô phỏng mua khi đường trung bình ngắn hạn cắt lên đường dài hạn và bán khi cắt xuống.",
-    "backtest.term_rsi": "Chiến lược theo RSI",
+    "backtest.term_rsi": "Theo sức tăng giảm của giá (RSI)",
     "backtest.term_rsi_meaning": "Mô phỏng mua khi RSI xuống dưới ngưỡng thấp và bán khi RSI vượt ngưỡng cao. Bạn có thể thay cả hai ngưỡng.",
     "backtest.term_equity": "Giá trị danh mục",
     "backtest.term_equity_meaning": "Tổng tiền mặt và giá trị tài sản đang nắm giữ tại mỗi thời điểm.",
@@ -322,9 +325,9 @@ const DICT: Record<Locale, Record<string, string>> = {
     "backtest.metric_avg_test_sharpe": "Sharpe kiểm tra",
     "backtest.metric_avg_test_max_drawdown": "Sụt giảm tối đa",
     "backtest.strategy_ma_crossover_summary":
-      "Mua khi đường trung bình ngắn cắt lên đường trung bình dài, bán khi cắt xuống.",
+      "Mua khi giá trung bình ngắn hạn vượt lên trên mức dài hạn, bán khi cắt xuống.",
     "backtest.strategy_rsi_strategy_summary":
-      "Mua khi RSI xuống dưới ngưỡng dưới, bán khi RSI vượt ngưỡng trên.",
+      "Mua khi chỉ số RSI xuống dưới mức đã chọn, bán khi vượt mức trên.",
     "backtest.param_short_window": "MA ngắn",
     "backtest.param_long_window": "MA dài",
     "backtest.param_rsi_period": "Kỳ RSI",
@@ -455,7 +458,7 @@ const DICT: Record<Locale, Record<string, string>> = {
 
     // AI Agent
     "agent.title": "Trợ lý AI",
-    "agent.subtitle": "Hỏi giá, chỉ báo, kho — số lấy từ dữ liệu thật.",
+    "agent.subtitle": "Tra cứu dữ liệu hoặc hỏi về thuật ngữ.",
     "agent.symbol_badge": "Mã",
     "agent.clear": "Xoá",
     "agent.new_chat": "Trò chuyện mới",
@@ -465,15 +468,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     "agent.untitled": "Cuộc trò chuyện không tiêu đề",
     "agent.delete_chat": "Xoá cuộc trò chuyện này",
     "agent.welcome_title": "Bạn muốn tìm hiểu điều gì?",
-    "agent.welcome_body": "Thử hỏi “SMA và EMA khác nhau thế nào?” hoặc nhập mã bạn muốn tra cứu.",
-    "agent.welcome_warn": "Hãy xem ngày của phiên gần nhất khi đọc giá và chỉ báo.",
-    "agent.placeholder": "Nhập câu hỏi…",
+    "agent.welcome_body": "Chọn một câu hỏi mẫu để chỉnh sửa hoặc tự nhập câu hỏi.",
+    "agent.welcome_warn": "Kiểm tra ngày dữ liệu khi đọc câu trả lời.",
+    "agent.placeholder": "Hỏi Anchor…",
     "agent.send": "Gửi",
     "agent.thinking": "Đang xử lý câu hỏi…",
     "agent.failed": "Chưa nhận được câu trả lời. Hãy thử lại.",
 
     // System status
-    "system.title": "Kho dữ liệu và trạng thái hệ thống",
+    "system.title": "Từ dữ liệu đến kết quả",
     "system.backend": "Máy chủ API",
     "system.mysql": "MySQL",
     "system.minio": "MinIO (S3)",
@@ -505,11 +508,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.platform": "Platform",
     "nav.dashboard": "Home",
     "nav.market": "Prices",
-    "nav.analysis": "Indicators",
+    "nav.analysis": "Trends",
     "nav.forecast": "Forecast",
     "nav.backtesting": "Backtest",
-    "nav.agent_full": "Ask",
+    "nav.agent_full": "AI assistant",
     "nav.system": "System",
+    "nav.screener": "Stock filter",
+    "nav.verification": "Verification",
     "nav.tools": "Tools",
 
     "dashboard.title": "Overview",
@@ -537,7 +542,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "dashboard.pipeline": "Data pipeline",
     "dashboard.last_update": "Updated",
 
-    "market.title": "Market Data",
+    "market.title": "Price history",
     "market.subtitle": "966 supported tickers, price comparison and trading history.",
     "market.source": "Source",
     "market.rows": "Rows",
@@ -555,7 +560,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "market.col_volume": "Volume",
     "market.csv": "CSV",
     "market.empty": "No data for",
-    "market.stats_title": "Statistical profile",
+    "market.stats_title": "Price statistics",
     "market.stats_sub": "Computed from the sessions stored in the lakehouse",
     "market.stats_empty": "Statistics not available for this window",
     "market.stat_return": "Total return",
@@ -577,16 +582,15 @@ const DICT: Record<Locale, Record<string, string>> = {
     "market.compare_col_base": "Base price",
     "market.compare_col_return": "Window return",
 
-    "analysis.title": "Technical Analysis",
-    "analysis.subtitle":
-      "Track trend and momentum. Indicators are not buy or sell signals.",
+    "analysis.title": "Price trends",
+    "analysis.subtitle": "Compare past closing prices over time.",
     "analysis.indicator_label": "Indicator",
     "analysis.window_label": "Window",
     "analysis.compute": "Compute",
     "analysis.no_data": "No data yet. Click Compute to run.",
     "analysis.rsi_period": "RSI period",
     "analysis.bars": "bars",
-    "analysis.price_title": "Price + SMA / EMA / Bollinger",
+    "analysis.price_title": "Price over time",
     "analysis.summary_title": "Indicator summary",
     "analysis.trend": "Trend",
     "analysis.momentum": "Momentum",
@@ -694,13 +698,13 @@ const DICT: Record<Locale, Record<string, string>> = {
     "forecast.hint_mape": "Typical miss as a percent",
     "forecast.hint_direction": "Correct up/down, not a trade win rate",
 
-    "backtest.title": "Strategy evaluation",
-    "backtest.subtitle": "A rule versus buy and hold.",
+    "backtest.title": "Trading simulation",
+    "backtest.subtitle": "Test a trading rule on past prices against buying and holding.",
     "backtest.scope_label": "Evaluation scope",
-    "backtest.tab_single": "Single ticker",
-    "backtest.tab_windows": "Many time windows, one ticker",
-    "backtest.tab_population": "Many tickers at once",
-    "backtest.strategy_title": "Strategy",
+    "backtest.tab_single": "One symbol",
+    "backtest.tab_windows": "Multiple periods",
+    "backtest.tab_population": "Multiple symbols",
+    "backtest.strategy_title": "Trading rule",
     "backtest.strategy_label": "Strategy",
     "backtest.explainer_title": "What this tab is for",
     "backtest.explainer_intro":
@@ -970,7 +974,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.series_bh": "Buy & hold",
 
     "agent.title": "Assistant",
-    "agent.subtitle": "Ask about prices or the warehouse. Numbers come from stored data.",
+    "agent.subtitle": "Look up data or ask about a term.",
     "agent.symbol_badge": "Symbol",
     "agent.clear": "Clear",
     "agent.new_chat": "New chat",
@@ -980,14 +984,14 @@ const DICT: Record<Locale, Record<string, string>> = {
     "agent.untitled": "Untitled conversation",
     "agent.delete_chat": "Delete this conversation",
     "agent.welcome_title": "Ask Anchor",
-    "agent.welcome_body": "Try: what does the system expect for AAPL next session? How many tickers are in the warehouse? Did the strategy beat buy-and-hold?",
-    "agent.welcome_warn": "Figures from real data. Not a buy or sell recommendation.",
-    "agent.placeholder": "What does the system expect for AAPL next session?",
+    "agent.welcome_body": "Choose a question to edit or write your own.",
+    "agent.welcome_warn": "Check the data date in each answer.",
+    "agent.placeholder": "Ask Anchor…",
     "agent.send": "Send",
     "agent.thinking": "Fetching numbers from the system…",
     "agent.failed": "Agent request failed.",
 
-    "system.title": "Is the system up?",
+    "system.title": "From data to results",
     "system.backend": "Backend API",
     "system.mysql": "MySQL",
     "system.minio": "MinIO (S3)",
@@ -1010,6 +1014,8 @@ const DICT: Record<Locale, Record<string, string>> = {
 };
 
 // ── Context ────────────────────────────────────────────────────────────────
+// Kiểu Ctx mô tả dữ liệu có các trường như locale, setLocale. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 type Ctx = {
   locale: Locale;
   setLocale: (l: Locale) => void;
@@ -1021,6 +1027,8 @@ const STORAGE_KEY = "stock-lakehouse-locale";
 
 // Cấp ngôn ngữ cho cây giao diện và khôi phục lựa chọn đã lưu trong trình duyệt.
 export function I18nProvider({ children }: { children: ReactNode }) {
+  // useState trả về một cặp. locale là giá trị của lần hiển thị hiện tại, setLocaleState yêu cầu React
+  // cập nhật giá trị và vẽ lại giao diện.
   const [locale, setLocaleState] = useState<Locale>(() => {
     if (typeof window === "undefined") return "vi";
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -1036,6 +1044,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // useMemo giữ lại kết quả tính ctx giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const ctx = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);
   return <I18nContext.Provider value={ctx}>{children}</I18nContext.Provider>;
 }

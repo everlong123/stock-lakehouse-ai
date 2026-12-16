@@ -40,6 +40,7 @@ DEFAULT_SYMBOLS = (
 )
 
 
+# Tạo tiền tố đường dẫn cho một mã. Dấu / ở cuối giúp tìm riêng M mà không lấy nhầm các mã như MA.
 def symbol_prefix(symbol: str) -> str:
     """Return the storage prefix for one symbol, terminated at the path boundary.
 
@@ -48,14 +49,17 @@ def symbol_prefix(symbol: str) -> str:
     return f"symbol={symbol.strip().upper()}/"
 
 
+# Chuyển kết quả của Minio về nơi gọi hàm.
 def build_client(endpoint: str, access_key: str, secret_key: str, secure: bool) -> Minio:
     return Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
 
 
+# Chuyển kết quả của sum về nơi gọi hàm.
 def count_objects(client: Minio, bucket: str, prefix: str = "") -> int:
     return sum(1 for _ in client.list_objects(bucket, prefix=prefix, recursive=True))
 
 
+# Biến symbols giữ kết quả được chuyển về nơi gọi.
 def symbols_from(objects: Iterable[object]) -> set[str]:
     """Derive the symbol set from objects already fetched by the caller.
 
@@ -70,6 +74,7 @@ def symbols_from(objects: Iterable[object]) -> set[str]:
     return symbols
 
 
+# Trả về 3 giá trị theo thứ tự total_bytes, len(all_symbols), all_symbols.
 def summarize(client: Minio, buckets: Iterable[str]) -> tuple[int, int, set[str]]:
     """Print a per-layer summary and return (total_bytes, total_symbols, all_symbols)."""
     total_bytes = 0
@@ -92,6 +97,7 @@ def summarize(client: Minio, buckets: Iterable[str]) -> tuple[int, int, set[str]
     return total_bytes, len(all_symbols), all_symbols
 
 
+# Biến missing giữ kết quả được chuyển về nơi gọi.
 def symbol_matrix(client: Minio, buckets: tuple[str, ...], symbols: tuple[str, ...]) -> list[str]:
     """Print the per-symbol partition matrix and return the missing entries."""
     print()
@@ -102,6 +108,7 @@ def symbol_matrix(client: Minio, buckets: tuple[str, ...], symbols: tuple[str, .
 
     missing: list[str] = []
     for symbol in symbols:
+        # Trong biểu thức tạo counts, b lần lượt nhận từng phần tử của buckets.
         counts = [count_objects(client, b, symbol_prefix(symbol)) for b in buckets]
         for bucket, n in zip(buckets, counts):
             if n == 0:
@@ -114,6 +121,7 @@ def symbol_matrix(client: Minio, buckets: tuple[str, ...], symbols: tuple[str, .
     return missing
 
 
+# Điều kiện missing quyết định nhánh nào cung cấp giá trị trả về.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--endpoint", default="127.0.0.1:9000", help="MinIO endpoint (host:port)")
@@ -142,5 +150,6 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if missing else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

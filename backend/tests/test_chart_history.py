@@ -11,14 +11,17 @@ from app.services.market_service import MarketService
 from conftest import make_ohlcv
 
 
+# Bài kiểm thử yêu cầu rows[-1]['timestamp'] bằng str(expected.iloc[-1].timestamp).
 @pytest.mark.parametrize("endpoint", ["dashboard", "stocks"])
 @pytest.mark.parametrize("window_days", [None, 92])
 def test_chart_history_keeps_the_entire_requested_window(monkeypatch, endpoint, window_days):
     history = make_ohlcv(rows=5101)
+    # Python xét window_days is None rồi chỉ tính nhánh được chọn để gán cho start.
     start = None if window_days is None else history.iloc[-1].timestamp - pd.Timedelta(days=window_days)
     expected = history if start is None else history[history.timestamp >= start]
     market = MarketService.__new__(MarketService)
 
+    # Bài kiểm thử yêu cầu end trỏ đến đúng đối tượng None.
     def load_history(symbol, start=None, end=None, interval="1d"):
         assert symbol == "AAPL"
         assert interval == "1d"

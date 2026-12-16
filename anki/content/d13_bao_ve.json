@@ -21,7 +21,7 @@
     },
     {
       "term": "[Một hơi] LSTM hay hơn LR không?",
-      "answer": "Không khẳng định. Nhìn MAE + % đúng hướng **cùng phiên hold-out** cạnh **persistence** (mai = hôm nay). Trên AAPL live, directional ~49% — gần random. LSTM gần persistence là kết luận, không phải thất bại marketing.",
+      "answer": "So MAE với phương pháp giữ nguyên giá trên cùng các phiên. Trong Bảng 5.1, tỷ lệ đúng hướng của ba mô hình trên tập kiểm tra AAPL từ 44,69% đến 52,53%. Mỗi mô hình có thể có số phiên kiểm tra khác nhau.",
       "code": "POST /api/v1/forecast/compare/AAPL",
       "tags": "bao-ve lstm persistence"
     },
@@ -144,6 +144,24 @@
       "answer": "Nội dung: Heading 1 chương, 2 mục, 3 tiểu mục, 4 mức 3 (nghiêng). Hình style **TenHinh**, bảng **TenBang**. TOC Word `\\o 1-4`, hình `\\t TenHinh`, bảng `\\t TenBang`. Ctrl+A rồi F9.",
       "code": "KHOA_LUAN/docx_kit.py",
       "tags": "bao-ve luan-van"
+    },
+    {
+      "term": "Có bao nhiêu mã được dự báo và bao nhiêu lượt đúng hướng?",
+      "answer": "Lúc 07:41 ngày 16/12/2026, 927/966 mã có dự báo hợp lệ cho phiên đó, 62 mã có cả ba mô hình. Lúc 07:20, trong lịch sử có 1.448 lượt xác minh. Loại 38 lượt đứng giá còn 704/1.410 lượt đúng hướng (49,93%).",
+      "code": "docs/audits/settlement_2026-12-16/README.md",
+      "tags": "forecast verification"
+    },
+    {
+      "term": "Global LSTM công bố bao nhiêu dự báo ngày 16/12/2026?",
+      "answer": "Global Multi-task LSTM học chung trên cửa sổ 20 phiên và dự báo trực tiếp T+1, T+5, T+10, T+20. Lúc 08:41 ngày 16/12/2026, hệ thống xét 966 mã và công bố đủ bốn kỳ hạn cho 811 mã, tổng cộng 3.244 dự báo. Có 15 mã thiếu cửa sổ liên tục và 140 mã đã qua giờ mở cửa phiên kế tiếp. Tại thời điểm kiểm tra, chưa có dự báo mới đến hạn chấm.",
+      "code": "docs/audits/global_lstm_2026-12-16/README.md",
+      "tags": "bao-ve global-lstm"
+    },
+    {
+      "term": "Global LSTM có thắng các mốc so sánh ở T+5?",
+      "answer": "Trong hai đợt kiểm định cuốn chiếu trên FPT, VCB, AAPL và MSFT, mỗi mô hình có 202 dự báo cho mỗi kỳ hạn. Ở T+5, MAE lợi suất trung bình đều theo mã và đợt là 2,590 điểm phần trăm với Global LSTM, 2,557 với mô hình giữ nguyên giá và 2,449 với LSTM riêng. Kết quả hồi cứu trên bốn mã cho thấy việc tăng độ phủ chưa đồng thời cải thiện sai số.",
+      "code": "docs/audits/global_lstm_2026-12-16/README.md",
+      "tags": "bao-ve global-lstm"
     }
   ]
 }

@@ -15,6 +15,7 @@ import pytest
 from app.core.constants import OHLCV_COLUMNS
 
 
+# Tạo bảng giá và khối lượng mẫu cho kiểm thử. Cùng giá trị seed sẽ tạo lại cùng chuỗi số ngẫu nhiên.
 def make_ohlcv(rows: int = 180, start_price: float = 100.0, seed: int = 42) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     index = pd.bdate_range("2024-01-02", periods=rows, tz="UTC")
@@ -39,6 +40,7 @@ def make_ohlcv(rows: int = 180, start_price: float = 100.0, seed: int = 42) -> p
     )[OHLCV_COLUMNS]
 
 
+# Chuyển kết quả của make_ohlcv về nơi gọi hàm.
 @pytest.fixture
 def ohlcv_frame() -> pd.DataFrame:
     return make_ohlcv()

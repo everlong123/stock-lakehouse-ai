@@ -12,6 +12,7 @@ EDITED = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.docx")
 ORIG = os.path.join(BASE, "_baseline.docx")
 
 
+# Tìm mẫu dòng mục lục Word như dãy dấu chấm dẫn tới số trang.
 def is_toc_line(t):
     """Cac dong sinh tu Word: muc luc, danh muc hinh/bang co so trang."""
     if re.match(r"^(Hình|Bảng) \d+\.\s", t) and re.search(r"\d+$", t):
@@ -22,6 +23,7 @@ def is_toc_line(t):
     return False
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def body_paras(path):
     d = Document(path)
     out = []

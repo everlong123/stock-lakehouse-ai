@@ -4,15 +4,19 @@
 import pytest
 
 from app.agent import agent
+from app.agent.conversation import today_vn
 from app.agent.tools import stock_tools
 from app.core.constants import ALL_SYMBOLS
 
 
+# Trong thân hàm có lời gọi monkeypatch.setattr(agent, 'stored_symbols', lambda: frozenset()).
 @pytest.fixture(autouse=True)
 def isolated_agent_catalog(monkeypatch):
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset())
 
 
+# assert yêu cầu điều kiện agent._extract_symbol(f'Giá {symbol.lower()} hôm nay', 'AAPL') == symbol đúng
+# để phép kiểm tra này đạt.
 @pytest.mark.parametrize("symbol", sorted(set(ALL_SYMBOLS)))
 def test_every_configured_ticker_survives_question_extraction(symbol):
     assert agent._extract_symbol(f"Giá {symbol} hôm nay", "AAPL") == symbol
@@ -20,17 +24,20 @@ def test_every_configured_ticker_survives_question_extraction(symbol):
     assert agent._extract_symbol(f"Backtest MA Crossover {symbol}", "AAPL") == symbol
 
 
+# assert yêu cầu điều kiện not agent._mentions_symbol(text, symbol) đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize("text,symbol", [("BRK.B", "B"), ("BTC-USD", "BTC"), ("^GSPC", "GSPC")])
 def test_ticker_fragments_do_not_name_another_instrument(text, symbol):
     assert not agent._mentions_symbol(text, symbol)
 
 
+# Bài kiểm thử yêu cầu expected nằm trong result['assistant_message'].
 @pytest.mark.parametrize("message", ["so sánh fpt và abbv", "FPT vs. ABBV?"])
 def test_quote_comparison_keeps_both_symbols_and_units(monkeypatch, message):
+    # Bài kiểm thử yêu cầu name bằng 'query_stock_data'.
     def quote(name, arguments):
         assert name == "query_stock_data"
         change = 0.02 if arguments["symbol"] == "FPT" else -0.0134
-        return {"last_close": 100, "latest_session": "2026-11-20", "volume": 50,
+        return {"symbol": arguments["symbol"], "last_close": 100, "latest_session": today_vn().isoformat(), "volume": 50,
                 "bars": 2, "change_pct": change}
 
     monkeypatch.setattr(agent, "execute_tool", quote)
@@ -40,11 +47,13 @@ def test_quote_comparison_keeps_both_symbols_and_units(monkeypatch, message):
         assert expected in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu 'cao hơn' nằm ngoài result['assistant_message'].
 def test_quote_comparison_preserves_partial_results(monkeypatch):
+    # Kết quả là từ điển với các khóa như symbol, last_close, latest_session, volume.
     def quote(name, arguments):
         if arguments["symbol"] == "FPT":
             return {"error": "Thiếu dữ liệu"}
-        return {"last_close": 200, "latest_session": "2026-11-20",
+        return {"symbol": arguments["symbol"], "last_close": 200, "latest_session": today_vn().isoformat(),
                 "volume": 300, "bars": 1, "change_pct": 0}
 
     monkeypatch.setattr(agent, "execute_tool", quote)
@@ -55,6 +64,7 @@ def test_quote_comparison_preserves_partial_results(monkeypatch):
     assert "cao hơn" not in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu 'unverified answer' nằm ngoài result['assistant_message'].
 @pytest.mark.parametrize("question", ["cho tôi hỏi mật khẩu minio là gì", "mat khau MinIO",
                                       "What is MINIO_ROOT_PASSWORD?"])
 def test_minio_login_question_returns_configuration_guidance(monkeypatch, question):
@@ -68,6 +78,7 @@ def test_minio_login_question_returns_configuration_guidance(monkeypatch, questi
     assert all("MinIO" in suggestion for suggestion in result["suggested_questions"])
 
 
+# Bài kiểm thử yêu cầu '101.0000' nằm ngoài answer.
 def test_forecast_tool_never_returns_history_when_future_is_blocked(monkeypatch):
     monkeypatch.setattr(stock_tools.ForecastingService, "predict", lambda *args: {
         "forecast_available": False,
@@ -83,6 +94,7 @@ def test_forecast_tool_never_returns_history_when_future_is_blocked(monkeypatch)
     assert "101.0000" not in answer
 
 
+# Bài kiểm thử yêu cầu 'nến' nằm trong result['reading_note'].
 def test_forecast_tool_identifies_future_target_even_if_history_is_last(monkeypatch):
     monkeypatch.setattr(stock_tools.ForecastingService, "predict", lambda *args: {
         "forecast_available": True,
@@ -99,9 +111,11 @@ def test_forecast_tool_identifies_future_target_even_if_history_is_last(monkeypa
     assert "nến" in result["reading_note"]
 
 
+# Bài kiểm thử yêu cầu '3 cửa sổ' nằm trong result['assistant_message'].
 def test_offline_walk_forward_runs_the_requested_validator(monkeypatch):
     calls = []
 
+    # Kết quả là từ điển với các khóa như symbol, strategy, summary.
     def execute(name, arguments):
         calls.append((name, arguments))
         return {"symbol": arguments["symbol"], "strategy": arguments["strategy"], "summary": {"total_windows": 3}}
@@ -112,6 +126,7 @@ def test_offline_walk_forward_runs_the_requested_validator(monkeypatch):
     assert "3 cửa sổ" in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu 'Total Return=' nằm ngoài result['assistant_message'].
 def test_llm_empty_answer_does_not_turn_failed_backtest_into_zero_returns(monkeypatch):
     error = "Need at least 60 bars to backtest this strategy."
     responses = iter([
@@ -127,6 +142,7 @@ def test_llm_empty_answer_does_not_turn_failed_backtest_into_zero_returns(monkey
     assert "Total Return=" not in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu len(symbols) bằng len(set(symbols)).
 def test_default_refresh_includes_every_configured_instrument(monkeypatch):
     from app.services.auto_refresh import AutoRefreshService
 
@@ -136,9 +152,10 @@ def test_default_refresh_includes_every_configured_instrument(monkeypatch):
     assert len(symbols) == len(set(symbols))
 
 
+# Bài kiểm thử yêu cầu 'symbol' nằm trong summary['parameters']['properties'].
 def test_agent_universe_count_is_unique_configuration_not_data_coverage():
-    from app.agent.tools.system_tools import get_symbols_info
     from app.agent.tool_registry import openai_tools
+    from app.agent.tools.system_tools import get_symbols_info
 
     info = get_symbols_info()
     assert info["total_symbols"] == len(set(ALL_SYMBOLS))
@@ -147,6 +164,7 @@ def test_agent_universe_count_is_unique_configuration_not_data_coverage():
     assert "symbol" in summary["parameters"]["properties"]
 
 
+# assert yêu cầu điều kiện not agent._is_valid_ticker('MADEUP') đúng để phép kiểm tra này đạt.
 def test_stored_ticker_outside_curated_list_is_not_replaced_by_default(monkeypatch):
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset({"WBA", "BK"}))
     assert agent._extract_symbol("Giá wba hôm nay", "AAPL") == "WBA"
@@ -158,6 +176,7 @@ def test_stored_ticker_outside_curated_list_is_not_replaced_by_default(monkeypat
     assert not agent._is_valid_ticker("MADEUP")
 
 
+# Trong thân hàm có lời gọi instance._llm_reply('Price WBA on the market', 'AAPL').
 def test_llm_summary_without_symbol_uses_requested_archived_ticker(monkeypatch):
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset({"WBA"}))
     calls = []
@@ -175,6 +194,7 @@ def test_llm_summary_without_symbol_uses_requested_archived_ticker(monkeypatch):
     assert calls == [("get_market_summary", {"symbol": "WBA"}), ("get_symbols_info", {})]
 
 
+# Bài kiểm thử yêu cầu 'BK is unavailable' nằm ngoài result['assistant_message'].
 def test_llm_cannot_reject_stored_ticker_without_verifying_tools(monkeypatch):
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset({"BK"}))
     instance = agent.StockAnalysisAgent()
@@ -182,6 +202,7 @@ def test_llm_cannot_reject_stored_ticker_without_verifying_tools(monkeypatch):
     calls = []
     monkeypatch.setattr(agent, "execute_tool", lambda name, args: calls.append((name, args.copy())) or {
         "symbol": args["symbol"], "close": 42., "change_pct": 0., "volume": 100.,
+        "latest_session": today_vn().isoformat(),
     })
     result = instance._llm_reply("Giá BK hôm nay", "AAPL")
     assert calls and all(args["symbol"] == "BK" for _, args in calls)
@@ -189,8 +210,10 @@ def test_llm_cannot_reject_stored_ticker_without_verifying_tools(monkeypatch):
     assert "BK is unavailable" not in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu len(calls) bằng 1.
 def test_catalog_lists_only_local_instruments_with_data_and_caches(monkeypatch, tmp_path):
     from types import SimpleNamespace
+
     from app.services import symbol_catalog
 
     bronze = tmp_path / "bronze"
@@ -199,6 +222,7 @@ def test_catalog_lists_only_local_instruments_with_data_and_caches(monkeypatch, 
     (bronze / "symbol=EMPTY").mkdir()
     calls = []
 
+    # Chuyển kết quả của SimpleNamespace về nơi gọi hàm.
     def storage():
         calls.append(True)
         return SimpleNamespace(backend_name="local", root=tmp_path)
@@ -211,9 +235,11 @@ def test_catalog_lists_only_local_instruments_with_data_and_caches(monkeypatch, 
     assert len(calls) == 1
 
 
+# Bài kiểm thử yêu cầu symbol_catalog.stored_symbols() bằng frozenset({'WBA'}).
 def test_catalog_retains_cached_inventory_during_storage_failure(monkeypatch):
     from app.services import symbol_catalog
 
+    # Chủ động phát sinh lỗi đọc kho để thử phản hồi của hệ thống khi dịch vụ lưu trữ gặp sự cố.
     def unavailable():
         raise OSError("storage unavailable")
 
@@ -223,12 +249,16 @@ def test_catalog_retains_cached_inventory_during_storage_failure(monkeypatch):
     assert symbol_catalog.stored_symbols() == frozenset({"WBA"})
 
 
+# assert yêu cầu điều kiện seen == [('stock-bronze', {'prefix': 'symbol=', 'recursive': False})] đúng để
+# phép kiểm tra này đạt.
 def test_catalog_discovers_minio_prefixes_without_reading_history(monkeypatch):
     from types import SimpleNamespace
+
     from app.services import symbol_catalog
 
     seen = []
 
+    # Trong thân hàm có lời gọi seen.append((bucket, kwargs)).
     def objects(bucket, **kwargs):
         seen.append((bucket, kwargs))
         return [SimpleNamespace(object_name="symbol=WBA/"), SimpleNamespace(object_name="symbol=BK/"), SimpleNamespace(object_name="other/")]
@@ -244,6 +274,7 @@ def test_catalog_discovers_minio_prefixes_without_reading_history(monkeypatch):
     assert seen == [("stock-bronze", {"prefix": "symbol=", "recursive": False})]
 
 
+# Bài kiểm thử yêu cầu currency_for_symbol(symbol) bằng expected.
 @pytest.mark.parametrize("symbol,expected", [("FRT", "USD"), ("NET", "USD"), ("DBC", "USD"), ("HDB", "VND"), ("FRT.VN", "VND")])
 def test_colliding_tickers_keep_the_currency_of_the_stored_instrument(symbol, expected):
     from app.core.constants import currency_for_symbol
@@ -251,9 +282,11 @@ def test_colliding_tickers_keep_the_currency_of_the_stored_instrument(symbol, ex
     assert currency_for_symbol(symbol) == expected
 
 
+# Bài kiểm thử yêu cầu 'LLM must not run' nằm ngoài result['assistant_message'].
 def test_price_question_uses_local_tools_without_llm(monkeypatch):
     calls = []
 
+    # Kết quả là từ điển với các khóa như symbol, last_close, latest_session, volume.
     def execute(name, arguments):
         calls.append(name)
         return {"symbol": arguments.get("symbol"), "last_close": 190.0, "latest_session": "2026-12-12",
@@ -269,6 +302,7 @@ def test_price_question_uses_local_tools_without_llm(monkeypatch):
     assert "LLM must not run" not in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu result['tools'] bằng [].
 def test_which_ticker_is_not_the_catalog_dump():
     result = agent.StockAnalysisAgent()._local_reply("mã nào đang đầu tư nhất ở hiện tại", "AAPL")
     assert "US_SYMBOLS" not in result["assistant_message"]
@@ -276,14 +310,17 @@ def test_which_ticker_is_not_the_catalog_dump():
     assert result["tools"] == []
 
 
+# assert yêu cầu điều kiện all((t['tool_name'] == 'query_stock_data' for t in result['tools'])) đúng để
+# phép kiểm tra này đạt.
 def test_highest_price_ranks_tape_not_catalog(monkeypatch):
     prices = {"AAPL": 100.0, "MSFT": 400.0, "NVDA": 120.0, "GOOGL": 90.0, "AMZN": 80.0,
               "META": 70.0, "TSLA": 60.0, "FPT": 50_000.0, "VCB": 40_000.0, "VNM": 30_000.0}
 
+    # Bài kiểm thử yêu cầu name bằng 'query_stock_data'.
     def quote(name, arguments):
         assert name == "query_stock_data"
         symbol = arguments["symbol"]
-        return {"symbol": symbol, "last_close": prices[symbol], "latest_session": "2026-12-14"}
+        return {"symbol": symbol, "last_close": prices[symbol], "latest_session": today_vn().isoformat(), "volume": 100}
 
     monkeypatch.setattr(agent, "execute_tool", quote)
     result = agent.StockAnalysisAgent()._local_reply("mã nào giá cao nhất", "AAPL")

@@ -1,4 +1,7 @@
+import { GoldContext } from "@/components/forecasting/GoldContext";
 import { useQuery } from "@tanstack/react-query";
+import { PriceMovement } from "@/components/common/PriceMovement";
+import { Details } from "@/components/common/Details";
 import { useMemo, useState } from "react";
 import { fetchIndicators } from "@/api/indicators";
 import { errorMessage } from "@/api/client";
@@ -23,11 +26,15 @@ import { toFinite } from "@/utils/format";
  * reader's language. If the prose came from the API it would be English
  * inside a Vietnamese UI.
  */
+// Kiểu IndicatorFact mô tả dữ liệu có các trường như code, rsi, width. TypeScript dùng mô tả này để
+// kiểm tra cách truyền và đọc dữ liệu.
 interface IndicatorFact {
   code: string;
   rsi?: number;
   width?: number;
 }
+// Kiểu IndicatorSummary mô tả dữ liệu có các trường như trend, momentum, volatility. TypeScript dùng
+// mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface IndicatorSummary {
   trend?: IndicatorFact;
   momentum?: IndicatorFact;
@@ -93,14 +100,17 @@ function describeFact(fact: IndicatorFact | undefined, locale: "vi" | "en"): str
  * "the RSI crossed 30 on the day the price fell" becomes a claim the
  * reader has to make by eye.
  */
+// Hiển thị các chỉ báo tính từ lịch sử giá của mã đang chọn.
 export function TechnicalAnalysisPage() {
   const { symbol } = useMarket();
   const { locale } = useI18n();
 
   // Lưu lựa chọn bật chỉ báo và chu kỳ RSI.
   const [sma, setSma] = useState(true);
+  // useState trả về một cặp. ema là giá trị của lần hiển thị hiện tại, setEma yêu cầu React cập nhật
+  // giá trị và vẽ lại giao diện.
   const [ema, setEma] = useState(false);
-  const [rsiOn, setRsiOn] = useState(true);
+  const [rsiOn, setRsiOn] = useState(false);
   const [macdOn, setMacdOn] = useState(false);
   const [bb, setBb] = useState(false);
   const [rsiPeriod, setRsiPeriod] = useState(14);
@@ -117,15 +127,7 @@ export function TechnicalAnalysisPage() {
   const series = useMemo(() => (query.data?.series as Array<Record<string, string | number | null>>) || [], [query.data]);
 
   // Xử lý lần lượt trạng thái đang tải, lỗi và không có dữ liệu.
-  if (query.isLoading) return <Loading />;
-  if (query.isError)
-    return (
-      <ErrorState
-        message={errorMessage(query.error, t("analysis.err_connect", locale))}
-        onRetry={() => query.refetch()}
-      />
-    );
-  if (!series.length) return <EmptyState message={t("analysis.empty_symbol", locale)} />;
+
 
   const summary = (query.data?.summary as IndicatorSummary) || {};
 
@@ -139,7 +141,7 @@ export function TechnicalAnalysisPage() {
   })();
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/*
         ── The page header ───────────────────────────────────────────
         The symbol is the subject, so it leads the title line.
@@ -147,7 +149,6 @@ export function TechnicalAnalysisPage() {
       <PageHeader
         section={t("nav.data", locale)}
         title={t("analysis.title", locale)}
-        subtitle={t("analysis.subtitle", locale)}
         aside={
           <span className="rounded border border-hairline bg-surface-2 px-2 py-1 font-mono text-small font-semibold text-ink">
             {symbol}
@@ -155,12 +156,14 @@ export function TechnicalAnalysisPage() {
         }
       />
 
+      <PriceMovement points={series.slice(-6).map(row => ({ timestamp: row.timestamp, close: toFinite(row.close) }))} />
+      <Details keepMounted title={locale === "vi" ? "Tùy chỉnh các đường trên biểu đồ" : "Choose indicators"}>
       {/* Các ô chọn quyết định chỉ báo nào được tải và vẽ. Ô số đặt chu kỳ RSI. */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded border border-hairline bg-surface-2 px-4 py-3">
         <span className="label">{t("analysis.indicator_label", locale)}</span>
-        <Checkbox label="SMA" checked={sma} onChange={(e) => setSma(e.target.checked)} />
+        <Checkbox label={locale === "vi" ? "Trung bình giá (SMA)" : "Moving averages (SMA)"} checked={sma} onChange={(e) => setSma(e.target.checked)} />
         <Checkbox label="EMA" checked={ema} onChange={(e) => setEma(e.target.checked)} />
-        <Checkbox label="RSI" checked={rsiOn} onChange={(e) => setRsiOn(e.target.checked)} />
+        <Checkbox label={locale === "vi" ? "Sức tăng giảm (RSI)" : "Momentum (RSI)"} checked={rsiOn} onChange={(e) => setRsiOn(e.target.checked)} />
         <Checkbox label="MACD" checked={macdOn} onChange={(e) => setMacdOn(e.target.checked)} />
         <Checkbox label="Bollinger" checked={bb} onChange={(e) => setBb(e.target.checked)} />
         <label className="flex items-center gap-2 text-small text-ink">
@@ -178,17 +181,21 @@ export function TechnicalAnalysisPage() {
           {series.length} {t("analysis.bars", locale)}
         </span>
       </div>
-
+      </Details>
+      {query.isLoading ? <Loading /> : query.isError ? (
+        <ErrorState message={errorMessage(query.error, t("analysis.err_connect", locale))} onRetry={() => query.refetch()} />
+      ) : !series.length ? <EmptyState message={t("analysis.empty_symbol", locale)} /> : <>
           {/* Price + overlays */}
           <section>
             <div className="section-head">
               <h2 className="section-title">{t("analysis.price_title", locale)}</h2>
+              {sma && <p className="section-sub">{locale === "vi" ? "Đường liền mảnh là trung bình 20 phiên, đường nét đứt là trung bình 50 phiên." : "Thin line for the 20-session average, dashed line for the 50-session average."}</p>}
             </div>
             <div className="pt-4">
               <PriceChart
-                data={series.map((row) => ({
+                data={series.filter(row => toFinite(row.close) !== undefined).map((row) => ({
                   timestamp: String(row.timestamp),
-                  close: toFinite(row.close) ?? 0,
+                  close: toFinite(row.close)!,
                   sma_20: toFinite(row.sma_20),
                   sma_50: toFinite(row.sma_50),
                   ema_12: toFinite(row.ema_12),
@@ -282,10 +289,7 @@ export function TechnicalAnalysisPage() {
       {/* Narrative summary: three short paragraphs, NOT three cards.
           These are readings, not widgets, so they run as a three-column
           text block under one rule. */}
-      <section>
-        <div className="section-head">
-          <h2 className="section-title">{t("analysis.summary_title", locale)}</h2>
-        </div>
+      <Details title={t("analysis.summary_title", locale)}>
         <div className="grid gap-x-8 gap-y-6 pt-6 md:grid-cols-3">
           {[
             { key: "trend", label: t("analysis.trend", locale) },
@@ -300,7 +304,11 @@ export function TechnicalAnalysisPage() {
             </div>
           ))}
         </div>
-      </section>
+      </Details>
+      <Details title={locale === "vi" ? "So sánh với thị trường" : "Processed data"}>
+        <GoldContext symbol={symbol} />
+      </Details>
+      </>}
     </div>
   );
 }

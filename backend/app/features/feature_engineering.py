@@ -42,6 +42,7 @@ _BASE_INPUT_COLUMNS = (
 )
 
 
+# Lấy phần (:, ~result.columns.duplicated()) từ result.loc làm kết quả.
 def build_gold_features(
     frame: pd.DataFrame,
     include_macro: bool = True,
@@ -115,12 +116,14 @@ def build_gold_features(
     return result.loc[:, ~result.columns.duplicated()]
 
 
+# Chuyển kết quả của build_gold_features về nơi gọi hàm.
 def build_gold_features_simple(frame: pd.DataFrame) -> pd.DataFrame:
     """Build Gold features without macro features (faster for simple use cases)."""
     # Dùng cùng quy trình tạo đặc trưng với phần vĩ mô tắt.
     return build_gold_features(frame, include_macro=False)
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def drop_warmup_rows(frame: pd.DataFrame, feature_columns: list[str]) -> pd.DataFrame:
     """Drop rows with NaN features. Target NaNs on the last row are expected."""
     # Lọc theo cột đầu vào đã chọn. Nhãn phiên cuối có thể thiếu vì chưa có giá thực tế phiên tiếp theo.

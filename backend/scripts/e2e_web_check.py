@@ -56,6 +56,7 @@ CHROME_CANDIDATES = [
 BAD_WORDS = ["undefined", "NaN", "Infinity", "[object Object]"]
 
 
+# Vòng for lấy lần lượt từng phần tử trong CHROME_CANDIDATES và gán vào candidate để xử lý.
 def find_chrome() -> Path | None:
     for candidate in CHROME_CANDIDATES:
         if candidate.exists():
@@ -63,6 +64,7 @@ def find_chrome() -> Path | None:
     return None
 
 
+# Chuyển kết quả của strip về nơi gọi hàm.
 def strip_tags(html: str) -> str:
     text = re.sub(r"<script[\s\S]*?</script>", " ", html)
     text = re.sub(r"<style[\s\S]*?</style>", " ", text)
@@ -74,6 +76,7 @@ def strip_tags(html: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Chuyển kết quả của proc.stdout.decode về nơi gọi hàm.
 def render_dom(chrome: Path, url: str, budget: int = 25000) -> str:
     """Render a URL headlessly and return the DOM as a string."""
     proc = subprocess.run(
@@ -94,6 +97,7 @@ def render_dom(chrome: Path, url: str, budget: int = 25000) -> str:
     return proc.stdout.decode("utf-8", errors="replace")
 
 
+# Kết quả là từ điển với các khóa như route, label, ok, problems.
 def check_route(chrome: Path, route: str, label: str) -> dict:
     """Load one route and judge the DOM that comes back."""
     started = time.perf_counter()
@@ -138,6 +142,7 @@ def check_route(chrome: Path, route: str, label: str) -> dict:
     }
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     chrome = find_chrome()
     if not chrome:
@@ -150,6 +155,7 @@ def main() -> int:
     for route, label in ROUTES:
         result = check_route(chrome, route, label)
         results.append(result)
+        # Python xét result['ok'] rồi chỉ tính nhánh được chọn để gán cho mark.
         mark = "PASS" if result["ok"] else "FAIL"
         detail = (
             f"{result['text_length']} chars in {result['elapsed']}s"
@@ -180,6 +186,8 @@ def main() -> int:
     )
 
     passed = sum(1 for r in results if r["ok"])
+    # Trong biểu thức tạo failed, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     failed = [r for r in results if not r["ok"]]
     print()
     print(f"{passed}/{len(results)} pages passed, {len(failed)} failed")
@@ -199,5 +207,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

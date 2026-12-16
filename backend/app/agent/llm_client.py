@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import random
-import socket
 import threading
 import time
 from typing import Any
@@ -121,6 +120,7 @@ def _is_hard_quota_error(exc: Exception) -> bool:
     return any(marker in text for marker in _HARD_QUOTA_MARKERS)
 
 
+# Nhận diện lỗi tạm thời để phía gọi có thể thử lại sau khi chờ.
 def _is_transient_error(exc: Exception) -> bool:
     """Return True when the error is likely to clear if we simply wait and retry."""
     import urllib.error
@@ -162,7 +162,7 @@ def _backoff_delay(exc: Exception, attempt: int) -> float:
             hint = headers.get("Retry-After")
         except Exception:  # noqa: BLE001 - header containers can be exotic
             hint = None
-    if isinstance(hint, (int, float)) or (isinstance(hint, str) and hint.isdigit()):
+    if isinstance(hint, int | float) or (isinstance(hint, str) and hint.isdigit()):
         return min(float(hint), _BACKOFF_CAP_SECONDS)
 
     # Nếu thiếu chỉ dẫn hợp lệ, tăng thời gian chờ theo hàm mũ và thêm độ ngẫu nhiên.
@@ -172,6 +172,7 @@ def _backoff_delay(exc: Exception, attempt: int) -> float:
     return min(delay, _BACKOFF_CAP_SECONDS)
 
 
+# Rút gọn thông báo dài của thư viện hoặc dịch vụ thành một dòng để ghi nhật ký.
 def _short(exc: Exception | None) -> str:
     """Collapse a noisy SDK/urllib error into a single readable line."""
     # Rút gọn khoảng trắng và giới hạn độ dài để thông báo lỗi dễ đọc.
@@ -181,6 +182,7 @@ def _short(exc: Exception | None) -> str:
     return text if len(text) <= 220 else text[:220] + "…"
 
 
+# Nhận diện trường hợp kết nối quá thời gian chờ trong thông tin lỗi urllib trả về.
 def _is_timeout_reason(reason: object) -> bool:
     """True when a urllib error reason is really a timeout.
 
@@ -190,7 +192,7 @@ def _is_timeout_reason(reason: object) -> bool:
     abort the whole chain on the FIRST slow candidate.
     """
     # urllib có thể biểu diễn hết thời gian bằng ngoại lệ hoặc chuỗi mô tả.
-    if isinstance(reason, (TimeoutError, socket.timeout)):
+    if isinstance(reason, TimeoutError):
         return True
     return "timed out" in str(reason).lower()
 
@@ -213,6 +215,7 @@ _GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
 )
 
 
+# Lập danh sách các mô hình Gemini có thể thử theo thứ tự cấu hình và loại tên trùng.
 def _gemini_model_candidates(primary: str) -> list[str]:
     """Return the configured model plus any fallbacks, deduplicated and in order."""
     # Giữ thứ tự mô hình chính rồi dự phòng, đồng thời loại tên rỗng và trùng lặp.
@@ -254,15 +257,19 @@ def _parse_gemini_response(body: str) -> dict[str, Any]:
     return {"content": "\n".join(text_parts), "tool_calls": tool_calls, "raw_parts": parts}
 
 
+# Lớp LLMClient gom các thao tác như is_configured, active_provider, chat vào cùng một kiểu đối tượng.
 class LLMClient:
     """Multi-provider LLM client. Falls back to local router if no provider configured."""
 
+    # Trả về đúng hoặc sai theo phép so sánh self._active_provider() != 'local'.
     def is_configured(self) -> bool:
         return self._active_provider() != "local"
 
+    # Chuyển kết quả của self._active_provider về nơi gọi hàm.
     def active_provider(self) -> str:
         return self._active_provider()
 
+    # Đọc lựa chọn nhà cung cấp và cấu hình khóa để xác định luồng gọi mô hình đang dùng.
     def _active_provider(self) -> str:
         # Ưu tiên cấu hình tường minh; nếu không, nhận diện Gemini qua khóa API.
         explicit = settings.llm_provider.lower().strip()
@@ -275,6 +282,7 @@ class LLMClient:
             return "gemini"
         return "local"
 
+    # Vòng for lấy lần lượt từng phần tử trong range(1, _MAX_ATTEMPTS + 1) và gán vào attempt để xử lý.
     def chat(
         self,
         messages: list[dict[str, Any]],
@@ -365,8 +373,8 @@ class LLMClient:
         tools: list[dict[str, Any]],
         deadline: float | None = None,
     ) -> dict[str, Any]:
-        import urllib.request
         import urllib.error
+        import urllib.request
 
         # Convert OpenAI-style messages to Gemini contents format
         system_text, contents = _convert_to_gemini_contents(messages)
@@ -439,6 +447,7 @@ class LLMClient:
             except urllib.error.HTTPError as exc:
                 err_body = exc.read(8192).decode("utf-8", errors="replace")
                 hard_quota = _is_hard_quota_error(AgentError(err_body))
+                # Python xét hard_quota rồi chỉ tính nhánh được chọn để gán cho category.
                 category = "daily limit" if hard_quota else "provider error"
                 wrapped = AgentError(f"Gemini API error {exc.code}: {category}")
                 # Only fall through to the next model on transient capacity
@@ -470,7 +479,7 @@ class LLMClient:
                 last_exc = AgentError(f"Gemini network error: {exc.reason}")
                 logger.warning("Gemini model %s network error: %s", model_name, exc.reason)
                 continue
-            except (TimeoutError, socket.timeout) as exc:
+            except TimeoutError as exc:
                 # A read timeout is NOT wrapped in URLError, so without this
                 # branch it escapes the candidate loop entirely: one hanging
                 # model aborts the whole fallback chain and the outer retry
@@ -543,6 +552,8 @@ def _convert_to_gemini_contents(messages: list[dict[str, Any]]) -> tuple[str, li
                 fn = call.get("function") or {}
                 args_raw = fn.get("arguments") or "{}"
                 try:
+                    # Python xét isinstance(args_raw, str) rồi chỉ tính nhánh được chọn để gán cho
+                    # args_obj.
                     args_obj = json.loads(args_raw) if isinstance(args_raw, str) else args_raw
                 except json.JSONDecodeError:
                     args_obj = {}
@@ -586,13 +597,22 @@ def _convert_to_gemini_tools(tools: list[dict[str, Any]], system_text: str, cont
     return payload
 
 
+# Bỏ các trường mô tả kiểu dữ liệu mà Gemini chưa hỗ trợ trước khi gửi danh mục công cụ.
 def _clean_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """Strip unsupported JSON Schema fields for Gemini (e.g. additionalProperties)."""
     # Duyệt đệ quy dict và danh sách, bỏ các từ khóa schema không được hỗ trợ.
     if not isinstance(schema, dict):
         return schema
     cleaned: dict[str, Any] = {}
+    # items() lấy từng cặp khóa và giá trị của schema để gán vào (key, value).
     for key, value in schema.items():
+        # Gemini's function declaration enum accepts strings only. Preserve
+        # integer arguments and enforce their allowed values in Pydantic.
+        if key == "enum" and any(not isinstance(item, str) for item in value):
+            cleaned["description"] = (schema.get("description", "") + f" Allowed: {value}").strip()
+            continue
+        if key == "description" and "description" in cleaned:
+            continue
         if key in {"additionalProperties", "$schema", "title", "default",
                "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
                "multipleOf", "patternProperties", "minLength", "maxLength",
@@ -601,6 +621,7 @@ def _clean_schema(schema: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value, dict):
             value = _clean_schema(value)
         elif isinstance(value, list):
+            # Trong biểu thức tạo value, item lần lượt nhận từng phần tử của value.
             value = [_clean_schema(item) if isinstance(item, dict) else item for item in value]
         cleaned[key] = value
     return cleaned

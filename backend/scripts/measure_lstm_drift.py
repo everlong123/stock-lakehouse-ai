@@ -43,6 +43,7 @@ from app.forecasting.model_registry import load_registry_record  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Điều kiện ratios quyết định nhánh nào cung cấp giá trị trả về.
 def _mean_ratio(closes: list[float]) -> float:
     ratios = [
         closes[index] / closes[index - 1]
@@ -52,6 +53,8 @@ def _mean_ratio(closes: list[float]) -> float:
     return sum(ratios) / len(ratios) if ratios else 1.0
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('linear_regression', 'arima', 'lstm') và gán vào model_name để
+# xử lý.
 def main() -> None:
     import pandas as pd
 
@@ -92,5 +95,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

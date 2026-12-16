@@ -253,6 +253,7 @@ def _holdout_window(registry: dict[str, Any]) -> tuple[Any, Any]:
     return (_parse(registry.get("test_target_start") or registry.get("test_start")), _parse(registry.get("test_target_end") or registry.get("test_end")))
 
 
+# Ở nhánh có return, chuyển kết quả của session_day_of về nơi gọi hàm.
 def _session_date(timestamp: Any, symbol: str | None = None) -> Any:
     # Quy đổi thời điểm thành ngày phiên theo múi giờ sàn của mã.
     if not timestamp:
@@ -270,6 +271,7 @@ def _session_date(timestamp: Any, symbol: str | None = None) -> Any:
         return None
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(points) và gán vào (position, point) để xử lý.
 def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | None:
     """The close of the session BEFORE the one being scored.
 

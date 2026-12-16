@@ -31,6 +31,7 @@ from app.lakehouse.bronze import symbol_prefix
 from app.lakehouse.minio_storage import MinioStorageBackend
 
 
+# Khi gọi classify, giá trị truyền vào được gắn với ts theo chữ ký hàm.
 def classify(ts: pd.Timestamp) -> str:
     hour = ts.hour
     if ts.hour == 13 and ts.minute == 30:
@@ -44,6 +45,7 @@ def classify(ts: pd.Timestamp) -> str:
     return f"other {hour:02d}:{ts.minute:02d}"
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào sym để xử lý.
 def main() -> None:
     storage = MinioStorageBackend()
     symbols = sys.argv[1:] or ["AAPL", "MSFT"]
@@ -72,11 +74,13 @@ def main() -> None:
         print(f"  columns: {list(df.columns)}")
         if "source" in df.columns:
             print("  rows by source:")
+            # items() lấy từng cặp khóa và giá trị của df['source'].value_counts() để gán vào (src, n).
             for src, n in df["source"].value_counts().items():
                 sub = df[df["source"] == src]
                 days = sub["day"].nunique()
                 print(f"    {str(src):<20} rows={n:<6} distinct days={days}")
         print("  rows by timestamp class:")
+        # items() lấy từng cặp khóa và giá trị của df['class'].value_counts() để gán vào (cls, n).
         for cls, n in df["class"].value_counts().items():
             print(f"    {cls:<28} rows={n}")
 
@@ -88,11 +92,13 @@ def main() -> None:
             sub = df[df["day"] == d]
             parts = []
             for _, r in sub.iterrows():
+                # Tra 'source' trong r. Nếu thiếu khóa, src nhận '?'.
                 src = r.get("source", "?")
                 parts.append(f"{r['timestamp']:%H:%M}[{src}]={r['close']:.2f}")
             print(f"    {d}: " + "  ".join(parts))
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

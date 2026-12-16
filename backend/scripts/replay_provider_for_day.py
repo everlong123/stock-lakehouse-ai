@@ -31,6 +31,7 @@ UA = (
 PRICE_COLS = ["open", "high", "low", "close"]
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def raw_fetch(symbol: str, start: datetime, end: datetime) -> pd.DataFrame:
     params = {
         "period1": int(start.timestamp()),
@@ -61,6 +62,7 @@ def raw_fetch(symbol: str, start: datetime, end: datetime) -> pd.DataFrame:
     return df.dropna(subset=["close"]).reset_index(drop=True)
 
 
+# Trả về 2 giá trị theo thứ tự out, dropped.
 def normalize(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Mirror `YahooHttpProvider._normalize_ohlc`."""
     out = df.copy()
@@ -81,8 +83,10 @@ def normalize(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return out, dropped
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main() -> None:
     symbols = sys.argv[1:-1] or ["ABX.TO", "BBD"]
+    # Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho target.
     target = sys.argv[-1] if len(sys.argv) > 1 else "2026-10-21"
     t = datetime.fromisoformat(target).replace(tzinfo=timezone.utc)
     start = t.replace(hour=0, minute=0) - pd.Timedelta(days=10)
@@ -99,6 +103,7 @@ def main() -> None:
         kept, dropped = normalize(raw)
         print("  RAW rows:")
         for _, r in raw.iterrows():
+            # Python xét str(r['day']) == target rồi chỉ tính nhánh được chọn để gán cho mark.
             mark = "  <-- TARGET" if str(r["day"]) == target else ""
             print(f"    {r['timestamp']:%Y-%m-%d %H:%M} o={r['open']} h={r['high']} "
                   f"l={r['low']} c={r['close']} v={r['volume']}{mark}")
@@ -109,10 +114,12 @@ def main() -> None:
                       f"l={r['low']} c={r['close']} v={r['volume']}")
         else:
             print("  DROPPED by _normalize_ohlc: none")
+        # Python xét not kept.empty rồi chỉ tính nhánh được chọn để gán cho has.
         has = target in set(kept["day"].astype(str)) if not kept.empty else False
         print(f"  target present after normalize? {has}")
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

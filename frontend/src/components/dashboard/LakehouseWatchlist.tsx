@@ -12,16 +12,22 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 
+// React dùng phần JSX trả về để dựng giao diện của LakehouseWatchlist. Phần tử ngoài cùng ở nhánh này
+// là <section>.
 export function LakehouseWatchlist() {
   const { symbol, setSymbol } = useMarket();
   const { locale } = useI18n();
   const { symbols: watched, add, remove } = useWatchlist();
 
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const catalogQuery = useQuery({
     queryKey: ["symbols"],
     queryFn: fetchSymbols,
     staleTime: 5 * 60 * 1000,
   });
+  // Toán tử ?? dùng [] khi catalogQuery.data?.symbols có giá trị null hoặc undefined. Các giá trị như
+  // 0 vẫn được giữ.
   const catalog = catalogQuery.data?.symbols ?? [];
 
   const query = useQuery({
@@ -41,6 +47,8 @@ export function LakehouseWatchlist() {
     retry: 1,
   });
 
+  // useMemo giữ lại kết quả tính sparkBySymbol giữa các lần hiển thị khi các giá trị phụ thuộc còn như
+  // cũ.
   const sparkBySymbol = useMemo(() => {
     const map = new Map<string, number[]>();
     for (const series of sparkQuery.data?.series ?? []) {

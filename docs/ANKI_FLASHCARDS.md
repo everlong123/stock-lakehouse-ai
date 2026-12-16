@@ -1,6 +1,6 @@
 # Anki — học hệ thống Anchor
 
-Cập nhật: 10/12/2026. Thẻ bám **code đang chạy**, không bám stack đã gỡ (Kafka, Iceberg, tin tức, XGBoost).
+Cập nhật: 16/12/2026. Thẻ bám **code đang chạy**, không bám stack đã gỡ (Kafka, Iceberg, tin tức, XGBoost).
 
 ## Build
 
@@ -21,12 +21,12 @@ File `.apkg` nằm ở `anki/build/`. Trong Anki: File → Import → chọn t�
 | 05 | Chỉ báo | SMA RSI MACD | công thức nhân quả |
 | 06 | AI Agent | tool, không bịa, giới hạn | phạm vi |
 | 07 | Lịch phiên | timezone sàn, không thứ Bảy | vì sao |
-| 08 | Vận hành | MinIO MySQL cron | phân vai |
+| 08 | Vận hành | MinIO, MySQL, Airflow LocalExecutor | phân vai |
 | 09 | Nguồn + API | provider failover | đâu là thật |
 | 10 | MySQL + sổ dự báo | bất biến sau chấm | bẫy upsert |
 | 11 | Frontend | 7 trang, watchlist user | demo |
 | 12 | Fundamental | P/E sổ lệnh (nếu có) | phụ |
-| **13** | **Bảo vệ hội đồng** | 7 câu + bẫy + demo | **một hơi** |
+| **13** | **Bảo vệ hội đồng** | Độ phủ, mẫu số, demo | **một hơi** |
 
 Học **13 trước** nếu gần bảo vệ; 01–04 là xương sống.
 
@@ -38,3 +38,7 @@ Học **13 trước** nếu gần bảo vệ; 01–04 là xương sống.
 4. Mỗi ngày 1 bộ nhỏ; hôm bảo vệ chỉ 13 + 03 + 04.
 
 Nội dung thẻ sửa trong `anki/content/dNN_*.json` rồi chạy lại `build_all.py`.
+
+## Ôn phần đối chiếu ngày 16/12/2026
+
+Có 314 thẻ trong 13 bộ. Ôn bộ 03 và 11 với AZN, bộ 08 về Airflow, bộ 10 về hai phiên bản Gold và bộ 13 về độ phủ và tỷ lệ đúng hướng. [Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

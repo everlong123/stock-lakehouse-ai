@@ -9,16 +9,19 @@ from app.core.constants import MARKET_INDEXES, US_SYMBOLS, VN_SYMBOLS
 _US_SESSIONS = (set(US_SYMBOLS) | set(MARKET_INDEXES)) - set(VN_SYMBOLS)
 
 
+# Trả về đúng hoặc sai theo phép so sánh symbol.upper() in _US_SESSIONS.
 def uses_us_close(symbol: str) -> bool:
     return symbol.upper() in _US_SESSIONS
 
 
+# Chuyển kết quả của dt.tz_convert về nơi gọi hàm.
 def _us_close(stamps: pd.Series) -> pd.Series:
     # Daily bars can be labelled at midnight UTC or at the exchange open.
     days = stamps.dt.tz_localize(None).dt.normalize()
     return (days + pd.Timedelta(hours=16)).dt.tz_localize("America/New_York").dt.tz_convert("UTC")
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def add_market_asof_features(frame: pd.DataFrame, index_df: pd.DataFrame | None) -> pd.DataFrame:
     """Use only benchmark closes published by the stock observation's cutoff."""
     result = frame.copy()
@@ -41,6 +44,7 @@ def add_market_asof_features(frame: pd.DataFrame, index_df: pd.DataFrame | None)
         ).astype("datetime64[ns, UTC]").fillna(published)
     bench = pd.DataFrame({"published": published, "session": stamps.dt.normalize(),
                           "index_close": pd.to_numeric(index_df["close"], errors="coerce")})
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào bench.
     bench = bench.dropna().sort_values("published").drop_duplicates("session", keep="last")
     bench = bench.sort_values("session")
     bench["market_return"] = bench["index_close"].pct_change(fill_method=None)
@@ -162,6 +166,7 @@ def add_market_regime_features(df: pd.DataFrame, lookback: int = 20) -> pd.DataF
 
     # Trend regime (SMA crossover)
     result["sma_20"] = result["close"].rolling(20).mean()
+    # Python xét len(result) >= 50 rồi chỉ tính nhánh được chọn để gán cho result['sma_50'].
     result["sma_50"] = result["close"].rolling(50).mean() if len(result) >= 50 else result["close"].rolling(len(result)).mean()
     result["trend_bull"] = result["close"] > result["sma_20"]
     result["trend_strong"] = (result["close"] > result["sma_20"]) & (result["sma_20"] > result["sma_50"])
@@ -229,9 +234,11 @@ def add_correlation_features(df: pd.DataFrame, index_df: pd.DataFrame | None = N
     return result
 
 
+# Lớp MacroFeatureBuilder gom các thao tác như build, is_cache_valid vào cùng một kiểu đối tượng.
 class MacroFeatureBuilder:
     """Builder class for macro features with caching."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._macro_cache, self._macro_timestamp.
     def __init__(self):
         self._macro_cache: dict | None = None
         self._macro_timestamp: pd.Timestamp | None = None
@@ -260,6 +267,7 @@ class MacroFeatureBuilder:
 
         return result
 
+    # Trả về đúng hoặc sai theo phép so sánh age < pd.Timedelta(minutes=max_age_minutes).
     def is_cache_valid(self, max_age_minutes: int = 60) -> bool:
         """Check if macro cache is still valid."""
         if self._macro_timestamp is None:

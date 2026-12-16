@@ -77,11 +77,14 @@ def _is_connection_reset(exc: Exception) -> bool:
     )
 
 
+# Lớp MinioStorageBackend gom các thao tác như write_parquet, read_parquet, read_prefix vào cùng một kiểu
+# đối tượng.
 class MinioStorageBackend(StorageBackend):
     """Store lakehouse datasets in MinIO buckets."""
 
     backend_name = "minio"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.client.
     def __init__(self) -> None:
         try:
             from minio import Minio
@@ -162,6 +165,7 @@ class MinioStorageBackend(StorageBackend):
             f"Cannot initialize MinIO buckets after 5 attempts: {last_error}"
         ) from last_error
 
+    # Lấy phần layer từ LAYER_BUCKETS làm kết quả.
     def _bucket(self, layer: str) -> str:
         if layer not in LAYER_BUCKETS:
             raise StorageError(f"Unknown lakehouse layer: {layer}")
@@ -172,10 +176,12 @@ class MinioStorageBackend(StorageBackend):
         payload = dataframe_to_parquet_bytes(frame)
         return self._put_bytes(layer, relative_path, payload, "application/octet-stream")
 
+    # Chuyển kết quả của parquet_bytes_to_dataframe về nơi gọi hàm.
     def read_parquet(self, layer: str, relative_path: str) -> pd.DataFrame:
         payload = self._get_bytes(layer, relative_path)
         return parquet_bytes_to_dataframe(payload)
 
+    # Chuyển kết quả của self.read_partitions về nơi gọi hàm.
     def read_prefix(self, layer: str, prefix: str) -> pd.DataFrame:
         keys = [key for key in self.list_objects(layer, prefix) if key.endswith(".parquet")]
         if not keys:
@@ -228,6 +234,7 @@ class MinioStorageBackend(StorageBackend):
         # without changing the result. The row order is restored afterwards so
         # the concatenated frame keeps the chronological order of `keys`.
         frames: list[pd.DataFrame | None] = [None] * len(keys)
+        # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
         with ThreadPoolExecutor(max_workers=_READ_CONCURRENCY) as pool:
             futures = {
                 pool.submit(self.read_parquet, layer, key): idx
@@ -239,11 +246,19 @@ class MinioStorageBackend(StorageBackend):
                     frames[idx] = future.result()
                 except Exception as exc:
                     raise StorageError(f"Cannot read complete {layer} history: {keys[idx]}") from exc
+        # Trong biểu thức tạo usable, f lần lượt nhận từng phần tử của frames. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         usable = [f for f in frames if f is not None and not f.empty]
         if not usable:
             return pd.DataFrame()
         return pd.concat(usable, ignore_index=True)
 
+    # Duyệt objects, lần lượt đặt mỗi phần tử vào obj để tạo kết quả.
+    def object_times(self, layer: str, prefix: str) -> dict[str, pd.Timestamp]:
+        objects = self.client.list_objects(self._bucket(layer), prefix=prefix, recursive=True)
+        return {obj.object_name: pd.Timestamp(obj.last_modified) for obj in objects}
+
+    # Ở nhánh có return, duyệt objects, lần lượt đặt mỗi phần tử vào obj để tạo kết quả.
     def list_objects(self, layer: str, prefix: str = "") -> list[str]:
         bucket = self._bucket(layer)
         try:
@@ -252,6 +267,8 @@ class MinioStorageBackend(StorageBackend):
         except Exception as exc:
             raise StorageError(f"MinIO list failed: {exc}") from exc
 
+    # Hỏi MinIO thông tin về một đối tượng để xác định đường dẫn tương ứng có tồn tại trong kho hay
+    # không.
     def exists(self, layer: str, relative_path: str) -> bool:
         bucket = self._bucket(layer)
         try:
@@ -264,14 +281,17 @@ class MinioStorageBackend(StorageBackend):
                 return False
             raise StorageError(f"Cannot determine whether {layer}/{relative_path} exists") from exc
 
+    # Chuyển kết quả của self._put_bytes về nơi gọi hàm.
     def write_json(self, layer: str, relative_path: str, payload: dict) -> str:
         body = json.dumps(payload, indent=2, default=str).encode("utf-8")
         return self._put_bytes(layer, relative_path, body, "application/json")
 
+    # Chuyển kết quả của json.loads về nơi gọi hàm.
     def read_json(self, layer: str, relative_path: str) -> dict:
         payload = self._get_bytes(layer, relative_path)
         return json.loads(payload.decode("utf-8"))
 
+    # Chuyển kết quả của len về nơi gọi hàm.
     def count_objects(self, layer: str, prefix: str = "") -> int:
         return len(self.list_objects(layer, prefix))
 
@@ -284,6 +304,7 @@ class MinioStorageBackend(StorageBackend):
             logger.warning("MinIO health check failed: %s", exc)
             return {"backend": self.backend_name, "available": False}
 
+    # Vòng for lấy lần lượt từng phần tử trong range(3) và gán vào attempt để xử lý.
     def _put_bytes(self, layer: str, relative_path: str, payload: bytes, content_type: str) -> str:
         bucket = self._bucket(layer)
         # WHY A RETRY LOOP HERE
@@ -322,6 +343,7 @@ class MinioStorageBackend(StorageBackend):
                     time.sleep(wait)
         raise StorageError(f"MinIO put failed for {relative_path}: {last_exc}") from last_exc
 
+    # Vòng for lấy lần lượt từng phần tử trong range(1, _READ_RETRIES + 1) và gán vào attempt để xử lý.
     def _get_bytes(self, layer: str, relative_path: str) -> bytes:
         bucket = self._bucket(layer)
         last_exc: Exception | None = None

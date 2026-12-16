@@ -39,6 +39,7 @@ class MarketIndexProvider:
         "^VIX": "VIX",
     }
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -46,6 +47,7 @@ class MarketIndexProvider:
             "Accept": "application/json, text/html",
         })
 
+    # Vòng for lấy lần lượt từng phần tử trong enumerate(timestamps) và gán vào (i, ts) để xử lý.
     def get_index_data(self, symbol: str = "^GSPC") -> pd.DataFrame:
         """Get historical data for a market index.
         
@@ -53,6 +55,7 @@ class MarketIndexProvider:
             symbol: Can be display name (SP500, DJI, NASDAQ) or Yahoo symbol (^GSPC, ^DJI)
         """
         # Map display name to Yahoo symbol
+        # Tra symbol.upper() trong self.INDEX_SYMBOLS. Nếu thiếu khóa, yahoo_symbol nhận symbol.upper().
         yahoo_symbol = self.INDEX_SYMBOLS.get(symbol.upper(), symbol.upper())
         # If not found in INDEX_SYMBOLS, try as-is (for raw Yahoo symbols)
 
@@ -74,6 +77,7 @@ class MarketIndexProvider:
             if not result:
                 return pd.DataFrame()
 
+            # Tra 'timestamp' trong result. Nếu thiếu khóa, timestamps nhận [].
             timestamps = result.get("timestamp", [])
             quotes = result.get("indicators", {}).get("quote", [{}])[0]
 
@@ -121,6 +125,7 @@ class MarketIndexProvider:
             results[display_name] = df
         return results
 
+    # Kết quả là từ điển với các khóa như symbol, close, change, change_pct.
     def get_index_summary(self, symbol: str = "^GSPC") -> dict[str, Any]:
         """Get current summary for an index."""
         df = self.get_index_data(symbol)
@@ -129,6 +134,7 @@ class MarketIndexProvider:
             return {"symbol": symbol, "error": "No data available"}
 
         latest = df.iloc[-1]
+        # Python xét len(df) > 1 rồi chỉ tính nhánh được chọn để gán cho prev.
         prev = df.iloc[-2] if len(df) > 1 else latest
 
         return {
@@ -175,11 +181,13 @@ class MarketIndexProvider:
         }
 
         records = []
+        # items() lấy từng cặp khóa và giá trị của sector_map để gán vào (yahoo_sym, sector_name).
         for yahoo_sym, sector_name in sector_map.items():
             try:
                 df = self.get_index_data(yahoo_sym)
                 if not df.empty:
                     latest = df.iloc[-1]
+                    # Python xét len(df) > 1 rồi chỉ tính nhánh được chọn để gán cho year_change.
                     year_change = (latest["close"] / df.iloc[0]["close"] - 1) * 100 if len(df) > 1 else 0
 
                     records.append({

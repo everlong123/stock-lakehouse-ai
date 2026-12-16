@@ -31,6 +31,7 @@ C_TEAL = "#0F766E"
 C_SKY = "#0277BD"
 
 
+# Trả về 4 giá trị theo thứ tự x, y, w, h.
 def box(ax, x, y, w, h, text="", fc=C_WHITE, ec=C_BORDER, fs=9, bold=False,
         tc=C_TEXT, lw=1.25, zorder=2, ls="-"):
     p = plt.matplotlib.patches.FancyBboxPatch(
@@ -44,6 +45,7 @@ def box(ax, x, y, w, h, text="", fc=C_WHITE, ec=C_BORDER, fs=9, bold=False,
     return (x, y, w, h)
 
 
+# Biến a giữ kết quả được chuyển về nơi gọi.
 def arrow(ax, p1, p2, color="#7A8CA0", lw=1.25, rad=0.0, ls="-", zorder=1, head=12):
     a = FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=head,
                         linewidth=lw, color=color,
@@ -53,6 +55,7 @@ def arrow(ax, p1, p2, color="#7A8CA0", lw=1.25, rad=0.0, ls="-", zorder=1, head=
     return a
 
 
+# Trong thân hàm có lời gọi ax.text trong khối xử lý.
 def label(ax, x, y, text, fs=7.6, color=C_MUTED, ha="center", va="center",
           bold=False, rot=0, zorder=5, style="normal"):
     ax.text(x, y, text, ha=ha, va=va, fontsize=fs, color=color, rotation=rot,
@@ -60,6 +63,7 @@ def label(ax, x, y, text, fs=7.6, color=C_MUTED, ha="center", va="center",
             linespacing=1.35, style=style)
 
 
+# Trả về 2 giá trị theo thứ tự fig, ax.
 def newfig(w=12, h=7.2):
     fig, ax = plt.subplots(figsize=(w, h))
     ax.set_xlim(0, 100)
@@ -68,6 +72,7 @@ def newfig(w=12, h=7.2):
     return fig, ax
 
 
+# Trong thân hàm có lời gọi ax.text trong khối xử lý.
 def title(ax, text, y=95, fs=13.5, sub=None):
     ax.text(50, y, text, ha="center", va="center", fontsize=fs,
             fontweight="bold", color=C_TEXT, zorder=6)
@@ -76,12 +81,14 @@ def title(ax, text, y=95, fs=13.5, sub=None):
                 color=C_MUTED, zorder=6)
 
 
+# Trong thân hàm có lời gọi label trong khối xử lý.
 def band(ax, x, y, w, h, text, color, sub=None):
     box(ax, x, y, w, h, "", fc=C_BG, ec=color, lw=1.5)
     ax.add_patch(Rectangle((x, y + h - 1.4), w, 1.4, color=color, zorder=3))
     label(ax, x + 1.6, y + h - 3.2, text, fs=9.6, bold=True, color=color, ha="left")
 
 
+# Trong thân hàm có lời gọi print('saved', os.path.basename(path)).
 def save(fig, name, dpi=220):
     path = os.path.join(OUT, name)
     fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor="white", pad_inches=0.12)
@@ -91,6 +98,7 @@ def save(fig, name, dpi=220):
 
 # ================================================================
 # Hinh thay the cho Hinh 6 - kien truc trien khai
+# Vòng for lấy lần lượt từng phần tử trong infra và gán vào (x0, t, s, c) để xử lý.
 def fig_deployment():
     fig, ax = newfig(13.4, 7.2)
     title(ax, "Kiến trúc triển khai trên môi trường vận hành",
@@ -147,6 +155,7 @@ def fig_deployment():
 
 # ================================================================
 # Hinh thay the cho Hinh 10 - trong luong chi tiet cua AI agent
+# Vòng for lấy lần lượt từng phần tử trong enumerate(loop) và gán vào (i, (t, s, c)) để xử lý.
 def fig_agent_detail():
     fig, ax = newfig(13.4, 7.2)
     title(ax, "Cơ chế gọi công cụ của trợ lý AI và vòng lặp truy vết kết quả",
@@ -209,6 +218,7 @@ def fig_agent_detail():
 
 # ================================================================
 # Hinh thay the cho Hinh 11 - doi chieu 3 mo hinh voi duong co so
+# Vòng for lấy lần lượt từng phần tử trong zip(bars, maes, rows) và gán vào (b, v, r) để xử lý.
 def fig_models_vs_baseline():
     fig, ax = newfig(13.4, 6.4)
     title(ax, "Đối chiếu kết quả ba mô hình dự báo với đường cơ sở ngẫu nhiên",
@@ -226,6 +236,7 @@ def fig_models_vs_baseline():
 
     # (a) MAE voi moc 50% quy doi
     ax = axes[0]
+    # Trong biểu thức tạo names, r lần lượt nhận từng phần tử của rows.
     names = [r[0] for r in rows]
     maes = [r[1] for r in rows]
     bars = ax.bar(names, maes, color=[r[6] for r in rows], width=0.52,
@@ -245,6 +256,7 @@ def fig_models_vs_baseline():
 
     # (b) Ty le dung huong voi moc 50%
     ax = axes[1]
+    # Trong biểu thức tạo das, r lần lượt nhận từng phần tử của rows.
     das = [r[4] for r in rows]
     bars = ax.bar(names, das, color=[r[6] for r in rows], width=0.52,
                   edgecolor="white", linewidth=1.6)
@@ -280,6 +292,7 @@ def fig_models_vs_baseline():
     print("saved", os.path.basename(path))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     fig_agent_detail()
     fig_models_vs_baseline()

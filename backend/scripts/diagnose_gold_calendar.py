@@ -25,6 +25,7 @@ ACCESS = "minioadmin"
 SECRET = "minioadmin"
 
 
+# Lấy phần (:, ~df.columns.duplicated()) từ df.loc làm kết quả.
 def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     frames = []
     for obj in client.list_objects(bucket, prefix=f"symbol={symbol}/", recursive=True):
@@ -46,6 +47,7 @@ def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     return df.loc[:, ~df.columns.duplicated()]
 
 
+# Vòng for lấy lần lượt từng phần tử trong sys.argv[1:] or ['AAPL'] và gán vào sym để xử lý.
 def main() -> None:
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
     for sym in sys.argv[1:] or ["AAPL"]:
@@ -64,6 +66,7 @@ def main() -> None:
         print(f"  days with >1 bar: {len(multi)}")
         for d in list(multi.index)[:6]:
             sub = df[df["day"] == d]
+            # Trong biểu thức tạo parts, (_, r) lần lượt nhận từng phần tử của sub.iterrows().
             parts = [f"{r['timestamp']:%H:%M}={r['close']:.2f}" for _, r in sub.iterrows()]
             print(f"    {d}: " + "  ".join(parts))
         days = sorted(df["day"].unique())
@@ -85,5 +88,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

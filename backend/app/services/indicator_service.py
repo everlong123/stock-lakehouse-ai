@@ -8,6 +8,7 @@ from app.services.market_service import MarketService
 
 # Dịch vụ kết nối dữ liệu thị trường với các phép tính chỉ báo kỹ thuật.
 class IndicatorService:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.market.
     def __init__(self) -> None:
         # Tạo dịch vụ cung cấp lịch sử giá cho các lần tính toán.
         self.market = MarketService()
@@ -68,6 +69,7 @@ class IndicatorService:
         # Chuyển từng dòng thành từ điển phù hợp để trả về dưới dạng JSON.
         points = []
         for row in chart.itertuples(index=False):
+            # Trong biểu thức tạo item, col lần lượt nhận từng phần tử của keep.
             item = {col: (str(getattr(row, col)) if col == "timestamp" else _to_float(getattr(row, col))) for col in keep}
             points.append(item)
         # Trả mã chuẩn hóa, giá trị mới nhất, mô tả và chuỗi điểm biểu đồ.

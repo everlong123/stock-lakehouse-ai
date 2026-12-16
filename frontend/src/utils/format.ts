@@ -116,6 +116,8 @@ export function currencyForSymbol(symbol: string): string {
   if (!sym) return "USD";
 
   if (sym.includes("-")) {
+    // Toán tử ?? dùng "" khi sym.split("-").pop() có giá trị null hoặc undefined. Các giá trị như 0
+    // vẫn được giữ.
     const tail = sym.split("-").pop() ?? "";
     if (tail.length === 3 && /^[A-Z]{3}$/.test(tail)) return tail;
   }

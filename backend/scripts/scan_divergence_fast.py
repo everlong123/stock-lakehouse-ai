@@ -40,6 +40,7 @@ logger = get_logger(__name__)
 TOLERANCE = 1e-6
 
 
+# Ở nhánh có return, chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def newest_partition(layer, symbol: str) -> pd.DataFrame:
     """Read the newest monthly partition of one layer for one symbol."""
     keys = [
@@ -56,6 +57,7 @@ def newest_partition(layer, symbol: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+# Biến working giữ kết quả được chuyển về nơi gọi.
 def _session_index(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per trading day, keyed by the day."""
     if frame.empty or "timestamp" not in frame.columns:
@@ -69,6 +71,7 @@ def _session_index(frame: pd.DataFrame) -> pd.DataFrame:
     return working
 
 
+# Biến findings giữ kết quả được chuyển về nơi gọi.
 def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]:
     """Sessions where the stored close disagrees with the source close."""
     a = _session_index(stored)
@@ -81,6 +84,7 @@ def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]
         b = b[b["_day"] >= cutoff]
         if a.empty or b.empty:
             return []
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào a.
     a = a.drop_duplicates(subset=["_day"], keep="last")
     b = b.drop_duplicates(subset=["_day"], keep="last")
     merged = a[["_day", "close"]].merge(
@@ -106,6 +110,7 @@ def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]
     return findings
 
 
+# Kết quả là từ điển với các khóa như symbol, silver, gold.
 def scan_one(symbol: str, bronze, silver, gold, days: int) -> dict | None:
     b = newest_partition(bronze, symbol)
     s = newest_partition(silver, symbol)
@@ -117,6 +122,7 @@ def scan_one(symbol: str, bronze, silver, gold, days: int) -> dict | None:
     return {"symbol": symbol, "silver": silver_diff, "gold": gold_diff}
 
 
+# Điều kiện divergent quyết định nhánh nào cung cấp giá trị trả về.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=30)
@@ -146,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     divergent: list[dict] = []
     errors = 0
     done = 0
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {
             pool.submit(scan_one, sym, bronze, silver, gold, args.days): sym
@@ -200,5 +207,6 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if divergent else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

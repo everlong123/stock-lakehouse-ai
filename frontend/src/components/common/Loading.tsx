@@ -2,6 +2,8 @@
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Kiểu LoadingProps mô tả dữ liệu có các trường như label, variant, className. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface LoadingProps {
   label?: string;
   variant?: "spinner" | "skeleton";

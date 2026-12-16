@@ -46,6 +46,7 @@ class FinnhubProvider(StockDataProvider):
         "1m": "1",
     }
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.api_key, self.session.
     def __init__(self, api_key: Optional[str] = None) -> None:
         self.api_key = (
             api_key
@@ -64,6 +65,7 @@ class FinnhubProvider(StockDataProvider):
 
     # ------------------------------------------------------------------ helpers
 
+    # Kiểm tra nguồn Finnhub đã có khóa truy cập khác chuỗi demo.
     @property
     def has_credentials(self) -> bool:
         return bool(self.api_key) and self.api_key != "demo"
@@ -76,6 +78,7 @@ class FinnhubProvider(StockDataProvider):
                 "(free key from https://finnhub.io/)."
             )
 
+        # Python xét params rồi chỉ tính nhánh được chọn để gán cho params.
         params = params.copy() if params else {}
         params["token"] = self.api_key
         url = f"{self.BASE_URL}/{endpoint}"
@@ -113,6 +116,7 @@ class FinnhubProvider(StockDataProvider):
 
     # ----------------------------------------------------------- public API
 
+    # Ở nhánh có return, chuyển kết quả của any về nơi gọi hàm.
     def validate_symbol(self, symbol: str) -> bool:
         if not self.has_credentials:
             return False
@@ -132,6 +136,7 @@ class FinnhubProvider(StockDataProvider):
         interval: str = "1d",
     ) -> pd.DataFrame:
         symbol = symbol.upper()
+        # Tra interval trong self.INTERVAL_MAP. Nếu thiếu khóa, finnhub_resolution nhận 'D'.
         finnhub_resolution = self.INTERVAL_MAP.get(interval, "D")
 
         end = as_utc(end) or datetime.now(timezone.utc)
@@ -204,6 +209,7 @@ class FinnhubProvider(StockDataProvider):
         logger.info("Fetched %s rows from Finnhub for %s", len(frame), symbol)
         return frame
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc)
         lookback_days = {
@@ -232,6 +238,7 @@ class FinnhubProvider(StockDataProvider):
         payload = self._request("search", {"q": query})
         return payload.get("result") or []
 
+    # Thử một lượt tìm mã AAPL trên Finnhub để kiểm tra kết nối khi đã có khóa.
     def health_check(self) -> bool:
         """Lightweight connectivity test used by the data_ingestion_service."""
 

@@ -30,6 +30,7 @@ import pandas as pd
 from app.forecasting.arima import ARIMAForecastModel
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _series(rows: int = 400) -> pd.DataFrame:
     """A noisy but trending series, so the model has something to learn."""
     rng = np.random.default_rng(7)
@@ -39,12 +40,14 @@ def _series(rows: int = 400) -> pd.DataFrame:
     return pd.DataFrame({"timestamp": timestamps, "close": close})
 
 
+# Biến model giữ kết quả được chuyển về nơi gọi.
 def _fit(frame: pd.DataFrame) -> ARIMAForecastModel:
     model = ARIMAForecastModel(order=(1, 1, 0))
     model.fit(frame["close"], frame["close"])
     return model
 
 
+# Bài kiểm thử yêu cầu metrics['directional_accuracy'] nhỏ hơn hoặc bằng 1.0.
 def test_directional_accuracy_is_not_always_zero() -> None:
     """The metric must not collapse to zero for every hold-out session."""
     frame = _series()
@@ -62,6 +65,7 @@ def test_directional_accuracy_is_not_always_zero() -> None:
     assert metrics["directional_accuracy"] <= 1.0
 
 
+# Dùng mô hình thử để kiểm tra mốc giá hôm trước được dùng khi chấm đúng hướng.
 def test_directional_accuracy_is_computed_against_the_previous_close() -> None:
     """A model that always predicts the previous close must score 100%."""
     frame = _series()
@@ -91,6 +95,7 @@ def test_directional_accuracy_is_computed_against_the_previous_close() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu np.median(error) nhỏ hơn 10.0.
 def test_walk_forward_predicts_one_step_at_a_time() -> None:
     """Each prediction must be made before the session it predicts."""
     frame = _series()

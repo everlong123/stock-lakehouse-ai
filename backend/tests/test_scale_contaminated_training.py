@@ -24,6 +24,7 @@ from app.core.exceptions import ModelTrainingError
 from app.forecasting import trainer
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _history(closes: list[float], start: str = "2020-01-01") -> pd.DataFrame:
     """A frame with one row per close, on consecutive sessions."""
     stamps = pd.date_range(start=start, periods=len(closes), freq="B")
@@ -37,12 +38,14 @@ def _history(closes: list[float], start: str = "2020-01-01") -> pd.DataFrame:
     )
 
 
+# Trong thân hàm có lời gọi trainer._reject_contaminated_history('TEST', frame).
 def test_a_history_on_one_scale_is_accepted() -> None:
     """A healthy symbol trains normally."""
     frame = _history([100.0 + i * 0.1 for i in range(120)])
     trainer._reject_contaminated_history("TEST", frame)
 
 
+# Bài kiểm thử yêu cầu 'scale' nằm trong message.lower().
 def test_a_history_with_a_reverse_split_is_rejected() -> None:
     """The measured failure: a big scale break stops the training."""
     closes = [191_160_000.0] * 60 + [58.77] * 60
@@ -54,10 +57,12 @@ def test_a_history_with_a_reverse_split_is_rejected() -> None:
     assert "scale" in message.lower()
 
 
+# Bài kiểm thử yêu cầu 're-ingest' nằm trong message.lower().
 def test_the_rejection_names_the_span_and_the_reason() -> None:
     """The message must say WHY and HOW BIG, so the operator can act."""
     closes = [191_160_000.0] * 60 + [58.77] * 60
     frame = _history(closes)
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh ModelTrainingError.
     with pytest.raises(ModelTrainingError) as excinfo:
         trainer._reject_contaminated_history("SOXS", frame)
     message = str(excinfo.value)
@@ -66,6 +71,7 @@ def test_the_rejection_names_the_span_and_the_reason() -> None:
     assert "re-ingest" in message.lower()
 
 
+# Trong thân hàm có lời gọi trainer._reject_contaminated_history('NVDA', frame).
 def test_a_symbol_that_only_grows_is_not_rejected() -> None:
     """Growth is not a scale break: NVDA's 30x span must stay trainable.
 
@@ -77,6 +83,7 @@ def test_a_symbol_that_only_grows_is_not_rejected() -> None:
     trainer._reject_contaminated_history("NVDA", frame)
 
 
+# Trong thân hàm có lời gọi trainer._reject_contaminated_history('EMPTY', frame).
 def test_an_empty_frame_is_not_rejected() -> None:
     """An empty frame is handled by the caller, not by this check."""
     frame = pd.DataFrame({"timestamp": [], "close": []})

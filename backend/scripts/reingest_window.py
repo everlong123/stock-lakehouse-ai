@@ -69,10 +69,12 @@ from app.lakehouse.silver import SilverLayer
 logger = get_logger(__name__)
 
 
+# Lấy giá trị pd.to_datetime(series, utc=True, errors='coerce').dt.date làm kết quả.
 def _session_key(series: pd.Series) -> pd.Series:
     return pd.to_datetime(series, utc=True, errors="coerce").dt.date
 
 
+# Biến frame giữ kết quả được chuyển về nơi gọi.
 def fetch_window(symbol: str, provider, days: int) -> pd.DataFrame:
     """Fetch the trailing ``days`` of daily bars straight from the provider."""
     end = datetime.now(timezone.utc)
@@ -89,6 +91,7 @@ def fetch_window(symbol: str, provider, days: int) -> pd.DataFrame:
     return frame
 
 
+# Biến findings giữ kết quả được chuyển về nơi gọi.
 def diff_window(
     symbol: str,
     stored: pd.DataFrame,
@@ -145,6 +148,7 @@ def diff_window(
     return findings
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def reingest_symbol(
     symbol: str,
     provider,
@@ -193,6 +197,7 @@ def reingest_symbol(
             layer_frames[layer_name] = pd.DataFrame()
 
     differing_layers: list[str] = []
+    # items() lấy từng cặp khóa và giá trị của layer_frames để gán vào (layer_name, layer_frame).
     for layer_name, layer_frame in layer_frames.items():
         changes = diff_window(symbol, layer_frame, fetched, tolerance)
         if changes:
@@ -283,6 +288,7 @@ def reingest_symbol(
     return result
 
 
+# Biến symbols giữ kết quả được chuyển về nơi gọi.
 def read_symbols_from_file(path: str) -> list[str]:
     """Pull symbol tokens out of a verification report."""
     text = Path(path).read_text(encoding="utf-8", errors="replace")
@@ -298,6 +304,7 @@ def read_symbols_from_file(path: str) -> list[str]:
     return symbols
 
 
+# Điều kiện failures quyết định nhánh nào cung cấp giá trị trả về.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -366,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         # A symbol can differ in Silver/Gold while Bronze is already correct.
         # In that case nothing is WRITTEN to Bronze, but the rebuild still
         # happens - that is the whole point of the layer-aware diff.
+        # Python xét args.dry_run rồi chỉ tính nhánh được chọn để gán cho tag.
         tag = "DRY" if args.dry_run else (
             "WROTE" if result["written"] else ("REBLD" if result.get("rebuilt") else "FAIL")
         )
@@ -406,5 +414,6 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failures else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

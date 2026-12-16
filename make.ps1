@@ -2,6 +2,7 @@
 # Điểm chạy các tác vụ Docker Compose trên PowerShell. Đối số đầu tiên chọn tác vụ, mặc định là help.
 $DC = "docker compose"
 $Target = $args[0]; if (-not $Target) { $Target = "help" }
+# In các tên tác vụ hợp lệ để người dùng chọn lệnh chạy dự án.
 function Show-Help {
     Write-Host "Stock Lakehouse - make.ps1" -ForegroundColor Cyan
     Write-Host "Targets: up-infra up-app up-all down down-infra down-app ps logs health rebuild nuke help" -ForegroundColor Yellow

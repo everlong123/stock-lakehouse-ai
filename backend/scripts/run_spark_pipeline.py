@@ -41,6 +41,7 @@ from app.lakehouse.storage_factory import get_storage_backend
 logger = get_logger(__name__)
 
 
+# Biến sdf giữ kết quả được chuyển về nơi gọi.
 def _to_spark(spark, frame):
     """Cast a Pandas frame to a typed Spark DataFrame."""
 
@@ -58,6 +59,7 @@ def _to_spark(spark, frame):
     return sdf
 
 
+# Chuyển kết quả của orderBy về nơi gọi hàm.
 def _clean_spark(sdf):
     """Apply Silver cleaning rules."""
 
@@ -83,6 +85,7 @@ def _clean_spark(sdf):
     )
 
 
+# Biến summary giữ kết quả được chuyển về nơi gọi.
 def run_spark_pipeline(symbols: list[str], storage: StorageBackend) -> dict[str, dict[str, int]]:
     spark = get_spark_session()
     if spark is None:
@@ -122,6 +125,7 @@ def run_spark_pipeline(symbols: list[str], storage: StorageBackend) -> dict[str,
     return summary
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="PySpark Silver/Gold pipeline runner.")
     parser.add_argument("--symbols", default="AAPL,MSFT,GOOGL",
@@ -131,6 +135,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Vòng for lấy lần lượt từng phần tử trong summary.items() và gán vào (symbol, counts) để xử lý.
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if args.use_spark:
@@ -138,16 +143,20 @@ def main(argv: list[str] | None = None) -> None:
 
         cfg.settings.use_spark = True
 
+    # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.split(','). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     symbols = [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
     storage = get_storage_backend()
     summary = run_spark_pipeline(symbols, storage)
 
     logger.info("=" * 60)
     logger.info("Spark pipeline summary:")
+    # items() lấy từng cặp khóa và giá trị của summary để gán vào (symbol, counts).
     for symbol, counts in summary.items():
         logger.info("  %s -> bronze=%d silver=%d", symbol, counts["bronze"], counts["silver"])
     logger.info("=" * 60)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

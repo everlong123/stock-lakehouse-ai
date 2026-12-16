@@ -18,11 +18,13 @@ BASE = "http://localhost:8000/api/v1"
 SYMBOLS = ["AAPL", "VCB", "ABX.TO", "BIDU", "BBD", "MSFT"]
 
 
+# Ở nhánh có return, chuyển kết quả của json.loads về nơi gọi hàm.
 def get(path: str):
     with urllib.request.urlopen(f"{BASE}{path}", timeout=60) as resp:
         return json.loads(resp.read())
 
 
+# Vòng for lấy lần lượt từng phần tử trong SYMBOLS và gán vào symbol để xử lý.
 def main() -> None:
     failures = 0
     for symbol in SYMBOLS:
@@ -42,6 +44,8 @@ def main() -> None:
         for row in rows:
             key = str(row.get("timestamp", ""))[:10]
             days[key] = days.get(key, 0) + 1
+        # Trong biểu thức tạo duplicated, (k, v) lần lượt nhận từng phần tử của days.items(). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         duplicated = {k: v for k, v in days.items() if v > 1}
 
         # A "crash" is a day whose close is far below its open; the manual-tick
@@ -54,6 +58,7 @@ def main() -> None:
                 if (o - c) / o > 0.05:
                     crashes.append((str(row.get("timestamp"))[:16], round(o, 2), round(c, 2)))
 
+        # Python xét not duplicated rồi chỉ tính nhánh được chọn để gán cho status.
         status = "OK " if not duplicated else "FAIL"
         if duplicated:
             failures += 1
@@ -68,5 +73,6 @@ def main() -> None:
     sys.exit(1 if failures else 0)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

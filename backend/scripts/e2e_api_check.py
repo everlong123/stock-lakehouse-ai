@@ -48,6 +48,7 @@ FAKE_SYMBOL = "ZZQQNOTAREALTICKER"
 results: list[tuple[str, str, str]] = []
 
 
+# Trả về 3 giá trị theo thứ tự status, parsed, elapsed.
 def call(path: str, method: str = "GET", body: dict | None = None) -> tuple[int, Any, float]:
     """Call an endpoint. Returns (status, parsed_body, seconds)."""
     url = f"{BASE}{path}"
@@ -75,6 +76,7 @@ def call(path: str, method: str = "GET", body: dict | None = None) -> tuple[int,
     return status, parsed, elapsed
 
 
+# Ở nhánh có return, chuyển kết quả của any về nơi gọi hàm.
 def has_non_json_number(value: Any) -> bool:
     """True if NaN or Infinity is hiding anywhere in the payload."""
     if isinstance(value, float):
@@ -86,10 +88,12 @@ def has_non_json_number(value: Any) -> bool:
     return False
 
 
+# Trong thân hàm có lời gọi results.append trong khối xử lý.
 def record(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, "PASS" if ok else "FAIL", detail))
 
 
+# Trong thân hàm có lời gọi record(name, True, f'{status} in {elapsed:.2f}s').
 def check_endpoint(
     name: str,
     path: str,
@@ -135,6 +139,8 @@ def check_endpoint(
         if not isinstance(data, dict):
             record(name, False, f"expected an object, got {type(data).__name__}")
             return
+        # Trong biểu thức tạo missing, k lần lượt nhận từng phần tử của expect_keys. Phần if giữ lại các
+        # phần tử thỏa điều kiện.
         missing = [k for k in expect_keys if k not in data]
         if missing:
             record(name, False, f"missing keys: {missing}")
@@ -143,6 +149,7 @@ def check_endpoint(
     record(name, True, f"{status} in {elapsed:.2f}s")
 
 
+# Trong thân hàm có lời gọi record(name, True, f'HTTP {status}, empty state').
 def check_unknown_symbol(name: str, path: str) -> None:
     """An unknown symbol must degrade to an empty state, never a fake number."""
     try:
@@ -166,6 +173,7 @@ def check_unknown_symbol(name: str, path: str) -> None:
     record(name, True, f"HTTP {status}, empty state")
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     print(f"Target: {BASE}\n")
 
@@ -184,6 +192,7 @@ def main() -> int:
     # The CSV endpoint returns CSV, not JSON - so it gets its own check.
     try:
         status, raw, elapsed = call(f"/stocks/{REAL_SYMBOL}/csv")
+        # Python xét isinstance(raw, str) rồi chỉ tính nhánh được chọn để gán cho text.
         text = raw if isinstance(raw, str) else json.dumps(raw)
         if status != 200:
             record("stock csv", False, f"HTTP {status}")
@@ -288,6 +297,8 @@ def main() -> int:
     # ── report ────────────────────────────────────────────────────────
     print()
     passed = sum(1 for _, status, _ in results if status == "PASS")
+    # Trong biểu thức tạo failed, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     failed = [r for r in results if r[1] == "FAIL"]
 
     for name, status, detail in results:
@@ -321,5 +332,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

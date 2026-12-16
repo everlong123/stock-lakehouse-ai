@@ -6471,7 +6471,7 @@ Mọi thứ frontend hiển thị đều đi qua **3 bước giống nhau**:
 | `/api/v1/market/fundamental/{symbol}/stored` | GET | API client | Fundamentals **đã nạp** trong tầng `silver_fundamentals` (có `source` + `ingestion_time`) |
 | `/api/v1/market/indices` | GET | Dashboard | Chỉ số thị trường |
 | `/api/v1/indicators/{symbol}/indicators` | GET | TechnicalAnalysis | Chỉ báo |
-| `/api/v1/forecast/train` | POST | Forecasting | Train model |
+| `/api/v1/forecast/train` | POST | Forecasting | Huấn luyện cho người vận hành, cần `X-Anchor-Train` |
 | `/api/v1/forecast/predict` | POST | Forecasting | Dự báo đa bước |
 | `/api/v1/forecast/compare/{symbol}` | GET | Forecasting | Bảng so sánh model |
 | `/api/v1/forecast/published/{symbol}` | GET | Forecasting | Dự báo **đã công bố**, một dòng mỗi mô hình, cùng phiên |
@@ -6488,7 +6488,9 @@ Mọi thứ frontend hiển thị đều đi qua **3 bước giống nhau**:
 | `/api/v1/agent/sessions/{sid}` | DELETE | AIAgent | Xoá một cuộc trò chuyện |
 | `/api/v1/agent/messages/{id}` | DELETE | AIAgent | Xoá một lượt hỏi đáp |
 
-## 11.4. Chi tiết: luồng "Train và Dự báo" (click một nút)
+## 11.4. Luồng huấn luyện và dự báo trong phiên bản cũ
+
+Sơ đồ sau mô tả phiên bản trước. Trang Dự báo hiện đọc bản công bố, kết quả đối chiếu và hồi cứu. Huấn luyện tách riêng cho người vận hành. API huấn luyện trả 403 khi chưa cấu hình `FORECAST_TRAIN_TOKEN` hoặc thiếu khóa hợp lệ.
 
 ```
 [Browser] Forecasting.tsx — nút "Train và Dự báo"
@@ -7437,3 +7439,11 @@ docs/                     tài liệu
 ---
 
 > **Tóm lại:** Đồ án này không cố tạo ra một con số "ấn tượng". Nó xây dựng một **hạ tầng nghiên cứu có thể kiểm chứng** — nơi mọi con số đều truy vết được tới nguồn, mọi phép đo đều trung thực, và **kết quả xấu cũng được báo cáo nguyên vẹn**. Chính điều đó là giá trị của một đồ án khoa học.
+
+## Cập nhật vận hành ngày 16/12/2026
+
+Airflow chạy LocalExecutor với một slot và schema MySQL riêng. Lượt kết thúc lúc 07:19 hoàn thành bốn tác vụ, ghi 1.032 lượt dự báo kể cả ghi trùng và 0 điểm mới. Kiểm định cuốn chiếu xử lý 102 mã, mỗi chiến lược có 3.709 cửa sổ. Tác vụ chất lượng còn cảnh báo về năm dòng giá và dữ liệu thu thập trong phiên.
+
+Đến 07:41, có 927/966 mã có dự báo hợp lệ cho phiên 16/12. Tỷ lệ đúng hướng sau công bố trên các phiên đã đối chiếu lúc 07:20 đạt 704/1.410 (49,93%). Thử mô hình và hồi cứu năm phiên sử dụng dữ liệu lịch sử riêng. Đọc ngày đích, số phiên và mô hình trước khi so sánh hai kết quả.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

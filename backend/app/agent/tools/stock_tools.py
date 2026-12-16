@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.constants import ALL_SYMBOLS
+from app.core.exceptions import NotFoundError
 from app.forecasting.predictor import GENERAL_DISCLAIMER
+from app.lakehouse.exchange_timezone import session_day_of
 from app.services.backtest_service import BacktestService
 from app.services.forecasting_service import ForecastingService
 from app.services.indicator_service import IndicatorService
@@ -21,6 +24,16 @@ class StockQueryInput(BaseModel):
     lookback_bars: int = Field(default=60, ge=5, le=500)
 
 
+# Khai báo kiểu dữ liệu HistoricalQuoteInput. Các thuộc tính như symbol, as_of, sessions_ago có kiểu ghi
+# sau dấu hai chấm.
+class HistoricalQuoteInput(BaseModel):
+    symbol: str
+    as_of: date = Field(description="Ngày giới hạn theo lịch, YYYY-MM-DD")
+    sessions_ago: int = Field(default=0, ge=0, le=500)
+
+
+# Khai báo kiểu dữ liệu StockQueryOutput. Các thuộc tính như symbol, last_close, change_pct có kiểu ghi
+# sau dấu hai chấm.
 class StockQueryOutput(BaseModel):
     symbol: str
     last_close: float
@@ -37,8 +50,11 @@ class IndicatorInput(BaseModel):
     lookback_bars: int = Field(default=60, ge=14, le=500)
 
 
+# Khai báo kiểu dữ liệu IndicatorOutput. Các thuộc tính như symbol, latest_session, rsi có kiểu ghi sau
+# dấu hai chấm.
 class IndicatorOutput(BaseModel):
     symbol: str
+    latest_session: str | None = None
     rsi: float | None
     macd: float | None
     sma_20: float | None
@@ -57,6 +73,8 @@ class ForecastInput(BaseModel):
     horizon: int = Field(default=5, ge=1, le=30)
 
 
+# Khai báo kiểu dữ liệu ForecastOutput. Các thuộc tính như symbol, model_name, metrics có kiểu ghi sau dấu
+# hai chấm.
 class ForecastOutput(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
     symbol: str
@@ -83,9 +101,13 @@ class CompareInput(BaseModel):
     symbol: str
 
 
+# Khai báo kiểu dữ liệu CompareOutput. Các thuộc tính như symbol, models, comparison_points có kiểu ghi
+# sau dấu hai chấm.
 class CompareOutput(BaseModel):
     symbol: str
     models: list[dict[str, Any]]
+    comparison_points: int
+    baseline_mae: float | None = None
     note: str
 
 
@@ -96,6 +118,8 @@ class BacktestInput(BaseModel):
     initial_capital: float = Field(default=10000, gt=0, allow_inf_nan=False)
 
 
+# Khai báo kiểu dữ liệu BacktestOutput. Các thuộc tính như initial_capital, final_capital, start_date có
+# kiểu ghi sau dấu hai chấm.
 class BacktestOutput(BaseModel):
     initial_capital: float
     final_capital: float | None
@@ -128,8 +152,11 @@ class BacktestOutput(BaseModel):
 # Bản tóm tắt kết hợp dữ liệu giá mới nhất với chỉ báo RSI.
 class MarketSummaryInput(BaseModel):
     symbol: str = Field(default="AAPL")
+    price_only: bool = False
 
 
+# Khai báo kiểu dữ liệu MarketSummaryOutput. Các thuộc tính như symbol, latest_session, close có kiểu ghi
+# sau dấu hai chấm.
 class MarketSummaryOutput(BaseModel):
     symbol: str
     latest_session: str | None = None
@@ -177,6 +204,41 @@ def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
     return payload.model_dump()
 
 
+# Kết quả là từ điển với các khóa như symbol, as_of, sessions_ago, anchor_session.
+def query_historical_price(symbol: str, as_of: date, sessions_ago: int = 0) -> dict[str, Any]:
+    """Keep the requested date distinct from the actual exchange session."""
+    market = MarketService()
+    end = datetime.combine(as_of, time.max, UTC)
+    # Read a small window for calendar dates. Session offsets need the full
+    # preceding history because holidays and gaps vary by instrument.
+    # Python xét sessions_ago rồi chỉ tính nhánh được chọn để gán cho start.
+    start = None if sessions_ago else end - timedelta(days=32)
+    missing = {"error": f"Chưa có đủ dữ liệu {symbol} để tra giá đến ngày {as_of.isoformat()}."}
+    try:
+        history = market.get_history(symbol, start=start, end=end)
+    except NotFoundError:
+        return missing
+    # A bar with a UTC timestamp on the requested day may belong to the
+    # following session in Sydney or Auckland.
+    days = history["timestamp"].map(lambda stamp: session_day_of(stamp, symbol))
+    history = history[days.notna() & (days <= as_of)]
+    if len(history) <= sessions_ago:
+        return missing
+    anchor = session_day_of(history.iloc[-1]["timestamp"], symbol)
+    # Match the market service's "stale" threshold, relative to the requested day.
+    if (as_of - anchor).days > 10:
+        return {"error": f"Kho thiếu dữ liệu {symbol} gần ngày {as_of}. "
+                         f"Phiên gần nhất tìm được là {anchor}, cách mốc bạn hỏi hơn 10 ngày."}
+    selected = history.iloc[:len(history) - sessions_ago].tail(2)
+    quote = market.latest_from_frame(symbol, selected)
+    return {
+        "symbol": symbol, "as_of": as_of.isoformat(), "sessions_ago": sessions_ago,
+        "anchor_session": anchor.isoformat(), "latest_session": quote["latest_session"],
+        "last_close": quote["close"], "volume": quote["volume"],
+        "bars": len(selected), "change_pct": quote["change_pct"] if len(selected) > 1 else None,
+    }
+
+
 # Trả kết quả chỉ báo kỹ thuật theo yêu cầu đã kiểm tra.
 def calculate_indicators(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
@@ -184,8 +246,12 @@ def calculate_indicators(symbol: str, lookback_bars: int = 60) -> dict[str, Any]
     # lookback_bars được nhận trong chữ ký nhưng không được truyền vào dịch vụ.
     data = IndicatorService().calculate(symbol)
     latest = data["latest"]
+    series = data.get("series") or []
+    # Python xét series rồi chỉ tính nhánh được chọn để gán cho session.
+    session = session_day_of(series[-1]["timestamp"], symbol) if series else None
     payload = IndicatorOutput(
         symbol=symbol,
+        latest_session=session.isoformat() if session else None,
         rsi=latest.get("rsi_14"),
         macd=latest.get("macd"),
         sma_20=latest.get("sma_20"),
@@ -208,6 +274,7 @@ def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: 
         point for point in result.get("predictions", [])
         if point.get("actual") is None and point.get("predicted") is not None
     ] if result.get("forecast_available") else []
+    # Python xét future rồi chỉ tính nhánh được chọn để gán cho latest.
     latest = future[-1] if future else {}
     metrics = result.get("metrics") or {}
     predicted = latest.get("predicted")
@@ -252,6 +319,7 @@ def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: 
     return payload.model_dump()
 
 
+# Kết quả là từ điển với các khóa như symbol, horizon, windows, skipped.
 def compare_five_session_paths(symbol: str) -> dict[str, Any]:
     from app.forecasting.path_replay import path_replay
 
@@ -266,12 +334,20 @@ def compare_five_session_paths(symbol: str) -> dict[str, Any]:
 # Đọc số liệu so sánh để Agent mô tả các mô hình trên cùng mã.
 def compare_models(symbol: str) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
-    # So sánh các mô hình; dùng danh sách hoặc ghi chú rỗng khi thiếu dữ liệu.
     result = ForecastingService().compare(symbol)
+    # Tra 'comparison_points' trong result. Nếu thiếu khóa, points nhận 0.
+    points = result.get("comparison_points", 0)
+    baseline = (result.get("baseline") or {}).get("mae")
+    if result.get("comparison_scope") != "common_target_sessions" or points < 2 or baseline is None:
+        return CompareOutput(
+            symbol=symbol, models=[], comparison_points=0,
+            note="Chưa đủ dự báo trên cùng các phiên kiểm tra để so sánh với giữ nguyên giá. Chưa thể xếp hạng mô hình.",
+        ).model_dump()
     fields = ("model_name", "mae", "rmse", "mape", "directional_accuracy")
-    models = [{k: row.get(k) for k in fields} for row in result.get("models") or []]
-    payload = CompareOutput(symbol=symbol, models=models, note=result.get("note", ""))
-    return payload.model_dump()
+    # Trong biểu thức tạo models, row lần lượt nhận từng phần tử của result['models'].
+    models = [{k: row.get(k) for k in fields} for row in result["models"]]
+    return CompareOutput(symbol=symbol, models=models, comparison_points=points,
+                         baseline_mae=baseline, note=result["note"]).model_dump()
 
 
 # Đưa cấu hình đã kiểm tra vào dịch vụ mô phỏng và trả kết quả tóm tắt.
@@ -311,17 +387,19 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
     return payload.model_dump()
 
 
-def get_market_summary(symbol: str = "AAPL") -> dict[str, Any]:
+# Chuyển kết quả của payload.model_dump về nơi gọi hàm.
+def get_market_summary(symbol: str = "AAPL", price_only: bool = False) -> dict[str, Any]:
     symbol = _normalize_symbol(symbol)
     # Kết hợp giá mới nhất và RSI từ hai dịch vụ riêng trước khi đóng gói.
     latest = MarketService().get_latest(symbol)
-    indicators = IndicatorService().calculate(symbol)
+    # Python xét price_only rồi chỉ tính nhánh được chọn để gán cho indicators.
+    indicators = None if price_only else IndicatorService().calculate(symbol)
     payload = MarketSummaryOutput(
         symbol=symbol,
         close=latest["close"],
         latest_session=latest.get("latest_session"),
         change_pct=latest["change_pct"],
         volume=latest["volume"],
-        rsi=indicators["latest"].get("rsi_14"),
+        rsi=indicators["latest"].get("rsi_14") if indicators else None,
     )
     return payload.model_dump()

@@ -72,6 +72,8 @@ def verify(apkg: Path, expected_notes: int, expected_deck: str) -> tuple[bool, s
             deck_map = json.loads(raw)
         except json.JSONDecodeError:
             deck_map = {}
+        # Trong biểu thức tạo names, info lần lượt nhận từng phần tử của deck_map.values(). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         names = {info.get("name", "") for info in deck_map.values() if isinstance(info, dict)}
         if expected_deck not in names:
             return False, f"deck name {expected_deck!r} not found in {sorted(names)}"
@@ -79,6 +81,8 @@ def verify(apkg: Path, expected_notes: int, expected_deck: str) -> tuple[bool, s
     return True, f"{expected_notes} notes, {EXPECTED_FIELDS} fields each"
 
 
+# Vòng for lấy lần lượt từng phần tử trong sorted(CONTENT_DIR.glob('d*.json')) và gán vào content_path để
+# xử lý.
 def main() -> int:
     failures = 0
     total = 0
@@ -102,6 +106,7 @@ def main() -> int:
         from deck_builder import DECKS
 
         ok, message = verify(apkg, expected, DECKS[slug]["title"])
+        # Python xét ok rồi chỉ tính nhánh được chọn để gán cho status.
         status = "OK  " if ok else "FAIL"
         print(f"{status} {apkg.name}: {message}")
         if ok:
@@ -117,5 +122,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

@@ -15,6 +15,8 @@ from app.lakehouse.storage_factory import get_storage_backend
 logger = get_logger(__name__)
 
 
+# Lớp FundamentalsSilverLayer gom các thao tác như append_metrics, append, read_latest vào cùng một kiểu
+# đối tượng.
 class FundamentalsSilverLayer:
     """Cleaned fundamental financial data zone.
 
@@ -45,6 +47,7 @@ class FundamentalsSilverLayer:
     BALANCE_DIR = "balance"
     CASHFLOW_DIR = "cashflow"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.storage.
     def __init__(self, storage: StorageBackend | None = None) -> None:
         self.storage = storage or get_storage_backend()
 
@@ -87,6 +90,7 @@ class FundamentalsSilverLayer:
         df = pd.DataFrame([record])
         return self.append(df, lineage, dataset=self.METRICS_DIR)
 
+    # Biến metadata giữ kết quả được chuyển về nơi gọi.
     def append(
         self,
         frame: pd.DataFrame,

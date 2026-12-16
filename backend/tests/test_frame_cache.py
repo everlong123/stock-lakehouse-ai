@@ -32,6 +32,7 @@ if str(ROOT) not in sys.path:
 from app.lakehouse import frame_cache  # noqa: E402
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(close: float) -> pd.DataFrame:
     """A tiny Gold-like frame."""
     return pd.DataFrame(
@@ -42,6 +43,7 @@ def _frame(close: float) -> pd.DataFrame:
     )
 
 
+# Trong thân hàm có lời gọi frame_cache.clear_cached().
 @pytest.fixture(autouse=True)
 def _clean_cache():
     """Every test starts and ends with an empty cache."""
@@ -50,24 +52,30 @@ def _clean_cache():
     frame_cache.clear_cached()
 
 
+# Nhóm các bài kiểm thử của TestTheCacheHoldsFrames. Công cụ pytest tìm và chạy các phương thức có tên bắt
+# đầu bằng test_.
 class TestTheCacheHoldsFrames:
     """The basic contract: a stored frame comes back."""
 
+    # Bài kiểm thử yêu cầu float(cached['close'].iloc[0]) bằng 100.0.
     def test_a_stored_frame_is_returned(self) -> None:
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
         cached = frame_cache.get_cached("gold", "AAPL")
         assert cached is not None
         assert float(cached["close"].iloc[0]) == 100.0
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', 'aapl') là đối tượng khác với None.
     def test_the_symbol_key_is_case_insensitive(self) -> None:
         """The layer stores symbols in upper case; a lower-case request
         must still hit the same entry."""
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
         assert frame_cache.get_cached("gold", "aapl") is not None
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', 'NOTHING') trỏ đến đúng đối tượng None.
     def test_a_missing_symbol_is_a_miss(self) -> None:
         assert frame_cache.get_cached("gold", "NOTHING") is None
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', 'EMPTY') là đối tượng khác với None.
     def test_an_empty_frame_is_not_stored(self) -> None:
         """An empty frame means "no data". Caching it would make a
         symbol look empty long after the data arrived."""
@@ -77,9 +85,12 @@ class TestTheCacheHoldsFrames:
         assert frame_cache.get_cached("gold", "EMPTY") is not None
 
 
+# Nhóm các bài kiểm thử của TestInvalidation. Công cụ pytest tìm và chạy các phương thức có tên bắt đầu
+# bằng test_.
 class TestInvalidation:
     """A write must drop the frame it invalidated."""
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', 'MSFT') là đối tượng khác với None.
     def test_invalidating_one_symbol_leaves_the_others(self) -> None:
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
         frame_cache.put_cached("gold", "MSFT", _frame(200.0))
@@ -89,6 +100,7 @@ class TestInvalidation:
         assert frame_cache.get_cached("gold", "AAPL") is None
         assert frame_cache.get_cached("gold", "MSFT") is not None
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('silver', 'AAPL') là đối tượng khác với None.
     def test_invalidating_one_layer_leaves_the_others(self) -> None:
         """A symbol's Gold and Silver frames are separate objects."""
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
@@ -99,6 +111,7 @@ class TestInvalidation:
         assert frame_cache.get_cached("gold", "AAPL") is None
         assert frame_cache.get_cached("silver", "AAPL") is not None
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('silver', 'AAPL') là đối tượng khác với None.
     def test_clearing_a_layer_leaves_the_others(self) -> None:
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
         frame_cache.put_cached("silver", "AAPL", _frame(90.0))
@@ -108,6 +121,7 @@ class TestInvalidation:
         assert frame_cache.get_cached("gold", "AAPL") is None
         assert frame_cache.get_cached("silver", "AAPL") is not None
 
+    # Bài kiểm thử yêu cầu len(frame_cache.GLOBAL_CACHE) bằng 0.
     def test_clearing_everything_empties_the_cache(self) -> None:
         frame_cache.put_cached("gold", "AAPL", _frame(100.0))
         frame_cache.put_cached("silver", "MSFT", _frame(200.0))
@@ -117,15 +131,19 @@ class TestInvalidation:
         assert len(frame_cache.GLOBAL_CACHE) == 0
 
 
+# Nhóm các bài kiểm thử của TestTheBound. Công cụ pytest tìm và chạy các phương thức có tên bắt đầu bằng
+# test_.
 class TestTheBound:
     """The cache must not grow without limit."""
 
+    # Bài kiểm thử yêu cầu len(cache) bằng 4.
     def test_the_bound_is_enforced(self) -> None:
         cache = frame_cache.FrameCache(max_symbols=4, ttl_seconds=300)
         for index in range(10):
             cache.put("gold", f"SYM{index}", _frame(float(index)))
         assert len(cache) == 4
 
+    # Bài kiểm thử yêu cầu cache.get('gold', 'THIRD') là đối tượng khác với None.
     def test_the_oldest_entry_is_the_one_evicted(self) -> None:
         """A time-based eviction, so the entry that goes is the one that
         was stored first - the oldest data is the least useful."""
@@ -138,6 +156,7 @@ class TestTheBound:
         assert cache.get("gold", "SECOND") is not None
         assert cache.get("gold", "THIRD") is not None
 
+    # Bài kiểm thử yêu cầu cache.max_symbols bằng 3.
     def test_resizing_evicts_when_the_bound_shrinks(self) -> None:
         cache = frame_cache.FrameCache(max_symbols=10, ttl_seconds=300)
         for index in range(10):
@@ -149,13 +168,17 @@ class TestTheBound:
         assert cache.max_symbols == 3
 
 
+# Nhóm các bài kiểm thử của TestCachedRead. Công cụ pytest tìm và chạy các phương thức có tên bắt đầu bằng
+# test_.
 class TestCachedRead:
     """`cached_read` is the helper the read path uses."""
 
+    # Bài kiểm thử yêu cầu first trỏ đến đúng đối tượng second.
     def test_the_reader_is_called_once(self) -> None:
         """The whole point: the second read costs no storage access."""
         calls = []
 
+        # Chuyển kết quả của _frame về nơi gọi hàm.
         def reader(symbol: str) -> pd.DataFrame:
             calls.append(symbol)
             return _frame(100.0)
@@ -166,11 +189,13 @@ class TestCachedRead:
         assert calls == ["AAPL"]
         assert first is second
 
+    # Bài kiểm thử yêu cầu calls bằng ['EMPTY', 'EMPTY'].
     def test_an_empty_result_is_not_cached(self) -> None:
         """A symbol with no data must be re-checked, not remembered as
         empty - the data may arrive later."""
         calls = []
 
+        # Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
         def reader(symbol: str) -> pd.DataFrame:
             calls.append(symbol)
             return pd.DataFrame()
@@ -181,10 +206,14 @@ class TestCachedRead:
         assert calls == ["EMPTY", "EMPTY"]
 
 
+# Nhóm các bài kiểm thử của TestWarming. Công cụ pytest tìm và chạy các phương thức có tên bắt đầu bằng
+# test_.
 class TestWarming:
     """The concurrent warm-up is what made the batch fast."""
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', symbol) là đối tượng khác với None.
     def test_every_symbol_ends_up_cached(self) -> None:
+        # Trong biểu thức tạo symbols, index lần lượt nhận từng phần tử của range(20).
         symbols = [f"SYM{index}" for index in range(20)]
 
         summary = frame_cache.warm_cache(
@@ -199,10 +228,12 @@ class TestWarming:
         for symbol in symbols:
             assert frame_cache.get_cached("gold", symbol) is not None
 
+    # Bài kiểm thử yêu cầu frame_cache.get_cached('gold', 'BAD') trỏ đến đúng đối tượng None.
     def test_a_failing_symbol_does_not_stop_the_batch(self) -> None:
         """One unreadable symbol must not cost the other 972 their
         forecast."""
 
+        # Chuyển kết quả của _frame về nơi gọi hàm.
         def reader(symbol: str) -> pd.DataFrame:
             if symbol == "BAD":
                 raise RuntimeError("the object is corrupt")
@@ -220,11 +251,13 @@ class TestWarming:
         assert frame_cache.get_cached("gold", "GOOD2") is not None
         assert frame_cache.get_cached("gold", "BAD") is None
 
+    # Bài kiểm thử yêu cầu summary['requested'] bằng 2.
     def test_an_already_cached_symbol_is_not_re_read(self) -> None:
         """The warm-up must not download a symbol the cache already has."""
         frame_cache.put_cached("gold", "CACHED", _frame(1.0))
         calls = []
 
+        # Chuyển kết quả của _frame về nơi gọi hàm.
         def reader(symbol: str) -> pd.DataFrame:
             calls.append(symbol)
             return _frame(100.0)

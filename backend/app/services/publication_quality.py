@@ -15,6 +15,7 @@ from app.lakehouse.session import canonicalize_daily_sessions
 _OHLCV = ["open", "high", "low", "close", "volume"]
 
 
+# Đưa giá của một mã về bảng có chỉ mục là ngày giao dịch để đối chiếu cùng phiên.
 def session_bars(frame: pd.DataFrame, symbol: str, layer: str) -> pd.DataFrame:
     if frame.empty or set(["timestamp", "symbol", *_OHLCV]).difference(frame.columns):
         raise DataValidationError(f"{symbol}: missing {layer} bars or OHLCV columns")
@@ -32,6 +33,7 @@ def session_bars(frame: pd.DataFrame, symbol: str, layer: str) -> pd.DataFrame:
     return prices.sort_index()
 
 
+# So sánh các phiên đã xếp thẳng hàng. Giá có dung sai làm tròn còn khối lượng được đối chiếu chính xác.
 def bar_mismatches(left: pd.DataFrame, right: pd.DataFrame) -> np.ndarray:
     """Compare aligned sessions, allowing rounding in prices but counting every share."""
     mismatches = ~np.isclose(left, right, rtol=1e-6, atol=1e-9)
@@ -39,6 +41,7 @@ def bar_mismatches(left: pd.DataFrame, right: pd.DataFrame) -> np.ndarray:
     return mismatches
 
 
+# Kiểm tra bảng Gold và đối chiếu các phiên gần đây giữa các tầng trước khi cho phép dùng để công bố.
 def validate_publication_input(symbol: str, gold: pd.DataFrame, storage) -> None:
     """Check all Gold bars and reconcile recent exchange sessions without a provider call."""
     if not gold.attrs.get("data_version"):

@@ -22,11 +22,13 @@ from app.services.publication_quality import validate_publication_input
 from tests.conftest import make_ohlcv
 
 
+# Chuyển kết quả của LocalStorageBackend về nơi gọi hàm.
 @pytest.fixture
 def storage(tmp_path):
     return LocalStorageBackend(tmp_path)
 
 
+# Trong thân hàm có lời gọi silver.write(rows, quality, changed_since).
 def rebuild(storage, symbol, changed_since=None):
     silver = SilverLayer(storage)
     rows, quality = silver.transform(BronzeLayer(storage).read(symbol))
@@ -35,6 +37,7 @@ def rebuild(storage, symbol, changed_since=None):
     return gold.write(gold.transform(silver.read(symbol)), changed_since)["data_version"]
 
 
+# Bài kiểm thử yêu cầu gold.timestamp.max() bằng today - pd.Timedelta(days=1).
 def test_crypto_gold_only_publishes_settled_sessions(storage):
     today = pd.Timestamp.now(tz="UTC").normalize()
     bars = make_ohlcv(80)
@@ -47,6 +50,7 @@ def test_crypto_gold_only_publishes_settled_sessions(storage):
     validate_publication_input("BTC-USD", gold, storage)
 
 
+# Bài kiểm thử yêu cầu gold.timestamp.max() bằng close.
 def test_coin_keeps_current_equity_session(storage):
     close = pd.Timestamp.now(tz="UTC").normalize()
     bars = make_ohlcv(80).assign(symbol="COIN")
@@ -58,6 +62,7 @@ def test_coin_keeps_current_equity_session(storage):
     validate_publication_input("COIN", gold, storage)
 
 
+# Trong thân hàm có lời gọi run.assert_called_once_with trong khối xử lý.
 def test_scheduled_inference_uses_eod_symbols(monkeypatch):
     from argparse import Namespace
     from app.services import universe_forecast
@@ -71,6 +76,7 @@ def test_scheduled_inference_uses_eod_symbols(monkeypatch):
     run.assert_called_once_with(symbols=["AAPL", "MSFT"], model_name="arima", train=False)
 
 
+# assert yêu cầu điều kiện not remote.exists('bronze', 'key') đúng để phép kiểm tra này đạt.
 def test_minio_stat_and_partial_read_fail_closed(storage, monkeypatch):
     bronze = BronzeLayer(storage)
     bars = make_ohlcv(20)
@@ -80,6 +86,7 @@ def test_minio_stat_and_partial_read_fail_closed(storage, monkeypatch):
     remote.client = Mock()
     remote.client.stat_object.side_effect = TimeoutError("timed out")
     monkeypatch.setattr(storage, "exists", remote.exists)
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh StorageError.
     with pytest.raises(StorageError):
         bronze.append(bars.tail(5))
     assert storage.list_objects("bronze", "_manifests/") == manifests
@@ -93,6 +100,7 @@ def test_minio_stat_and_partial_read_fail_closed(storage, monkeypatch):
             with pytest.raises(StorageError):
                 remote.exists("bronze", "key")
 
+    # Biến bars giữ kết quả được chuyển về nơi gọi.
     def read(layer, key):
         if key == "lost":
             raise TimeoutError()
@@ -103,6 +111,8 @@ def test_minio_stat_and_partial_read_fail_closed(storage, monkeypatch):
         remote.read_partitions("gold", ["ok", "lost"])
 
 
+# assert yêu cầu điều kiện add_market_asof_features(stock, bench).index_close.iloc[2] == 110.0 đúng để
+# phép kiểm tra này đạt.
 def test_benchmark_respects_market_hours_dst_and_explicit_release():
     stamps = pd.to_datetime(["2026-03-09", "2026-03-05", "2026-03-06"], utc=True)
     bench = pd.DataFrame({"timestamp": stamps, "close": [130., 100., 110.]})
@@ -121,6 +131,7 @@ def test_benchmark_respects_market_hours_dst_and_explicit_release():
     assert add_market_asof_features(stock, bench).index_close.iloc[2] == 110.
 
 
+# Bài kiểm thử yêu cầu result.index_close.iloc[1] bằng 130.0.
 @pytest.mark.parametrize("stock_unit,bench_unit", [("us", "ns"), ("ns", "us")])
 def test_market_asof_mixed_parquet_precision(stock_unit, bench_unit):
     release = pd.Timestamp("2026-03-09 20:00", tz="UTC")
@@ -136,6 +147,7 @@ def test_market_asof_mixed_parquet_precision(stock_unit, bench_unit):
     assert result.index_close.iloc[1] == 130.0
 
 
+# Bài kiểm thử yêu cầu _count_restated_rows(raw, raw.assign(volume=8336346)) bằng 1.
 def test_recovery_compares_volume_on_exchange_day():
     from app.lakehouse.bronze import _count_restated_rows
     from app.lakehouse.session import canonicalize_daily_sessions
@@ -154,6 +166,7 @@ def test_recovery_compares_volume_on_exchange_day():
     assert _count_restated_rows(raw, raw.assign(volume=8336346)) == 1
 
 
+# Bài kiểm thử yêu cầu registry.load_registry_record('FPT', model)['status'] bằng 'ready'.
 def test_legacy_market_features_require_retraining_outside_us(tmp_path, monkeypatch):
     from app.forecasting import model_registry as registry
 
@@ -167,6 +180,8 @@ def test_legacy_market_features_require_retraining_outside_us(tmp_path, monkeypa
     assert registry.load_registry_record("FPT", model)["status"] == "ready"
 
 
+# assert yêu cầu điều kiện not _silver_diverged_from_bronze('AAPL', bronze, silver) đúng để phép kiểm tra
+# này đạt.
 def test_replay_and_failed_publication_across_month_boundary(storage, monkeypatch):
     bronze = BronzeLayer(storage)
     bars = make_ohlcv(23)
@@ -192,6 +207,7 @@ def test_replay_and_failed_publication_across_month_boundary(storage, monkeypatc
     with monkeypatch.context() as patch:
         write_json = storage.write_json
 
+        # Chuyển kết quả của write_json về nơi gọi hàm.
         def fail_pointer(layer, key, data):
             if layer == "gold" and key.endswith("_published.json"):
                 raise StorageError("failed pointer")
@@ -236,6 +252,7 @@ def test_replay_and_failed_publication_across_month_boundary(storage, monkeypatc
     validate_publication_input("AAPL", gold.read("AAPL"), storage)
 
 
+# Bài kiểm thử yêu cầu summary.stored bằng 1.
 def test_quality_blocks_bad_symbol_and_publishes_healthy_version(storage, monkeypatch, tmp_path):
     from app.database import session as database
     from app.forecasting import light_forecast
@@ -285,6 +302,7 @@ def test_quality_blocks_bad_symbol_and_publishes_healthy_version(storage, monkey
 
     frame = gold.read("MSFT").copy()
     frame.loc[0, "high"] = 0
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh DataValidationError.
     with pytest.raises(DataValidationError, match="invalid gold OHLCV"):
         validate_publication_input("MSFT", frame, storage)
     frame = gold.read("MSFT").iloc[1:].copy()
@@ -292,6 +310,7 @@ def test_quality_blocks_bad_symbol_and_publishes_healthy_version(storage, monkey
         validate_publication_input("MSFT", frame, storage)
 
 
+# Bài kiểm thử yêu cầu scheduled.main([job]) bằng code.
 @pytest.mark.parametrize(("job", "result", "code"), [
     ("quality-gate", {"verdict": "failed"}, 1),
     ("quality-gate", {"verdict": "unavailable"}, 1),

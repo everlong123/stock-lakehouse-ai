@@ -56,6 +56,7 @@ from app.core.quality_gate import (  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
+# Bài kiểm thử yêu cầu _worst(['passed', 'failed', 'unavailable']) bằng 'unavailable'.
 def test_a_check_that_could_not_run_is_never_a_pass() -> None:
     """An unavailable check must not be reported as passed."""
     assert _worst(["passed", "passed"]) == "passed"
@@ -66,6 +67,7 @@ def test_a_check_that_could_not_run_is_never_a_pass() -> None:
     assert _worst(["passed", "failed", "unavailable"]) == "unavailable"
 
 
+# Bài kiểm thử yêu cầu report.verdict bằng 'failed'.
 def test_the_report_verdict_comes_from_its_checks() -> None:
     """The verdict is derived, not set by hand."""
     report = QualityGateReport()
@@ -79,6 +81,7 @@ def test_the_report_verdict_comes_from_its_checks() -> None:
     assert report.verdict == "failed"
 
 
+# Bài kiểm thử yêu cầu _worst(['unavailable']) bằng 'unavailable'.
 def test_a_check_with_nothing_examined_is_not_a_pass() -> None:
     """A check that examined zero symbols has proved nothing."""
     empty = CheckResult(status="passed", checked=0)
@@ -94,8 +97,10 @@ def test_a_check_with_nothing_examined_is_not_a_pass() -> None:
 # ---------------------------------------------------------------------------
 
 
+# Bài kiểm thử yêu cầu visited[100] bằng symbols[0].
 def test_the_rotation_visits_every_symbol_before_repeating_one() -> None:
     """A full sweep completes over several passes, with no symbol skipped."""
+    # Trong biểu thức tạo symbols, i lần lượt nhận từng phần tử của range(100).
     symbols = [f"SYM{i:03d}" for i in range(100)]
     rotation: dict = {"cursor": 0}
 
@@ -113,6 +118,7 @@ def test_the_rotation_visits_every_symbol_before_repeating_one() -> None:
     assert visited[100] == symbols[0]
 
 
+# assert yêu cầu điều kiện 0 <= rotation['cursor'] < len(symbols) đúng để phép kiểm tra này đạt.
 def test_the_rotation_survives_a_shrinking_universe() -> None:
     """A symbol removed from the universe must not break the rotation."""
     symbols = [f"SYM{i:03d}" for i in range(10)]
@@ -124,6 +130,7 @@ def test_the_rotation_survives_a_shrinking_universe() -> None:
     assert 0 <= rotation["cursor"] < len(symbols)
 
 
+# Bài kiểm thử yêu cầu set(batch) bằng {'AAPL', 'MSFT'}.
 def test_the_rotation_never_returns_more_than_the_universe_holds() -> None:
     """A batch bigger than the universe is capped, not padded."""
     symbols = ["AAPL", "MSFT"]
@@ -138,6 +145,7 @@ def test_the_rotation_never_returns_more_than_the_universe_holds() -> None:
 # ---------------------------------------------------------------------------
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(rows: list[tuple]) -> pd.DataFrame:
     """A small Silver-like frame."""
     return pd.DataFrame(
@@ -155,6 +163,7 @@ def _frame(rows: list[tuple]) -> pd.DataFrame:
     )
 
 
+# Bài kiểm thử yêu cầu _integrity_reasons(frame) bằng [].
 def test_a_sound_bar_violates_nothing() -> None:
     """A bar that obeys the market's rules passes."""
     frame = _frame(
@@ -166,24 +175,28 @@ def test_a_sound_bar_violates_nothing() -> None:
     assert _integrity_reasons(frame) == []
 
 
+# Bài kiểm thử yêu cầu 'invalid_ohlc' nằm trong _integrity_reasons(frame).
 def test_a_close_above_the_high_is_a_violation() -> None:
     """A close above the high is not a bar."""
     frame = _frame([("2026-11-10", 100.0, 105.0, 99.0, 106.0, 1_000)])
     assert "invalid_ohlc" in _integrity_reasons(frame)
 
 
+# Bài kiểm thử yêu cầu 'invalid_ohlc' nằm trong _integrity_reasons(frame).
 def test_a_low_above_the_open_is_a_violation() -> None:
     """A low above the open is not a bar."""
     frame = _frame([("2026-11-10", 100.0, 105.0, 101.0, 104.0, 1_000)])
     assert "invalid_ohlc" in _integrity_reasons(frame)
 
 
+# Bài kiểm thử yêu cầu 'negative_volume' nằm trong _integrity_reasons(frame).
 def test_a_negative_volume_is_a_violation() -> None:
     """A negative volume is not a volume."""
     frame = _frame([("2026-11-10", 100.0, 105.0, 99.0, 104.0, -5)])
     assert "negative_volume" in _integrity_reasons(frame)
 
 
+# Bài kiểm thử yêu cầu 'duplicate_session' nằm trong _integrity_reasons(frame).
 def test_two_rows_for_one_session_are_a_violation() -> None:
     """The lakehouse is single-interval, so a second row for a day is a defect."""
     frame = _frame(
@@ -195,12 +208,14 @@ def test_two_rows_for_one_session_are_a_violation() -> None:
     assert "duplicate_session" in _integrity_reasons(frame)
 
 
+# Tạo một dòng thiếu giá đóng cửa rồi kiểm tra bộ kiểm soát chất lượng có phát hiện ra hay không.
 def test_a_missing_close_is_a_violation() -> None:
     """A row without a close cannot be a bar."""
     frame = _frame([("2026-11-10", 100.0, 105.0, 99.0, None, 1_000)])
     assert any(reason.startswith("missing_") for reason in _integrity_reasons(frame))
 
 
+# Bài kiểm thử yêu cầu 'non_monotonic_time' nằm trong _integrity_reasons(frame).
 def test_a_time_going_backwards_is_a_violation() -> None:
     """The series must be monotonic in time."""
     frame = _frame(
@@ -217,6 +232,7 @@ def test_a_time_going_backwards_is_a_violation() -> None:
 # ---------------------------------------------------------------------------
 
 
+# assert yêu cầu điều kiện is_fabricated_symbol(symbol) đúng để phép kiểm tra này đạt.
 def test_the_gate_never_counts_a_test_fixture_as_market_data() -> None:
     """A symbol that looks like a fixture is excluded from the check.
 
@@ -230,6 +246,7 @@ def test_the_gate_never_counts_a_test_fixture_as_market_data() -> None:
         assert is_fabricated_symbol(symbol)
 
 
+# Bài kiểm thử yêu cầu 'checked_at' nằm trong payload.
 def test_the_gate_runs_and_reports_every_check() -> None:
     """The gate produces a verdict and one entry per check, against real data.
 

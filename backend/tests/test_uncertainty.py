@@ -36,6 +36,7 @@ from app.forecasting.uncertainty import (
 )
 
 
+# Duyệt residuals, lần lượt đặt mỗi phần tử vào r để tạo kết quả.
 def _history(residuals: list[float], horizon: int = 1) -> list[dict]:
     """Turn a residual list into hold-out history points."""
     return [
@@ -44,6 +45,7 @@ def _history(residuals: list[float], horizon: int = 1) -> list[dict]:
     ]
 
 
+# Bài kiểm thử yêu cầu residuals[2] bằng [3.0].
 def test_collect_residuals_groups_by_horizon() -> None:
     history = [
         {"actual": 11.0, "predicted": 10.0, "horizon": 1},
@@ -57,12 +59,14 @@ def test_collect_residuals_groups_by_horizon() -> None:
     assert residuals[2] == [3.0]
 
 
+# assert yêu cầu điều kiện band['reason'] đúng để phép kiểm tra này đạt.
 def test_band_is_unavailable_without_residuals() -> None:
     band = build_band({}, horizon=1, point_estimate=100.0)
     assert band["available"] is False
     assert band["reason"]
 
 
+# assert yêu cầu điều kiện 0.78 <= covered <= 0.82 đúng để phép kiểm tra này đạt.
 def test_band_covers_the_nominal_share_of_the_errors() -> None:
     """The 80% band must contain 80% of the errors that produced it.
 
@@ -85,6 +89,8 @@ def test_band_covers_the_nominal_share_of_the_errors() -> None:
     assert 0.78 <= covered <= 0.82, f"80% band covered {covered:.3f}"
 
 
+# assert yêu cầu điều kiện band['levels'][level]['low'] <= 250.0 <= band['levels'][level]['high'] đúng để
+# phép kiểm tra này đạt.
 def test_band_surrounds_the_point_estimate() -> None:
     rng = np.random.default_rng(7)
     residuals = list(rng.normal(loc=0.0, scale=2.0, size=500))
@@ -93,6 +99,7 @@ def test_band_surrounds_the_point_estimate() -> None:
         assert band["levels"][level]["low"] <= 250.0 <= band["levels"][level]["high"]
 
 
+# assert yêu cầu điều kiện widths[0] < widths[1] < widths[2] đúng để phép kiểm tra này đạt.
 def test_wider_level_is_a_wider_band() -> None:
     rng = np.random.default_rng(11)
     residuals = list(rng.normal(loc=0.0, scale=2.0, size=500))
@@ -104,6 +111,7 @@ def test_wider_level_is_a_wider_band() -> None:
     assert widths[0] < widths[1] < widths[2]
 
 
+# Bài kiểm thử yêu cầu far['spread_scale'] lớn hơn 1.0.
 def test_band_widens_with_the_horizon() -> None:
     """A longer horizon must carry a wider band.
 
@@ -123,6 +131,7 @@ def test_band_widens_with_the_horizon() -> None:
     assert far["spread_scale"] > 1.0
 
 
+# Bài kiểm thử yêu cầu band['volatility_scaled'] trỏ đến đúng đối tượng False.
 def test_the_models_own_horizon_is_preferred_when_enough_data() -> None:
     """When the horizon has enough real residuals, they are used as-is."""
     rng = np.random.default_rng(5)
@@ -134,6 +143,7 @@ def test_the_models_own_horizon_is_preferred_when_enough_data() -> None:
     assert band["volatility_scaled"] is False
 
 
+# Bài kiểm thử yêu cầu band['probability_above_anchor'] bằng pytest.approx(0.0, abs=0.02).
 def test_probability_above_the_anchor_reads_the_real_distribution() -> None:
     """A model that always over-predicts should report a low chance of
     finishing above the anchor close."""
@@ -154,6 +164,7 @@ def test_probability_above_the_anchor_reads_the_real_distribution() -> None:
     assert band["probability_above_anchor"] == pytest.approx(0.0, abs=0.02)
 
 
+# Bài kiểm thử yêu cầu band['contains_point_estimate'] trỏ đến đúng đối tượng False.
 def test_bias_is_reported_and_the_flag_marks_a_biased_band() -> None:
     """A model with a large systematic error is flagged, not hidden."""
     rng = np.random.default_rng(13)
@@ -165,6 +176,7 @@ def test_bias_is_reported_and_the_flag_marks_a_biased_band() -> None:
     assert band["contains_point_estimate"] is False
 
 
+# Bài kiểm thử yêu cầu result['ratio'] nhỏ hơn 0.95.
 def test_comparison_reports_a_model_that_beats_the_baseline() -> None:
     rng = np.random.default_rng(17)
     model = list(rng.normal(loc=0.0, scale=1.0, size=500))
@@ -175,6 +187,7 @@ def test_comparison_reports_a_model_that_beats_the_baseline() -> None:
     assert result["ratio"] < 0.95
 
 
+# Bài kiểm thử yêu cầu 'không thêm thông tin' nằm trong result['verdict'].
 def test_comparison_reports_a_model_that_is_no_better() -> None:
     rng = np.random.default_rng(19)
     model = list(rng.normal(loc=0.0, scale=2.0, size=500))
@@ -185,12 +198,14 @@ def test_comparison_reports_a_model_that_is_no_better() -> None:
     assert "không thêm thông tin" in result["verdict"]
 
 
+# assert yêu cầu điều kiện result['reason'] đúng để phép kiểm tra này đạt.
 def test_comparison_is_unavailable_without_data() -> None:
     result = compare_with_baseline({}, {1: [1.0, 2.0]})
     assert result["available"] is False
     assert result["reason"]
 
 
+# Bài kiểm thử yêu cầu band['residual_samples'] nhỏ hơn MIN_RESIDUAL_SAMPLES.
 def test_no_band_is_built_from_a_sample_that_is_too_small() -> None:
     """The module refuses to produce a band from a handful of points."""
     band = build_band({1: [1.0, -1.0]}, horizon=1, point_estimate=100.0)

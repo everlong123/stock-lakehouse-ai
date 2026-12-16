@@ -56,6 +56,8 @@ const tooltipStyle = {
  * lot has a negative mean; the table below says so per window, but the
  * histogram says it in one glance.
  */
+// React dùng phần JSX trả về để dựng giao diện của SingleSymbolWalkForward. Phần tử ngoài cùng ở nhánh
+// này là <div>.
 export function SingleSymbolWalkForward({
   strategy,
   limits,
@@ -65,6 +67,8 @@ export function SingleSymbolWalkForward({
 }) {
   const { symbol } = useMarket();
   const { locale } = useI18n();
+  // useState trả về một cặp. capital là giá trị của lần hiển thị hiện tại, setCapital yêu cầu React
+  // cập nhật giá trị và vẽ lại giao diện.
   const [capital, setCapital] = useState(10000);
   const [fee, setFee] = useState(0.001);
   const [slip, setSlip] = useState(0.0005);
@@ -82,11 +86,14 @@ export function SingleSymbolWalkForward({
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // useMemo giữ lại kết quả tính spec giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const spec: StrategySpec | undefined = useMemo(
     () => limits?.strategies.find((item) => item.id === strategy),
     [limits, strategy],
   );
 
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     setResult(null);
     setError(null);
@@ -121,6 +128,7 @@ export function SingleSymbolWalkForward({
     values,
   ]);
 
+  // Khi người dùng bấm chạy, đọc các lựa chọn trên biểu mẫu và gửi yêu cầu mô phỏng.
   const onRun = async () => {
     setRunning(true);
     setError(null);
@@ -223,6 +231,8 @@ export function SingleSymbolWalkForward({
 function WalkForwardBody({ result }: { result: WalkForwardResult }) {
   const { locale } = useI18n();
   const summary = result.summary;
+  // Toán tử ?? dùng [] khi result.windows có giá trị null hoặc undefined. Các giá trị như 0 vẫn được
+  // giữ.
   const windows = result.windows ?? [];
 
   /**

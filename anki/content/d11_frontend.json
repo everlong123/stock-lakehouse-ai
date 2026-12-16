@@ -162,6 +162,12 @@
       "answer": "Đây là điểm **cần nói thẳng**: kiểm thử trong dự án tập trung hoàn toàn ở backend (`backend/tests/`), nơi có các test như `test_chart_history.py`, `test_agent_universe.py`, `test_publication_integrity.py`, `test_pipeline_run_status.py`.\n\nFrontend không có test tự động, và `package.json` không có script `test` - chỉ có `dev`, `build`, `preview`.\n\nĐiều kiện kiểm tra frontend hiện có là **type check + build**: `tsc --noEmit && vite build` chạy trong `npm run build`.\n\nVì sao đây là khoảng trống đáng nói:\n\n- Các quy tắc quan trọng nhất của frontend (`isUsableNumber`, `tradingDay`, `toFinite`) là **hàm thuần túy** - chúng rất dễ test và test được rẻ.\n- Quy tắc thiết kế (một bo góc, năm cỡ chữ, một chiến lược đổ bóng) hiện chỉ được bảo vệ bằng quy ước, không có gì cảnh báo khi ai đó thêm một `rounded-lg` mới.\n\n> Theo nguyên tắc 'không tự ý làm đẹp số liệu' của dự án, khoảng trống này nên được nêu thẳng thay vì im lặng.",
       "code": "frontend/package.json",
       "tags": "frontend testing gap typecheck build coverage"
+    },
+    {
+      "term": "Khi nào trang Dự báo chỉ hiện bảng đối chiếu?",
+      "answer": "Khi mỗi mô hình có tối đa một phiên đủ điều kiện. Đọc ngày, giá tham chiếu, giá dự báo và giá đóng cửa. AZN có 0/1 lượt đúng hướng vào sáng 16/12. Mẫu này quá nhỏ để kết luận về độ ổn định.",
+      "code": "docs/audits/settlement_2026-12-16/README.md",
+      "tags": "forecast verification"
     }
   ]
 }

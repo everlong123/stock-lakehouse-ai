@@ -1,6 +1,7 @@
 # Gửi các yêu cầu kiểm tra HTTP theo kịch bản phiên bản 2 và ghi nhận phản hồi.
 $base = "http://127.0.0.1:8000/api/v1"
 
+# Gửi một yêu cầu HTTP với thời gian chờ hữu hạn rồi ghi kết quả để kiểm tra nhanh API.
 function Quick-Test {
     param($name, $method, $url, $body = $null, $timeout = 5)
     $sw = [System.Diagnostics.Stopwatch]::StartNew()

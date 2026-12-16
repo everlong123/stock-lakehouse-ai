@@ -1,6 +1,50 @@
 # Đối chiếu pipeline và sổ dự báo theo từng mã
 
-## Kết quả sau khi kiểm tra cả giá tham chiếu và giá thực tế
+## Chu kỳ ngày 16/12/2026, giờ Việt Nam
+
+Lượt `scheduled__2026-12-15T08:30:00+00:00` của DAG `lakehouse_daily` bắt đầu thực tế lúc 06:06:46, kết thúc lúc 07:19:22. Cả bốn tác vụ thành công. Lịch kế tiếp trên API là 15:30 ngày 16/12. Mã lượt chạy dùng ngày logic của Airflow.
+
+| Tác vụ | Kết quả và phạm vi |
+|---|---|
+| EOD | Lần đầu gặp lỗi CMG và PLD. Sau khi sửa ánh xạ CMG sang Việt Nam và PLD sang Mỹ, lần hai xử lý 966 mã, cập nhật 22 mã ở Silver và Gold, 0 lỗi. |
+| Dự báo | 1.032 lượt lưu thành công, gồm cả ghi lại nội dung trùng. 805 dự báo cho phiên 16/12 có thời điểm công bố mới trên 735 mã. Có 0 lỗi và 0 điểm mới. |
+| Chất lượng | Khớp ba tầng cho 966 mã, 60.072 lượt so sánh trong cửa sổ 30 ngày. Mẫu Yahoo khớp 1.200 phiên trên 40 mã. Mức `warning` do 5 dòng giá bất thường bị loại và ảnh chụp khi nến còn hình thành ở 775 mã. |
+| Walk-forward | Mẫu ban đầu gồm BK với 5 nến từ kho lưu trữ. Sau khi lấy mẫu từ 966 mã của EOD, cả MA và RSI đều xử lý 102 mã, mỗi chiến lược có 3.709 cửa sổ ghép cặp và 0 lỗi. |
+
+**Kiểm tra Airflow.** Khi dùng SequentialExecutor, heartbeat dừng lúc 06:31:59 trong khi worker dự báo chạy đến 06:59:05. Đã chuyển lịch sử 8 lượt DAG và 32 tác vụ vào schema MySQL `airflow` trong lúc chờ thử lại walk-forward. Ba tác vụ đầu chạy với cấu hình cũ. Scheduler dùng LocalExecutor với một slot chạy lại riêng walk-forward từ 07:16:35 đến 07:19:21. Endpoint `/health` ghi heartbeat lúc 07:17:41, 07:18:22 và 07:19:16 trong khi tác vụ chạy. API qua Vite và MySQL đều ghi nhận thành công cho cùng mã lượt.
+
+**Bằng chứng công bố.** 1.061 trong 1.100 dòng mục tiêu 16/12 có đầu vào hợp lệ khi kiểm tra. 39 dòng cũ của 29 mã Đức thiếu nến tham chiếu đã chốt. AAPL có ba dự báo công bố lại lúc 06:32:35 với giá tham chiếu 327,68 USD nhận lúc 06:06:54, sau ngưỡng 04:15. MySQL và API công bố khớp cả ba dòng. [Truy vết AAPL](aapl_publication.json)
+
+**Giới hạn chấm điểm.** MySQL có 54.833 dòng đã chấm tính cả lịch sử, mốc ghi điểm gần nhất là 16:58:10 ngày 15/12. Trong 842 dòng chưa chấm có mục tiêu đến hết 15/12, 712 thiếu giá tham chiếu đủ điều kiện, 128 thiếu phiên bản, một dòng PXS sai công ty và PVE #55509 thiếu nến 14/12. Cần kiểm tra lượt có điểm mới sau khi nhận nến đã chốt. Phát lại ba dự báo FPT trên SQLite trong bộ nhớ với Gold thật chấm được 3 dòng, chạy lại ghi thêm 0 dòng. Giá thực tế 48.700 đồng và cả ba kết quả hướng khớp web. [Truy vết FPT](fpt_replay.json)
+
+## Đối chiếu điểm đã ghi và dự báo đang chờ
+
+Ngày 15/12, MySQL ghi điểm cho hai dự báo lúc 16:58:10, trong khoảng chạy 16:26:06–16:58:11 của tác vụ `universe_forecast` thuộc lượt `manual__repair_20261215_1530`. Cả tác vụ và DAG thành công. Giá, sai số và kết quả hướng khớp giữa MySQL, Gold và API Dashboard qua Vite khi kiểm tra lại sáng 16/12. [Dữ liệu đối chiếu theo ID, thời gian UTC](airflow_scores.json)
+
+| Dự báo | Công bố ngày 14/12 (giờ Việt Nam) | Giá tham chiếu → dự báo | Nhận giá ngày 15/12 | Kết quả |
+|---|---|---|---|---|
+| DHA #55918 | 15:39:08 | 61.000 → 61.001,39 | 16:17:52, giá 61.000 | Đứng giá, loại khỏi mẫu số đúng hướng |
+| SGT #55938 | 15:39:31 | 9.090 → 9.081,86 | 16:17:58, giá 9.290 | Dự báo giảm, thực tế tăng, tính là sai |
+
+Hai lần ghi điểm này diễn ra trước bản sửa. Bảng dự báo thiếu khóa liên kết trực tiếp tới lượt Airflow. Phép kiểm tra ghép theo khoảng thời gian của tác vụ và chỉ tìm thấy tác vụ tương ứng lúc chấm cho hai dòng trên. Dashboard đọc phiên bản Gold hiện hành nên thời gian nhận nến có thể thay đổi khi nguồn cập nhật. Công cụ yêu cầu bằng chứng nến đã có trước lúc ghi điểm. Ví dụ, FPT #56047 bị từ chối vì MySQL ghi điểm lúc 11:54:14 trong khi Gold nhận giá đã chốt lúc 16:17:43.
+
+**Theo dõi bản sửa với CMG #56761.** Giá tham chiếu 24.250 đồng được nhận lúc 16:16:13 ngày 15/12. Dự báo 24.272,89 đồng xuất hiện lúc 06:34:15 ngày 16/12 trong lượt chạy buổi sáng, trước giờ mở cửa 09:00. MySQL và API công bố khớp nhau. Lúc kiểm tra, CMG đang chờ nến sau ngưỡng 15:15, chưa có điểm và chưa góp vào mẫu số của phiên 16/12.
+
+Sau khi DAG buổi chiều hoàn tất, từ thư mục `backend` với cấu hình kết nối MySQL và MinIO của ứng dụng, chạy [công cụ truy vết](../../../backend/scripts/trace_forecast_settlement.py) bằng `python scripts/trace_forecast_settlement.py 56761 --output ../docs/audits/settlement_2026-12-16/cmg_after_close.json`. Tài khoản cần quyền đọc `airflow.task_instance` và `airflow.dag_run`. Mã thoát 0 xác nhận dữ liệu khớp và thời điểm ghi điểm nằm trong tác vụ thành công của DAG thành công. Mã 2 cho biết còn chờ nến, điểm hoặc xác nhận lượt chạy. Kiểm tra thêm giờ công bố và phiên bản đầu vào so với bản lưu buổi sáng để phát hiện thay đổi dự báo.
+
+## Kết quả Dashboard sau khi Airflow hoàn tất
+
+Từ 07:19:26 đến 07:20:15 ngày 16/12/2026 (giờ Việt Nam), script kiểm tra qua Vite đã đọc được 966/966 mã. Trong đó, 956 mã có mẫu đã xác minh và 949 mã có ít nhất một phiên tăng hoặc giảm. [Chi tiết từng mã](verified_after_airflow.csv)
+
+Trong 1.448 lượt đã xác minh, 38 lượt đứng giá. Dự báo đúng hướng ở **704/1.410 lượt có biến động (49,93%)**. Đây là kết quả trên lịch sử đủ điều kiện hiển thị. Lần chạy Airflow vừa hoàn tất ghi thêm 0 điểm mới.
+
+So với [lần kiểm tra lúc 01:53](verified_settled_inputs.csv), chỉ mã CMG thay đổi số lượt xác minh, từ 1 lên 2. Số lượt đúng hướng giữ ở mức 704, còn mẫu số tăng từ 1.409 lên 1.410. Mỗi lượt ứng với một mô hình cho một mã và một phiên mục tiêu.
+
+- 10 mã chưa có mẫu gồm BTC-USD, EMBJ, ETH-USD, MRNA, NSC, PVE, PXS, ^DJI, ^GSPC và ^IXIC.
+- 7 mã chỉ có mẫu đứng giá gồm ETR, FATE, HCM, KMI, SHB, TCB và VTO.
+- Các bộ đếm loại trừ ghi nhận 1.337 lượt sai thời điểm, 0 lượt sai giá, 1.062 lượt thiếu giá đóng cửa đã chốt, 8 lượt sai doanh nghiệp và 7.714 lượt thiếu giá tham chiếu hợp lệ.
+
+## Kết quả sau khi kiểm tra cả giá tham chiếu và giá thực tế (trước khi Airflow hoàn tất)
 
 Lúc 01:53–01:54 ngày 16/12/2026 (UTC+7), phép kiểm tra HTTP qua Vite hoàn tất 966/966 mã. Có 956 mã có ít nhất một lượt đối chiếu và 949 mã có ít nhất một lượt xác định được hướng. Trong 1.447 lượt mô hình–phiên, 704/1.409 lượt đúng hướng (49,96%) và 38 lượt đi ngang. Mẫu số tính theo lượt mô hình–phiên, nên nhiều mô hình dự báo cùng một phiên đóng góp nhiều lượt. [CSV từng mã](verified_settled_inputs.csv)
 
@@ -47,3 +91,13 @@ Lúc 01:08 ngày 16/12/2026 (UTC+7), [phép kiểm tra HTTP](../../../backend/sc
 Có 8.197 lượt mô hình–phiên đủ dữ liệu đối chiếu. Trong đó 8.066 lượt có hướng biến động thực tế, với 4.089 lượt đúng hướng. 131 lượt có giá đóng cửa bằng giá tham chiếu. EMBJ, MRNA, NSC, PVE, ^DJI, ^GSPC và ^IXIC có mẫu kiểm chứng bằng 0 tại thời điểm đọc. Riêng FPT có 7/14 lượt đúng hướng.
 
 Dashboard đọc các dự báo từ batch và API, kiểm tra thời điểm ghi trước cả mốc mở phiên đã lưu và giờ mở cửa thông thường của thị trường. Bảng chi tiết dùng giá của phiên mục tiêu từ cùng một phiên bản Gold đã công bố cho mã đó. Chỉ nhận nến ngày có thời điểm thu thập sau ngưỡng đóng cửa. Nếu nhà cung cấp điều chỉnh giá, chỉ số đối chiếu với Gold hiện hành có thể thay đổi. Sổ MySQL lưu kết quả lần chấm gốc. Các quy tắc giờ mở và ngưỡng đóng sử dụng múi giờ của thị trường. FRT, NET và DBC trong danh mục dùng phiên Mỹ.
+
+## Độ phủ công bố lúc 07:41 ngày 16/12/2026, giờ Việt Nam
+
+Trong 966 mã trên web, 963 mã từng có dự báo tự động. Sổ MySQL có dự báo cho 956 mã với phiên mục tiêu 16/12. Khi kiểm tra lại giá tham chiếu, 29 mã Đức thiếu bằng chứng nến đã chốt. API công bố hiển thị 927 mã, trong đó 926 mã có hồi quy tuyến tính, 68 có ARIMA và 67 có LSTM. Có 62 mã có cả ba mô hình. Một mã có thể thuộc nhiều nhóm, nên tổng ba nhóm là 1.061 lượt dự báo. Phép đo này xét riêng phiên 16/12. Con số 956 mã có mẫu đã đối chiếu lúc 07:20 xét các phiên đã qua.
+
+### Ví dụ AZN trên thị trường Mỹ
+
+Dự báo #57183 cho phiên 16/12 dùng giá tham chiếu 177,31 USD. Hồi quy tuyến tính dự báo 177,29 USD lúc 06:32:43. Lúc 07:43:42, người dùng huấn luyện ARIMA và chạy thử đến phiên thứ năm, ngày 22/12, được 177,39 USD. Kết quả chạy thử chỉ xuất hiện ở phần thử mô hình.
+
+Ở lần kiểm tra buổi sáng, chỉ #54585 cho phiên 14/12 đủ điều kiện đối chiếu. Dự báo tăng từ 184,69 lên 184,80 USD, trong khi giá đóng cửa giảm còn 180,50 USD. Sai số tuyệt đối bằng 4,30 USD. Chia sai số cho giá tham chiếu được 2,33%. Một lượt sai cho tỷ lệ 0/1. Hệ thống loại một lượt thiếu bằng chứng thời điểm và chín lượt thiếu xác nhận giá tham chiếu. Một lượt đang chờ nến đã chốt. [Dữ liệu từng mã](verified_after_airflow.csv)

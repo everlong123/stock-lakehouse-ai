@@ -37,6 +37,7 @@ from app.core.heavy_worker import run_in_process
 from app.core.logging_config import get_logger
 from app.core.constants import CRYPTO_PAIRS, configured_universe
 from app.core.request_gate import wait_while_user_active
+from app.data_sources.base import exclude_flat_placeholders
 from app.data_sources.factory import get_data_provider
 from app.lakehouse.bronze import BronzeLayer
 from app.lakehouse.versioning import new_run_id
@@ -178,6 +179,7 @@ def _changed_since_from_result(res: dict) -> date | None:
     return (moment - pd.Timedelta(days=1)).date()
 
 
+# Đối chiếu dữ liệu Silver với Bronze để phát hiện phần cần dựng lại sau lần xử lý bị gián đoạn.
 def _silver_diverged_from_bronze(
     symbol: str,
     bronze: BronzeLayer,
@@ -209,6 +211,7 @@ def _silver_diverged_from_bronze(
     return not left.index.equals(right.index) or bool(bar_mismatches(left, right).any())
 
 
+# Lấy danh mục mã hiện dùng cho cả cập nhật cuối ngày và các lần dự báo theo lịch.
 def refresh_symbols() -> list[str]:
     """Return the active symbols shared by EOD and scheduled inference."""
     raw = os.getenv("AUTO_REFRESH_SYMBOLS", "").strip()
@@ -221,6 +224,8 @@ def refresh_symbols() -> list[str]:
 class AutoRefreshService:
     """Background service that incrementally updates the lakehouse on startup + schedule."""
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self._run_lock,
+    # self.running, self.last_started_at.
     def __init__(self) -> None:
         # Khóa ngăn hai lượt cập nhật chạy đồng thời trong cùng tiến trình.
         self._run_lock = threading.Lock()
@@ -246,6 +251,7 @@ class AutoRefreshService:
         self._last_summary: dict = {}
 
     # ── public API ─────────────────────────────────────────────────────────
+    # Kết quả là từ điển với các khóa như orchestrator, enabled, on_startup, interval_seconds.
     def schedule(self) -> dict:
         return {
             "orchestrator": self._orchestrator,
@@ -254,6 +260,7 @@ class AutoRefreshService:
             "interval_seconds": self._interval_seconds,
         }
 
+    # Trong thân hàm có lời gọi logger.info trong khối xử lý.
     def start(self) -> None:
         """Start the service. Run a one-shot refresh if AUTO_REFRESH_ON_START, then loop."""
         if not self._enabled:
@@ -290,6 +297,7 @@ class AutoRefreshService:
     def last_run_at(self) -> datetime | None:
         return self._last_run_at
 
+    # Chuyển kết quả của dict về nơi gọi hàm.
     @property
     def last_summary(self) -> dict:
         return dict(self._last_summary)
@@ -336,6 +344,7 @@ class AutoRefreshService:
             self.running = False
             self._run_lock.release()
 
+    # Biến summary giữ kết quả được chuyển về nơi gọi.
     def _run_once(self, symbols: Iterable[str] | None = None) -> dict:
         """Run one full incremental refresh pass. Returns summary dict."""
         started = datetime.now(timezone.utc)
@@ -359,6 +368,7 @@ class AutoRefreshService:
         # to the symbol's own partition prefix, and returns a plain dict.
         # Tải song song bằng luồng; lưu kết quả theo chỉ số để giữ thứ tự mã đầu vào.
         worker_count = max(1, _env_int("AUTO_REFRESH_WORKERS", 8))
+        # Trong biểu thức tạo results, _ lần lượt nhận từng phần tử của target_symbols.
         results: list[dict] = [{} for _ in target_symbols]
         completed = 0
 
@@ -462,6 +472,7 @@ class AutoRefreshService:
                         bronze_ts = bronze.latest_settled_timestamp(sym)
                     else:
                         bronze_ts = bronze.latest_timestamp(sym)
+                    # Python xét bronze_ts is not None rồi chỉ tính nhánh được chọn để gán cho gold_ts.
                     gold_ts = _gold.latest_timestamp(sym) if bronze_ts is not None else None
                     # Compare by trading day, not by raw timestamp: Bronze can
                     # hold an after-hours bar at 20:00 UTC for a session that
@@ -633,6 +644,7 @@ class AutoRefreshService:
         # Hai nhóm luồng độc lập giúp tải dữ liệu tiếp tục trong lúc Silver/Gold đang ghi.
         rebuild_count = max(1, _env_int("AUTO_REFRESH_REBUILD_WORKERS", 4))
         rebuild_futures = {}
+        # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
         with ThreadPoolExecutor(max_workers=worker_count) as pool, ThreadPoolExecutor(
             max_workers=rebuild_count,
         ) as rebuild_pool:
@@ -817,6 +829,8 @@ class AutoRefreshService:
             frame = provider.get_historical_data(
                 symbol=symbol, start=start_naive, end=end_naive, interval="1d"
             )
+            if frame is not None and not frame.empty:
+                frame = exclude_flat_placeholders(frame)
         except Exception as exc:
             logger.warning("AutoRefresh: provider fetch failed for %s: %s", symbol, exc)
             return {"symbol": symbol, "error": str(exc), "new_rows": 0, "is_new_symbol": is_new_symbol}
@@ -871,6 +885,7 @@ class AutoRefreshService:
 _service: AutoRefreshService | None = None
 
 
+# Biến _service giữ kết quả được chuyển về nơi gọi.
 def get_service() -> AutoRefreshService:
     global _service
     # Khởi tạo đối tượng khi được yêu cầu lần đầu.
@@ -879,6 +894,7 @@ def get_service() -> AutoRefreshService:
     return _service
 
 
+# Biến svc giữ kết quả được chuyển về nơi gọi.
 def start_auto_refresh() -> AutoRefreshService | None:
     """Start the global auto-refresh service."""
     svc = get_service()
@@ -886,6 +902,7 @@ def start_auto_refresh() -> AutoRefreshService | None:
     return svc
 
 
+# Dừng dịch vụ cập nhật tự động đang chạy và xóa tham chiếu đến dịch vụ đó.
 def stop_auto_refresh() -> None:
     global _service
     # Dừng luồng nền trước khi xóa tham chiếu singleton.

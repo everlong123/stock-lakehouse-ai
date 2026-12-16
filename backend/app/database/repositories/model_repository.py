@@ -11,9 +11,12 @@ from sqlalchemy.orm import Session
 from app.database.models.model_run import ModelRun
 
 
+# Lớp ModelRepository gom các thao tác như create, list_by_symbol, latest_by_symbol_and_model vào cùng một
+# kiểu đối tượng.
 class ModelRepository:
     """CRUD operations for model_runs."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self, session: Session) -> None:
         self.session = session
 
@@ -44,6 +47,7 @@ class ModelRepository:
         )
         return self.session.scalars(stmt).first()
 
+    # Chuyển kết quả của first về nơi gọi hàm.
     def latest(self, symbol: str | None = None) -> ModelRun | None:
         stmt = select(ModelRun).order_by(ModelRun.created_at.desc()).limit(1)
         if symbol:

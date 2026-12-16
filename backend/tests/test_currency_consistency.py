@@ -51,6 +51,7 @@ _TS_SUFFIX_BLOCK = re.compile(
 _TS_SUFFIX_ENTRY = re.compile(r"(\w+)\s*:\s*\"(\w+)\"")
 
 
+# Đọc bảng hậu tố mã và đơn vị tiền trong giao diện để so sánh với quy tắc ở backend.
 def frontend_suffix_table() -> dict[str, str]:
     """The suffix -> currency table declared in the frontend."""
     if not FRONTEND_FORMAT.exists():
@@ -66,6 +67,7 @@ def frontend_suffix_table() -> dict[str, str]:
     return {m.group(1): m.group(2) for m in _TS_SUFFIX_ENTRY.finditer(match.group(1))}
 
 
+# Vòng for lấy lần lượt từng phần tử trong ALL_SYMBOLS và gán vào symbol để xử lý.
 def main() -> int:
     failures: list[str] = []
 
@@ -75,6 +77,8 @@ def main() -> int:
     ts_table = frontend_suffix_table()
     py_table = dict(_CURRENCY_BY_SUFFIX)
 
+    # Trong biểu thức tạo only_py, (k, v) lần lượt nhận từng phần tử của py_table.items(). Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     only_py = {k: v for k, v in py_table.items() if k not in ts_table}
     only_ts = {k: v for k, v in ts_table.items() if k not in py_table}
     differing = {
@@ -141,5 +145,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

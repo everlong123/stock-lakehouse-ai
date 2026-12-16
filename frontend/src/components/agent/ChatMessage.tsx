@@ -13,6 +13,8 @@ import { Markdown } from "@/components/agent/Markdown";
  * readable at a glance. There is no drop shadow ? the border and the fill
  * do the separating.
  */
+// React dùng phần JSX trả về để dựng giao diện của ChatMessage. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function ChatMessage({ turn }: { turn: ChatTurn }) {
   // Phân biệt tin nhắn người dùng để chọn cách trình bày.
   const isUser = turn.role === "user";
@@ -36,8 +38,11 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
           <div className="whitespace-pre-wrap break-words">{turn.content}</div>
         ) : (
           <>
-            {turn.answer_source === "local" || turn.tools?.length ? (
-              <p className="mb-2 text-label text-muted">Số lấy từ kho dữ liệu</p>
+            {turn.tools?.length && turn.answer_source ? (
+              <p className="mb-2 text-label text-muted">
+                {turn.answer_source === "llm" ? "Gemini tổng hợp" : turn.planner === "gemini" ? "Gemini lập kế hoạch · Anchor tổng hợp" : "Anchor xử lý cục bộ"}
+                {turn.timings ? ` · ${(turn.timings.total_ms / 1000).toFixed(2)} s` : null}
+              </p>
             ) : null}
             <Markdown source={turn.content} />
           </>

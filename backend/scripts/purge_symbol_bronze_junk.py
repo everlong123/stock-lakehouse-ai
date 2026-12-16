@@ -54,6 +54,7 @@ logger = get_logger(__name__)
 LAYER = "bronze"
 
 
+# Trả về 2 giá trị theo thứ tự rows_before, removed_total.
 def purge_symbol(storage: MinioStorageBackend, symbol: str, apply: bool) -> tuple[int, int]:
     """Remove implausible rows for one symbol. Returns (rows_before, rows_removed)."""
     keys = [
@@ -95,6 +96,7 @@ def purge_symbol(storage: MinioStorageBackend, symbol: str, apply: bool) -> tupl
     return rows_before, removed_total
 
 
+# Vòng for lấy lần lượt từng phần tử trong args.symbols và gán vào raw để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--symbols", nargs="+", required=True, help="Symbols to purge.")
@@ -102,6 +104,7 @@ def main() -> int:
     args = parser.parse_args()
 
     storage = MinioStorageBackend()
+    # Python xét args.apply rồi chỉ tính nhánh được chọn để gán cho mode.
     mode = "APPLY" if args.apply else "DRY RUN"
     print(f"mode: {mode}")
     print(f"symbols: {', '.join(args.symbols)}\n")
@@ -133,5 +136,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

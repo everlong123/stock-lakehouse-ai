@@ -29,6 +29,7 @@ logger = get_logger(__name__)
 WORKERS = 6
 
 
+# Ở nhánh có return, trả về 3 giá trị theo thứ tự symbol, False, 'empty frame'.
 def probe(provider: YahooHttpProvider, symbol: str) -> tuple[str, bool, str]:
     try:
         frame = provider.get_historical_data(
@@ -44,6 +45,8 @@ def probe(provider: YahooHttpProvider, symbol: str) -> tuple[str, bool, str]:
     return symbol, True, f"{len(frame)} rows, last={frame.iloc[-1].get('timestamp')}"
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(as_completed(futures), start=1) và gán vào (done,
+# future) để xử lý.
 def main() -> None:
     provider = YahooHttpProvider()
     symbols = list(GLOBAL_SYMBOLS)
@@ -52,6 +55,7 @@ def main() -> None:
     alive: list[str] = []
     dead: list[tuple[str, str]] = []
 
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         futures = {pool.submit(probe, provider, s): s for s in symbols}
         for done, future in enumerate(as_completed(futures), start=1):
@@ -66,5 +70,6 @@ def main() -> None:
         print(f"  x {symbol:12s} {detail}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

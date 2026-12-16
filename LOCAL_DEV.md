@@ -366,6 +366,37 @@ Select-String -Path backend\logs\*.err -Pattern "storage backend"
 
 ---
 
+## Kiểm tra và nạp bù giá cho trang Lọc cổ phiếu
+
+Số mã thuộc danh sách theo dõi toàn hệ thống có thể lớn hơn số mã có giá
+đóng cửa vào một ngày cụ thể. Các thị trường có lịch nghỉ và giờ đóng cửa
+riêng. Một mã có thể chưa có giao dịch hoặc nguồn giá cập nhật muộn.
+
+Sau mỗi lượt cập nhật cuối ngày, Airflow kiểm tra lại 7 ngày gần nhất theo
+ngày của từng thị trường. Khi cả thị trường thiếu một ngày trong tuần,
+hệ thống thử tối đa hai mã để tìm bằng chứng có giao dịch. Nếu vẫn chưa
+xác nhận được, ngày đó xuất hiện trong `unconfirmed_market_dates`. Có thể
+xem danh sách mã và ngày còn thiếu trong `unresolved` và lỗi nguồn trong
+`source_errors` ở kết quả tác vụ `eod`. Bước `global_forecast` cập nhật
+lại bảng lọc sau khi qua kiểm tra chất lượng.
+
+Để rà soát một khoảng cũ hơn, chạy PowerShell ở thư mục gốc khi MinIO của
+dự án đang hoạt động và tác vụ `eod` đã kết thúc. Ví dụ cho một tuần đã qua
+
+```powershell
+Set-Location backend
+$env:STOCK_LH_WSL_IP = ((wsl.exe -d Ubuntu-24.04 -- hostname -I).Trim() -split '\s+')[0]
+$env:STORAGE_BACKEND = "minio"
+.\.venv\Scripts\python.exe scripts/repair_sessions.py 2026-12-07 2026-12-13
+```
+
+Mặc định chỉ đọc và đối chiếu. Kiểm tra dòng `Storage: minio` và mục
+`available` trước khi chạy lại lệnh với `--apply` để lưu các giá đã xác
+nhận, tính lại Silver và Gold rồi tạo phiên bản mới của bảng lọc. Có thể
+dùng riêng `--screens-only` để cập nhật bảng lọc từ Gold. Hai chế độ này
+giữ nguyên dự báo đã công bố. Khi sửa một phiên cũ, nên chọn ngày kết thúc
+bao gồm cả các phiên sau đó cần tính lại mức thay đổi giá.
+
 ## Khi nào dùng gì?
 
 | Tình huống                          | Dùng     |

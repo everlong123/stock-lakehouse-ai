@@ -58,6 +58,8 @@ const tooltipStyle = {
  * is, using the model's OWN measured hold-out errors. It is a fan
  * chart, not a simulated price path: nothing on the page was invented.
  */
+// React dùng phần JSX trả về để dựng giao diện của ForecastChart. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function ForecastChart({
   data,
   uncertainty,
@@ -76,9 +78,14 @@ export function ForecastChart({
   // empirical quantiles of the model's real errors.
   // Lưu mức khoảng dự báo đang được chọn.
   const [fullHistory, setFullHistory] = useState(false);
+  // useState trả về một cặp. showScenarios là giá trị của lần hiển thị hiện tại, setShowScenarios yêu
+  // cầu React cập nhật giá trị và vẽ lại giao diện.
   const [showScenarios, setShowScenarios] = useState(false);
+  // React cập nhật giá trị và vẽ lại giao diện.
   const [bandLevel, setBandLevel] = useState<"p50" | "p80" | "p95">("p80");
 
+  // useMemo giữ lại kết quả tính { chartData, boundary, hasBaseline, hasBand, bandLevels, } giữa các
+  // lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const {
     chartData,
     boundary,
@@ -113,6 +120,8 @@ export function ForecastChart({
 
     const rows = data.map((point, index) => {
       const isFuture = index >= splitIndex;
+      // Toán tử ?? dùng null khi point.reference_close có giá trị null hoặc undefined. Các giá trị như
+      // 0 vẫn được giữ.
       const reference =
         point.reference_close ?? null;
       return {
@@ -144,6 +153,8 @@ export function ForecastChart({
     // The uncertainty band is drawn over the FUTURE sessions only. Its
     // edges are absolute prices, so they are placed on the same rows as
     // the forecast they belong to.
+    // Toán tử ?? dùng [] khi uncertainty?.bands có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+    // được giữ.
     const bands: ForecastBand[] = uncertainty?.bands ?? [];
     const scenarios: ForecastScenario[] = uncertainty?.scenarios ?? [];
     const scenarioByTimestamp = new Map(
@@ -179,10 +190,12 @@ export function ForecastChart({
     const hasBandValue = bands.some((b) => Boolean(b.levels?.[bandLevel]));
 
     if (view === "change" && anchorValue) {
+      // Đổi giá thành phần trăm so với giá mốc bằng (giá / giá mốc − 1) × 100.
       const rebase = (value: number | null | undefined) =>
         value === null || value === undefined || !Number.isFinite(value)
           ? null
           : (value / anchorValue - 1) * 100;
+      // Áp dụng cùng phép đổi phần trăm cho cả cận dưới và cận trên của khoảng dự báo.
       const rebaseRange = (range: [number, number] | null) =>
         range ? ([rebase(range[0]) as number, rebase(range[1]) as number] as [number, number]) : null;
       return {

@@ -45,6 +45,7 @@ SYMBOLS = (
 )
 
 
+# Vòng for lấy lần lượt từng phần tử trong SYMBOLS và gán vào symbol để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -91,6 +92,7 @@ def main() -> None:
             error = values[1:] - values[:-1]
             centred = error - error.mean()
             variance = float((centred**2).mean())
+            # Python xét variance > 1e-12 rồi chỉ tính nhánh được chọn để gán cho lag1.
             lag1 = (
                 float((centred[:-1] * centred[1:]).mean()) / variance if variance > 1e-12 else 0.0
             )
@@ -109,6 +111,8 @@ def main() -> None:
             logger.warning("Probe failed for %s: %s", symbol, exc)
             results.append({"symbol": symbol, "status": f"error: {exc}"})
 
+    # Trong biểu thức tạo measured, row lần lượt nhận từng phần tử của results. Phần if giữ lại các phần
+    # tử thỏa điều kiện.
     measured = [row for row in results if "oos_direction_accuracy_pct" in row]
     summary: dict = {"per_symbol": results}
     if measured:
@@ -130,5 +134,6 @@ def main() -> None:
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

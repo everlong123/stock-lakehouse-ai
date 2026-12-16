@@ -5,6 +5,8 @@ import { BAR_INTERVAL_LABELS, type BarInterval } from "@/utils/resample";
 
 const INTERVALS: BarInterval[] = ["1d", "1w", "1mo"];
 
+// Kiểu BarIntervalSelectorProps mô tả dữ liệu có các trường như value, onChange. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface BarIntervalSelectorProps {
   value: BarInterval;
   onChange: (next: BarInterval) => void;

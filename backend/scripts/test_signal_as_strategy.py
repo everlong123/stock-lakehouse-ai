@@ -45,6 +45,7 @@ US_SYMBOLS = ("AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "JPM")
 FEATURES = ["ret_1", "ret_5", "ret_20", "vol_20"]
 
 
+# Vòng for lấy lần lượt từng phần tử trong SYMBOLS + US_SYMBOLS và gán vào symbol để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -89,6 +90,7 @@ def main() -> None:
             probability = probe.predict_proba(test_x)[:, 1]
             accuracy = float((probability > 0.5).astype(int).astype(bool).__eq__(test_y.astype(bool)).mean())
 
+            # Python xét symbol in SYMBOLS rồi chỉ tính nhánh được chọn để gán cho fee.
             fee = 0.002 if symbol in SYMBOLS else 0.0005
             entry = {
                 "direction_accuracy_pct": round(accuracy * 100, 2),
@@ -114,12 +116,15 @@ def main() -> None:
 
     # Aggregate the best threshold by group.
     for group, names in (("vietnam", SYMBOLS), ("us", US_SYMBOLS)):
+        # Trong biểu thức tạo rows, name lần lượt nhận từng phần tử của names. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         rows = [report["per_symbol"][name] for name in names if name in report["per_symbol"]]
         if not rows:
             continue
         summary = {}
         for threshold in report["thresholds"]:
             key = f"{threshold:.2f}"
+            # Trong biểu thức tạo net_values, row lần lượt nhận từng phần tử của rows.
             net_values = [row["thresholds"][key]["net_annualised_pct"] for row in rows]
             gross_values = [row["thresholds"][key]["gross_return_pct"] for row in rows]
             positive = sum(1 for value in net_values if value > 0)
@@ -135,5 +140,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.core.constants import configured_universe
 
 
+# Điều kiện assert yêu cầu summary['directional_accuracy'] bằng hits / count if count else None.
 def inspect_symbol(symbol, base):
     url = f"{base}/forecast/verified/{quote(symbol, safe='')}?limit=1000"
     with urlopen(url, timeout=60) as response:
@@ -27,9 +28,14 @@ def inspect_symbol(symbol, base):
             assert issued < datetime.fromisoformat(row[field].replace("Z", "+00:00"))
         assert row["source"] in {"manual_api", "auto_eod_batch"} and item["gold_version"]
         assert row["input_gold_version"] and row["input_data_end"] and row["prediction_id"]
+        cutoff = datetime.fromisoformat(row["actual_cutoff_at"])
+        received = datetime.fromisoformat(row["actual_received_at"])
+        assert row["actual_source"] and issued < cutoff <= received <= datetime.now(timezone.utc)
         actual = row["actual_close"] - row["reference_close"]
         predicted = row["predicted_close"] - row["reference_close"]
         assert row["direction_correct"] == (int(actual * predicted > 0) if actual else None)
+    # Trong biểu thức tạo directions, r lần lượt nhận từng phần tử của rows. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     directions = [r["direction_correct"] for r in rows if r["direction_correct"] is not None]
     if len(rows) == summary["verified"]:
         assert (sum(directions), len(directions)) == (summary["direction_hits"], summary["direction_count"])
@@ -39,6 +45,7 @@ def inspect_symbol(symbol, base):
             "gold_version": item["gold_version"], **summary, **item["excluded"]}
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)

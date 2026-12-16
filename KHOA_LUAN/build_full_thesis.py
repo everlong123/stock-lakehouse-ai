@@ -23,6 +23,7 @@ from part6_ch6_conclusion import (build_chapter6, build_conclusion,
                                   build_references, build_appendix)
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def _insert_placeholder():
     """Tao mot doan danh dau de danh muc hinh/bang chen vao sau."""
     p = doc.add_paragraph()
@@ -30,6 +31,7 @@ def _insert_placeholder():
     return p
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(children) và gán vào (i, el) để xử lý.
 def _move_list_block(doc, marker_text, anchor_el, start_index):
     """Di chuyen khoi danh muc (sinh o cuoi tai lieu) den truoc marker.
 
@@ -51,6 +53,8 @@ def _move_list_block(doc, marker_text, anchor_el, start_index):
         return False
 
     # Khoi danh muc: cac phan tu tu start_index den truoc <sectPr>
+    # Trong biểu thức tạo tail, el lần lượt nhận từng phần tử của children[start_index:]. Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     tail = [el for el in children[start_index:]
             if not el.tag.endswith('}sectPr')]
     for el in tail:
@@ -63,6 +67,7 @@ def _move_list_block(doc, marker_text, anchor_el, start_index):
     return True
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def build_all():
     # --- Front matter (phan danh muc se duoc chen lai sau)
     build_cover()
@@ -120,6 +125,7 @@ def build_all():
     return out
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     path = build_all()
     size = os.path.getsize(path) / 1024.0

@@ -60,6 +60,7 @@ from app.lakehouse.forming_bar import (  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
+# Kết quả là từ điển với các khóa như close, high, low, volume.
 def _bar(close: float, high: float, low: float, volume: float) -> dict:
     return {"close": close, "high": high, "low": low, "volume": volume}
 
@@ -80,11 +81,13 @@ CHTR_STORED = _bar(close=142.22, high=142.60020446777344, low=136.51, volume=789
 CHTR_SETTLED = _bar(close=138.50, high=142.60000610351562, low=136.51, volume=2_747_900)
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(CAR_STORED, CAR_SETTLED) trỏ đến đúng đối tượng True.
 def test_a_snapshot_of_a_settled_bar_is_recognised() -> None:
     """The stored CAR bar is a mid-session snapshot of the provider's bar."""
     assert _is_forming_snapshot(CAR_STORED, CAR_SETTLED) is True
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(CPB_STORED, CPB_SETTLED) trỏ đến đúng đối tượng True.
 def test_overlap_is_enough_containment_is_not_required() -> None:
     """A snapshot taken before the session reached its extreme still counts."""
     # The settled high is ABOVE the stored high, so containment fails.
@@ -92,12 +95,14 @@ def test_overlap_is_enough_containment_is_not_required() -> None:
     assert _is_forming_snapshot(CPB_STORED, CPB_SETTLED) is True
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(CHTR_STORED, CHTR_SETTLED) trỏ đến đúng đối tượng True.
 def test_float_noise_between_two_fetches_is_not_a_disagreement() -> None:
     """Two fetches of the same session differ by float noise, not by a price."""
     assert CHTR_STORED["high"] != CHTR_SETTLED["high"]
     assert _is_forming_snapshot(CHTR_STORED, CHTR_SETTLED) is True
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(settled, other) trỏ đến đúng đối tượng False.
 def test_a_settled_disagreement_is_not_a_snapshot() -> None:
     """Two bars of the same session with the same volume are not a snapshot."""
     settled = _bar(close=130.00, high=135.00, low=120.00, volume=1_000_000)
@@ -106,6 +111,7 @@ def test_a_settled_disagreement_is_not_a_snapshot() -> None:
     assert _is_forming_snapshot(settled, other) is False
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(forming, elsewhere) trỏ đến đúng đối tượng False.
 def test_two_different_sessions_are_not_a_snapshot() -> None:
     """Bars whose ranges do not overlap are two sessions, not two moments."""
     forming = _bar(close=100.0, high=101.0, low=99.0, volume=1_000)
@@ -113,6 +119,7 @@ def test_two_different_sessions_are_not_a_snapshot() -> None:
     assert _is_forming_snapshot(forming, elsewhere) is False
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_reverse_split_is_not_a_snapshot() -> None:
     """A price-scale break is a corporate action, not a frozen snapshot."""
     forming = _bar(close=19_700.0, high=19_900.0, low=19_600.0, volume=1_000)
@@ -120,6 +127,7 @@ def test_a_reverse_split_is_not_a_snapshot() -> None:
     assert _is_forming_snapshot(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu _is_forming_snapshot(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_bar_without_volume_is_not_a_snapshot() -> None:
     """Without volume there is nothing to order the two bars by."""
     forming = _bar(close=100.0, high=101.0, low=99.0, volume=float("nan"))
@@ -132,6 +140,7 @@ def test_a_bar_without_volume_is_not_a_snapshot() -> None:
 # ---------------------------------------------------------------------------
 
 
+# Bài kiểm thử yêu cầu settled['volume'] bằng CAR_SETTLED['volume'].
 def test_find_forming_snapshots_still_finds_the_pair_inside_bronze() -> None:
     """The Bronze-side detector keeps working after the range test changed."""
     frame = pd.DataFrame(
@@ -157,6 +166,7 @@ def test_find_forming_snapshots_still_finds_the_pair_inside_bronze() -> None:
     assert settled["volume"] == CAR_SETTLED["volume"]
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(malformed, well_formed) trỏ đến đúng đối tượng False.
 def test_forming_snapshot_reason_rejects_a_malformed_bar() -> None:
     """A bar missing its columns is not a snapshot, and does not raise."""
     malformed = pd.Series({"close": 100.0})
@@ -171,6 +181,7 @@ def test_forming_snapshot_reason_rejects_a_malformed_bar() -> None:
 # ---------------------------------------------------------------------------
 
 
+# Bài kiểm thử yêu cầu result.details['exact_sessions'] bằng 0.
 def test_the_provider_check_reports_a_snapshot_as_stale_not_as_a_mismatch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -197,7 +208,9 @@ def test_the_provider_check_reports_a_snapshot_as_stale_not_as_a_mismatch(
         ]
     )
 
+    # Lớp _StubProvider gom các thao tác như get_historical_data vào cùng một kiểu đối tượng.
     class _StubProvider:
+        # Chuyển kết quả của measured_frame.copy về nơi gọi hàm.
         def get_historical_data(self, symbol: str, interval: str = "1d"):
             return measured_frame.copy()
 
@@ -221,6 +234,7 @@ def test_the_provider_check_reports_a_snapshot_as_stale_not_as_a_mismatch(
     assert result.details["exact_sessions"] == 0
 
 
+# Bài kiểm thử yêu cầu result.offenders bằng ['CAR'].
 def test_a_disagreement_on_a_settled_session_still_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -246,7 +260,9 @@ def test_a_disagreement_on_a_settled_session_still_fails(
         ]
     )
 
+    # Lớp _StubProvider gom các thao tác như get_historical_data vào cùng một kiểu đối tượng.
     class _StubProvider:
+        # Chuyển kết quả của settled_frame.copy về nơi gọi hàm.
         def get_historical_data(self, symbol: str, interval: str = "1d"):
             return settled_frame.copy()
 

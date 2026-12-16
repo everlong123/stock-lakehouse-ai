@@ -4,6 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const root=process.cwd(), tmp='C:/Users/acer/AppData/Local/Temp/kltn-defense-revision', base='C:/Users/acer/.codex/plugins/cache/openai-primary-runtime/presentations/26.1209.12334/skills/presentations', rt='C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1209-1414-0_26.1209.1414.0_x64__3k8sg7r9htsxt/dependencies';
 process.env.RUNTIME_NODE_MODULES=rt+'/node/node_modules';
+// Đổi đường dẫn tệp thành URL rồi nạp mô-đun bằng import() khi script cần dùng.
 const lib=p=>import(pathToFileURL(p).href);
 const {Presentation,PresentationFile}=await lib(rt+'/node/node_modules/@oai/artifact-tool/dist/artifact_tool.mjs');
 const {defineLayoutSlot,fillLayoutSlot,addSlideNumber}=await lib(base+'/container_tools/native_layout_slots.mjs');
@@ -11,25 +12,38 @@ const {makeSpeakerNotesParagraphs,finalizePresentation}=await lib(base+'/contain
 const p=Presentation.create({slideSize:{width:1280,height:720}});
 const C={navy:'#173451',deep:'#0A2336',teal:'#0B5F8A',mint:'#2A8F7A',paper:'#FFFFFF',ink:'#0E2433',slate:'#1A3540',gold:'#C49A3C',light:'#E4EEEA',white:'#FFFFFF',rust:'#9D443B'};
 const font='Arial', fontPolicy={basis:'design',families:[font]};
+// return chuyển giá trị của biểu thức ({left,top,width,height}) về chỗ gọi pos.
 const pos=(left,top,width,height)=>({left,top,width,height});
+// Gom phông, cỡ chữ và màu thành một đối tượng. Các thuộc tính trong other có thể ghi đè giá trị mặc
+// định.
 const sty=(size,color=C.ink,bold=false,other={})=>({fontSize:size+'pt',typeface:font,color,bold,insets:{left:0,top:0,right:0,bottom:0},verticalAlignment:'middle',...other});
 const nil={style:'solid',fill:'none',width:0};
+// Thêm hình chữ nhật vào slide theo vị trí, kích thước và màu đã truyền.
 function rect(s,x,y,w,h,color,name='Hình nền'){return s.shapes.add({name,geometry:'rect',position:pos(x,y,w,h),fill:color,line:nil});}
+// return chuyển giá trị của biểu thức t về chỗ gọi txt.
 function txt(s,v,x,y,w,h,size,color=C.ink,bold=false,name='Nội dung',opts={}){let t=s.shapes.add({name,geometry:'textbox',position:pos(x,y,w,h),fill:'none',line:nil});t.text=v;t.text.style=sty(size,color,bold,opts);return t;}
 const master=p.masters.add('Nội dung');const layout=p.layouts.add('Trang nội dung');layout.setParentLayoutId(master.id);
 const title=defineLayoutSlot(layout,{name:'Title',type:'title',index:0,position:pos(70,62,1150,68),style:sty(32,C.ink,true)});
 const sub=defineLayoutSlot(layout,{name:'Subtitle',type:'subtitle',index:1,position:pos(72,144,1136,68),style:sty(18,C.slate)});
 const kicker=defineLayoutSlot(layout,{name:'Chủ đề',type:'body',index:2,position:pos(72,26,1060,29),style:sty(11,C.teal,true)});
 addSlideNumber(master,{position:pos(1175,661,42,32),style:sty(11,C.slate,false,{alignment:'right'})});
+// return chuyển giá trị của biểu thức s về chỗ gọi body.
 function body(k,t,st){let s=p.slides.add({layoutId:layout.id});s.background.fill=C.paper;fillLayoutSlot(s,title,t);fillLayoutSlot(s,kicker,k.toLocaleUpperCase('vi'));if(st)fillLayoutSlot(s,sub,st.replace(/\u002e$/u,""));return s;}
+// Ghi lời nhắc trình bày và nguồn tham khảo vào ghi chú diễn giả của slide.
 function notes(s,cues,sources){s.speakerNotes.text=makeSpeakerNotesParagraphs({cues,sources})}
+// Thêm dòng trích nguồn ở cuối slide theo cùng một kiểu chữ.
 function source(s,v){txt(s,v,72,652,1085,41,10,C.slate,false,'Nguồn',{italic:true})}
+// Đặt tiêu đề, đường phân cách và phần diễn giải vào cùng một vùng của slide.
 function panel(s,x,y,w,label,copy){txt(s,label,x,y,w,46,21,C.ink,true,'Panel heading');rect(s,x,y+53,w,2,C.mint);txt(s,copy,x,y+76,w,113,17.5,C.slate,false,'Diễn giải',{verticalAlignment:'top'});}
+// Đặt nhãn ngắn tại tọa độ được truyền vào.
 function marker(s,v,x,y,w=350){txt(s,v,x,y,w,30,12,C.teal,true);}
+// Hiển thị giá trị nổi bật với kích thước và màu chữ được chọn.
 function val(s,v,x,y,w,size=49,col=C.teal){txt(s,v,x,y,w,96,size,col,true);}
+// return chuyển giá trị của biểu thức T về chỗ gọi table.
 function table(s,values,widths,x,y,rowH){let w=widths.reduce((a,b)=>a+b,0);let T=s.tables.add({rows:values.length,columns:widths.length,left:x,top:y,width:w,height:values.length*rowH,values});T.styleOptions={headerRow:false,bandedRows:false};T.borders.assign({style:'solid',fill:C.paper,width:1});widths.forEach((ww,j)=>{T.columns.get(j).width=ww});values.forEach((r,i)=>{T.rows[i].height=rowH;r.forEach((v,j)=>{let cell=T.getCell(i,j);cell.fill=i===0?C.navy:(i%2?C.light:'#EFF3EE');cell.text.style=sty(i===0?15:18,i===0?C.white:C.ink,i===0||j===0,{alignment:j===0?'left':'right',insets:{left:14,right:16,top:5,bottom:5}});});});return T;}
 const doc='Báo cáo khóa luận, KHOA_LUAN/KHOA_LUAN_TOT_NGHIEP_HCMUTE.docx';
 const wf='backend/data/multi_symbol_walkforward.json và backend/data/multi_symbol_walkforward_rsi.json, lần đo ngày 20/11/2026.';
+// Chờ đọc ảnh PNG từ đĩa rồi chèn ảnh vào slide tại tọa độ và kích thước đã định.
 const chartImg=async(s,file,x,y,w,h)=>{let data=await fs.readFile(path.join(root,file));s.images.add({blob:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),contentType:'image/png',fit:'contain',alt:'Giao diện Anchor trong ảnh chụp kiểm tra của dự án',position:pos(x,y,w,h)});};
 
 let s=p.slides.add();s.background.fill=C.white;
@@ -50,6 +64,7 @@ txt(s,'ThS. Trần Quang Khải',718,573,489,50,27,C.white,true);
 notes(s,['Kính thưa Hội đồng, em là Phan Hoàng An, sinh viên ngành Hệ thống thông tin. Em xin trình bày khóa luận do thầy Trần Quang Khải hướng dẫn.'],[doc+', trang bìa. Ngành, họ tên, MSSV và giảng viên theo xác nhận của sinh viên.','Biểu trưng HCMUTE trích từ trang bìa khóa luận tham khảo trong thư mục KHOA_LUAN.']);
 const sections=['Tổng quan đề tài','Nghiệp vụ và thiết kế hệ thống','Phương pháp dự báo và kiểm định','Kết quả thực nghiệm','Kết luận và hướng phát triển'];
 const roman=['I','II','III','IV','V'];
+// return chuyển giá trị của biểu thức 'Phần '+roman[i]+'. '+sections[i] về chỗ gọi part.
 const part=i=>'Phần '+roman[i]+'. '+sections[i];
 s=body('Báo cáo khóa luận tốt nghiệp','Mục lục','');
 const ranges=['03–06','07–23','24–31','32–36','37–38'];

@@ -44,6 +44,7 @@ FIRST_SAMPLE = ("AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "JPM", "XOM", "WMT", "V
 SECOND_SAMPLE = ("BID", "CTG", "MBB", "TCB", "VHM", "GAS", "MWG", "ACB", "VIC", "PNJ", "SAB", "DGC")
 
 
+# Chuyển kết quả của float về nơi gọi hàm.
 def _probe(frame, features: list[str], split_ratio: float) -> float:
     import numpy as np
     import pandas as pd
@@ -70,6 +71,7 @@ def _probe(frame, features: list[str], split_ratio: float) -> float:
     return float(probe.score(scaler.transform(x[split:]), y[split:]))
 
 
+# Vòng for lấy lần lượt từng phần tử trong FIRST_SAMPLE + SECOND_SAMPLE và gán vào symbol để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -87,6 +89,7 @@ def main() -> None:
             gold["close"] = pd.to_numeric(gold["close"], errors="coerce")
             frame = gold.dropna(subset=["close"]).reset_index(drop=True)
 
+            # Trong biểu thức tạo accuracies, ratio lần lượt nhận từng phần tử của report['splits'].
             accuracies = [_probe(frame, features, ratio) for ratio in report["splits"]]
             valid = [value for value in accuracies if not np.isnan(value)]
             if not valid:
@@ -101,6 +104,8 @@ def main() -> None:
             logger.warning("Probe failed for %s: %s", symbol, exc)
 
     # The group comparison that matters.
+    # Trong biểu thức tạo first, (name, row) lần lượt nhận từng phần tử của report['per_symbol'].items().
+    # Phần if giữ lại các phần tử thỏa điều kiện.
     first = [row["mean_pct"] for name, row in report["per_symbol"].items() if row["sample_group"] == "first"]
     second = [row["mean_pct"] for name, row in report["per_symbol"].items() if row["sample_group"] == "second"]
     if first and second:
@@ -123,5 +128,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

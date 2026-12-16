@@ -27,7 +27,11 @@ print(f"- Tong ky tu          : {chars:,}")
 print(f"- Tuong duong tu       : {words:,}")
 
 # Dem anh theo caption
+# Trong biểu thức tạo figs, p lần lượt nhận từng phần tử của paras. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 figs = [p.text for p in paras if re.match(r"^Hình \d+\.", p.text.strip())]
+# Trong biểu thức tạo tabs, p lần lượt nhận từng phần tử của paras. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 tabs = [p.text for p in paras if re.match(r"^Bảng \d+\.", p.text.strip())]
 print(f"- So hinh (caption)    : {len(figs)}")
 print(f"- So bang (caption)    : {len(tabs)}")
@@ -95,6 +99,8 @@ print()
 print("=" * 70)
 print("TU VIET TAT / TAI LIEU THAM KHAO")
 print("=" * 70)
+# Trong biểu thức tạo refs, p lần lượt nhận từng phần tử của paras. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 refs = [p.text for p in paras if re.match(r"^\[\d+\]\t", p.text)]
 print(f"- So tai lieu tham khao: {len(refs)}")
 for r in refs[:3]:

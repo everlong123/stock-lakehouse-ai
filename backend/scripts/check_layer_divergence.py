@@ -48,6 +48,7 @@ logger = get_logger(__name__)
 TOLERANCE = 1e-6
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def bronze_symbols() -> list[str]:
     """Every symbol present in the Bronze bucket."""
     bronze = BronzeLayer()
@@ -60,6 +61,7 @@ def bronze_symbols() -> list[str]:
     return sorted(symbols)
 
 
+# Biến working giữ kết quả được chuyển về nơi gọi.
 def _session_index(frame: pd.DataFrame) -> pd.DataFrame:
     """Reduce a frame to one row per trading day, keyed by the day.
 
@@ -85,6 +87,7 @@ def _session_index(frame: pd.DataFrame) -> pd.DataFrame:
     return working
 
 
+# Biến findings giữ kết quả được chuyển về nơi gọi.
 def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]:
     """Sessions where ``stored`` and ``source`` disagree on the close."""
     a = _session_index(stored)
@@ -99,6 +102,7 @@ def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]
         if a.empty or b.empty:
             return []
 
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào a.
     a = a.drop_duplicates(subset=["_day"], keep="last")
     b = b.drop_duplicates(subset=["_day"], keep="last")
 
@@ -127,6 +131,8 @@ def compare(stored: pd.DataFrame, source: pd.DataFrame, days: int) -> list[dict]
     return findings
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(symbols, start=1) và gán vào (index, symbol) để xử
+# lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=90,
@@ -197,5 +203,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

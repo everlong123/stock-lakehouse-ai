@@ -56,11 +56,13 @@ from app.lakehouse.session import canonicalize_daily_sessions, session_date  # n
 # ---------------------------------------------------------------------------
 
 
+# Bài kiểm thử yêu cầu exchange_timezone('cba.ax') bằng 'Australia/Sydney'.
 def test_asx_uses_sydney_timezone():
     assert exchange_timezone("CBA.AX") == "Australia/Sydney"
     assert exchange_timezone("cba.ax") == "Australia/Sydney"
 
 
+# Bài kiểm thử yêu cầu exchange_timezone('') trỏ đến đúng đối tượng None.
 def test_us_symbol_has_no_cross_midnight_timezone():
     assert exchange_timezone("AAPL") is None
     assert exchange_timezone("MSFT") is None
@@ -68,6 +70,7 @@ def test_us_symbol_has_no_cross_midnight_timezone():
     assert exchange_timezone("") is None
 
 
+# Bài kiểm thử yêu cầu suffix nằm trong ('.AX', '.NZ').
 def test_only_cross_midnight_exchanges_are_listed():
     """Every listed exchange must actually open before 00:00 UTC."""
     for suffix, tz_name in CROSS_UTC_MIDNIGHT_EXCHANGES.items():
@@ -81,25 +84,30 @@ def test_only_cross_midnight_exchanges_are_listed():
 # ---------------------------------------------------------------------------
 
 
+# Kiểm tra mốc 23 giờ UTC được gán sang ngày giao dịch kế tiếp theo giờ Sydney.
 def test_asx_23_utc_bar_belongs_to_the_next_local_session():
     """The bar Yahoo stamps 23:00Z is the NEXT Sydney session, not this one."""
     assert session_day_of(pd.Timestamp("2026-11-11 23:00:00Z"), "CBA.AX") == date(2026, 11, 12)
 
 
+# Kiểm tra giá nhận sau đóng cửa ở Sydney vẫn thuộc đúng phiên địa phương.
 def test_asx_after_close_quote_belongs_to_the_same_session():
     """The 05:21Z after-close quote is the SAME session as the 23:00Z bar."""
     assert session_day_of(pd.Timestamp("2026-11-12 05:21:22Z"), "CBA.AX") == date(2026, 11, 12)
 
 
+# Kiểm tra tình huống ngày giao dịch của AAPL trùng ngày trên dấu thời gian UTC.
 def test_us_session_stays_on_the_utc_day():
     """The NYSE's 13:30Z bar is that same calendar day."""
     assert session_day_of(pd.Timestamp("2026-11-11 13:30:00Z"), "AAPL") == date(2026, 11, 11)
 
 
+# Kiểm tra dấu thời gian thiếu múi giờ được đọc theo UTC trước khi đổi sang ngày giao dịch.
 def test_naive_timestamp_is_read_as_utc():
     assert session_day_of(pd.Timestamp("2026-11-11 23:00:00"), "CBA.AX") == date(2026, 11, 12)
 
 
+# Bài kiểm thử yêu cầu session_day_of('not a date', 'CBA.AX') trỏ đến đúng đối tượng None.
 def test_session_day_of_rejects_nonsense():
     assert session_day_of(None, "CBA.AX") is None
     assert session_day_of(pd.NaT, "CBA.AX") is None
@@ -111,6 +119,7 @@ def test_session_day_of_rejects_nonsense():
 # ---------------------------------------------------------------------------
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _asx_frame() -> pd.DataFrame:
     """The two ASX rows that used to land on two different UTC days."""
     return pd.DataFrame(
@@ -130,12 +139,16 @@ def _asx_frame() -> pd.DataFrame:
     )
 
 
+# assert yêu cầu điều kiện days.tolist() == [date(2026, 11, 12), date(2026, 11, 12)] đúng để phép kiểm tra
+# này đạt.
 def test_session_days_groups_the_two_asx_rows_on_one_day():
     frame = _asx_frame()
     days = session_days(frame)
     assert days.tolist() == [date(2026, 11, 12), date(2026, 11, 12)]
 
 
+# assert yêu cầu điều kiện days.tolist() == [date(2026, 11, 11), date(2026, 11, 12)] đúng để phép kiểm tra
+# này đạt.
 def test_session_days_leaves_other_exchanges_untouched():
     frame = pd.DataFrame(
         {
@@ -149,6 +162,7 @@ def test_session_days_leaves_other_exchanges_untouched():
     assert days.tolist() == [date(2026, 11, 11), date(2026, 11, 12)]
 
 
+# Bài kiểm thử yêu cầu report['days_out'] bằng 1.
 def test_canonicalisation_collapses_the_asx_rows_to_one_bar():
     """The whole point: ONE trading session, ONE bar, ONE close."""
     frame = _asx_frame()
@@ -158,6 +172,7 @@ def test_canonicalisation_collapses_the_asx_rows_to_one_bar():
     assert report["days_out"] == 1
 
 
+# Bài kiểm thử yêu cầu session_date(pd.Timestamp('2026-11-11 23:00:00Z')) bằng date(2026, 11, 11).
 def test_session_date_helper_uses_the_exchange_timezone():
     assert session_date(pd.Timestamp("2026-11-11 23:00:00Z"), "CBA.AX") == date(2026, 11, 12)
     assert session_date(pd.Timestamp("2026-11-11 13:30:00Z"), "AAPL") == date(2026, 11, 11)

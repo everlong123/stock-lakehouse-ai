@@ -27,6 +27,7 @@ ACCESS = "minioadmin"
 SECRET = "minioadmin"
 
 
+# Lấy phần (:, ~df.columns.duplicated()) từ df.loc làm kết quả.
 def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     keys = [
         o.object_name
@@ -51,7 +52,9 @@ def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     return df.loc[:, ~df.columns.duplicated()]
 
 
+# Vòng for lấy lần lượt từng phần tử trong sorted(symbols) và gán vào sym để xử lý.
 def main() -> None:
+    # Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho target.
     target = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date(2026, 10, 21)
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
 
@@ -92,6 +95,7 @@ def main() -> None:
             if window.empty:
                 print(f"  {bucket}: no rows in the window either")
                 continue
+            # Trong biểu thức tạo parts, (_, r) lần lượt nhận từng phần tử của window.iterrows().
             parts = [
                 f"{r['timestamp']:%m-%d %H:%M}[{r.get('source','?')}]c={r['close']:.2f}"
                 for _, r in window.iterrows()
@@ -110,5 +114,6 @@ def main() -> None:
     print(f"\nstamps used by symbols that HAVE the day: {dict(stamps)}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

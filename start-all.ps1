@@ -11,6 +11,7 @@
 # Use -RebuildBatch after changing code or dependencies packaged into the Airflow batch image.
 # Opens http://127.0.0.1:5173 when ready. Stop everything: .\stop-all.ps1
 
+# param khai báo đầu vào. Tham số kiểu switch được bật bằng cách ghi tên cờ khi chạy, ví dụ -NoBrowser.
 param([switch]$RebuildBatch, [switch]$NoBrowser)
 
 $ErrorActionPreference = "Continue"
@@ -32,6 +33,7 @@ function Stop-Existing {
     }
 }
 
+# Đổi tên nhật ký cũ trước khi dịch vụ mở nhật ký mới, kể cả khi tiến trình cũ còn giữ tệp.
 function Release-LogFiles {
     <#
     The dev logs are opened in APPEND mode by the backend and the frontend.
@@ -74,6 +76,7 @@ function Release-LogFiles {
     }
 }
 
+# Tìm tên tiến trình đang lắng nghe ở cổng được hỏi. param([int]$Port) nhận số cổng dưới dạng số nguyên.
 function Get-PortOwner {
     # Returns the name of the process listening on $Port, or $null.
     # Used to tell "our uvicorn is up" apart from "something else already
@@ -94,6 +97,8 @@ function Get-PortOwner {
     }
 }
 
+# Thử kết nối đến cổng trong khoảng thời gian cho phép. Khi người gọi truyền tên tiến trình, kiểm tra cả
+# tiến trình sở hữu cổng.
 function Wait-Port {
     param([int]$Port, [string]$Name, [int]$TimeoutSec = 30, [string]$ExpectProcess = "")
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -157,6 +162,7 @@ function Wait-Ready {
     return $false
 }
 
+# Thử đọc trạng thái Airflow nhiều lần để chờ dịch vụ sẵn sàng.
 function Wait-Airflow {
     param([int]$TimeoutSec = 120)
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
@@ -179,13 +185,24 @@ function Wait-Airflow {
 
 # Probe the published services from Windows. WSL can keep serving requests
 # even while opening a new wsl.exe session times out.
-function Find-ReadyInfra {
+# Đọc bản trạng thái Airflow đã ghi trong vòng 60 giây gần nhất. ConvertFrom-Json đổi văn bản thành đối
+# tượng có thuộc tính.
+function Get-AirflowSnapshot {
     try {
         $snapshot = Get-Item (Join-Path $backend "logs\monitor\airflow.json") -ErrorAction Stop
         if ($snapshot.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddSeconds(-60)) { return }
         $status = Get-Content -Raw -LiteralPath $snapshot.FullName -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-        if ($status.scheduler -ne 'healthy') { return }
+        return $status
     } catch { return }
+}
+
+# Thử lần lượt các địa chỉ WSL và địa chỉ cục bộ để tìm hạ tầng đang phục vụ được MinIO, Airflow và
+# MySQL.
+function Find-ReadyInfra {
+    $status = Get-AirflowSnapshot
+    if ($status.scheduler -ne 'healthy' -or -not $status.heartbeat) { return }
+    # Check Airflow through the candidate WSL address below. A stale Windows
+    # localhost forwarder must not force a Compose restart of healthy services.
 
     # Containerized app services must release the two native dev ports first.
     foreach ($entry in @(@($backendPort, '^pythonw?$'), @($frontendPort, '^node$'))) {
@@ -200,6 +217,8 @@ function Find-ReadyInfra {
         try {
             $response = Invoke-WebRequest "http://${address}:9000/minio/health/ready" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
             if ($response.StatusCode -ne 200) { continue }
+            $health = Invoke-RestMethod -Uri "http://${address}:8088/health" -TimeoutSec 5 -ErrorAction Stop
+            if ($health.metadatabase.status -ne 'healthy' -or $health.scheduler.status -ne 'healthy') { continue }
             if (-not $client.ConnectAsync($address, 3307).Wait(1000)) { continue }
             # A stale localhost forwarder can accept TCP but never deliver MySQL's greeting.
             $stream = $client.GetStream()
@@ -211,7 +230,13 @@ function Find-ReadyInfra {
     }
 }
 
+# Khởi chạy các dịch vụ hạ tầng bằng Docker Compose, có kiểm tra trạng thái tác vụ Airflow trước khi
+# thay đổi.
 function Start-ComposeInfra {
+    $status = Get-AirflowSnapshot
+    if ($status.state -in 'running','queued') {
+        throw "Airflow run $($status.run_id) is active. Retry infrastructure changes after it finishes."
+    }
     Write-Host "[docker] Starting MySQL, MinIO and Airflow..." -ForegroundColor Cyan
     $wslRoot = "/mnt/" + $root.Substring(0, 1).ToLowerInvariant() + $root.Substring(2).Replace('\', '/')
     $wslRoot = "'" + $wslRoot.Replace("'", "'\''") + "'"
@@ -273,6 +298,7 @@ hostname -I
     return $wslHostIp
 }
 
+# Khởi chạy dịch vụ ở nền và chuyển đầu ra cùng thông báo lỗi vào tệp nhật ký được truyền vào.
 function Start-Window {
     param(
         [string]$Title,
@@ -341,6 +367,7 @@ try {
     } else {
         $wslHostIp = Start-ComposeInfra
     }
+    $airflowUrl = "http://${wslHostIp}:8088"
     Stop-Existing
     $logDir = Join-Path $backend "logs"
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null

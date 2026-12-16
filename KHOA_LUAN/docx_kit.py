@@ -35,6 +35,7 @@ FONT = "Times New Roman"
 # ------------------------------------------------------------------ helpers
 
 
+# Biến run giữ kết quả được chuyển về nơi gọi.
 def _set_font(run, name=FONT, size=13, bold=False, italic=False, caps=False, color=None):
     run.font.name = name
     run.font.size = Pt(size)
@@ -56,6 +57,7 @@ def _set_font(run, name=FONT, size=13, bold=False, italic=False, caps=False, col
     return run
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def _spacing(p, line=1.5, before=0, after=0, first_indent=None, align=None):
     pf = p.paragraph_format
     pf.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
@@ -69,6 +71,7 @@ def _spacing(p, line=1.5, before=0, after=0, first_indent=None, align=None):
     return p
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('w:autoSpaceDE', 'w:autoSpaceDN') và gán vào tag để xử lý.
 def _no_autospace(p):
     """Tat tu dong dieu chinh khoang cach Viet-Nam (autoSpaceDE/DN)."""
     ppr = p._element.get_or_add_pPr()
@@ -78,6 +81,7 @@ def _no_autospace(p):
         ppr.append(el)
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def set_outline_level(p, level):
     """Gan 'cap muc muc' (0..8) cho doan, khong thay doi hinh thuc hien thi.
 
@@ -95,6 +99,7 @@ def set_outline_level(p, level):
     return p
 
 
+# Biến rpr giữ kết quả được chuyển về nơi gọi.
 def _field_rpr(size=13, bold=False, italic=False):
     """Tao <w:rPr> cho run cua truong (complex field)."""
     rpr = OxmlElement("w:rPr")
@@ -115,6 +120,7 @@ def _field_rpr(size=13, bold=False, italic=False):
     return rpr
 
 
+# Biến paragraph giữ kết quả được chuyển về nơi gọi.
 def add_complex_field(paragraph, instr, placeholder="1", size=13, bold=False,
                       italic=False):
     """Them MOT truong 'complex field' vao paragraph.
@@ -178,7 +184,11 @@ def add_complex_field(paragraph, instr, placeholder="1", size=13, bold=False,
 
 
 # ------------------------------------------------------------------ document
+# Lớp Thesis gom các thao tác như set_page_border, new_section, add_page_numbers vào cùng một kiểu đối
+# tượng.
 class Thesis:
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self.doc,
+    # self.fig_no, self.tab_no.
     def __init__(self):
         self.doc = Document()
         self._setup_styles()
@@ -194,6 +204,7 @@ class Thesis:
         self.toc_list = []   # (level, text, bookmark)
 
     # ---- page setup
+    # Đặt khổ giấy A4 theo chiều dọc rồi thiết lập các lề của trang trong tài liệu Word.
     def _setup_page(self):
         s = self.doc.sections[0]
         s.page_width = Cm(21.0)
@@ -208,6 +219,7 @@ class Thesis:
         s.header_distance = Cm(1.2)
         s.footer_distance = Cm(1.2)
 
+    # Trong thân hàm có lời gọi self._enable_update_fields().
     def _setup_styles(self):
         st = self.doc.styles["Normal"]
         st.font.name = FONT
@@ -223,6 +235,8 @@ class Thesis:
         self._setup_heading_styles()
         self._enable_update_fields()
 
+    # Vòng for lấy lần lượt từng phần tử trong ('TOC 1', 'TOC 2', 'TOC 3', 'TOC 4', 'TOC Heading') và gán
+    # vào name để xử lý.
     def _setup_toc_styles(self):
         """Ep font Times New Roman cho cac style muc luc (TOC1..TOC3, TOC Heading).
 
@@ -250,6 +264,8 @@ class Thesis:
             spf.space_after = Pt(0)
             spf.space_before = Pt(0)
 
+    # Vòng for lấy lần lượt từng phần tử trong ('w:ascii', 'w:hAnsi', 'w:eastAsia', 'w:cs') và gán vào a
+    # để xử lý.
     def _setup_heading_styles(self):
         """Mau-5: H1 chuong; H2 muc 1; H3 muc 2; H4 muc 3. TenHinh/TenBang rieng, khong vao muc luc chuong."""
         specs = [
@@ -290,6 +306,8 @@ class Thesis:
         self._add_named_style("TenHinh", 11, True, False, WD_ALIGN_PARAGRAPH.CENTER, 3, 8)
         self._add_named_style("TenBang", 11, True, False, WD_ALIGN_PARAGRAPH.CENTER, 8, 3)
 
+    # Vòng for lấy lần lượt từng phần tử trong ('w:ascii', 'w:hAnsi', 'w:eastAsia', 'w:cs') và gán vào a
+    # để xử lý.
     def _add_named_style(self, name, size, bold, italic, align, before, after):
         styles = self.doc.styles
         try:
@@ -321,6 +339,8 @@ class Thesis:
         lvl.set(qn("w:val"), "9")
         ppr.append(lvl)
 
+    # Vòng for lấy lần lượt từng phần tử trong settings.findall(qn('w:updateFields')) và gán vào old để xử
+    # lý.
     def _enable_update_fields(self):
         """Word cap nhat TOC/PAGEREF khi mo file."""
         settings = self.doc.settings.element
@@ -330,6 +350,7 @@ class Thesis:
         el.set(qn("w:val"), "true")
         settings.append(el)
 
+    # Vòng for lấy lần lượt từng phần tử trong sect_pr.findall(qn('w:pgBorders')) và gán vào old để xử lý.
     def set_page_border(self, section=None, on=True):
         """Khung bia: vien kep quanh trang (Mau bìa HCMUTE)."""
         sec = section or self.doc.sections[0]
@@ -349,6 +370,7 @@ class Thesis:
             borders.append(el)
         sect_pr.append(borders)
 
+    # Biến sec giữ kết quả được chuyển về nơi gọi.
     def new_section(self, bordered=False, restart_page=False):
         """Ngat phan. restart_page=True: bat dau so trang 1 o phan noi dung."""
         p = self.doc.add_paragraph()
@@ -378,6 +400,7 @@ class Thesis:
         return sec
 
     # ---- page number in footer (centered)
+    # Vòng for lấy lần lượt từng phần tử trong enumerate(self.doc.sections) và gán vào (i, sec) để xử lý.
     def add_page_numbers(self, start=1, fmt="decimal"):
         start_i = self.content_section_index
         if start_i is None:
@@ -395,6 +418,7 @@ class Thesis:
             add_complex_field(p, "PAGE", placeholder="1", size=11)
 
     # ---- page break
+    # Trong thân hàm có lời gọi add_break(WD_BREAK.PAGE).
     def page_break(self):
         p = self.doc.add_paragraph()
         _spacing(p, line=1.0)
@@ -403,6 +427,7 @@ class Thesis:
     # ---- bookmarks (dung cho muc luc / danh muc hinh, bang)
     _bookmark_id = [1000]
 
+    # Biến name giữ kết quả được chuyển về nơi gọi.
     def _add_bookmark(self, p, name):
         """Ghep bookmark quanh doan hien tai de PAGEREF tro dung trang."""
         self._bookmark_id[0] += 1
@@ -417,6 +442,7 @@ class Thesis:
         p._p.append(end)
         return name
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def pageref(self, p, bookmark, size=13, bold=False):
         """Chen truong PAGEREF tro toi bookmark (so trang se tu cap nhat khi mo Word)."""
         add_complex_field(p, f'PAGEREF {bookmark} \\h', placeholder="1",
@@ -424,12 +450,14 @@ class Thesis:
         return p
 
     # ---- headings
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def _register_toc(self, p, text, level):
         bm = f"_Toc{len(self.toc_list) + 1}"
         self._add_bookmark(p, bm)
         self.toc_list.append((level, text, bm))
         return p
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def chapter(self, text, page_break=True):
         """Ten chuong: 14 - in hoa - dam - canh giua. Heading 1 de muc luc bat."""
         import re
@@ -448,6 +476,7 @@ class Thesis:
         set_outline_level(p, 0)
         return p
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def h1(self, text):
         """Tien muc muc 1: 13 - in hoa - dam - canh trai. Heading 2."""
         p = self.doc.add_paragraph(text, style="Heading 2")
@@ -458,6 +487,7 @@ class Thesis:
         set_outline_level(p, 1)
         return p
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def h2(self, text, outline=True):
         """Tien muc muc 2: 13 - chu thuong - dam - canh trai. Heading 3."""
         p = self.doc.add_paragraph(text, style="Heading 3" if outline else "Normal")
@@ -469,6 +499,7 @@ class Thesis:
             set_outline_level(p, 2)
         return p
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def h3(self, text, outline=True):
         """Tien muc muc 3 (Mau-5): 13 nghieng, Heading 4."""
         p = self.doc.add_paragraph(text, style="Heading 4" if outline else "Normal")
@@ -480,11 +511,13 @@ class Thesis:
             set_outline_level(p, 3)
         return p
 
+    # Chuyển kết quả của self.chapter về nơi gọi hàm.
     def part_title(self, text, page_break=True):
         """Tieu de phan (Mo dau, Tom tat, Ket luan) — Heading 1, vao muc luc."""
         return self.chapter(text, page_break=page_break)
 
     # ---- body
+    # Biến para giữ kết quả được chuyển về nơi gọi.
     def p(self, text, indent=1.0, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=13, bold=False,
           italic=False, before=0, after=0, line=1.5):
         """Noi dung: 13 - normal - canh deu 2 ben."""
@@ -495,6 +528,7 @@ class Thesis:
         _set_font(para.add_run(text), size=size, bold=bold, italic=italic)
         return para
 
+    # Biến para giữ kết quả được chuyển về nơi gọi.
     def p_rich(self, parts, indent=1.0, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=13,
                before=0, after=0, line=1.5):
         """Doan van nhieu doan run: parts = [(text, {'bold':..,'italic':..}), ...]"""
@@ -507,9 +541,11 @@ class Thesis:
                       bold=fmt.get("bold", False), italic=fmt.get("italic", False))
         return para
 
+    # Biến para giữ kết quả được chuyển về nơi gọi.
     def bullet(self, text, level=0, marker=None, size=13, bold=False, italic=False):
         """Danh sach: thut le theo cap."""
         marks = ["•", "–", "◦"]
+        # Python xét marker rồi chỉ tính nhánh được chọn để gán cho m.
         m = marker if marker else marks[min(level, 2)]
         para = self.doc.add_paragraph()
         _spacing(para, line=1.5, before=0, after=0,
@@ -522,6 +558,7 @@ class Thesis:
         _set_font(para.add_run(text), size=size, bold=bold, italic=italic)
         return para
 
+    # Biến para giữ kết quả được chuyển về nơi gọi.
     def numbered(self, idx, text, size=13):
         para = self.doc.add_paragraph()
         _spacing(para, line=1.5, before=0, after=0,
@@ -534,6 +571,7 @@ class Thesis:
         _set_font(para.add_run(text), size=size)
         return para
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def _caption_para(self, text, before, after):
         try:
             p = self.doc.add_paragraph(style="Caption")
@@ -548,6 +586,7 @@ class Thesis:
 
     def _seq_caption(self, prefix, seq_name, number, body, before, after):
         """Chu thich: Hình/Bảng chương.stt — mục lục lấy từ style TenHinh/TenBang."""
+        # Python xét seq_name == 'Hinh' rồi chỉ tính nhánh được chọn để gán cho style_name.
         style_name = "TenHinh" if seq_name == "Hinh" else "TenBang"
         try:
             p = self.doc.add_paragraph(style=style_name)
@@ -560,14 +599,17 @@ class Thesis:
         _set_font(p.add_run(f"{prefix} {number}. {body}"), size=11, bold=True)
         return p
 
+    # Chuyển kết quả của self._caption_para về nơi gọi hàm.
     def caption_above(self, text):
         """Ten bang khong SEQ (bang phu luc / ke hoach)."""
         return self._caption_para(text, 8, 3)
 
+    # Chuyển kết quả của self._caption_para về nơi gọi hàm.
     def caption_below(self, text):
         """Ten hinh khong SEQ."""
         return self._caption_para(text, 3, 8)
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def note_below(self, text):
         """Chu thich bang: 10 - nghieng - canh giua - duoi bang."""
         p = self.doc.add_paragraph()
@@ -580,6 +622,7 @@ class Thesis:
         """Chen hinh + ten hinh duoi hinh. So theo chương.stt (vd. 3.1)."""
         self.fig_no += 1
         self.fig_in_ch += 1
+        # Python xét self.chapter_no rồi chỉ tính nhánh được chọn để gán cho ch.
         ch = self.chapter_no if self.chapter_no else 1
         number = f"{ch}.{self.fig_in_ch}"
         body = caption.split(". ", 1)[1] if ". " in caption else caption
@@ -594,6 +637,7 @@ class Thesis:
         self.fig_list.append((number, body, bm))
         return p
 
+    # Biến t giữ kết quả được chuyển về nơi gọi.
     def table(self, headers, rows, caption, widths=None, size=12, note=None,
               numbered=True):
         """Bang: noi dung 12 - normal - canh giua; ten bang 11 dam tren bang.
@@ -606,6 +650,7 @@ class Thesis:
             self.tab_in_ch += 1
             ch = self.chapter_no if self.chapter_no else 1
             number = f"{ch}.{self.tab_in_ch}"
+            # Python xét '. ' in caption rồi chỉ tính nhánh được chọn để gán cho body.
             body = caption.split(". ", 1)[1] if ". " in caption else caption
             cp = self._seq_caption("Bảng", "Bang", number, body, 8, 3)
             bm = f"_Tab{self.tab_no}"
@@ -640,6 +685,7 @@ class Thesis:
                 widths = [usable / len(headers)] * len(headers)
             elif abs(total - usable) > 0.05:
                 scale = usable / total
+                # Trong biểu thức tạo widths, w lần lượt nhận từng phần tử của widths.
                 widths = [round(w * scale, 2) for w in widths]
         else:
             widths = [round(usable / len(headers), 2)] * len(headers)
@@ -664,6 +710,7 @@ class Thesis:
             _spacing(sp, line=1.0, before=0, after=6)
         return t
 
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def source(self, text):
         """Dong ghi chu nguon du lieu, nho, nghieng, canh phai."""
         p = self.doc.add_paragraph()
@@ -673,6 +720,7 @@ class Thesis:
         return p
 
     # ---- reference
+    # Biến p giữ kết quả được chuyển về nơi gọi.
     def reference(self, idx, text):
         """Tai lieu tham khao: 11 - thuong - canh trai."""
         p = self.doc.add_paragraph()
@@ -685,6 +733,7 @@ class Thesis:
         _set_font(p.add_run(text), size=11)
         return p
 
+    # Biến path giữ kết quả được chuyển về nơi gọi.
     def save(self, path):
         self.doc.save(path)
         return path

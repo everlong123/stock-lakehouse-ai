@@ -10,6 +10,7 @@ from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
 # =====================================================================
 #  CHUONG 4
 # =====================================================================
+# Trong thân hàm có lời gọi T.figure trong khối xử lý.
 def build_chapter4():
     T.chapter("CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG")
 
@@ -507,6 +508,7 @@ def build_chapter4():
 # =====================================================================
 #  CHUONG 5
 # =====================================================================
+# Trong thân hàm có lời gọi T.p trong khối xử lý.
 def build_chapter5():
     T.chapter("CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢC VÀ TRỢ LÝ AI")
 

@@ -278,11 +278,13 @@ def render(text: str) -> str:
     list_kind: str | None = None
     para: list[str] = []
 
+    # Ghép các dòng đang gom thành một đoạn HTML rồi dọn danh sách để viết đoạn kế tiếp.
     def flush_para() -> None:
         if para:
             out.append("<p>" + "<br>".join(para) + "</p>")
             para.clear()
 
+    # Đóng thẻ danh sách HTML đang mở. nonlocal cho phép đổi biến list_kind của hàm bao ngoài.
     def flush_list() -> None:
         nonlocal list_kind
         if list_kind == "ul":
@@ -343,6 +345,7 @@ def render(text: str) -> str:
     return "\n".join(out)
 
 
+# Biến escaped giữ kết quả được chuyển về nơi gọi.
 def _inline(text: str) -> str:
     """Render the inline part of a line: bold and inline code."""
     # Escape first, then re-introduce the markup we generated ourselves.
@@ -375,6 +378,8 @@ def note_guid(deck_slug: str, term: str) -> int:
 class DeckBuilder:
     """Collect notes for one deck and write the ``.apkg``."""
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self.slug,
+    # self.deck, self._terms.
     def __init__(self, slug: str) -> None:
         if slug not in DECKS:
             raise KeyError(f"Unknown deck slug: {slug}")
@@ -384,6 +389,7 @@ class DeckBuilder:
         self._terms: set[str] = set()
         self.count = 0
 
+    # Trong thân hàm có lời gọi self.deck.add_note trong khối xử lý.
     def add(self, term: str, answer: str, code: str = "", tags: str = "") -> None:
         """Add one card. Duplicate terms within a deck are rejected loudly."""
         term = term.strip()
@@ -409,11 +415,13 @@ class DeckBuilder:
         )
         self.count += 1
 
+    # Vòng for lấy lần lượt từng phần tử trong notes và gán vào (term, answer, code, tags) để xử lý.
     def extend(self, notes: Iterable[tuple[str, str, str, str]]) -> None:
         """Add many cards from ``(term, answer, code, tags)`` tuples."""
         for term, answer, code, tags in notes:
             self.add(term, answer, code, tags)
 
+    # Biến path giữ kết quả được chuyển về nơi gọi.
     def write(self, out_dir: Path) -> Path:
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / f"{self.slug}.apkg"
@@ -421,12 +429,14 @@ class DeckBuilder:
         return path
 
 
+# Biến cleaned giữ kết quả được chuyển về nơi gọi.
 def _tags_list(tags: str) -> list[str]:
     """Split a tag string into Anki tags."""
     cleaned = [t.strip() for t in re.split(r"[\s,]+", tags) if t.strip()]
     return cleaned
 
 
+# Trả về 2 giá trị theo thứ tự builder.write(out_dir), builder.count.
 def build_deck(slug: str, notes: Iterable[tuple[str, str, str, str]], out_dir: Path) -> tuple[Path, int]:
     """Build one deck from its note tuples. Returns ``(path, note_count)``."""
     builder = DeckBuilder(slug)

@@ -50,16 +50,20 @@ DEBUG_PORT = 9334
 results: list[dict[str, Any]] = []
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def record(name: str, ok: bool, detail: str = "") -> None:
     results.append({"name": name, "ok": ok, "detail": str(detail)})
     print(f"  {'PASS' if ok else 'FAIL'}  {name:52} {detail}")
 
 
+# Lớp Chrome gom các thao tác như start, stop vào cùng một kiểu đối tượng.
 class Chrome:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.profile, self.proc.
     def __init__(self) -> None:
         self.profile = Path(tempfile.mkdtemp(prefix="anchor-feat-"))
         self.proc: subprocess.Popen | None = None
 
+    # Khởi chạy Chrome ở chế độ chạy nền để kịch bản kiểm tra có thể điều khiển trình duyệt.
     def start(self) -> None:
         self.proc = subprocess.Popen(
             [
@@ -88,6 +92,7 @@ class Chrome:
                 time.sleep(0.4)
         raise SystemExit("Chrome did not expose its debugging port")
 
+    # Trong thân hàm có lời gọi shutil.rmtree trong khối xử lý.
     def stop(self) -> None:
         if self.proc:
             self.proc.terminate()
@@ -98,11 +103,14 @@ class Chrome:
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
+# Lớp Page gom các thao tác như send, evaluate, go vào cùng một kiểu đối tượng.
 class Page:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.ws, self.next_id.
     def __init__(self, ws_url: str) -> None:
         self.ws = websocket.create_connection(ws_url, timeout=90)
         self.next_id = 0
 
+    # Trong thân hàm có lời gọi self.ws.send trong khối xử lý.
     def send(self, method: str, params: dict | None = None) -> Any:
         self.next_id += 1
         msg_id = self.next_id
@@ -114,6 +122,8 @@ class Page:
                     raise RuntimeError(f"{method}: {msg['error']}")
                 return msg.get("result")
 
+    # Tra khóa 'value' trong result.get('result', {}).
+    # Gửi biểu thức JavaScript đến Chrome, chờ kết quả rồi lấy giá trị trả về.
     def evaluate(self, expression: str) -> Any:
         result = self.send(
             "Runtime.evaluate",
@@ -123,10 +133,12 @@ class Page:
             raise RuntimeError(result["exceptionDetails"].get("text", "evaluate failed"))
         return result.get("result", {}).get("value")
 
+    # Trong thân hàm có lời gọi time.sleep(wait_ms / 1000).
     def go(self, url: str, wait_ms: int = 5000) -> None:
         self.send("Page.navigate", {"url": url})
         time.sleep(wait_ms / 1000)
 
+    # Đóng kết nối điều khiển trình duyệt khi kịch bản kiểm tra kết thúc.
     def close(self) -> None:
         try:
             self.ws.close()
@@ -134,6 +146,7 @@ class Page:
             pass
 
 
+# Biến page giữ kết quả được chuyển về nơi gọi.
 def open_page(chrome: Chrome) -> Page:
     request = urllib.request.Request(
         f"http://127.0.0.1:{DEBUG_PORT}/json/new?about:blank", method="PUT"
@@ -146,6 +159,8 @@ def open_page(chrome: Chrome) -> Page:
             f"http://127.0.0.1:{DEBUG_PORT}/json/list", timeout=10
         ) as resp:
             tabs = json.loads(resp.read().decode("utf-8"))
+        # Trong biểu thức tạo pages, t lần lượt nhận từng phần tử của tabs. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         pages = [t for t in tabs if t.get("type") == "page"]
         if not pages:
             raise SystemExit("no page target")
@@ -227,11 +242,13 @@ async function setSymbol(symbol) {
 """
 
 
+# Chuyển kết quả của page.evaluate về nơi gọi hàm.
 def run_script(page: Page, body: str) -> Any:
     """Run a JS snippet in the page, with the helpers pre-loaded."""
     return page.evaluate(f"(async () => {{ {HELPERS}\n {body} }})()")
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_market(page: Page) -> None:
     page.go(f"{BASE}/market", 7000)
     res = run_script(
@@ -298,6 +315,7 @@ def check_market(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_analysis(page: Page) -> None:
     page.go(f"{BASE}/analysis", 7000)
     res = run_script(
@@ -356,6 +374,7 @@ def check_analysis(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_forecast(page: Page) -> None:
     page.go(f"{BASE}/forecast", 7000)
     res = run_script(
@@ -381,6 +400,7 @@ def check_forecast(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_backtesting(page: Page) -> None:
     page.go(f"{BASE}/backtesting", 7000)
     res = run_script(
@@ -407,6 +427,7 @@ def check_backtesting(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_agent(page: Page) -> None:
     page.go(f"{BASE}/agent", 7000)
     res = run_script(
@@ -438,6 +459,7 @@ def check_agent(page: Page) -> None:
     if not res.get("ok"):
         record("AI Agent: it answers a question", False, res.get("reason", ""))
         return
+    # Tra 'tail' trong res. Nếu thiếu khóa, tail nhận ''.
     tail = res.get("tail", "")
     # The answer must contain a number, and must not be an error message.
     has_number = any(ch.isdigit() for ch in tail)
@@ -448,6 +470,7 @@ def check_agent(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_system(page: Page) -> None:
     page.go(f"{BASE}/system", 9000)
     res = run_script(
@@ -474,6 +497,7 @@ def check_system(page: Page) -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_edge_symbols(page: Page) -> None:
     """A crypto symbol and a Vietnamese symbol must both work."""
     page.go(f"{BASE}/market", 6000)
@@ -500,6 +524,7 @@ def check_edge_symbols(page: Page) -> None:
     )
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     if not CHROME.exists():
         print(f"Chrome not found at {CHROME}")
@@ -526,6 +551,8 @@ def main() -> int:
         chrome.stop()
 
     passed = sum(1 for r in results if r["ok"])
+    # Trong biểu thức tạo failed, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     failed = [r for r in results if not r["ok"]]
     print()
     print(f"{passed}/{len(results)} feature checks passed, {len(failed)} failed")
@@ -545,5 +572,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

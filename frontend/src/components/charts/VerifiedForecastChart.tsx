@@ -55,6 +55,8 @@ const tooltipStyle = {
  * it pointed the wrong way. A big green bar is still a big miss - the
  * colour says "the direction was right", not "the forecast was good".
  */
+// React dùng phần JSX trả về để dựng giao diện của VerifiedForecastChart. Phần tử ngoài cùng ở nhánh
+// này là <div>.
 export function VerifiedForecastChart({
   data,
   currency,
@@ -92,14 +94,14 @@ export function VerifiedForecastChart({
               stroke="hsl(var(--muted))"
               fontSize={13}
               width={64}
-              tickFormatter={(v: number) => v.toFixed(0)}
+              tickFormatter={(v: number) => String(Number(v.toPrecision(6)))}
             />
             <Tooltip
               contentStyle={tooltipStyle}
               labelFormatter={(v) => shortDate(String(v))}
               formatter={(value, name) => [
                 typeof value === "number" ? formatPrice(value, currency) : String(value ?? ""),
-                name === "actual" ? "Giá thật" : "Giá dự báo",
+                name,
               ]}
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -109,7 +111,7 @@ export function VerifiedForecastChart({
               stroke="hsl(var(--ink))"
               strokeWidth={2}
               dot={false}
-              name="actual"
+              name="Giá đóng cửa"
               connectNulls={false}
             />
             <Line
@@ -119,7 +121,7 @@ export function VerifiedForecastChart({
               strokeWidth={2}
               strokeDasharray="5 3"
               dot={{ r: 2.5, fill: "hsl(var(--primary))" }}
-              name="predicted"
+              name="Giá dự báo"
               connectNulls={false}
             />
           </LineChart>
@@ -132,7 +134,7 @@ export function VerifiedForecastChart({
       */}
       <div>
         <p className="mb-2 font-mono text-label uppercase text-muted">
-          Sai số mỗi phiên · xanh lá = đúng hướng, đỏ = sai hướng
+          Sai số tuyệt đối mỗi phiên · xanh lá = đúng hướng, đỏ = sai hướng, xám = đứng giá
         </p>
           <div className="h-40 w-full">
             <ResponsiveContainer>
@@ -149,7 +151,7 @@ export function VerifiedForecastChart({
                   stroke="hsl(var(--muted))"
                   fontSize={13}
                   width={64}
-                  tickFormatter={(v: number) => v.toFixed(0)}
+                  tickFormatter={(v: number) => String(Number(v.toPrecision(6)))}
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}

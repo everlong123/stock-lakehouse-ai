@@ -25,33 +25,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.data_sources.yahoo_http_provider import YahooHttpProvider  # noqa: E402
 
 
+# Lớp _StubResponse gom các thao tác như raise_for_status, json vào cùng một kiểu đối tượng.
 class _StubResponse:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._payload, self.status_code.
     def __init__(self, payload: dict) -> None:
         self._payload = payload
         self.status_code = 200
 
+    # Mỗi lần gọi, hàm trả về None.
     def raise_for_status(self) -> None:
         return None
 
+    # Lấy giá trị self._payload làm kết quả.
     def json(self) -> dict:
         return self._payload
 
 
+# Lớp _StubSession gom các thao tác như get, headers_update vào cùng một kiểu đối tượng.
 class _StubSession:
     """Records the request params and returns one fixed bar."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._payload, self.calls.
     def __init__(self, payload: dict) -> None:
         self._payload = payload
         self.calls: list[dict] = []
 
+    # Chuyển kết quả của _StubResponse về nơi gọi hàm.
     def get(self, url, params=None, timeout=None):
         self.calls.append(dict(params or {}))
         return _StubResponse(self._payload)
 
+    # Mỗi lần gọi, hàm trả về None.
     def headers_update(self, *a, **k):  # pragma: no cover - not used
         return None
 
 
+# Kết quả là từ điển với khóa chart.
 def _payload(timestamps: list[int]) -> dict:
     return {
         "chart": {
@@ -77,6 +86,7 @@ def _payload(timestamps: list[int]) -> dict:
     }
 
 
+# Trả về 2 giá trị theo thứ tự provider, stub.
 def _provider_with_stub(timestamps: list[int]) -> tuple[YahooHttpProvider, _StubSession]:
     provider = YahooHttpProvider()
     stub = _StubSession(_payload(timestamps))
@@ -84,6 +94,7 @@ def _provider_with_stub(timestamps: list[int]) -> tuple[YahooHttpProvider, _Stub
     return provider, stub
 
 
+# Bài kiểm thử yêu cầu stub.calls[0]['period1'] bằng expected.
 def test_naive_start_is_interpreted_as_utc():
     """The period1 must be the UTC reading of the naive boundary."""
     provider, stub = _provider_with_stub([1792589400])
@@ -99,6 +110,7 @@ def test_naive_start_is_interpreted_as_utc():
     assert stub.calls[0]["period1"] == expected
 
 
+# assert yêu cầu điều kiện boundary.hour == 13 and boundary.minute == 30 đúng để phép kiểm tra này đạt.
 def test_naive_start_is_not_shifted_by_the_host_timezone():
     """Two different host offsets must not change the request window."""
     provider, stub = _provider_with_stub([1792589400])
@@ -118,6 +130,7 @@ def test_naive_start_is_not_shifted_by_the_host_timezone():
     assert boundary.hour == 13 and boundary.minute == 30
 
 
+# Bài kiểm thử yêu cầu stub.calls[0]['period1'] bằng expected.
 def test_aware_start_is_accepted_and_converted():
     provider, stub = _provider_with_stub([1792589400])
 
@@ -132,6 +145,7 @@ def test_aware_start_is_accepted_and_converted():
     assert stub.calls[0]["period1"] == expected
 
 
+# Bài kiểm thử yêu cầu stub.calls[0]['period2'] lớn hơn stub.calls[0]['period1'].
 def test_period2_is_later_than_period1():
     provider, stub = _provider_with_stub([1792589400])
 

@@ -29,6 +29,7 @@ RISK_ASSESSMENT_DISCLAIMER = (
 GENERAL_DISCLAIMER = "Kết quả chỉ để tham khảo, không phải khuyến nghị đầu tư."
 
 
+# Dự báo trước một phiên ở từng mốc trên tập kiểm tra để vẽ đường dự báo hồi cứu cho ARIMA.
 def _arima_history(
     model: Any,
     gold: pd.DataFrame,
@@ -87,6 +88,7 @@ def _arima_history(
     return points
 
 
+# Xác định phiên đầu tiên của tập kiểm tra ARIMA để so dự báo và giá thật trên cùng giai đoạn.
 def _arima_test_start(registry: dict[str, Any]) -> pd.Timestamp | None:
     """The first session of the hold-out split the model was scored on."""
     value = registry.get("test_target_start") or registry.get("test_start")
@@ -99,12 +101,14 @@ def _arima_test_start(registry: dict[str, Any]) -> pd.Timestamp | None:
     return None if pd.isna(ts) else ts
 
 
+# Đọc các mốc thời gian huấn luyện và kiểm tra đã lưu cùng mô hình để xác định khoảng đánh giá.
 def _holdout_window(registry: dict[str, Any]) -> tuple[pd.Timestamp | None, pd.Timestamp | None]:
     """Read the train/test boundaries the trainer recorded.
 
     The registry stores them as ISO strings. They are returned as tz-aware
     timestamps so they can be compared against the Gold timestamps.
     """
+    # Điều kiện pd.isna(ts) quyết định nhánh nào cung cấp giá trị trả về.
     def _parse(value: Any) -> pd.Timestamp | None:
         if not value:
             return None
@@ -120,6 +124,8 @@ def _holdout_window(registry: dict[str, Any]) -> tuple[pd.Timestamp | None, pd.T
     )
 
 
+# Nạp mô hình đã huấn luyện cho mã, dùng dữ liệu đầu vào gần nhất để tạo chuỗi dự báo cho các phiên kế
+# tiếp.
 def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, Any]:
     """Generate a next-close prediction series from the latest trained model.
 
@@ -196,6 +202,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         # it in. It has to be walked over the FULL hold-out split (the
         # state-space update is sequential), and only the most recent
         # sessions are kept for the chart.
+        # Python xét model is not None rồi chỉ tính nhánh được chọn để gán cho history.
         history = _arima_history(model, gold_sorted, registry) if model is not None else []
 
         # The forward projection is produced by the SHARED light path, so
@@ -262,6 +269,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     }
     metrics_source = "training_split"
     if model is None:
+        # Trong biểu thức tạo metrics, key lần lượt nhận từng phần tử của metrics.
         metrics = {key: None for key in metrics}
         metrics_source = "unavailable_independent_evaluation"
     # Tính lại chỉ số sai số từ đúng các điểm lịch sử hiển thị trên biểu đồ.
@@ -307,7 +315,10 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     # assumption: it is the empirical quantile of the model's real
     # residuals. See `app/forecasting/uncertainty.py`.
     # Dùng phân vị sai số ngoài mẫu để ước lượng khoảng dao động quanh dự báo.
-    uncertainty = _build_uncertainty(history, future, baseline)
+    uncertainty = _build_uncertainty(history, future, baseline) if future else {
+        "available": False, "reason": forecast_reason or "Chưa có dự báo cho phiên tới.",
+        "bands": [], "scenarios": [], "levels": {},
+    }
 
     return {
         "symbol": symbol.upper(),
@@ -315,6 +326,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         "horizon": horizon,
         "metrics": metrics,
         "metrics_source": metrics_source,
+        "metrics_horizon": 1,
         "baseline": baseline,
         "uncertainty": uncertainty,
         "parameters": registry.get("parameters"),
@@ -325,6 +337,7 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
     }
 
 
+# Dùng phân bố sai số lịch sử để ước tính độ rộng khoảng giá quanh dự báo.
 def _build_uncertainty(
     history: list[dict[str, Any]],
     future: list[dict[str, Any]],
@@ -374,6 +387,7 @@ def _build_uncertainty(
         }
 
     residuals = collect_residuals(history)
+    # Tra 1 trong residuals. Nếu thiếu khóa, one_step nhận [].
     one_step = residuals.get(1, [])
     if len(one_step) < MIN_RESIDUAL_SAMPLES:
         return {
@@ -441,6 +455,7 @@ def _build_uncertainty(
         )
 
     # The headline band, read at the full requested horizon.
+    # Python xét future rồi chỉ tính nhánh được chọn để gán cho headline_estimate.
     headline_estimate = float(future[-1].get("predicted")) if future else anchor
     headline_band = build_band(
         residuals,
@@ -476,6 +491,7 @@ def _build_uncertainty(
     }
 
 
+# Chấm cách dùng nguyên giá đóng cửa trước đó trên đúng những phiên đã dùng để kiểm tra mô hình.
 def _score_baseline(history: list[dict[str, Any]]) -> dict[str, Any]:
     """Score the naive persistence forecast over the same hold-out rows.
 
@@ -534,6 +550,7 @@ def _score_baseline(history: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+# Tính các chỉ số sai số trên đúng các điểm lịch sử được vẽ ở biểu đồ.
 def _score_history(history: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Recompute the metric set over exactly the points that are plotted."""
     import numpy as np
@@ -546,6 +563,8 @@ def _score_history(history: list[dict[str, Any]]) -> dict[str, Any] | None:
         from app.forecasting.evaluator import evaluate_forecast
 
         # The previous close is the close before the session being scored.
+        # Trong biểu thức tạo observed, p lần lượt nhận từng phần tử của history. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         observed = [p for p in history if p.get("actual") is not None]
         previous = np.array([
             p.get("reference_close", actual[i - 1] if i else np.nan)

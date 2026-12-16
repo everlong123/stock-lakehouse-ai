@@ -2,11 +2,15 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
+// Kiểu ErrorBoundaryProps mô tả dữ liệu có các trường như children, fallback. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallback?: ReactNode;
 }
 
+// Kiểu ErrorBoundaryState mô tả dữ liệu có các trường như hasError, message. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
@@ -16,14 +20,17 @@ interface ErrorBoundaryState {
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false, message: "" };
 
+  // Trả về một đối tượng để nơi gọi truy cập các thuộc tính như hasError, message.
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, message: error.message };
   }
 
+  // React gọi phương thức này khi thành phần con gặp lỗi để ghi nhận lỗi và thông tin vị trí.
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("UI error:", error, info);
   }
 
+  // return chuyển giá trị của biểu thức this.props.children về chỗ gọi render.
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;

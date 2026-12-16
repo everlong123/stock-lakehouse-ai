@@ -49,6 +49,8 @@ from app.lakehouse.storage_factory import get_storage_backend
 logger = get_logger(__name__)
 
 
+# Khai báo kiểu dữ liệu PipelineConfig. Các thuộc tính như use_minio, use_spark, symbols có kiểu ghi sau
+# dấu hai chấm.
 @dataclass
 class PipelineConfig:
     """Configuration for lakehouse pipeline."""
@@ -70,6 +72,8 @@ class PipelineConfig:
     data_source: str = "multi_source"
 
 
+# Khai báo kiểu dữ liệu PipelineRun. Các thuộc tính như run_id, started_at, completed_at có kiểu ghi sau
+# dấu hai chấm.
 @dataclass
 class PipelineRun:
     """Record of a pipeline execution."""
@@ -97,6 +101,7 @@ class PipelineRun:
     symbols_processed: list[str] = field(default_factory=list)
     storage_backend: str = "unknown"
     
+    # Kết quả là từ điển với các khóa như run_id, started_at, completed_at, status.
     def to_dict(self) -> dict:
         return {
             "run_id": self.run_id,
@@ -116,6 +121,7 @@ class PipelineRun:
         }
 
 
+# Lớp LakehousePipeline gom các thao tác như run, get_layer_info, get_data vào cùng một kiểu đối tượng.
 class LakehousePipeline:
     """
     Orchestrates the complete Medallion Lakehouse pipeline.
@@ -123,6 +129,8 @@ class LakehousePipeline:
     Bronze → Silver → Gold with proper error handling and quality tracking.
     """
     
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self.config,
+    # self.bronze, self.silver.
     def __init__(self, config: PipelineConfig | None = None):
         self.config = config or PipelineConfig()
         
@@ -146,6 +154,7 @@ class LakehousePipeline:
         
         self.current_run: PipelineRun | None = None
     
+    # Lấy giá trị self.current_run làm kết quả.
     def run(self, symbols: list[str] | None = None) -> PipelineRun:
         """
         Execute the complete pipeline for given symbols.
@@ -214,6 +223,7 @@ class LakehousePipeline:
         
         return self.current_run
     
+    # Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
     def _ingest_bronze(self, symbols: list[str]) -> None:
         """Ingest raw data from sources to Bronze layer."""
         from app.data_sources import get_data_provider
@@ -264,6 +274,7 @@ class LakehousePipeline:
         self.current_run.bronze_records = total_records
         self.current_run.duplicates_removed = total_duplicates
     
+    # Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
     def _transform_silver(self, symbols: list[str]) -> None:
         """Transform Bronze data to Silver layer."""
         total_records = 0
@@ -300,6 +311,7 @@ class LakehousePipeline:
         self.current_run.silver_records = total_records
         self.current_run.invalid_records = total_invalid
     
+    # Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
     def _transform_gold(self, symbols: list[str]) -> None:
         """Transform Silver data to Gold layer with features."""
         total_records = 0
@@ -332,6 +344,7 @@ class LakehousePipeline:
         
         self.current_run.gold_records = total_records
     
+    # Tổng hợp điểm chất lượng của lần chạy. Khi Bronze chưa ghi bản ghi nào, điểm bằng 0.
     def _calculate_quality_score(self) -> None:
         """Calculate overall quality score for the pipeline run."""
         # A run without newly ingested records has not verified the provider.
@@ -355,6 +368,7 @@ class LakehousePipeline:
         # Giữ điểm chất lượng trong khoảng từ 0 đến 100.
         self.current_run.quality_score = max(0.0, min(100.0, base_score))
     
+    # Kết quả là từ điển với các khóa như symbol, bronze, silver, gold.
     def get_layer_info(self, symbol: str) -> dict:
         """Get info about data in each layer for a symbol."""
         bronze_count = self.bronze.record_count(symbol)
@@ -381,6 +395,7 @@ class LakehousePipeline:
             "storage_backend": self.storage.backend_name,
         }
     
+    # Ở nhánh có return, chuyển kết quả của self.bronze.read về nơi gọi hàm.
     def get_data(self, symbol: str, layer: str = "gold") -> pd.DataFrame:
         """Get data from specified layer."""
         if layer == "bronze":
@@ -394,6 +409,7 @@ class LakehousePipeline:
 
 
 # Convenience functions
+# Chuyển kết quả của pipeline.run về nơi gọi hàm.
 def run_pipeline(
     symbols: list[str] | None = None,
     use_minio: bool = False,

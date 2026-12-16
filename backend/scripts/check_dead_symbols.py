@@ -29,6 +29,7 @@ DEAD = [
 ]
 
 
+# Vòng for lấy lần lượt từng phần tử trong DEAD và gán vào sym để xử lý.
 def main() -> None:
     st = MinioStorageBackend()
 
@@ -60,5 +61,6 @@ def main() -> None:
         print(f"  {sym:8s} rows={rows:6d}  latest={latest}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

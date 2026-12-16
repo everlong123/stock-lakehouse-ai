@@ -29,6 +29,7 @@ from app.lakehouse.local_storage import LocalStorageBackend
 from app.lakehouse.silver import SilverLayer
 
 
+# Kết quả là từ điển với các khóa như symbol, timestamp, open, high.
 def _row(
     symbol: str = "AAPL",
     ts: str = "2026-10-09 13:30:00",
@@ -57,6 +58,7 @@ def _row(
 # ── The core case: same session, two stamps ───────────────────────────────
 
 
+# Bài kiểm thử yêu cầu cleaned.iloc[0]['source'] bằng 'yahoo_http'.
 def test_same_session_two_stamps_collapses_to_one() -> None:
     """yfinance_eod 04:00Z and yahoo_http 13:30Z describe the same NYSE bar."""
     frame = pd.DataFrame(
@@ -75,6 +77,7 @@ def test_same_session_two_stamps_collapses_to_one() -> None:
     assert cleaned.iloc[0]["source"] == "yahoo_http"
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 1.
 def test_survivor_is_the_modal_stamp_even_when_it_arrives_second() -> None:
     """Ordering must not decide the winner; the symbol's convention must."""
     frame = pd.DataFrame(
@@ -91,8 +94,10 @@ def test_survivor_is_the_modal_stamp_even_when_it_arrives_second() -> None:
     assert cleaned.iloc[0]["timestamp"] == pd.Timestamp("2026-10-09 13:30:00", tz="UTC")
 
 
+# Bài kiểm thử yêu cầu len(surviving) bằng 1.
 def test_symbol_stamped_at_20_keeps_its_own_convention() -> None:
     """A symbol whose bars are stamped 20:00Z must not be forced onto 13:30Z."""
+    # Trong biểu thức tạo rows, d lần lượt nhận từng phần tử của (1, 2, 3).
     rows = [_row(symbol="QQQ", ts=f"2026-10-{d:02d} 20:00:00", close=100 + d) for d in (1, 2, 3)]
     rows.append(_row(symbol="QQQ", ts="2026-10-03 13:30:00", close=103, ingested="2026-10-10 00:00:00"))
     frame = pd.DataFrame(rows)
@@ -109,6 +114,7 @@ def test_symbol_stamped_at_20_keeps_its_own_convention() -> None:
 # ── The case a day-dedupe would destroy ──────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 6.
 def test_same_price_ticks_2_seconds_apart_are_all_preserved() -> None:
     """AAPL 2026-10-13 18:52:00..18:52:22: six ticks, identical close.
 
@@ -119,6 +125,7 @@ def test_same_price_ticks_2_seconds_apart_are_all_preserved() -> None:
     separates the two populations.
     """
     base = pd.Timestamp("2026-10-13 18:52:00", tz="UTC")
+    # Trong biểu thức tạo rows, i lần lượt nhận từng phần tử của range(6).
     rows = [
         _row(
             ts=(base + pd.Timedelta(seconds=2 * i)).strftime("%Y-%m-%d %H:%M:%S"),
@@ -139,6 +146,7 @@ def test_same_price_ticks_2_seconds_apart_are_all_preserved() -> None:
     assert len(cleaned) == 6
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 13.
 def test_intraday_ticks_are_all_preserved() -> None:
     """AAPL 2026-10-13: 13 real ticks at 2-second spacing must all survive."""
     rows = []
@@ -162,6 +170,7 @@ def test_intraday_ticks_are_all_preserved() -> None:
     assert len(cleaned) == 13
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 2.
 def test_same_day_different_prices_are_never_merged() -> None:
     """Two bars on one day that moved are two real bars."""
     frame = pd.DataFrame(
@@ -177,6 +186,7 @@ def test_same_day_different_prices_are_never_merged() -> None:
     assert len(cleaned) == 2
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 2.
 def test_one_cent_move_is_not_a_duplicate() -> None:
     """A real one-cent move must not be swallowed by a loose tolerance."""
     frame = pd.DataFrame(
@@ -192,6 +202,7 @@ def test_one_cent_move_is_not_a_duplicate() -> None:
     assert len(cleaned) == 2
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 2.
 def test_different_days_are_never_merged() -> None:
     """Identical prices on different days are different bars."""
     frame = pd.DataFrame(
@@ -207,6 +218,7 @@ def test_different_days_are_never_merged() -> None:
     assert len(cleaned) == 2
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 2.
 def test_different_symbols_are_never_merged() -> None:
     """Same day, same price, different symbol - two legitimate bars."""
     frame = pd.DataFrame(
@@ -222,6 +234,7 @@ def test_different_symbols_are_never_merged() -> None:
     assert len(cleaned) == 2
 
 
+# Bài kiểm thử yêu cầu len(cleaned) bằng 1.
 def test_provider_float_rounding_still_matches() -> None:
     """Two providers round differently; the bar is still the same bar."""
     frame = pd.DataFrame(
@@ -240,6 +253,7 @@ def test_provider_float_rounding_still_matches() -> None:
 # ── Edge cases ────────────────────────────────────────────────────────────
 
 
+# assert yêu cầu điều kiện cleaned.empty đúng để phép kiểm tra này đạt.
 def test_empty_frame_is_handled() -> None:
     empty = pd.DataFrame()
     cleaned, removed = dedupe_same_bars(empty)
@@ -247,6 +261,7 @@ def test_empty_frame_is_handled() -> None:
     assert cleaned.empty
 
 
+# Bài kiểm thử yêu cầu list(cleaned.index) bằng list(frame.index).
 def test_no_duplicates_leaves_frame_untouched() -> None:
     frame = pd.DataFrame([_row(ts=f"2026-10-{d:02d} 13:30:00", close=100 + d) for d in (1, 2, 3)])
 
@@ -257,6 +272,7 @@ def test_no_duplicates_leaves_frame_untouched() -> None:
     assert list(cleaned.index) == list(frame.index)
 
 
+# Bài kiểm thử yêu cầu len(dups) bằng 1.
 def test_find_same_bar_duplicates_returns_droppable_subset() -> None:
     frame = pd.DataFrame(
         [
@@ -274,11 +290,13 @@ def test_find_same_bar_duplicates_returns_droppable_subset() -> None:
 # ── Integration with the layers ──────────────────────────────────────────
 
 
+# Chuyển kết quả của LocalStorageBackend về nơi gọi hàm.
 @pytest.fixture
 def tmp_storage(tmp_path: Path) -> LocalStorageBackend:
     return LocalStorageBackend(root=tmp_path)
 
 
+# Bài kiểm thử yêu cầu len(stored) bằng 1.
 def test_bronze_append_does_not_store_the_restamped_duplicate(tmp_storage: LocalStorageBackend) -> None:
     """The re-stamped session must not reach storage a second time."""
     bronze = BronzeLayer(storage=tmp_storage)
@@ -294,6 +312,7 @@ def test_bronze_append_does_not_store_the_restamped_duplicate(tmp_storage: Local
     assert stored.iloc[0]["timestamp"] == pd.Timestamp("2026-10-09 13:30:00", tz="UTC")
 
 
+# Bài kiểm thử yêu cầu quality['record_count'] bằng 1.
 def test_silver_collapses_the_restamped_duplicate(tmp_storage: LocalStorageBackend) -> None:
     """Silver must report the collapse in its quality report.
 
@@ -317,6 +336,8 @@ def test_silver_collapses_the_restamped_duplicate(tmp_storage: LocalStorageBacke
     assert quality["record_count"] == 1
 
 
+# assert yêu cầu điều kiện bar['volume'] == sum((18000.0 + i * 100 for i in range(13))) đúng để phép kiểm
+# tra này đạt.
 def test_silver_collapses_intraday_ticks_into_one_daily_bar(tmp_storage: LocalStorageBackend) -> None:
     """Silver must collapse real intraday ticks into ONE daily bar.
 
@@ -339,6 +360,7 @@ def test_silver_collapses_intraday_ticks_into_one_daily_bar(tmp_storage: LocalSt
     silver = SilverLayer(storage=tmp_storage)
 
     base = pd.Timestamp("2026-10-13 18:44:14", tz="UTC")
+    # Trong biểu thức tạo rows, i lần lượt nhận từng phần tử của range(13).
     rows = [
         _row(
             ts=(base + pd.Timedelta(seconds=2 * i)).strftime("%Y-%m-%d %H:%M:%S"),
@@ -367,6 +389,7 @@ def test_silver_collapses_intraday_ticks_into_one_daily_bar(tmp_storage: LocalSt
     assert bar["volume"] == sum(18_000.0 + i * 100 for i in range(13))
 
 
+# Bài kiểm thử yêu cầu quality['same_bar_count'] bằng 0.
 def test_silver_drops_same_timestamp_rows_by_its_existing_rule(tmp_storage: LocalStorageBackend) -> None:
     """Document the pre-existing behaviour that same-timestamp rows collapse.
 

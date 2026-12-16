@@ -27,6 +27,7 @@ if str(ROOT) not in sys.path:
 from app.core.logging_config import setup_logging  # noqa: E402
 
 
+# Trong thân hàm có lời gọi print(f'[backfill] {summary.as_dict()}').
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="linear_regression")
@@ -44,5 +45,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

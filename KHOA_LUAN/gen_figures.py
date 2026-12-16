@@ -43,6 +43,7 @@ F_GRAY = "#F5F5F5"
 
 
 # ---------------------------------------------------------------- helpers
+# Trả về 4 giá trị theo thứ tự x, y, w, h.
 def box(ax, x, y, w, h, text="", fc=C_WHITE, ec=C_BORDER, fs=9, bold=False,
         tc=C_TEXT, lw=1.0, rounding=0.008, zorder=2, ls="-"):
     p = FancyBboxPatch((x, y), w, h,
@@ -57,6 +58,7 @@ def box(ax, x, y, w, h, text="", fc=C_WHITE, ec=C_BORDER, fs=9, bold=False,
     return (x, y, w, h)
 
 
+# Biến a giữ kết quả được chuyển về nơi gọi.
 def arrow(ax, p1, p2, color="#6C8EBF", lw=1.0, rad=0.0, ls="-", zorder=1,
           head=10):
     a = FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=head,
@@ -67,6 +69,7 @@ def arrow(ax, p1, p2, color="#6C8EBF", lw=1.0, rad=0.0, ls="-", zorder=1,
     return a
 
 
+# Trong thân hàm có lời gọi ax.text trong khối xử lý.
 def label(ax, x, y, text, fs=8, color=C_MUTED, ha="center", va="center",
           bold=False, rot=0, zorder=5, style="normal"):
     ax.text(x, y, text, ha=ha, va=va, fontsize=fs, color=color, rotation=rot,
@@ -74,6 +77,7 @@ def label(ax, x, y, text, fs=8, color=C_MUTED, ha="center", va="center",
             linespacing=1.25, style=style)
 
 
+# Trả về 2 giá trị theo thứ tự fig, ax.
 def newfig(w=10.5, h=5.6):
     fig, ax = plt.subplots(figsize=(w, h), facecolor="white")
     ax.set_xlim(0, 100)
@@ -83,6 +87,7 @@ def newfig(w=10.5, h=5.6):
     return fig, ax
 
 
+# Trong thân hàm có lời gọi ax.text trong khối xử lý.
 def title(ax, text, y=96, fs=12, sub=None):
     ax.text(50, y, text, ha="center", va="center", fontsize=fs,
             fontweight="bold", color=C_TEXT, zorder=6)
@@ -91,11 +96,13 @@ def title(ax, text, y=96, fs=12, sub=None):
                 color=C_MUTED, zorder=6)
 
 
+# Trong thân hàm có lời gọi ax.text trong khối xử lý.
 def caption(ax, text, y=3.4, fs=8.2, color=C_MUTED):
     ax.text(50, y, text, ha="center", va="center", fontsize=fs, color=color,
             zorder=6, style="italic")
 
 
+# Trong thân hàm có lời gọi print('saved', os.path.basename(path)).
 def save(fig, name, dpi=220):
     path = os.path.join(OUT, name)
     fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor="white",
@@ -104,6 +111,7 @@ def save(fig, name, dpi=220):
     print("saved", os.path.basename(path))
 
 
+# Trong thân hàm có lời gọi label trong khối xử lý.
 def band(ax, x, y, w, h, text, color, sub=None, strip=4.0):
     """Khung nhom: tieu de nam TREN dai mau, noi dung ben trong khong de len dai."""
     box(ax, x, y, w, h, "", fc=C_BG, ec=color, lw=1.5)
@@ -114,6 +122,7 @@ def band(ax, x, y, w, h, text, color, sub=None, strip=4.0):
 
 # ================================================================ Hinh 1
 # Kien truc tong the - 4 khoi, tach ro rang
+# Trong thân hàm có lời gọi save(fig, 'fig01_kien_truc_tong_the.png').
 def fig_architecture():
     fig, ax = newfig(10.8, 5.4)
     title(ax, "Kiến trúc tổng thể hệ thống Anchor")
@@ -161,6 +170,7 @@ def fig_architecture():
 
 # ================================================================ Hinh 1b (moi)
 # Kien truc phan tang - dung cho chuong 4 (thay cho Hinh 6 trung)
+# Vòng for lấy lần lượt từng phần tử trong enumerate(steps) và gán vào (i, t) để xử lý.
 def fig_deployment():
     fig, ax = newfig(10.8, 5.0)
     title(ax, "Kiến trúc triển khai")
@@ -186,6 +196,7 @@ def fig_deployment():
 
 # ================================================================ Hinh 2
 # Luong du lieu 3 tang
+# Vòng for lấy lần lượt từng phần tử trong cols và gán vào (x, fc, ec, name, body) để xử lý.
 def fig_dataflow():
     fig, ax = newfig(10.8, 5.2)
     title(ax, "Luồng dữ liệu ba tầng Medallion")
@@ -225,6 +236,7 @@ def _stick(ax, x, y, name, sub=""):
         label(ax, x, y - 4.0, sub, fs=6.4, color=C_MUTED)
 
 
+# Trả về 2 giá trị theo thứ tự x, y.
 def _oval(ax, x, y, w, h, text):
     from matplotlib.patches import Ellipse
     e = Ellipse((x, y), w, h, facecolor=F_BLUE, edgecolor="#6C8EBF", lw=1.0, zorder=3)
@@ -260,13 +272,16 @@ def fig_usecase():
         "score": (62, 12, 22, 8, "Chấm điểm DB"),
     }
     pos = {}
+    # items() lấy từng cặp khóa và giá trị của ovals để gán vào (k, (x, y, w, h, t)).
     for k, (x, y, w, h, t) in ovals.items():
         _oval(ax, x, y, w, h, t)
         pos[k] = (x, y)
 
+    # Trong thân hàm có lời gọi ax.plot trong khối xử lý.
     def assoc(a, b):
         ax.plot([a[0], b[0]], [a[1], b[1]], color="#000000", lw=0.9, zorder=1)
 
+    # Trong thân hàm có lời gọi label trong khối xử lý.
     def stereo(p1, p2, text, color="#000000"):
         a = FancyArrowPatch(p1, p2, arrowstyle="-|>", mutation_scale=9,
                             linewidth=0.9, color=color, linestyle=(0, (4, 2.5)),
@@ -302,6 +317,7 @@ def fig_usecase():
 
 # ================================================================ Hinh 4
 # Timeline backtest
+# Vòng for lấy lần lượt từng phần tử trong range(n) và gán vào i để xử lý.
 def fig_backtest_timeline():
     fig, ax = newfig(13.2, 6.6)
     title(ax, "Nguyên tắc thực thi ở bar kế tiếp và cơ chế chống nhìn thấy tương lai",
@@ -312,6 +328,7 @@ def fig_backtest_timeline():
     w = (x1 - x0) / n
     for i in range(n):
         x = x0 + i * w
+        # Python xét i < 8 rồi chỉ tính nhánh được chọn để gán cho c.
         c = "#EAF2FB" if i < 8 else "#FDE7E9"
         ec = "#5B7FA6" if i < 8 else "#C08A8A"
         box(ax, x + 0.5, 58, w - 1.0, 8.5, f"t{i}", fc=c, ec=ec, fs=8)
@@ -349,6 +366,7 @@ def fig_backtest_timeline():
 
 # ================================================================ Hinh 5
 # Walk-forward
+# Trong thân hàm có lời gọi save(fig, 'fig05_walk_forward.png').
 def fig_walkforward():
     fig, ax = newfig(13.2, 6.8)
     title(ax, "Cơ chế kiểm định walk-forward: huấn luyện rồi kiểm tra trên dữ liệu chưa từng thấy",
@@ -391,6 +409,8 @@ def fig_walkforward():
 
 # ================================================================ Hinh 6
 # Ba lop chong ro ri
+# Vòng for lấy lần lượt từng phần tử trong enumerate(layers) và gán vào (i, (name, col, items, files)) để
+# xử lý.
 def fig_leakage():
     fig, ax = newfig(13.2, 6.8)
     title(ax, "Ba lớp bảo vệ chống rò rỉ dữ liệu (look-ahead bias)",
@@ -432,6 +452,7 @@ def fig_leakage():
 
 # ================================================================ Hinh 12
 # Luu do AI agent
+# Vòng for lấy lần lượt từng phần tử trong enumerate(steps) và gán vào (i, (t, s, fc, ec)) để xử lý.
 def fig_agent():
     fig, ax = newfig(13.2, 7.0)
     title(ax, "Trợ lý: câu hỏi → công cụ kho → câu trả lời",
@@ -483,6 +504,7 @@ def fig_agent():
 
 # ================================================================ Hinh 13
 # Lich chay tu dong
+# Vòng for lấy lần lượt từng phần tử trong marks và gán vào (x, t, s) để xử lý.
 def fig_scheduler():
     fig, ax = newfig(13.2, 6.6)
     title(ax, "Lịch cron tùy chọn và vòng lặp đóng kiểm chứng dự báo",
@@ -536,6 +558,7 @@ def fig_scheduler():
 
 # ================================================================ Hinh 14
 # Cong chat luong du lieu
+# Vòng for lấy lần lượt từng phần tử trong enumerate(checks) và gán vào (i, (t, s, c)) để xử lý.
 def fig_quality():
     fig, ax = newfig(13.2, 6.8)
     title(ax, "Cổng chất lượng dữ liệu (Quality Gate): bảy lớp kiểm tra tự động",
@@ -579,6 +602,7 @@ def fig_quality():
     save(fig, "fig14_cong_chat_luong_du_lieu.png")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     fig_architecture()
     fig_deployment()

@@ -48,6 +48,7 @@ _BACKLOG = 64
 _CHUNK = 65536
 
 
+# Vòng for lấy lần lượt từng phần tử trong (src, dst) và gán vào sock để xử lý.
 def _pump(src: socket.socket, dst: socket.socket) -> None:
     """Copy bytes in one direction until either side closes."""
     try:
@@ -66,6 +67,7 @@ def _pump(src: socket.socket, dst: socket.socket) -> None:
                 pass
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def _handle(host_port: int, guest_port: int) -> None:
     """Accept connections forever and relay each one to the guest port."""
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -82,6 +84,8 @@ def _handle(host_port: int, guest_port: int) -> None:
         threading.Thread(target=_session, args=(client, guest_port, addr), daemon=True).start()
 
 
+# Vòng for lấy lần lượt từng phần tử trong ((client, upstream), (upstream, client)) và gán vào (a, b) để
+# xử lý.
 def _session(client: socket.socket, guest_port: int, addr: tuple) -> None:
     try:
         upstream = socket.create_connection(("127.0.0.1", guest_port), timeout=10)
@@ -97,6 +101,7 @@ def _session(client: socket.socket, guest_port: int, addr: tuple) -> None:
         threading.Thread(target=_pump, args=(a, b), daemon=True).start()
 
 
+# Vòng for lấy lần lượt từng phần tử trong sys.argv[1:] và gán vào arg để xử lý.
 def main() -> int:
     forwards = DEFAULT_FORWARDS
     if len(sys.argv) > 1:
@@ -118,5 +123,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

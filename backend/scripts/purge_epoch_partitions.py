@@ -67,6 +67,7 @@ EPOCH_BEFORE = pd.Timestamp("2000-01-01", tz="UTC")
 EPOCH_YEAR = "1970"
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def epoch_partitions(storage: MinioStorageBackend, layer: str) -> list[tuple[str, str]]:
     """Return (symbol, key) for every year=1970 partition in ``layer``."""
     found: list[tuple[str, str]] = []
@@ -82,6 +83,7 @@ def epoch_partitions(storage: MinioStorageBackend, layer: str) -> list[tuple[str
     return sorted(found)
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Actually delete (default is a dry run).")
@@ -121,6 +123,7 @@ def main() -> int:
                              "rows": 0, "bad": 0, "good": 0})
                 continue
 
+            # Python xét 'timestamp' in frame.columns rồi chỉ tính nhánh được chọn để gán cho col.
             col = "timestamp" if "timestamp" in frame.columns else None
             if col is None:
                 print(f"  {layer} {key}: no timestamp column - refusing to touch")
@@ -149,6 +152,8 @@ def main() -> int:
         return 1
 
     for layer in LAYERS:
+        # Trong biểu thức tạo rows, p lần lượt nhận từng phần tử của plan. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         rows = [p for p in plan if p["layer"] == layer]
         if not rows:
             continue
@@ -198,5 +203,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

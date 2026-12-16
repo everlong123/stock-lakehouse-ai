@@ -21,6 +21,8 @@ print('=== FONT ===')
 for name, cnt in sorted(fonts.items()):
     print('  %-40s %d' % (name, cnt))
 
+# Trong biểu thức tạo non_tnr, n lần lượt nhận từng phần tử của fonts. Phần if giữ lại các phần tử thỏa
+# điều kiện.
 non_tnr = [n for n in fonts if 'TimesNewRoman' not in n.replace(' ', '')]
 if non_tnr:
     print('  !! Co font khong phai Times New Roman:', non_tnr)

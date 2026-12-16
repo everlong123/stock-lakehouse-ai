@@ -28,10 +28,13 @@ EPOCH_SYMBOLS = [
 ]
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('bronze', 'silver', 'gold') và gán vào layer để xử lý.
 def main() -> None:
     st = MinioStorageBackend()
 
     for layer in ("bronze", "silver", "gold"):
+        # Trong biểu thức tạo keys, k lần lượt nhận từng phần tử của st.list_objects(layer). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         keys = [k for k in st.list_objects(layer)
                 if "_errors/" not in k and not k.startswith("_errors/")]
         print(f"===== {layer} =====")
@@ -61,6 +64,7 @@ def main() -> None:
                 if bad:
                     detail.append(f"{k}: {bad} bad / {good} good")
 
+            # Python xét bad_total rồi chỉ tính nhánh được chọn để gán cho flag.
             flag = "EPOCH" if bad_total else "clean"
             print(f"  {sym:6s} {flag:5s} partitions={len(sym_keys):3d} "
                   f"bad_rows={bad_total:5d} good_rows={good_total:6d}")
@@ -71,5 +75,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

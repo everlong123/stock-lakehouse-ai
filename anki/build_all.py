@@ -71,6 +71,7 @@ def main() -> int:
 
     for path in content_files:
         payload = load_content(path)
+        # Tra 'deck' trong payload. Nếu thiếu khóa, slug nhận ''.
         slug = payload.get("deck", "")
         notes = payload.get("notes", [])
 
@@ -108,5 +109,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

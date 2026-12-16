@@ -17,6 +17,8 @@ class BaseForecastModel(ABC):
     # Tên mặc định giúp nhận diện loại mô hình; lớp con có thể ghi đè.
     model_name: str = "base"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.is_fitted, self.feature_names,
+    # self.metadata.
     def __init__(self) -> None:
         # Theo dõi trạng thái huấn luyện, tên đặc trưng và thông tin mô hình.
         self.is_fitted: bool = False

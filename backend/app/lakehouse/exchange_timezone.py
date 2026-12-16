@@ -111,6 +111,7 @@ def session_day_of(timestamp: Any, symbol: Any = None) -> date | None:
         return stamp.date()
 
 
+# Biến days giữ kết quả được chuyển về nơi gọi.
 def session_days(working: pd.DataFrame) -> pd.Series:
     """The trading day of every row of ``working``.
 

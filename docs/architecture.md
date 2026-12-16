@@ -120,7 +120,7 @@ flowchart TD
 ```
 
 - DAG chạy 08:30 và 21:30 UTC từ thứ Hai tới thứ Sáu, tương ứng 15:30 cùng ngày và 04:30 hôm sau ở Việt Nam. `catchup=False`, tối đa một lượt DAG hoạt động, mỗi tác vụ được thử lại một lần sau 10 phút.
-- Các mũi tên thể hiện điều kiện bắt đầu. `SequentialExecutor` chạy từng tác vụ. Thứ tự giữa ba tác vụ phía sau phụ thuộc bộ lập lịch. Mỗi tác vụ chạy lệnh `scripts/run_scheduled_job.py` trong container riêng qua `DockerOperator`.
+- Các mũi tên thể hiện điều kiện bắt đầu. `LocalExecutor` chạy tác vụ ở tiến trình riêng với `parallelism=1` để scheduler tiếp tục cập nhật heartbeat. Thứ tự giữa ba tác vụ phía sau phụ thuộc bộ lập lịch. Mỗi tác vụ chạy lệnh `scripts/run_scheduled_job.py` trong container riêng qua `DockerOperator`.
 - `AUTO_PREDICT_ENABLED=false` tắt dự báo trong `eod`. `universe_forecast --no-train` dùng mô hình có sẵn. Nếu EOD lỗi một phần, tác vụ này vẫn xét từng mã và `quality_gate` vẫn thu thập bằng chứng. `walk_forward` đòi hỏi EOD thành công. Trạng thái lỗi ở một tác vụ cuối khiến lượt DAG thất bại.
 - `quality_gate` lưu thời điểm kiểm tra, chi tiết lỗi và mẫu đối chiếu. Trạng thái `warning` cho phép tác vụ kết thúc thành công. `failed` và `unavailable` làm tác vụ trả mã lỗi. Kết quả này không tự thu hồi dự báo. Báo cáo walk-forward thiếu cửa sổ ghép cặp hoặc có lỗi không thay thế báo cáo hợp lệ của chiến lược đó.
 
@@ -133,17 +133,17 @@ flowchart TB
   end
   subgraph WSL2
     D["Airflow · 8088"] -->|DockerOperator| J["Container tác vụ"]
-    D --> DB["SQLite · metadata Airflow"]
-    DB --> T["airflow-status"]
+    D -->|schema airflow| M["MySQL · 3306"]
+    M -->|chỉ đọc schema airflow| T["airflow-status"]
     J --> L["MinIO · 9000"]
-    J --> M["MySQL · 3306"]
+    J -->|schema stock_lakehouse| M
   end
   T -->|airflow.json| A
   A -->|9000| L
   A -->|3307| M
 ```
 
-Dịch vụ `airflow-status` đọc SQLite mỗi 15 giây và thay thế tệp trạng thái trong thư mục dùng chung. API đọc tệp này để hiển thị mã lượt chạy và trạng thái tác vụ. Báo cáo chất lượng có thời điểm kiểm tra riêng. Đối chiếu [DAG](../orchestration/dags/lakehouse_daily.py), [dịch vụ trạng thái](../orchestration/status.py) và [launcher](../start-all.ps1).
+Dịch vụ `airflow-status` dùng tài khoản chỉ đọc để lấy trạng thái từ MySQL mỗi 15 giây và thay thế tệp trạng thái trong thư mục dùng chung. API đọc tệp này để hiển thị mã lượt chạy và trạng thái tác vụ. Báo cáo chất lượng có thời điểm kiểm tra riêng. Đối chiếu [DAG](../orchestration/dags/lakehouse_daily.py), [dịch vụ trạng thái](../orchestration/status.py) và [launcher](../start-all.ps1).
 
 ---
 

@@ -2,6 +2,8 @@
 import { cn } from "@/lib/utils";
 import { changeClass } from "@/utils/format";
 
+// Kiểu KeyStat mô tả dữ liệu có các trường như label, value, tone. TypeScript dùng mô tả này để kiểm
+// tra cách truyền và đọc dữ liệu.
 export interface KeyStat {
   label: string;
   value: string;
@@ -35,6 +37,8 @@ export interface KeyStat {
   hint?: string;
 }
 
+// Kiểu KeyStatisticsProps mô tả dữ liệu có các trường như title, stats, className. TypeScript dùng mô
+// tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface KeyStatisticsProps {
   title: string;
   stats: KeyStat[];

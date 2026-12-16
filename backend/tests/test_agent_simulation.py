@@ -6,10 +6,12 @@ from app.agent import agent
 from app.agent.simulation import capital_for
 
 
+# Chuyển kết quả của agent.StockAnalysisAgent về nơi gọi hàm.
 @pytest.fixture
 def assistant(monkeypatch):
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset())
 
+    # Bài kiểm thử yêu cầu name bằng 'run_backtest'.
     def simulate(name, args):
         assert name == "run_backtest"
         return dict(**args, final_capital=3428.88, total_return=2.42888, win_rate=1,
@@ -21,6 +23,7 @@ def assistant(monkeypatch):
     return agent.StockAnalysisAgent()
 
 
+# Bài kiểm thử yêu cầu 'mặc định' nằm trong response['assistant_message'].
 def test_user_example_uses_selected_apple_and_explicit_capital(assistant):
     response = assistant.reply("mô phỏng giao dịch appl với 1k đô đi", "AAPL")
     assert response["answer_source"] == "local"
@@ -31,6 +34,7 @@ def test_user_example_uses_selected_apple_and_explicit_capital(assistant):
     assert "mặc định" in response["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu fragment nằm trong response['assistant_message'].
 def test_explicit_rsi_reports_percentages_and_money(assistant):
     response = assistant.reply("mô phỏng RSI AAPL với 1.000 USD", "MSFT")
     assert response["tools"][0]["tool_arguments"]["strategy"] == "rsi_strategy"
@@ -39,6 +43,7 @@ def test_explicit_rsi_reports_percentages_and_money(assistant):
         assert fragment in response["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu capital_for(text, symbol) bằng expected.
 @pytest.mark.parametrize("text, symbol, expected", [
     ("với 1,5k đô", "AAPL", 1500), ("$1,000", "AAPL", 1000),
     ("vốn 25 triệu đồng", "FPT", 25000000), ("với 1000", "MSFT", 1000),
@@ -48,6 +53,7 @@ def test_capital(text, symbol, expected):
     assert capital_for(text, symbol) == expected
 
 
+# assert yêu cầu điều kiện not response['tools'] đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize("request_text", [
     "appl với 1k đô", "AAPL với 0 USD", "AAPL với -2 USD", "FPT với 1k đô",
     "AAPL với 10 triệu đồng", "AAPL với 1000 ₫", "AAPL 1k hay 2k đô",

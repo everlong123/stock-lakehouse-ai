@@ -30,6 +30,7 @@ from app.database.session import get_engine
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi logger.info('Database %s is ready.', settings.mysql_database).
 def create_database_if_needed() -> None:
     admin_url = (
         f"mysql+pymysql://{settings.mysql_user}:{settings.mysql_password}"
@@ -48,6 +49,7 @@ def create_database_if_needed() -> None:
     logger.info("Database %s is ready.", settings.mysql_database)
 
 
+# Trong thân hàm có lời gọi cfg.set_main_option('sqlalchemy.url', settings.sqlalchemy_url).
 def run_migrations() -> None:
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("sqlalchemy.url", settings.sqlalchemy_url)
@@ -65,6 +67,7 @@ def run_migrations() -> None:
         logger.info("Tables created and Alembic stamped at head.")
 
 
+# Tạo cơ sở dữ liệu nếu cần rồi chạy các bước cập nhật cấu trúc bảng.
 def main() -> None:
     try:
         create_database_if_needed()
@@ -80,5 +83,6 @@ def main() -> None:
         raise SystemExit(1) from exc
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

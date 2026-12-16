@@ -1,0 +1,40 @@
+{
+  "samples": 414438,
+  "symbols": 964,
+  "epochs": 4,
+  "benchmark_symbols": [
+    "FPT",
+    "VCB",
+    "AAPL",
+    "MSFT"
+  ],
+  "label_end": "2026-12-15",
+  "features": [
+    "return_1",
+    "return_5",
+    "return_10",
+    "return_20",
+    "gap",
+    "drawdown_20",
+    "distance_high_20",
+    "distance_low_20",
+    "relative_volume",
+    "range_pct",
+    "atr_14_pct",
+    "volatility_20",
+    "chaikin_money_flow_20",
+    "market_return",
+    "advance_share",
+    "decline_share",
+    "relative_return",
+    "beta_20",
+    "correlation_20"
+  ],
+  "horizons": [
+    1,
+    5,
+    10,
+    20
+  ],
+  "seed": 42
+}

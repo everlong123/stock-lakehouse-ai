@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.lakehouse.session import canonicalize_daily_sessions  # noqa: E402
 
 
+# Biến row giữ kết quả được chuyển về nơi gọi.
 def _row(ts: str, close: float, source: str, volume: float = 100.0, **extra) -> dict:
     row = {
         "symbol": "AAPL",
@@ -32,6 +33,7 @@ def _row(ts: str, close: float, source: str, volume: float = 100.0, **extra) -> 
     return row
 
 
+# Bài kiểm thử yêu cầu out.iloc[0]['close'] bằng 341.27.
 def test_single_session_bar_is_untouched():
     frame = pd.DataFrame([_row("2026-10-20 13:30", 341.27, "yahoo_http")])
     out, report = canonicalize_daily_sessions(frame)
@@ -40,6 +42,7 @@ def test_single_session_bar_is_untouched():
     assert out.iloc[0]["close"] == 341.27
 
 
+# Bài kiểm thử yêu cầu out.iloc[0]['close'] bằng 341.27.
 def test_restamped_session_copy_is_dropped():
     """The settled 20:00 copy of a session must not become a second candle."""
     frame = pd.DataFrame([
@@ -54,6 +57,7 @@ def test_restamped_session_copy_is_dropped():
     assert out.iloc[0]["close"] == 341.27
 
 
+# Bài kiểm thử yêu cầu bar['volume'] bằng 15.0.
 def test_intraday_ticks_are_aggregated_into_one_daily_bar():
     frame = pd.DataFrame([
         _row("2026-10-23 08:00", 10.0, "vn_rest", volume=5.0),
@@ -72,6 +76,7 @@ def test_intraday_ticks_are_aggregated_into_one_daily_bar():
     assert bar["volume"] == 15.0    # summed
 
 
+# Bài kiểm thử yêu cầu report['duplicate_session_rows_dropped'] bằng 2.
 def test_session_bar_wins_over_intraday_rows_of_the_same_day():
     frame = pd.DataFrame([
         _row("2026-10-23 13:30", 100.0, "yahoo_http", volume=1000.0),
@@ -85,6 +90,7 @@ def test_session_bar_wins_over_intraday_rows_of_the_same_day():
     assert report["duplicate_session_rows_dropped"] == 2
 
 
+# Bài kiểm thử yêu cầu len(out) bằng 3.
 def test_distinct_days_are_all_kept():
     frame = pd.DataFrame([
         _row("2026-10-19 13:30", 100.0, "yahoo_http"),
@@ -100,6 +106,7 @@ def test_distinct_days_are_all_kept():
     ]
 
 
+# Bài kiểm thử yêu cầu out.iloc[1]['timestamp'].hour bằng 14.
 def test_dst_transition_keeps_both_stamps():
     """EDT (13:30) and EST (14:30) stamps are both legitimate."""
     frame = pd.DataFrame([
@@ -112,6 +119,7 @@ def test_dst_transition_keeps_both_stamps():
     assert out.iloc[1]["timestamp"].hour == 14
 
 
+# Bài kiểm thử yêu cầu report['rows_out'] bằng 0.
 def test_empty_frame_is_safe():
     frame = pd.DataFrame(columns=[
         "symbol", "timestamp", "open", "high", "low", "close", "volume", "source",
@@ -121,6 +129,7 @@ def test_empty_frame_is_safe():
     assert report["rows_out"] == 0
 
 
+# assert yêu cầu điều kiện out['timestamp'].is_monotonic_increasing đúng để phép kiểm tra này đạt.
 def test_output_is_sorted_by_timestamp():
     frame = pd.DataFrame([
         _row("2026-10-21 13:30", 102.0, "yahoo_http"),
@@ -131,6 +140,7 @@ def test_output_is_sorted_by_timestamp():
     assert out["timestamp"].is_monotonic_increasing
 
 
+# Bài kiểm thử yêu cầu list(out.columns) bằng list(frame.columns).
 def test_original_column_order_is_preserved():
     frame = pd.DataFrame([
         _row("2026-10-20 13:30", 100.0, "yahoo_http"),
@@ -140,6 +150,7 @@ def test_original_column_order_is_preserved():
     assert list(out.columns) == list(frame.columns)
 
 
+# Bài kiểm thử yêu cầu pd.Timestamp('2024-12-14').date() nằm trong days.
 def test_aggregated_bar_keeps_its_own_year_and_month():
     """Regression: the aggregated bar must not inherit the frame's first month.
 
@@ -158,6 +169,7 @@ def test_aggregated_bar_keeps_its_own_year_and_month():
     assert pd.Timestamp("2024-12-14").date() in days
 
 
+# Bài kiểm thử yêu cầu bar['close'] bằng 9.8.
 def test_intraday_aggregate_uses_first_and_last_tick_not_frame_order():
     frame = pd.DataFrame([
         _row("2026-10-23 08:02", 9.8, "vn_rest"),

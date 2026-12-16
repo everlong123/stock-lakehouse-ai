@@ -60,6 +60,7 @@ def _reference_close(gold: pd.DataFrame) -> float | None:
     return float(closes.iloc[-1])
 
 
+# Ở nhánh có return, chuyển kết quả của session_day_of về nơi gọi hàm.
 def session_date(timestamp: Any, symbol: str | None = None) -> Any:
     """The trading day a forecast timestamp belongs to."""
     if not timestamp:
@@ -73,6 +74,7 @@ def session_date(timestamp: Any, symbol: str | None = None) -> Any:
         return None
 
 
+# Khi gọi describe_input_lag, giá trị truyền vào được gắn với lag theo chữ ký hàm.
 def describe_input_lag(lag: int) -> str:
     """Plain-language reason when Gold is behind the session being predicted."""
     if lag <= 0:
@@ -132,6 +134,7 @@ def staleness_days(gold: pd.DataFrame, target_session: Any) -> int | None:
         if target.tzinfo is None:
             target = target.tz_localize("UTC")
         target_day = target.date()
+        # Python xét 'symbol' in gold.columns rồi chỉ tính nhánh được chọn để gán cho symbol.
         symbol = str(gold["symbol"].iloc[-1]) if "symbol" in gold.columns else None
         latest_day = session_day_of(latest, symbol)
     except Exception:  # noqa: BLE001
@@ -269,6 +272,7 @@ def next_point(
     }
 
 
+# Duyệt zip(future_sessions, predicted), lần lượt đặt mỗi phần tử vào (ts, value) để tạo kết quả.
 def _arima_future(
     symbol: str,
     gold: pd.DataFrame,

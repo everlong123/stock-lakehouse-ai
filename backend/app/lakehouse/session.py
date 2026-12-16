@@ -105,6 +105,7 @@ PRICE_COLUMNS = ("open", "high", "low", "close")
 _CARRY_COLUMNS = ("adj_close", "volume")
 
 
+# Trả về đúng hoặc sai theo phép so sánh str(source).strip().lower() in DAILY_BAR_SOURCES.
 def _is_daily_bar_source(source: object) -> bool:
     """True when the row's source produces whole-session bars."""
     if source is None or (isinstance(source, float) and pd.isna(source)):
@@ -112,6 +113,7 @@ def _is_daily_bar_source(source: object) -> bool:
     return str(source).strip().lower() in DAILY_BAR_SOURCES
 
 
+# Lấy phần 0 từ sorted(top) làm kết quả.
 def _modal_stamp(stamps: pd.Series) -> str | None:
     """The symbol's dominant time-of-day, breaking ties deterministically.
 
@@ -132,6 +134,7 @@ def _modal_stamp(stamps: pd.Series) -> str | None:
     return sorted(top)[0]
 
 
+# Đổi len(sizes) == len(working) sang giá trị đúng/sai rồi trả về.
 def _is_already_one_row_per_day(working: pd.DataFrame, group_keys: list[str]) -> bool:
     """True when every trading day already holds exactly one daily bar.
 
@@ -184,6 +187,7 @@ def _aggregate_intraday(group: pd.DataFrame) -> dict:
         "close": float(last["close"]),
     }
     volume = pd.to_numeric(ordered["volume"], errors="coerce")
+    # Python xét volume.notna().any() rồi chỉ tính nhánh được chọn để gán cho bar['volume'].
     bar["volume"] = float(volume.sum()) if volume.notna().any() else 0.0
 
     if "adj_close" in ordered.columns:
@@ -194,6 +198,7 @@ def _aggregate_intraday(group: pd.DataFrame) -> dict:
     return bar
 
 
+# Ở nhánh có return, trả về 2 giá trị theo thứ tự working.iloc[0:0].copy(), 0.
 def _canonicalize_daily_only(
     working: pd.DataFrame,
     group_keys: list[str],
@@ -247,6 +252,7 @@ def _canonicalize_daily_only(
         ascending=ascending,
         kind="mergesort",
     )
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào survivors.
     survivors = ordered.drop_duplicates(subset=group_keys, keep="first")
 
     # Rows that belong to a day with a daily bar are redundant except for the
@@ -305,6 +311,8 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
     # in all 19 `.AX` symbols on 15/11/2026. See `exchange_timezone.py`.
     working["_day"] = session_days(working)
     working["_stamp"] = working["timestamp"].dt.strftime("%H:%M")
+    # Python xét 'source' in working.columns rồi chỉ tính nhánh được chọn để gán cho
+    # working['_is_daily_bar'].
     working["_is_daily_bar"] = working["source"].map(_is_daily_bar_source) if "source" in working.columns else True
 
     # The symbol's dominant stamp across ALL its rows, used to stamp the
@@ -334,6 +342,8 @@ def canonicalize_daily_sessions(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict
         out = working.drop(columns=["_day", "_stamp", "_is_daily_bar", "_symbol_stamp"])
         # Restore the original column order so downstream writers see a stable
         # schema, exactly like the slow path does.
+        # Trong biểu thức tạo original_columns, c lần lượt nhận từng phần tử của frame.columns. Phần if
+        # giữ lại các phần tử thỏa điều kiện.
         original_columns = [c for c in frame.columns if c in out.columns]
         out = out.loc[:, original_columns + [c for c in out.columns if c not in original_columns]]
         out = out.sort_values("timestamp").reset_index(drop=True)
@@ -471,6 +481,7 @@ def inclusive_date_end(value: object) -> object:
     return value
 
 
+# Chuyển kết quả của stamp.tz_convert về nơi gọi hàm.
 def as_utc_timestamp(value: object) -> pd.Timestamp:
     """A timezone-aware UTC timestamp from whatever the caller passed.
 
@@ -541,6 +552,7 @@ def slice_window(
     return frame.reset_index(drop=True)
 
 
+# Ở nhánh có return, chuyển kết quả của stamp.date về nơi gọi hàm.
 def session_date(ts: object, symbol: object = None) -> date | None:
     """Return the trading day a stored timestamp belongs to.
 

@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.database.models.backtest_run import BacktestRun
 
 
+# Lớp BacktestRepository gom các thao tác như create, list_history, latest vào cùng một kiểu đối tượng.
 class BacktestRepository:
     """CRUD operations for backtest_runs."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self, session: Session) -> None:
         self.session = session
 

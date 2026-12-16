@@ -44,6 +44,7 @@ DEFAULT_SYMBOLS = [
 CORP_ACTION_FACTORS = (1.15, 1.1, 1.05, 1.2, 1.25, 1.5, 2.0, 3.0, 0.5, 0.75)
 
 
+# Vòng for lấy lần lượt từng phần tử trong DEFAULT_SYMBOLS và gán vào symbol để xử lý.
 def main() -> int:
     setup_logging()
 
@@ -105,6 +106,7 @@ def main() -> int:
         verdict = "OK"
         if median > 1.0005 or median < 0.9995:
             close_to_action = any(abs(median - f) < 0.001 for f in CORP_ACTION_FACTORS)
+            # Python xét close_to_action rồi chỉ tính nhánh được chọn để gán cho verdict.
             verdict = "CORP-ACTION" if close_to_action else "WRONG SCALE"
             (corporate_action if close_to_action else genuinely_wrong).append(symbol)
         elif spread > 0.001:
@@ -123,5 +125,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

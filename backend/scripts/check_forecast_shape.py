@@ -41,6 +41,7 @@ from app.forecasting import light_forecast  # noqa: E402
 from app.lakehouse.gold import GoldLayer  # noqa: E402
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(future, start=1) và gán vào (i, point) để xử lý.
 def analyse(symbol: str, model_name: str, horizon: int = 5) -> None:
     print(f"\n=== {symbol} / {model_name} (horizon {horizon}) ===")
     try:
@@ -127,13 +128,16 @@ def analyse(symbol: str, model_name: str, horizon: int = 5) -> None:
         print(f"  hold-out history unavailable: {exc}")
 
 
+# Vòng for lấy lần lượt từng phần tử trong models và gán vào model_name để xử lý.
 def main() -> int:
+    # Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho symbol.
     symbol = sys.argv[1] if len(sys.argv) > 1 else "AAPL"
     models = sys.argv[2].split(",") if len(sys.argv) > 2 else [
         "linear_regression",
         "arima",
         "lstm",
     ]
+    # Python xét len(sys.argv) > 3 rồi chỉ tính nhánh được chọn để gán cho horizon.
     horizon = int(sys.argv[3]) if len(sys.argv) > 3 else 5
 
     for model_name in models:
@@ -141,5 +145,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

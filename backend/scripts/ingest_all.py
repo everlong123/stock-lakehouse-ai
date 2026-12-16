@@ -51,6 +51,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# Khai báo kiểu dữ liệu IngestConfig. Các thuộc tính như symbols, intervals, lookback_days có kiểu ghi sau
+# dấu hai chấm.
 @dataclass
 class IngestConfig:
     """Configuration for data ingestion."""
@@ -80,6 +82,8 @@ class IngestConfig:
     verbose: bool = True
 
 
+# Khai báo kiểu dữ liệu IngestStats. Các thuộc tính như total_symbols, successful, failed có kiểu ghi sau
+# dấu hai chấm.
 @dataclass
 class IngestStats:
     """Statistics for ingestion run."""
@@ -98,11 +102,13 @@ class IngestStats:
     start_time: datetime = field(default_factory=datetime.now)
     end_time: datetime | None = None
     
+    # Chuyển kết quả của total_seconds về nơi gọi hàm.
     def duration_seconds(self) -> float:
         if self.end_time:
             return (self.end_time - self.start_time).total_seconds()
         return (datetime.now() - self.start_time).total_seconds()
     
+    # Kết quả là từ điển với các khóa như total_symbols, successful, failed, skipped.
     def summary(self) -> dict:
         return {
             "total_symbols": self.total_symbols,
@@ -116,13 +122,16 @@ class IngestStats:
         }
 
 
+# Lớp DataIngestor gom các thao tác như fetch vào cùng một kiểu đối tượng.
 class DataIngestor:
     """Handles stock data fetching with rate limit handling."""
     
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.config, self._provider.
     def __init__(self, config: IngestConfig):
         self.config = config
         self._provider = get_data_provider()  # Uses DATA_SOURCE from settings
     
+    # Vòng for lấy lần lượt từng phần tử trong range(self.config.max_retries) và gán vào attempt để xử lý.
     def fetch(
         self,
         symbol: str,
@@ -159,6 +168,7 @@ class DataIngestor:
         return None
 
 
+# Kết quả là từ điển với các khóa như symbols, intervals, total_rows, total_estimated_mb.
 def estimate_data_size(
     symbols: list[str], 
     intervals: dict[str, int]
@@ -167,6 +177,7 @@ def estimate_data_size(
     estimates = {}
     total_rows = 0
     
+    # items() lấy từng cặp khóa và giá trị của intervals để gán vào (interval, days).
     for interval, days in intervals.items():
         bars_per_day = {
             "1d": 1,
@@ -197,6 +208,7 @@ def estimate_data_size(
     }
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def ingest_symbol_interval(
     symbol: str,
     interval: str,
@@ -254,6 +266,7 @@ def ingest_symbol_interval(
     return result
 
 
+# Biến stats giữ kết quả được chuyển về nơi gọi.
 def run_ingestion(config: IngestConfig) -> IngestStats:
     """Run the full ingestion process."""
     stats = IngestStats()
@@ -284,6 +297,7 @@ def run_ingestion(config: IngestConfig) -> IngestStats:
     
     # Process in batches
     for interval in config.intervals:
+        # Tra interval trong config.lookback_days. Nếu thiếu khóa, lookback nhận 1825.
         lookback = config.lookback_days.get(interval, 1825)
         
         # Filter existing symbols for this interval
@@ -308,6 +322,7 @@ def run_ingestion(config: IngestConfig) -> IngestStats:
         logger.info(f"\n{interval}: Fetching {len(symbols_to_fetch)}/{len(config.symbols)} symbols")
         
         # Process with thread pool
+        # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
         with ThreadPoolExecutor(max_workers=config.batch_size) as executor:
             futures = {}
             
@@ -350,6 +365,7 @@ def run_ingestion(config: IngestConfig) -> IngestStats:
     return stats
 
 
+# Biến stats giữ kết quả được chuyển về nơi gọi.
 def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(description="Ingest stock data from Yahoo Finance")
@@ -370,11 +386,13 @@ def main():
     
     # Determine symbols
     if args.symbols:
+        # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.
         symbols = [s.upper() for s in args.symbols]
     else:
         symbols = ALL_SYMBOLS
     
     # Lookback override
+    # Python xét args.lookback rồi chỉ tính nhánh được chọn để gán cho lookback.
     lookback = {interval: args.lookback for interval in intervals} if args.lookback else None
 
     # Create config (defaults exceed the project's 5-year minimum)
@@ -416,5 +434,6 @@ def main():
     return stats
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

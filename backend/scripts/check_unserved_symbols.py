@@ -40,6 +40,7 @@ from app.lakehouse.silver import SilverLayer  # noqa: E402
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -48,6 +49,7 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('open', 'high', 'low', 'close') và gán vào col để xử lý.
 def inspect(symbol: str) -> None:
     print(f"--- {symbol}")
     bronze = BronzeLayer().read(symbol)
@@ -60,6 +62,7 @@ def inspect(symbol: str) -> None:
     if bronze.empty:
         return
 
+    # Python xét not silver.empty rồi chỉ tính nhánh được chọn để gán cho frame.
     frame = silver if not silver.empty else bronze
     frame = frame.copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
@@ -90,6 +93,7 @@ def inspect(symbol: str) -> None:
     closes = frame["close"]
     median = float(closes.median())
     newest = float(closes.iloc[-1])
+    # Python xét median rồi chỉ tính nhánh được chọn để gán cho ratio.
     ratio = newest / median if median else 0.0
     check(
         f"newest close {newest:.4f} is within 100x of the median {median:.4f}",
@@ -113,7 +117,10 @@ def inspect(symbol: str) -> None:
         )
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main(argv: list[str]) -> int:
+    # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của argv. Phần if giữ lại các phần tử thỏa
+    # điều kiện.
     symbols = [s.strip().upper() for s in argv if s.strip()]
     if not symbols:
         print("usage: check_unserved_symbols.py SYMBOL [SYMBOL ...]")
@@ -131,5 +138,6 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))

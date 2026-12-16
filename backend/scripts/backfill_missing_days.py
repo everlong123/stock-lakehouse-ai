@@ -68,6 +68,7 @@ logger = get_logger(__name__)
 BRONZE_PREFIX = "symbol="
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def bronze_symbols(bronze: BronzeLayer) -> list[str]:
     """Every symbol that exists in the Bronze bucket."""
     symbols: set[str] = set()
@@ -79,12 +80,14 @@ def bronze_symbols(bronze: BronzeLayer) -> list[str]:
     return sorted(symbols)
 
 
+# Đổi stamps.dropna().dt.date sang tập hợp rồi trả về.
 def trading_days(series: pd.Series) -> set:
     """The distinct calendar days covered by a symbol's stored bars."""
     stamps = pd.to_datetime(series, utc=True, errors="coerce")
     return set(stamps.dropna().dt.date)
 
 
+# Biến candidate giữ kết quả được chuyển về nơi gọi.
 def find_gaps(bronze: BronzeLayer, symbol: str, lookback_days: int) -> list:
     """The weekdays inside the symbol's own range that carry no bar.
 
@@ -115,6 +118,7 @@ def find_gaps(bronze: BronzeLayer, symbol: str, lookback_days: int) -> list:
     return candidate
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def fetch_gaps(symbol: str, gaps: list, provider) -> pd.DataFrame:
     """Fetch the missing days for one symbol."""
     if not gaps:
@@ -131,6 +135,7 @@ def fetch_gaps(symbol: str, gaps: list, provider) -> pd.DataFrame:
     return frame[keep].reset_index(drop=True)
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def repair_one(symbol: str, gaps: list, provider, bronze: BronzeLayer) -> dict:
     """Fetch and write the missing days for one symbol. Never raises."""
     result = {"symbol": symbol, "gaps": len(gaps), "written": 0, "error": None}
@@ -157,6 +162,7 @@ def repair_one(symbol: str, gaps: list, provider, bronze: BronzeLayer) -> dict:
     return result
 
 
+# Vòng for lấy lần lượt từng phần tử trong candidates và gán vào symbol để xử lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -176,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
 
     bronze = BronzeLayer()
     if args.symbols:
+        # Trong biểu thức tạo candidates, s lần lượt nhận từng phần tử của args.symbols. Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         candidates = [s.strip().upper() for s in args.symbols if s.strip()]
     else:
         candidates = bronze_symbols(bronze)
@@ -226,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     written_total = 0
     failed: list[dict] = []
 
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         futures = {
             pool.submit(repair_one, symbol, gaps, provider, bronze): symbol
@@ -262,5 +271,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

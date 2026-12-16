@@ -43,33 +43,41 @@ if str(ROOT) not in sys.path:
 from app.core.data_integrity import is_fabricated_symbol  # noqa: E402
 
 
+# assert yêu cầu điều kiện is_fabricated_symbol(symbol) đúng để phép kiểm tra này đạt.
 def test_a_test_fixture_symbol_is_recognised() -> None:
     """The markers that were actually used are recognised."""
     for symbol in ("TST0", "TST199", "TEST-AAPL", "DEMO1", "MOCK_1", "FAKE", "dummy"):
         assert is_fabricated_symbol(symbol), f"{symbol} should be rejected"
 
 
+# assert yêu cầu điều kiện not is_fabricated_symbol(symbol) đúng để phép kiểm tra này đạt.
 def test_a_real_ticker_is_not_treated_as_a_fixture() -> None:
     """No real listing starts with one of the markers."""
     for symbol in ("AAPL", "VCB", "BRK-B", "MSFT", "7203.T", "0700.HK", "BTC-USD"):
         assert not is_fabricated_symbol(symbol), f"{symbol} should be allowed"
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi ValueError như dự kiến.
 def test_the_write_path_refuses_a_fabricated_symbol() -> None:
     """A forecast for a symbol that does not exist cannot be stored."""
     from app.database.repositories.prediction_repository import PredictionRepository
 
+    # Lớp _FakeSession gom các thao tác như scalars, add vào cùng một kiểu đối tượng.
     class _FakeSession:
         """Just enough of a session to reach the guard."""
 
+        # Làm kiểm thử thất bại nếu chương trình truy vấn cơ sở dữ liệu trước khi chặn dữ liệu không
+        # hợp lệ.
         def scalars(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the database is touched")
 
+        # Làm kiểm thử thất bại nếu chương trình định ghi dòng lẽ ra phải bị chặn.
         def add(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the row is added")
 
     repository = PredictionRepository(_FakeSession())  # type: ignore[arg-type]
 
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh ValueError.
     with pytest.raises(ValueError, match="not a market ticker"):
         repository.upsert(
             {
@@ -86,6 +94,7 @@ def test_the_write_path_refuses_a_fabricated_symbol() -> None:
         )
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi ValueError như dự kiến.
 def test_the_write_path_refuses_a_negative_price() -> None:
     """A forecast below zero cannot be stored.
 
@@ -97,12 +106,16 @@ def test_the_write_path_refuses_a_negative_price() -> None:
     """
     from app.database.repositories.prediction_repository import PredictionRepository
 
+    # Lớp _FakeSession gom các thao tác như scalars, add vào cùng một kiểu đối tượng.
     class _FakeSession:
         """Just enough of a session to reach the guard."""
 
+        # Làm kiểm thử thất bại nếu chương trình truy vấn cơ sở dữ liệu trước khi chặn dữ liệu không
+        # hợp lệ.
         def scalars(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the database is touched")
 
+        # Làm kiểm thử thất bại nếu chương trình định ghi dòng lẽ ra phải bị chặn.
         def add(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the row is added")
 
@@ -124,6 +137,7 @@ def test_the_write_path_refuses_a_negative_price() -> None:
         )
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi ValueError như dự kiến.
 def test_the_write_path_refuses_a_scale_mismatch() -> None:
     """A forecast that is orders of magnitude off its anchor cannot be stored.
 
@@ -133,10 +147,14 @@ def test_the_write_path_refuses_a_scale_mismatch() -> None:
     """
     from app.database.repositories.prediction_repository import PredictionRepository
 
+    # Lớp _FakeSession gom các thao tác như scalars, add vào cùng một kiểu đối tượng.
     class _FakeSession:
+        # Làm kiểm thử thất bại nếu chương trình truy vấn cơ sở dữ liệu trước khi chặn dữ liệu không
+        # hợp lệ.
         def scalars(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the database is touched")
 
+        # Làm kiểm thử thất bại nếu chương trình định ghi dòng lẽ ra phải bị chặn.
         def add(self, *args, **kwargs):  # noqa: ANN002, ANN003
             raise AssertionError("the guard must fire before the row is added")
 
@@ -158,6 +176,7 @@ def test_the_write_path_refuses_a_scale_mismatch() -> None:
         )
 
 
+# Trong thân hàm có lời gọi repository.upsert trong khối xử lý.
 def test_the_write_path_accepts_a_real_large_move() -> None:
     """A real 26x move must NOT be caught by the guard.
 
@@ -167,17 +186,23 @@ def test_the_write_path_accepts_a_real_large_move() -> None:
     """
     from app.database.repositories.prediction_repository import PredictionRepository
 
+    # Lớp _FakeSession gom các thao tác như scalars, add, flush vào cùng một kiểu đối tượng.
     class _FakeSession:
+        # Chuyển kết quả của _Empty về nơi gọi hàm.
         def scalars(self, *args, **kwargs):  # noqa: ANN002, ANN003
+            # Mô phỏng kết quả truy vấn rỗng. Gọi first() trên đối tượng này sẽ nhận None.
             class _Empty:
+                # Mỗi lần gọi, hàm trả về None.
                 def first(self):
                     return None
 
             return _Empty()
 
+        # Python chạy phần thụt vào bên dưới khi add được gọi.
         def add(self, *args, **kwargs):  # noqa: ANN002, ANN003
             pass
 
+        # Python chạy phần thụt vào bên dưới khi flush được gọi.
         def flush(self, *args, **kwargs):  # noqa: ANN002, ANN003
             pass
 
@@ -199,6 +224,7 @@ def test_the_write_path_accepts_a_real_large_move() -> None:
     )
 
 
+# assert yêu cầu điều kiện not orphans đúng để phép kiểm tra này đạt.
 def test_the_table_holds_no_symbol_without_market_data() -> None:
     """Every forecast in the ledger must be about an instrument that exists."""
     from app.core.data_integrity import FABRICATED_SYMBOL_PREFIXES
@@ -226,6 +252,7 @@ def test_the_table_holds_no_symbol_without_market_data() -> None:
     session = get_session_factory()()
     try:
         repository = PredictionRepository(session)
+        # Trong biểu thức tạo symbols, row lần lượt nhận từng phần tử của repository.recent(limit=5000).
         symbols = {row.symbol for row in repository.recent(limit=5000)}
 
         fabricated = sorted(symbol for symbol in symbols if is_fabricated_symbol(symbol))

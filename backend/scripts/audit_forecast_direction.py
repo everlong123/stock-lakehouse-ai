@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+# Khi gọi _sign, giá trị truyền vào được gắn với move theo chữ ký hàm.
 def _sign(move: float) -> int:
     if move > 0:
         return 1
@@ -36,6 +37,7 @@ def _sign(move: float) -> int:
     return 0
 
 
+# Điều kiện pred_dir == act_dir quyết định nhánh nào cung cấp giá trị trả về.
 def _recompute(predicted: float, actual: float, reference: float | None) -> int | None:
     if reference is None:
         return None
@@ -54,6 +56,7 @@ def _recompute(predicted: float, actual: float, reference: float | None) -> int 
     return 1 if pred_dir == act_dir else 0
 
 
+# Vòng for lấy lần lượt từng phần tử trong rows và gán vào row để xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gold", action="store_true")
@@ -123,6 +126,7 @@ def main() -> None:
             missing_reference += 1
         by_key[(row["symbol"], row["model_name"])].append(row)
 
+    # items() lấy từng cặp khóa và giá trị của by_key để gán vào ((symbol, model), series).
     for (symbol, model), series in by_key.items():
         for prev, cur in zip(series, series[1:]):
             forecast_step = _sign(float(cur["predicted_close"]) - float(prev["predicted_close"]))
@@ -170,6 +174,7 @@ def main() -> None:
                 continue
             closes = _closes_by_session(frame)
             days = sorted(closes)
+            # Trong biểu thức tạo prior, i lần lượt nhận từng phần tử của range(1, len(days)).
             prior = {days[i]: closes[days[i - 1]] for i in range(1, len(days))}
             for (_sym, _mod), series in by_key.items():
                 if _sym != symbol:
@@ -220,6 +225,8 @@ def main() -> None:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text, encoding="utf-8")
+    # Trong biểu thức tạo summary, (k, v) lần lượt nhận từng phần tử của report.items(). Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     summary = {k: v for k, v in report.items() if not k.endswith("samples") and k != "note"}
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print(report["note"])
@@ -229,5 +236,6 @@ def main() -> None:
     print("OK: every scored row's direction matches the formula.")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -18,6 +18,7 @@ d = Document(DOC)
 paras = d.paragraphs
 
 
+# Chuyển kết quả của any về nơi gọi hàm.
 def has_pageref(p):
     return any(f.get(qn('w:instr'), '').startswith('PAGEREF')
                for f in p._p.findall('.//' + qn('w:fldSimple')))

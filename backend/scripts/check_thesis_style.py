@@ -71,6 +71,7 @@ for sent in sentences:
 print("=== Machine-filler scan ===")
 if not hits:
     print("No filler patterns found.")
+# items() lấy từng cặp khóa và giá trị của hits để gán vào (kind, count).
 for kind, count in hits.items():
     print(f"\n{kind}: {count} sentence(s)")
     for ex in examples[kind][:5]:
@@ -80,6 +81,8 @@ em_count = len(EM_DASH.findall(text))
 print(f"\nem-dashes: {em_count}")
 
 # 4. Sentence-length distribution: AI text tends toward uniform short bursts.
+# Trong biểu thức tạo lengths, s lần lượt nhận từng phần tử của sentences. Phần if giữ lại các phần tử
+# thỏa điều kiện.
 lengths = [len(s.split()) for s in sentences if len(s.split()) > 3]
 if lengths:
     lengths.sort()

@@ -19,17 +19,21 @@ from app.forecasting.evaluator import evaluate_forecast
 logger = get_logger(__name__)
 
 
+# Lớp LinearRegressionForecastModel gom các thao tác như fit, predict, evaluate vào cùng một kiểu đối
+# tượng.
 class LinearRegressionForecastModel(BaseForecastModel):
     """Ordinary least squares on Gold features. Scaler is fit on train only."""
 
     model_name = "linear_regression"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.model, self.scaler.
     def __init__(self) -> None:
         super().__init__()
         # Tạo mô hình hồi quy tuyến tính và bộ chuẩn hóa đặc trưng.
         self.model = LinearRegression()
         self.scaler = StandardScaler()
 
+    # Biến self giữ kết quả được chuyển về nơi gọi.
     def fit(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> "LinearRegressionForecastModel":
         frame = pd.DataFrame(X)
         # Đưa nhãn huấn luyện về mảng số thực.
@@ -47,6 +51,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
         logger.info("Linear regression fitted on %s rows and %s features", len(frame), len(self.feature_names))
         return self
 
+    # Chuyển kết quả của np.asarray về nơi gọi hàm.
     def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         # Mô hình phải được huấn luyện hoặc nạp từ tệp trước khi dự báo.
         if not self.is_fitted:
@@ -56,6 +61,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
         scaled = self.scaler.transform(frame)
         return np.asarray(self.model.predict(scaled), dtype=float)
 
+    # Chuyển kết quả của evaluate_forecast về nơi gọi hàm.
     def evaluate(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> dict[str, float]:
         frame = pd.DataFrame(X)
         # Giữ cột đầu tiên khi trùng tên trước khi dự báo và đối chiếu nhãn thật.
@@ -68,6 +74,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
             previous = np.asarray(frame["close"], dtype=float).reshape(len(frame), -1)[:, 0]
         return evaluate_forecast(y_true, y_pred, previous)
 
+    # Biến directory giữ kết quả được chuyển về nơi gọi.
     def save(self, directory: Path) -> Path:
         # Lưu mô hình, bộ chuẩn hóa và danh sách đặc trưng vào cùng thư mục để có thể nạp lại.
         directory.mkdir(parents=True, exist_ok=True)
@@ -79,6 +86,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
         )
         return directory
 
+    # Biến instance giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def load(cls, directory: Path) -> "LinearRegressionForecastModel":
         # Tạo đối tượng mô hình rồi khôi phục các thành phần đã lưu.
@@ -86,6 +94,7 @@ class LinearRegressionForecastModel(BaseForecastModel):
         instance.model = joblib.load(directory / "model.joblib")
         instance.scaler = joblib.load(directory / "scaler.joblib")
         payload = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+        # Tra 'feature_names' trong payload. Nếu thiếu khóa, instance.feature_names nhận [].
         instance.feature_names = payload.get("feature_names", [])
         instance.metadata = payload.get("metadata", {})
         instance.is_fitted = True

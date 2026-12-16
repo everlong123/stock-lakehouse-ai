@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import json
 import threading
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 
 from sqlalchemy.orm import Session
 
 from app.agent.agent import StockAnalysisAgent
+from app.agent.memory import read_context
 from app.core.config import settings
 from app.core.exceptions import AgentTimeoutError
 from app.core.logging_config import get_logger
@@ -56,6 +59,7 @@ def _persistable_tool_result(tools: list[dict]) -> str | None:
     )
 
 
+# Ghi vị trí thực thi của các luồng đang chạy để tìm chỗ bị kẹt khi yêu cầu quá hạn.
 def _dump_agent_threads() -> None:
     """Log the stack of every live thread when an agent request times out.
 
@@ -76,6 +80,7 @@ def _dump_agent_threads() -> None:
         if frame is None:
             continue
         stack = traceback.format_stack(frame)
+        # Python xét stack rồi chỉ tính nhánh được chọn để gán cho leaf.
         leaf = stack[-1].strip() if stack else "?"
         # Bucket by the leaf frame so the hot path is visible at a glance.
         key = f"{thread.name} | {leaf}"
@@ -99,26 +104,47 @@ def _dump_agent_threads() -> None:
 
 # Lớp dịch vụ nối agent phân tích với lưu trữ hội thoại và giới hạn thời gian.
 class AgentService:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.agent.
     def __init__(self) -> None:
         # Tạo agent dùng cho các lượt trò chuyện của dịch vụ.
         self.agent = StockAnalysisAgent()
 
     # Điều phối câu trả lời và ghi lại cuộc trao đổi theo phiên.
-    def chat(self, session_id: str, message: str, symbol: str | None, db: Session | None = None, *, owner: str | None = None) -> dict:
-        # Tạo câu trả lời trước; lỗi hoặc quá hạn được truyền lên tầng gọi.
-        result = self._reply_with_deadline(message, symbol)
+    def chat(self, session_id: str, message: str, symbol: str | None, db: Session | None = None, *,
+             owner: str | None = None, on_evidence=None) -> dict:
+        started = time.monotonic()
+        repository = ConversationRepository(db, owner) if owner and db is not None and check_database_connection() else None
+        memory = []
+        if repository:
+            try:
+                memory = read_context(repository, session_id)
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Unable to read agent context (%s)", type(exc).__name__)
+        memory_ms = round((time.monotonic() - started) * 1000)
+        first = None
+
+        # Đo số mili giây đã trôi qua và chuyển bằng chứng cho hàm nhận sự kiện nếu nơi gọi đã đăng
+        # ký.
+        def evidence(text):
+            nonlocal first
+            first = round((time.monotonic() - started) * 1000)
+            if on_evidence:
+                on_evidence(text)
+
+        result = self._reply_with_deadline(message, symbol, memory, evidence)
         tools = result.get("tools") or []
         # Lưu đối số của công cụ đầu tiên; tên và kết quả bao gồm toàn bộ công cụ.
         first_tool = tools[0] if tools else {}
         # Chỉ ghi lịch sử khi có phiên cơ sở dữ liệu và kết nối khả dụng.
-        if owner and db is not None and check_database_connection():
+        if repository:
             try:
-                ConversationRepository(db, owner).create(
+                repository.create(
                     {
                         "session_id": session_id,
                         "user_message": message,
                         "assistant_message": result.get("assistant_message"),
-                        "tool_name": ",".join(item.get("tool_name") or "" for item in tools) or None,
+                        "tool_name": ",".join(item.get("tool_name") or "" for item in tools)[:128] or None,
                         "tool_arguments": json.dumps(first_tool.get("tool_arguments"), default=str)
                         if first_tool
                         else None,
@@ -129,9 +155,18 @@ class AgentService:
             except Exception as exc:
                 db.rollback()
                 logger.warning("Unable to persist agent conversation (%s)", type(exc).__name__)
+        total = round((time.monotonic() - started) * 1000)
+        timing = {**result.get("timings", {}), "memory_ms": memory_ms, "total_ms": total,
+                  "first_content_ms": first if first is not None else total}
+        logger.info("Agent timings=%s planner=%s source=%s tools=%s failures=%d", timing,
+                    result.get("planner", "local"), result.get("answer_source"),
+                    [t["tool_name"] for t in tools], sum(bool(t.get("error")) for t in tools))
         return {
             "session_id": session_id,
+            "timings": timing,
+            "planner": result.get("planner", "local"),
             "assistant_message": result.get("assistant_message"),
+            "answer_source": result.get("answer_source"),
             "tools": tools,
             # Forward UI hints the offline / LLM path computed: the chat
             # front-end surfaces them as quick-reply chips + a citation
@@ -142,7 +177,7 @@ class AgentService:
         }
 
     # Giới hạn thời gian chờ để yêu cầu trò chuyện có thể kết thúc khi Agent xử lý lâu.
-    def _reply_with_deadline(self, message: str, symbol: str | None) -> dict:
+    def _reply_with_deadline(self, message: str, symbol: str | None, memory=(), on_evidence=None) -> dict:
         """Run the agent under a wall-clock deadline.
 
         WHY: the browser aborts the request after 90s and renders "Yêu cầu
@@ -159,11 +194,12 @@ class AgentService:
         """
         # Giá trị không dương tắt giới hạn và gọi agent trực tiếp.
         timeout = settings.agent_request_timeout_seconds
+        # Ở nhánh có return, chuyển kết quả của self.agent.reply về nơi gọi hàm.
         def _work() -> dict:
             if not _active_chats.acquire(blocking=False):
                 raise AgentTimeoutError("Agent đang phục vụ các yêu cầu khác. Bạn thử lại sau.")
             try:
-                return self.agent.reply(message, default_symbol=symbol)
+                return self.agent.reply(message, default_symbol=symbol, memory=memory, on_evidence=on_evidence)
             finally:
                 _active_chats.release()
 

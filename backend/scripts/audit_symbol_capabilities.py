@@ -35,6 +35,8 @@ from app.core.constants import ALL_SYMBOLS
 from app.services.backtest_service import BacktestService
 
 
+# Vòng for lấy lần lượt từng phần tử trong args.recheck_symbols.upper().split(',') và gán vào symbol để xử
+# lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000/api/v1")
@@ -49,6 +51,7 @@ def main() -> None:
     started = datetime.now(timezone.utc).isoformat()
     elapsed_start = time.monotonic()
 
+    # Ở nhánh có return, lấy phần 'data' từ json.load(response) làm kết quả.
     def get(path):
         with urlopen(args.base_url + path, timeout=args.timeout) as response:
             return json.load(response)["data"]
@@ -58,6 +61,8 @@ def main() -> None:
     if args.resume and args.output.is_file():
         previous = json.loads(args.output.read_text(encoding="utf-8"))
         started = previous["started_at_utc"]
+        # Trong biểu thức tạo results, r lần lượt nhận từng phần tử của previous['results']. Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         results = {r["symbol"]: r for r in previous["results"] if r["symbol"] in symbols}
         if args.retry_errors:
             results = {s: r for s, r in results.items() if "error" not in r}
@@ -65,11 +70,13 @@ def main() -> None:
             results.pop(symbol.strip(), None)
     state = threading.local()
 
+    # Trả về 2 giá trị theo thứ tự state.frame.copy(), state.layer.
     def load(symbol, *a, **kw):
         if symbol != state.symbol:
             raise ValueError(f"Tool requested {symbol}, expected {state.symbol}")
         return state.frame.copy(), state.layer
 
+    # Biến result giữ kết quả được chuyển về nơi gọi.
     def cached_backtest(self, payload, db=None):
         if payload["symbol"] != state.symbol:
             raise ValueError("Agent backtest requested the wrong ticker")
@@ -78,6 +85,7 @@ def main() -> None:
             raise result
         return result
 
+    # Biến row giữ kết quả được chuyển về nơi gọi.
     def inspect(symbol):
         row = {"symbol": symbol}
         before = time.monotonic()
@@ -122,6 +130,7 @@ def main() -> None:
                     result = BacktestEngine().run(symbol, strategy)
                     state.backtests[strategy] = result
                     fields = ("total_return", "final_capital", "win_rate", "sharpe_ratio", "maximum_drawdown", "number_of_trades")
+                    # Trong biểu thức tạo metrics, key lần lượt nhận từng phần tử của fields.
                     metrics = {key: result[key] for key in fields}
                     equity = np.array([p["equity"] for p in result["equity_curve"]])
                     passed = bool(
@@ -150,6 +159,7 @@ def main() -> None:
             ):
                 try:
                     answer = agent._local_reply(question, "AAPL")
+                    # Tra 'tools' trong answer. Nếu thiếu khóa, tools nhận [].
                     tools = answer.get("tools", [])
                     row["agent"][intent] = {
                         "passed": bool(tools) and all(
@@ -166,8 +176,10 @@ def main() -> None:
         row["seconds"] = round(time.monotonic() - before, 3)
         return row
 
+    # Chuyển kết quả của dict về nơi gọi hàm.
     def summarize():
         counts = Counter()
+        # items() lấy từng cặp khóa và giá trị của results để gán vào (symbol, r).
         for symbol, r in results.items():
             counts["symbols_checked"] += 1
             counts["history_errors"] += int("error" in r)
@@ -175,12 +187,14 @@ def main() -> None:
                 counts["history_integrity_passed"] += int(r["history"]["passed"])
                 counts["histories_truncated_by_api"] += int(r["history"]["truncated_by_api"])
             counts["routing_failed"] += int(any(s != symbol for s in r.get("routing", {}).values()))
+            # items() lấy từng cặp khóa và giá trị của r.get('backtests', {}) để gán vào (name, result).
             for name, result in r.get("backtests", {}).items():
                 counts[name + ("_passed" if result["passed"] else "_failed")] += 1
             for name, result in r.get("agent", {}).items():
                 counts["agent_" + name + ("_passed" if result["passed"] else "_failed")] += 1
         return dict(counts)
 
+    # Trong thân hàm có lời gọi temp.replace(args.output).
     def save():
         report = {
             "started_at_utc": started, "updated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -204,6 +218,8 @@ def main() -> None:
         patch.object(BacktestService, "run", cached_backtest),
         ThreadPoolExecutor(max_workers=args.workers) as pool,
     ):
+        # Trong biểu thức tạo pending, s lần lượt nhận từng phần tử của symbols. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         pending = {pool.submit(inspect, s): s for s in symbols if s not in results}
         for future in as_completed(pending):
             symbol = pending[future]
@@ -214,5 +230,6 @@ def main() -> None:
     save()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

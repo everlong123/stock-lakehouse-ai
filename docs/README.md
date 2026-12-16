@@ -1,6 +1,10 @@
 # Tài liệu Anchor — đọc gì trước
 
-Cập nhật: 10/12/2026. Prototype khóa luận: giá → Bronze/Silver/Gold (Parquet + MinIO) → mô hình → backtest → web. Không Iceberg, không Kafka, không tin tức.
+Cập nhật: 16/12/2026. Prototype khóa luận: giá → Bronze/Silver/Gold (Parquet + MinIO) → mô hình → backtest → web. Không Iceberg, không Kafka, không tin tức.
+
+## Đọc kết quả dự báo ngày 16/12/2026
+
+Lúc 07:41 giờ Việt Nam, 927 trong 966 mã có dự báo đủ điều kiện hiển thị cho phiên 16/12. Khi đối chiếu các phiên đã kết thúc lúc 07:20, 704 trong 1.410 lượt có biến động đúng hướng (49,93%). Mỗi lượt ứng với một mã, một mô hình và một phiên. [Số liệu và cách kiểm tra](audits/settlement_2026-12-16/README.md)
 
 ## Đọc theo mục đích
 

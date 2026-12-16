@@ -61,6 +61,7 @@ const LINKS = [
   { to: "/market", labelKey: "nav.market", icon: ChartCandlestick },
   { to: "/analysis", labelKey: "nav.analysis", icon: Activity },
   { to: "/forecast", labelKey: "nav.forecast", icon: ChartNoAxesCombined },
+  { to: "/screener", labelKey: "nav.screener", icon: Activity },
   { to: "/backtesting", labelKey: "nav.backtesting", icon: FlaskConical },
   { to: "/agent", labelKey: "nav.agent_full", icon: Bot },
   { to: "/system", labelKey: "nav.system", icon: Server },
@@ -73,13 +74,15 @@ const FAMILY_BREAKS = new Set([3]);
 export function NavBar() {
   const { locale } = useI18n();
   const { pathname } = useLocation();
+  // useState trả về một cặp. open là giá trị của lần hiển thị hiện tại, setOpen yêu cầu React cập nhật
+  // giá trị và vẽ lại giao diện.
   const [open, setOpen] = useState(false);
-  const active = LINKS.find((link) => link.to === pathname) ?? LINKS[0];
+  const active = LINKS.find((link) => link.to === (pathname === "/verification" ? "/forecast" : pathname)) ?? LINKS[0];
 
   return (
     <div className="glass-bar sticky top-16 z-30 border-b border-hairline">
       <nav
-        className="mx-auto hidden max-w-[1440px] px-4 sm:px-6 lg:block"
+        className="mx-auto hidden max-w-[1440px] px-4 sm:px-6 min-[1120px]:block"
         aria-label={locale === "vi" ? "Điều hướng chính" : "Main navigation"}
       >
         <ul className="flex w-full items-center gap-2 py-2">
@@ -116,7 +119,7 @@ export function NavBar() {
       {/*
         ── Mobile: one accordion, the same seven destinations ──────────
       */}
-      <div className="lg:hidden">
+      <div className="min-[1120px]:hidden">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}

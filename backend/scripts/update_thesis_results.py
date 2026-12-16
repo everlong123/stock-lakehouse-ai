@@ -14,10 +14,12 @@ ma = json.loads((ROOT / "backend/data/multi_symbol_walkforward.json").read_text(
 rsi = json.loads((ROOT / "backend/data/multi_symbol_walkforward_rsi.json").read_text(encoding="utf-8"))
 
 
+# Chuyển kết quả của replace về nơi gọi hàm.
 def number(value, places=2):
     return f"{value:.{places}f}".replace(".", ",")
 
 
+# Tính giá trị trả về bằng biểu thức number(100 * value) + '%'.
 def percent(value):
     return number(100 * value) + "%"
 

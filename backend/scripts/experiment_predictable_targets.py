@@ -79,11 +79,14 @@ SYMBOL = "AAPL"
 SEED = 20241117
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def _frame(symbol: str = SYMBOL) -> pd.DataFrame:
     gold = GoldLayer().read(symbol).sort_values("timestamp").reset_index(drop=True)
     gold["timestamp"] = pd.to_datetime(gold["timestamp"], utc=True)
     gold = add_target_features(gold)
 
+    # Trong biểu thức tạo feature_cols, c lần lượt nhận từng phần tử của LSTM_FEATURE_COLUMNS. Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     feature_cols = [c for c in LSTM_FEATURE_COLUMNS if c in gold.columns]
     frame = gold[feature_cols].copy()
     frame["close"] = gold["close"]
@@ -115,6 +118,7 @@ def _frame(symbol: str = SYMBOL) -> pd.DataFrame:
     return frame.dropna(subset=feature_cols).reset_index(drop=True)
 
 
+# Kết quả là từ điển với các khóa như target, sessions, models.
 def _regression_case(
     name: str,
     feature_cols: list[str],
@@ -145,11 +149,13 @@ def _regression_case(
 
         mae = float(np.mean(np.abs(actual - predicted)))
         baseline_mae = float(np.mean(np.abs(actual - baseline)))
+        # Python xét baseline_mae rồi chỉ tính nhánh được chọn để gán cho skill.
         skill = 1 - mae / baseline_mae if baseline_mae else None
 
         variance = float(np.var(actual))
         naive_variance = float(np.mean((actual - baseline) ** 2))
         model_variance = float(np.mean((actual - predicted) ** 2))
+        # Python xét naive_variance > 1e-18 rồi chỉ tính nhánh được chọn để gán cho r2_vs_naive.
         r2_vs_naive = 1 - model_variance / naive_variance if naive_variance > 1e-18 else 0.0
 
         results[model_name] = {
@@ -165,6 +171,7 @@ def _regression_case(
     return {"target": name, "sessions": int(len(test)), "models": results}
 
 
+# Kết quả là từ điển với các khóa như target, sessions, accuracy, base_rate.
 def _classification_case(
     name: str,
     feature_cols: list[str],
@@ -199,6 +206,7 @@ def _classification_case(
     }
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def main() -> None:
     from sklearn.pipeline import make_pipeline
 
@@ -315,5 +323,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

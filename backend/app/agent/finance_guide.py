@@ -38,9 +38,15 @@ _TOPICS = (
 )
 
 
-def guide_request(question: str) -> tuple[str, float | None] | None:
+# Chuyển kết quả của join về nơi gọi hàm.
+def fold_text(question: str) -> str:
     decomposed = unicodedata.normalize("NFD", question.casefold().replace("đ", "d"))
-    text = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+# Vòng for lấy lần lượt từng phần tử trong _TOPICS và gán vào (topic, pattern) để xử lý.
+def guide_request(question: str) -> tuple[str, float | None] | None:
+    text = fold_text(question)
     if not re.search(r"\b(la gi|nghia la|dinh nghia|khac nhau|phan biet|cach doc|"
                      r"what (?:is|are)|difference|qua nhung tang nao|giai thich|hieu the nao)\b", text):
         return None
@@ -58,12 +64,14 @@ def guide_request(question: str) -> tuple[str, float | None] | None:
     return None
 
 
+# Chuyển kết quả của replace về nơi gọi hàm.
 def number_vi(value: float | None, percent: bool = False) -> str:
     if value is None or not math.isfinite(value):
         return "chưa có số liệu"
     return (f"{value:.2%}" if percent else f"{value:.2f}").replace(".", ",")
 
 
+# Kiểm tra giá trị RSI và diễn giải vùng của chỉ báo. RSI hợp lệ nằm trong khoảng từ 0 đến 100.
 def explain_rsi(value: float | None) -> str:
     if value is None or not math.isfinite(value):
         return "Chưa đủ dữ liệu để tính RSI."

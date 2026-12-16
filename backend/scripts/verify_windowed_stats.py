@@ -30,6 +30,7 @@ from app.services.market_service import MarketService  # noqa: E402
 TOLERANCE = 1e-9
 
 
+# Kết quả là từ điển với các khóa như sessions, first_close, last_close, high.
 def _stats_from(frame: pd.DataFrame, days: int) -> dict:
     """The statistics the endpoint computes, from an arbitrary frame."""
     ts = pd.to_datetime(frame["timestamp"], utc=True)
@@ -41,6 +42,7 @@ def _stats_from(frame: pd.DataFrame, days: int) -> dict:
     volumes = pd.to_numeric(window["volume"], errors="coerce").dropna()
 
     log_returns = np.log(closes / closes.shift(1)).dropna()
+    # Python xét len(log_returns) > 1 rồi chỉ tính nhánh được chọn để gán cho volatility.
     volatility = (
         float(log_returns.std(ddof=1) * np.sqrt(252) * 100) if len(log_returns) > 1 else None
     )
@@ -64,6 +66,7 @@ def _stats_from(frame: pd.DataFrame, days: int) -> dict:
     }
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main() -> int:
     service = MarketService()
     symbols = ["AAPL", "MSFT", "NVDA", "FPT", "VCB"]
@@ -86,6 +89,7 @@ def main() -> int:
         actual = _stats_from(windowed, days)
 
         print(f"\n{symbol}: full rows={len(full)} window rows={len(windowed)}")
+        # items() lấy từng cặp khóa và giá trị của expected để gán vào (field, want).
         for field, want in expected.items():
             got = actual.get(field)
             if got is None or want is None:
@@ -104,5 +108,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

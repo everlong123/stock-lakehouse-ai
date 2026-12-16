@@ -139,6 +139,8 @@ export function resampleBars(
 ): OHLCVPoint[] {
   if (interval === "1d" || !points.length) return points;
 
+  // Kiểu Bucket mô tả dữ liệu có các trường như symbol, timestamp, open. TypeScript dùng mô tả này để
+  // kiểm tra cách truyền và đọc dữ liệu.
   interface Bucket {
     symbol: string;
     timestamp: string;
@@ -162,6 +164,8 @@ export function resampleBars(
     const high = toFinite(p.high);
     const low = toFinite(p.low);
     const close = toFinite(p.close);
+    // Toán tử ?? dùng 0 khi toFinite(p.volume) có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+    // được giữ.
     const volume = toFinite(p.volume) ?? 0;
 
     // Khởi tạo nhóm bằng điểm đầu tiên, kể cả khi chưa có giá mở cửa hợp lệ.

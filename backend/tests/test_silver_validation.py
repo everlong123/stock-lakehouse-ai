@@ -34,12 +34,14 @@ from tests.conftest import make_ohlcv
 # ── Fixtures ──────────────────────────────────────────────────────────────
 
 
+# Chuyển kết quả của LocalStorageBackend về nơi gọi hàm.
 @pytest.fixture
 def tmp_storage(tmp_path: Path) -> LocalStorageBackend:
     """Local storage rooted in pytest tmp_path (isolated per-test)."""
     return LocalStorageBackend(root=tmp_path)
 
 
+# Chuyển kết quả của SilverLayer về nơi gọi hàm.
 @pytest.fixture
 def silver(tmp_storage: LocalStorageBackend) -> SilverLayer:
     return SilverLayer(storage=tmp_storage)
@@ -48,6 +50,7 @@ def silver(tmp_storage: LocalStorageBackend) -> SilverLayer:
 # ── Happy path ────────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['quality_status'] bằng 'passed'.
 def test_clean_frame_passes_through(silver: SilverLayer) -> None:
     frame = make_ohlcv(120)
     clean, quality = silver.transform(frame)
@@ -62,11 +65,13 @@ def test_clean_frame_passes_through(silver: SilverLayer) -> None:
     assert quality["quality_status"] == "passed"
 
 
+# Bài kiểm thử yêu cầu list(clean.columns) bằng OHLCV_COLUMNS.
 def test_output_schema_matches_ohlcv_columns(silver: SilverLayer) -> None:
     clean, _ = silver.transform(make_ohlcv(60))
     assert list(clean.columns) == OHLCV_COLUMNS
 
 
+# Bài kiểm thử yêu cầu str(ts.tzinfo) bằng 'UTC'.
 def test_output_timestamp_is_utc(silver: SilverLayer) -> None:
     clean, _ = silver.transform(make_ohlcv(60))
     assert pd.api.types.is_datetime64_any_dtype(clean["timestamp"])
@@ -78,6 +83,7 @@ def test_output_timestamp_is_utc(silver: SilverLayer) -> None:
         assert str(ts.tzinfo) == "UTC"
 
 
+# Trong thân hàm có lời gọi pd.testing.assert_frame_equal(clean, sorted_check).
 def test_output_sorted_by_symbol_then_timestamp(silver: SilverLayer) -> None:
     frame = make_ohlcv(40)
     # shuffle to ensure transform sorts
@@ -87,6 +93,7 @@ def test_output_sorted_by_symbol_then_timestamp(silver: SilverLayer) -> None:
     pd.testing.assert_frame_equal(clean, sorted_check)
 
 
+# assert yêu cầu điều kiện (clean['symbol'] == 'AAPL').all() đúng để phép kiểm tra này đạt.
 def test_symbol_is_uppercased(silver: SilverLayer) -> None:
     frame = make_ohlcv(30)
     frame["symbol"] = "aapl"  # lowercase
@@ -97,6 +104,7 @@ def test_symbol_is_uppercased(silver: SilverLayer) -> None:
 # ── Missing values ────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['error_count'] lớn hơn hoặc bằng 1.
 def test_missing_open_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[5, "open"] = None
@@ -109,6 +117,7 @@ def test_missing_open_is_rejected(silver: SilverLayer) -> None:
     assert quality["error_count"] >= 1
 
 
+# Bài kiểm thử yêu cầu quality['missing_count'] bằng 1.
 def test_missing_volume_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[3, "volume"] = None
@@ -119,6 +128,7 @@ def test_missing_volume_is_rejected(silver: SilverLayer) -> None:
     assert quality["missing_count"] == 1
 
 
+# Bài kiểm thử yêu cầu len(clean) bằng 19.
 def test_missing_timestamp_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[7, "timestamp"] = pd.NaT
@@ -131,6 +141,7 @@ def test_missing_timestamp_is_rejected(silver: SilverLayer) -> None:
 # ── Invalid OHLC relationships ────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['invalid_ohlc_count'] bằng 1.
 def test_high_below_low_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[2, "high"] = 50.0
@@ -141,6 +152,7 @@ def test_high_below_low_is_rejected(silver: SilverLayer) -> None:
     assert quality["invalid_ohlc_count"] == 1
 
 
+# Bài kiểm thử yêu cầu quality['invalid_ohlc_count'] bằng 1.
 def test_high_below_open_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[4, "open"] = 200.0
@@ -151,6 +163,7 @@ def test_high_below_open_is_rejected(silver: SilverLayer) -> None:
     assert quality["invalid_ohlc_count"] == 1
 
 
+# Bài kiểm thử yêu cầu quality['invalid_ohlc_count'] bằng 1.
 def test_low_above_close_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[1, "close"] = 100.0
@@ -164,6 +177,7 @@ def test_low_above_close_is_rejected(silver: SilverLayer) -> None:
 # ── Volume ────────────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['invalid_volume_count'] bằng 1.
 def test_negative_volume_is_rejected(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     frame.loc[0, "volume"] = -1
@@ -173,6 +187,7 @@ def test_negative_volume_is_rejected(silver: SilverLayer) -> None:
     assert quality["invalid_volume_count"] == 1
 
 
+# Bài kiểm thử yêu cầu len(clean) bằng 20.
 def test_zero_volume_passes(silver: SilverLayer) -> None:
     # Volume=0 is a valid "no-trade day" (e.g. halted), not invalid.
     frame = make_ohlcv(20)
@@ -186,6 +201,7 @@ def test_zero_volume_passes(silver: SilverLayer) -> None:
 # ── Duplicates ────────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['duplicate_count'] bằng 1.
 def test_duplicate_symbol_timestamp_is_removed(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     duplicate = frame.iloc[5].copy()
@@ -196,6 +212,7 @@ def test_duplicate_symbol_timestamp_is_removed(silver: SilverLayer) -> None:
     assert quality["duplicate_count"] == 1
 
 
+# Bài kiểm thử yêu cầu float(kept.iloc[0]['close']) bằng pytest.approx(new_value).
 def test_duplicate_keeps_last_occurrence(silver: SilverLayer) -> None:
     frame = make_ohlcv(20)
     # Append a row that is a true duplicate of the LAST row (so all OHLC
@@ -223,6 +240,7 @@ def test_duplicate_keeps_last_occurrence(silver: SilverLayer) -> None:
 # ── Mixed corruption (multiple errors on one row) ────────────────────────
 
 
+# Bài kiểm thử yêu cầu 'invalid_volume' nằm trong reason.
 def test_row_with_multiple_problems_gets_all_reasons(
     silver: SilverLayer, tmp_storage: LocalStorageBackend
 ) -> None:
@@ -246,11 +264,13 @@ def test_row_with_multiple_problems_gets_all_reasons(
 # ── Empty / edge cases ────────────────────────────────────────────────────
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi DataValidationError như dự kiến.
 def test_empty_frame_raises_validation_error(silver: SilverLayer) -> None:
     with pytest.raises(DataValidationError):
         silver.transform(pd.DataFrame(columns=OHLCV_COLUMNS))
 
 
+# Bài kiểm thử yêu cầu quality['error_count'] bằng 10.
 def test_all_invalid_frame_yields_failed_quality(
     silver: SilverLayer, tmp_storage: LocalStorageBackend
 ) -> None:
@@ -266,6 +286,7 @@ def test_all_invalid_frame_yields_failed_quality(
 # ── Multi-symbol handling ─────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu quality['record_count'] bằng 50.
 def test_multiple_symbols_kept_separate(silver: SilverLayer) -> None:
     a = make_ohlcv(30)
     b = make_ohlcv(20)
@@ -279,6 +300,7 @@ def test_multiple_symbols_kept_separate(silver: SilverLayer) -> None:
 # ── Quality report schema ─────────────────────────────────────────────────
 
 
+# assert yêu cầu điều kiện required.issubset(quality.keys()) đúng để phép kiểm tra này đạt.
 def test_quality_report_has_all_required_keys(silver: SilverLayer) -> None:
     _, quality = silver.transform(make_ohlcv(50))
     required = {
@@ -297,6 +319,7 @@ def test_quality_report_has_all_required_keys(silver: SilverLayer) -> None:
     assert required.issubset(quality.keys())
 
 
+# Bài kiểm thử yêu cầu json.loads(json.dumps(raw)) bằng raw.
 def test_quality_json_is_persisted_per_symbol(
     silver: SilverLayer, tmp_storage: LocalStorageBackend
 ) -> None:
@@ -312,6 +335,7 @@ def test_quality_json_is_persisted_per_symbol(
 # ── write() partition side effects ────────────────────────────────────────
 
 
+# assert yêu cầu điều kiện has_month đúng để phép kiểm tra này đạt.
 def test_write_creates_year_month_partitions(
     silver: SilverLayer, tmp_storage: LocalStorageBackend
 ) -> None:
@@ -332,6 +356,8 @@ def test_write_creates_year_month_partitions(
 # ── read() round trip ────────────────────────────────────────────────────
 
 
+# assert yêu cầu điều kiện set(OHLCV_COLUMNS).issubset(set(reloaded.columns)) đúng để phép kiểm tra này
+# đạt.
 def test_read_roundtrip_returns_same_rows(
     silver: SilverLayer, tmp_storage: LocalStorageBackend
 ) -> None:

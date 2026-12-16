@@ -22,6 +22,7 @@ ACCESS = "minioadmin"
 SECRET = "minioadmin"
 
 
+# Vòng for lấy lần lượt từng phần tử trong sys.argv[1:] or ['ABX.TO'] và gán vào sym để xử lý.
 def main() -> None:
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
     for sym in sys.argv[1:] or ["ABX.TO"]:
@@ -45,5 +46,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

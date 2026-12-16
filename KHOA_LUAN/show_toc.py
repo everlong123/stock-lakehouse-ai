@@ -9,6 +9,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 PDF = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.pdf")
 
 doc = pymupdf.open(PDF)
+# Trong biểu thức tạo pages, i lần lượt nhận từng phần tử của range(doc.page_count).
 pages = [doc[i].get_text() for i in range(doc.page_count)]
 
 # Trang muc luc
@@ -28,6 +29,8 @@ for i in range(toc_idx, doc.page_count):
 print("=" * 78)
 print(f"MUC LUC (trang {toc_idx + 1})")
 print("=" * 78)
+# Trong biểu thức tạo lines, l lần lượt nhận từng phần tử của toc_text.splitlines(). Phần if giữ lại các
+# phần tử thỏa điều kiện.
 lines = [l.strip() for l in toc_text.splitlines() if l.strip()]
 for l in lines:
     if l.startswith("MỤC LỤC"):

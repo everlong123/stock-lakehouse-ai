@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from app.core.logging_config import setup_logging  # noqa: E402
 
 
+# Vòng for lấy lần lượt từng phần tử trong payload['errors'][:10] và gán vào error để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -54,6 +55,8 @@ def main() -> int:
     setup_logging()
     from app.services.universe_forecast import run_universe_forecast
 
+    # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.split(','). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     symbols = [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
     models = [m.strip().lower() for m in args.models.split(",") if m.strip()]
 
@@ -80,5 +83,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

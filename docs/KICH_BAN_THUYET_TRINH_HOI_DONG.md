@@ -114,7 +114,7 @@ Trang này còn có **MACD** và **dải Bollinger**. MACD lấy chênh lệch g
 
 ## 5. Trang Dự báo — từ bài toán học máy đến một dự báo có ngày chấm
 
-*Mở Dự báo. Phân biệt khu vực dự báo đã công bố với khu vực chạy thử. Chọn hồi quy tuyến tính cho AAPL, chọn số phiên muốn dự báo rồi bấm “Train và Dự báo”. Khi có kết quả, mở “So sánh tất cả” và đọc phạm vi so sánh hiển thị trên trang.*
+*Chọn AAPL và mở Dự báo. Đọc ngày công bố và phiên đích T+1. Mở một bản ghi đã chấm, đối chiếu giá thật, giá dự báo và giá giữ nguyên. Sau đó mở hồi cứu 5 phiên để minh họa cách đo sai số theo kỳ hạn trên dữ liệu cũ.*
 
 ### 5.1. Mô hình được phép biết gì khi học?
 
@@ -132,13 +132,13 @@ Em còn kiểm soát hai chỗ dễ bỏ sót. Thứ nhất, những đại lư�
 
 ### 5.3. Đọc biểu đồ và trả lời câu hỏi “đúng đến đâu?”
 
-Em tách riêng ba loại điểm trên biểu đồ. Giá thực tế là các phiên đã quan sát. Dự báo trên tập kiểm tra là những ước lượng có thể đối chiếu với đáp án đã giữ riêng. Đường kéo sang tương lai là phần chưa có giá đóng cửa để chấm. Khi yêu cầu nhiều phiên, ở các bước đệ quy hệ thống phải dùng kết quả ước lượng trước đó để đi tiếp. Sai số có thể tích lũy. Nếu có dải bất định, độ rộng của dải dựa trên phân bố sai số đã quan sát và cách ước lượng theo chân trời dự báo. Đó là thông tin về mức độ phân tán của sai số trong dữ liệu đã dùng.
+Em tách hai câu hỏi. Thứ nhất, dự báo đã công bố trước phiên lệch bao nhiêu khi có giá đóng cửa thật? Em đọc số phiên đã chấm và so MAE của từng mô hình với giữ nguyên giá trên cùng các phiên. Thứ hai, khi thử lại trên dữ liệu lịch sử, sai số thay đổi ra sao từ T+1 đến T+5? Em mở mục hồi cứu, đọc số cửa sổ và so từng kỳ hạn với mốc giữ nguyên giá. Kết quả hồi cứu được báo cáo riêng.
 
 Em dùng bốn thước đo vì chúng trả lời những câu hỏi riêng. **MAE** là độ lệch tuyệt đối trung bình, cùng đơn vị với giá. **RMSE** bình phương sai số trước khi lấy trung bình rồi khai căn, nên nhạy hơn với những lần lệch lớn. **MAPE** lấy độ lệch tuyệt đối so với giá thực tế để biểu diễn theo phần trăm. **Tỷ lệ đúng hướng** xét giá dự báo và giá thật cùng tăng hay cùng giảm so với giá đóng cửa phiên trước. Ví dụ, hôm nay đóng cửa ở 100, mô hình đoán 101, ngày mai thực tế là 99. Sai số tuyệt đối là 2 đơn vị, còn dự báo hướng là sai.
 
-Trong **Bảng 5.1 của khóa luận**, hồi quy tuyến tính đạt MAE **3,018 USD** trên 375 điểm AAPL, ARIMA đạt **2,994 USD** trên 383 điểm, còn LSTM đạt **3,277 USD** trên 320 điểm. Tỷ lệ đúng hướng lần lượt là **52,53%**, **51,17%** và **44,69%**. Mỗi mô hình cần lượng lịch sử đầu vào khác nhau nên số điểm chấm cũng khác. Khi so trực tiếp trên web, em đọc ghi chú xem backend có đối chiếu được trên các **phiên mục tiêu chung** hay không. Em cũng dùng mốc dự báo đơn giản là giữ nguyên giá cuối phiên trước. Nếu mô hình phức tạp chỉ đạt sai số tương tự quy tắc đó, chừng ấy bằng chứng chưa đủ để khẳng định mô hình đã học được khả năng dự báo có giá trị.
+Trong **Bảng 5.1 của khóa luận**, hồi quy tuyến tính đạt MAE **3,018 USD** trên 375 điểm AAPL, ARIMA đạt **2,994 USD** trên 383 điểm, còn LSTM đạt **3,277 USD** trên 320 điểm. Tỷ lệ đúng hướng lần lượt là **52,53%**, **51,17%** và **44,69%**. Mỗi mô hình cần lượng lịch sử đầu vào khác nhau nên số điểm chấm cũng khác. Các số này mô tả từng tập kiểm tra riêng. Để so trực tiếp các mô hình, em cần chấm lại trên **cùng các phiên mục tiêu**. Trên web, em đối chiếu từng mô hình với giữ nguyên giá trên các phiên mà mô hình đó có dự báo hợp lệ. Em cũng dùng mốc dự báo đơn giản là giữ nguyên giá cuối phiên trước. Nếu mô hình phức tạp chỉ đạt sai số tương tự quy tắc đó, chừng ấy bằng chứng chưa đủ để khẳng định mô hình đã học được khả năng dự báo có giá trị.
 
-Cuối cùng, muốn đánh giá bản đã **công bố**, em tìm đúng mã, mô hình và phiên mục tiêu trong sổ dự báo. Backend ghi dự báo trước, sau đó bộ chấm đọc giá đóng cửa của đúng phiên từ Gold. Nếu phiên chưa có giá thì bản ghi tiếp tục chờ. Bấm chạy thử lại hôm nay phục vụ nghiên cứu một cấu hình mới. Bằng chứng về điều hệ thống đã dự báo hôm qua nằm ở bản ghi được lưu lúc công bố. Đến đây em có thể đánh giá một ước lượng giá. Muốn đánh giá một quyết định dùng tiền, em phải bổ sung quy tắc vào lệnh, giá khớp và chi phí.
+Cuối cùng, muốn đánh giá bản đã **công bố**, em tìm đúng mã, mô hình và phiên mục tiêu trong sổ dự báo. Backend ghi dự báo trước, sau đó bộ chấm đọc giá đóng cửa của đúng phiên từ Gold. Nếu phiên chưa có giá thì bản ghi tiếp tục chờ. Hồi cứu tính lại từ dữ liệu quá khứ phục vụ nghiên cứu. Bằng chứng về điều hệ thống đã dự báo hôm qua nằm ở bản ghi được lưu lúc công bố. Đến đây em có thể đánh giá một ước lượng giá. Muốn đánh giá một quyết định dùng tiền, em phải bổ sung quy tắc vào lệnh, giá khớp và chi phí.
 
 ## 6. Trang Chiến lược — kiểm tra từ một giao dịch đến 102 mã
 
@@ -272,10 +272,30 @@ Các đường dẫn API dưới đây có tiền tố chung `/api/v1`. Cột cu
 | Tổng quan | `GET /dashboard/AAPL` | [Trang Tổng quan](../frontend/src/pages/Dashboard.tsx) · [Dịch vụ tổng quan](../backend/app/services/dashboard_service.py) |
 | Thị trường | `GET /stocks/AAPL`, `GET /stocks/compare` | [Trang Thị trường](../frontend/src/pages/MarketData.tsx) · [Dịch vụ đọc giá](../backend/app/services/market_service.py) |
 | Phân tích | `GET /stocks/AAPL/indicators` | [Trang Phân tích](../frontend/src/pages/TechnicalAnalysis.tsx) · [Dịch vụ tính chỉ báo](../backend/app/services/indicator_service.py) |
-| Dự báo | `POST /forecast/train`, `POST /forecast/predict`, `GET /forecast/compare/AAPL` | [Trang Dự báo](../frontend/src/pages/Forecasting.tsx) · [Huấn luyện và lập tập kiểm tra](../backend/app/forecasting/trainer.py) |
+| Dự báo | `GET /forecast/published/AAPL`, `GET /forecast/verified/AAPL`, `GET /forecast/path-replay/AAPL` | [Trang Dự báo](../frontend/src/pages/Forecasting.tsx) · [Huấn luyện và lập tập kiểm tra](../backend/app/forecasting/trainer.py) |
 | Công bố và chấm dự báo | `GET /forecast/published/AAPL`, `GET /forecast/accuracy` | [Lập dự báo phiên kế tiếp](../backend/app/services/next_session_forecast.py) · [Đối chiếu với giá thực tế](../backend/app/services/forecast_scoring.py) |
 | Chiến lược | `POST /backtests/run`, `POST /backtests/walk-forward`, `GET /backtests/multi-symbol-report` | [Ba thẻ trên web](../frontend/src/pages/Backtesting.tsx) · [Bộ mô phỏng](../backend/app/backtesting/simulator.py) · [Kiểm định cuốn chiếu](../backend/app/backtesting/walk_forward.py) · [Báo cáo đa mã](../backend/app/services/walk_forward_report_service.py) |
 | AI Agent | `POST /agent/chat` | [Khung hội thoại và kết quả công cụ](../frontend/src/components/agent/ChatBox.tsx) · [Danh mục hàm được phép gọi](../backend/app/agent/tool_registry.py) |
 | Hệ thống | `GET /system/status`, `GET /quality/gate` | [Trang Hệ thống](../frontend/src/pages/SystemStatus.tsx) · [Cổng chất lượng](../backend/app/services/quality_gate_service.py) |
 
 Số liệu AAPL dùng trong lời nói được trích từ Bảng 5.1, 5.2 và 6.2. Để đối chiếu tỷ lệ đa mã, mở trường `head_to_head` trong hai báo cáo ngày 20/11/2026. Trường `paired_windows` ghi số cửa sổ thực sự ghép cặp. Trường `symbols_compared` ghi số mã thực sự được so. [Bản khóa luận](../KHOA_LUAN/KLTN_03.docx) · [Báo cáo giao cắt SMA](../backend/data/multi_symbol_walkforward.json) · [Báo cáo RSI](../backend/data/multi_symbol_walkforward_rsi.json)
+
+## Câu hỏi bổ sung cho slide 6 và 7
+
+**Cả 966 mã đều có dự báo cho phiên này chưa?**
+
+Lúc 07:41 ngày 16/12, em kiểm tra được 927 mã đủ điều kiện công bố, trong đó 62 mã có cả ba mô hình. Với 29 mã Đức, sổ có dự báo nhưng em chưa xác nhận được nến tham chiếu đã chốt. Mười mã còn lại thiếu dự báo trong sổ cho phiên này.
+
+**Em đo độ chính xác sau công bố thế nào?**
+
+Em kiểm tra giờ công bố và giá tham chiếu, rồi đợi nến sau giờ chốt. Đến 07:20 ngày 16/12, em xác minh được 1.448 lượt qua các phiên đã qua. Sau khi loại 38 lượt đứng giá, có 704 trên 1.410 lượt đúng hướng, tương ứng 49,93%. Với riêng AZN chỉ có một lượt đủ điều kiện. Em mở hàng chi tiết để Hội đồng kiểm tra vì sao mô hình dự báo tăng mà giá thực tế giảm.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)
+
+## Slide 13 · Dự báo toàn danh mục
+
+Global Multi-task LSTM học chung trên cửa sổ 20 phiên và dự báo trực tiếp T+1, T+5, T+10, T+20. Lúc 08:41 ngày 16/12/2026, hệ thống xét 966 mã và công bố đủ bốn kỳ hạn cho 811 mã, tổng cộng 3.244 dự báo. Có 15 mã thiếu cửa sổ liên tục và 140 mã đã qua giờ mở cửa phiên kế tiếp. Đây là kết quả của riêng đợt công bố đó. Khi trình bày sổ tích lũy, em đọc lại số lượt và số ngày đích tại thời điểm demo.
+
+Trong hai đợt kiểm định cuốn chiếu trên FPT, VCB, AAPL và MSFT, mỗi mô hình có 202 dự báo cho mỗi kỳ hạn. Ở T+5, MAE lợi suất trung bình đều theo mã và đợt là 2,590 điểm phần trăm với Global LSTM, 2,557 với mô hình giữ nguyên giá và 2,449 với LSTM riêng. Kết quả hồi cứu trên bốn mã cho thấy việc tăng độ phủ chưa đồng thời cải thiện sai số.
+
+Khi demo, em mở Bộ lọc cổ phiếu, chọn một phiên có FPT và thị trường VN. Em so biến động của FPT với trung bình các mã cùng thị trường trong phiên. Nếu thiếu phân ngành, em dừng ở cấp thị trường. Em mở Kiểm chứng Global LSTM và đọc số lượt đã chấm cùng số ngày đích. Nhiều mã trong một ngày chỉ phản ánh một phiên thị trường. Nếu T+5 chưa có giá thực tế, sai số còn để trống.

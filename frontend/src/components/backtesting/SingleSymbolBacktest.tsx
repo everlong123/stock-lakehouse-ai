@@ -1,5 +1,6 @@
 ﻿// Kết nối bộ chọn chiến lược và tham số với API mô phỏng, sau đó hiển thị kết quả một mã.
 import { useMemo, useState } from "react";
+import { Details } from "@/components/common/Details";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { errorMessage } from "@/api/client";
@@ -49,6 +50,8 @@ const tooltipStyle = {
  * answers that in one sentence and shows the rows behind it. The metrics
  * below it are the detail, not the headline.
  */
+// React dùng phần JSX trả về để dựng giao diện của SingleSymbolBacktest. Phần tử ngoài cùng ở nhánh
+// này là <div>.
 export function SingleSymbolBacktest({
   strategy,
   limits,
@@ -58,6 +61,8 @@ export function SingleSymbolBacktest({
 }) {
   const { symbol } = useMarket();
   const { locale } = useI18n();
+  // useState trả về một cặp. capital là giá trị của lần hiển thị hiện tại, setCapital yêu cầu React
+  // cập nhật giá trị và vẽ lại giao diện.
   const [capital, setCapital] = useState(10000);
   const [fee, setFee] = useState(0.001);
   const [slip, setSlip] = useState(0.0005);
@@ -73,6 +78,7 @@ export function SingleSymbolBacktest({
     upper_threshold: 70,
   });
 
+  // useMemo giữ lại kết quả tính spec giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const spec: StrategySpec | undefined = useMemo(
     () => limits?.strategies.find((item) => item.id === strategy),
     [limits, strategy],
@@ -114,6 +120,7 @@ export function SingleSymbolBacktest({
     run.data.initial_capital === capital
       ? run.data
       : undefined;
+  // Khi người dùng bấm chạy, đọc các lựa chọn trên biểu mẫu và gửi yêu cầu mô phỏng.
   const onRun = () => {
     run.mutate(payload, {
       onSuccess: () => toast.success(t("backtest.done", locale)),
@@ -122,7 +129,7 @@ export function SingleSymbolBacktest({
   };
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <BacktestParameterForm
         strategy={spec}
         values={values}
@@ -148,14 +155,17 @@ export function SingleSymbolBacktest({
             THE HEADLINE. The verdict panel comes FIRST because it is the
             answer to the question the reader actually has.
           */}
+          <p className="text-body font-semibold text-ink" role="status">
+            {locale === "vi" ? "Vốn mô phỏng từ " : "Simulated capital went from "}
+            {formatPrice(result.initial_capital, currency)}
+            {locale === "vi" ? " đến " : " to "}
+            {formatPrice(result.final_capital, currency)} ({formatPercent(result.total_return)}).
+          </p>
           <VerdictPanel verdict={result.verdict} currency={currency} />
-          <p className="text-small text-muted">{t("backtest.capital_note", locale)}</p>
 
           {/* The detail metrics, below the answer. */}
-          <section>
-            <div className="section-head">
-              <h2 className="section-title">{t("backtest.metrics_title", locale)}</h2>
-            </div>
+          <Details title={t("backtest.metrics_title", locale)}>
+            <p className="text-small text-muted">{t("backtest.capital_note", locale)}</p>
             <div className="metric-grid grid-cols-2 md:grid-cols-4">
               <MetricCard
                 label={t("backtest.term_return", locale)}
@@ -169,9 +179,8 @@ export function SingleSymbolBacktest({
               <MetricCard label={t("backtest.term_profit", locale)} value={formatNumber(result.profit_factor)} />
               <MetricCard label={t("backtest.initial_capital", locale)} value={formatPrice(result.initial_capital, currency)} />
             </div>
-          </section>
-
-          <div className="grid gap-12 xl:grid-cols-2">
+          </Details>
+          <div className="space-y-6">
             <section>
               <div className="section-head">
                 <h2 className="section-title">{t("backtest.equity_title", locale)}</h2>
@@ -183,10 +192,7 @@ export function SingleSymbolBacktest({
                 {t("backtest.benchmark_note", locale)}
               </p>
             </section>
-            <section>
-              <div className="section-head">
-                <h2 className="section-title">{t("backtest.drawdown_title", locale)}</h2>
-              </div>
+            <Details title={t("backtest.drawdown_title", locale)}>
               <div className="h-72 pt-4">
                 <ResponsiveContainer>
                   <AreaChart data={result.drawdown}>
@@ -205,15 +211,10 @@ export function SingleSymbolBacktest({
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-            </section>
+            </Details>
           </div>
 
-          <section>
-            <div className="section-head">
-              <h2 className="section-title">
-                {t("backtest.trades_title", locale)} · {result.symbol}
-              </h2>
-            </div>
+          <Details title={t("backtest.trades_title", locale) + " · " + result.symbol}>
             <p className="mt-2 text-small text-muted">
               {strategyName(result.strategy, spec?.label ?? strategy, locale)} · {t("backtest.closed_count", locale).replace("{count}", String(result.trades.length))}
             </p>
@@ -264,7 +265,7 @@ export function SingleSymbolBacktest({
                 </tbody>
               </table>
             </div>
-          </section>
+          </Details>
         </>
       ) : run.isIdle ? (
         <EmptyState message={t("backtest.empty", locale).replace("{symbol}", symbol)} />

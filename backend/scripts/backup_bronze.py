@@ -24,6 +24,8 @@ SOURCE = "stock-bronze"
 BACKUP = f"stock-bronze-backup-{STAMP}"
 
 
+# Vòng for lấy lần lượt từng phần tử trong client.list_objects(SOURCE, recursive=True) và gán vào obj để
+# xử lý.
 def main() -> int:
     client = Minio(
         settings.minio_endpoint,
@@ -69,5 +71,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

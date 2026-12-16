@@ -43,6 +43,7 @@ from app.core.quality_gate import (  # noqa: E402
 from app.lakehouse.local_storage import LocalStorageBackend  # noqa: E402
 
 
+# Kết quả là từ điển với các khóa như symbol, timestamp, open, high.
 def _row(
     symbol: str,
     stamp: str,
@@ -66,6 +67,7 @@ def _row(
     }
 
 
+# Trong thân hàm có lời gọi storage.write_parquet trong khối xử lý.
 def _write(storage: LocalStorageBackend, symbol: str, rows: list[dict]) -> None:
     frame = pd.DataFrame(rows)
     storage.write_parquet(
@@ -75,6 +77,7 @@ def _write(storage: LocalStorageBackend, symbol: str, rows: list[dict]) -> None:
     )
 
 
+# Chuyển kết quả của LocalStorageBackend về nơi gọi hàm.
 @pytest.fixture()
 def storage(tmp_path) -> LocalStorageBackend:
     return LocalStorageBackend(root=tmp_path)
@@ -83,6 +86,7 @@ def storage(tmp_path) -> LocalStorageBackend:
 # ── The measured AMD case ──────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu 'AMD' nằm ngoài result.offenders.
 def test_a_mid_session_snapshot_is_not_reported_as_a_provider_conflict(
     storage: LocalStorageBackend,
 ) -> None:
@@ -104,6 +108,7 @@ def test_a_mid_session_snapshot_is_not_reported_as_a_provider_conflict(
     assert "AMD" not in result.offenders
 
 
+# Bài kiểm thử yêu cầu result.details['frozen_sessions'] bằng 1.
 def test_the_snapshot_is_reported_by_its_own_check(
     storage: LocalStorageBackend,
 ) -> None:
@@ -129,6 +134,7 @@ def test_the_snapshot_is_reported_by_its_own_check(
 # ── A real conflict must still fail ───────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu 'MSFT' nằm trong result.offenders.
 def test_a_real_provider_conflict_still_fails(
     storage: LocalStorageBackend,
 ) -> None:
@@ -150,6 +156,7 @@ def test_a_real_provider_conflict_still_fails(
     assert "MSFT" in result.offenders
 
 
+# Bài kiểm thử yêu cầu 'CMG' nằm trong result.offenders.
 def test_a_split_inside_the_session_is_still_a_conflict(
     storage: LocalStorageBackend,
 ) -> None:
@@ -174,6 +181,7 @@ def test_a_split_inside_the_session_is_still_a_conflict(
 # ── The bookkeeping ───────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu result.failed bằng 0.
 def test_two_sources_that_agree_pass(
     storage: LocalStorageBackend,
 ) -> None:
@@ -195,6 +203,7 @@ def test_two_sources_that_agree_pass(
     assert result.failed == 0
 
 
+# Bài kiểm thử yêu cầu result.status bằng 'passed'.
 def test_a_symbol_with_one_source_is_not_a_conflict(
     storage: LocalStorageBackend,
 ) -> None:
@@ -211,6 +220,7 @@ def test_a_symbol_with_one_source_is_not_a_conflict(
     assert result.status == "passed"
 
 
+# Bài kiểm thử yêu cầu result.warned bằng 0.
 def test_the_forming_snapshot_check_passes_when_there_is_none(
     storage: LocalStorageBackend,
 ) -> None:
@@ -228,6 +238,7 @@ def test_the_forming_snapshot_check_passes_when_there_is_none(
     assert result.warned == 0
 
 
+# Bài kiểm thử yêu cầu result.status bằng 'unavailable'.
 def test_an_empty_lakehouse_reports_unavailable() -> None:
     """A check that could not run must never report a pass."""
     for check in (check_source_agreement, check_forming_snapshots):

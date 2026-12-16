@@ -1,5 +1,35 @@
 # Tiến độ kiểm kê comment mã nguồn
 
+## Cách đọc mã Anchor · cập nhật ngày 17/12/2026
+
+Nếu mới học lập trình, bạn có thể bắt đầu bằng một lần **chọn ngày ở trang Lọc cổ phiếu**. Bốn đoạn mã dưới đây nối tiếp nhau trong cùng một thao tác.
+
+1. Trong `frontend/src/pages/StockScreener.tsx`, tìm `onChange={e => ...}`. Khi bạn chọn ngày, trình duyệt đưa sự kiện vào biến `e`. `e.target.value` là giá trị vừa chọn. `setSession` lưu nó vào trạng thái của React. Ngày nằm trong `queryKey` nên giao diện biết cần kết quả của ngày nào.
+2. Trong cùng tệp, tìm `queryFn`. Khi cần tải dữ liệu, hàm này gọi `/global-forecasts/context`. `async` cho biết hàm trả về một kết quả có thể phải chờ. `await` tạm dừng phần tiếp theo của hàm tới khi có phản hồi. Trình duyệt vẫn có thể xử lý các thao tác khác trong lúc chờ.
+3. Mở `backend/app/api/v1/endpoints/global_forecasts.py`, tìm `@router.get("/context")`. Dòng bắt đầu bằng `@` gắn đường dẫn với hàm Python ngay bên dưới. `def context(...)` khai báo hàm. `return gold_screen(...)` gọi hàm đọc dữ liệu trong `backend/app/services/global_screen.py` rồi trả kết quả về cho FastAPI. Trong kết quả, `count` đếm các hàng phù hợp trước khi giới hạn số hàng gửi về.
+4. Trở lại `frontend/src/lib/stockScreen.ts`, đọc `sessionRows` rồi `filterObservations`. Ví dụ, nếu danh mục gồm FPT và NSC nhưng bảng đầy đủ của phiên chỉ có giá FPT, giao diện thêm một hàng NSC có `close: null`. Nếu API cho biết còn hàng giá chưa tải hết, hàm trả về các hàng đã nhận. `filter` giữ các hàng hợp với lựa chọn của người dùng. Bạn có thể xem đầu vào và kết quả mong đợi ngay trong `frontend/tests/stockScreen.test.mjs`.
+
+### Những ký hiệu gặp lại ở các phần khác
+
+| Đoạn mã | Cách đọc |
+| --- | --- |
+| `row => row.symbol` | Nhận một hàng tên `row` rồi trả trường `symbol` của hàng đó. Khi truyền hàm này cho `map`, mỗi hàng cho ra một mã. |
+| `const [session, setSession] = useState("")` | Tách hai giá trị React trả về. `session` là giá trị hiện tại. Gọi `setSession(...)` yêu cầu React cập nhật giá trị và hiển thị lại. |
+| `snapshot?.rows ?? []` | Nếu đã có `snapshot` thì đọc thuộc tính `rows`. Nếu kết quả là `undefined` hoặc `null` thì dùng mảng rỗng. |
+| `def repair_sessions(..., *, apply=False)` | Các dòng thụt vào thuộc thân hàm. Sau dấu `*`, người gọi phải ghi tên tham số như `apply=True`. Giá trị mặc định ở đây cho phép kiểm tra trước khi ghi dữ liệu. |
+| `def reply(self, ...) -> dict[str, Any]` | Đây là phương thức của lớp Agent. `self` trỏ đến đối tượng đang xử lý. Phần sau mũi tên mô tả kiểu kết quả dự kiến, một từ điển có khóa kiểu chuỗi. |
+| `for rank, key in enumerate(ranking)` | Với mỗi tài liệu trong bảng xếp hạng, lấy cùng lúc vị trí và mã tài liệu. Trong `backend/app/agent/retrieval.py`, vị trí này quyết định số điểm được cộng. |
+| `assert ...` | Trong bài kiểm thử, điều kiện phải đúng. Nếu sai, Python báo lỗi tại phép kiểm tra để người đọc so kết quả thực tế với kết quả mong đợi. |
+
+### Phạm vi của lượt rà soát hiện tại
+
+- Đã rà 451 tệp Python. Tìm thấy chú thích tiếng Việt ngay trước khai báo hoặc ở đầu chuỗi mô tả cho 2.368 hàm/phương thức và 198 lớp, kể cả các hàm lồng nhau trong bài kiểm thử. Phép đếm này đo sự hiện diện của lời giải thích. Độ chi tiết phụ thuộc vào từng hàm.
+- Đã rà 106 tệp JavaScript, TypeScript và TSX của dự án, gồm giao diện, bài kiểm thử và công cụ làm slide. Các luồng có nhiều bước được giải thích thêm cạnh đoạn mã, chẳng hạn lúc đọc phản hồi Agent theo từng phần, đổi bộ lọc theo ngày và ghép các mã còn thiếu.
+- Các script vận hành và cấu hình có chú thích tại nơi định dạng cho phép. Notebook minh họa có chú thích tiếng Việt ở cả 14 ô mã. Tệp `package.json` ở gốc khai báo gói `pptxgenjs` dùng để tạo PowerPoint. Tệp `frontend/package.json` khai báo các thư viện và lệnh chạy web. JSON chuẩn yêu cầu giữ phần giải thích trong tài liệu.
+- Phạm vi gồm tệp đang được Git theo dõi và tệp mới của dự án mà Git liệt kê. Thư viện cài sẵn, tệp khóa phiên bản sinh tự động, sản phẩm build và dữ liệu lưu trong kho nằm ngoài phạm vi chú thích. Các bảng bên dưới ghi lại những lần kiểm kê trước.
+
+**Kiểm tra trong lượt này.** Giao diện qua kiểm tra kiểu TypeScript, build Vite và cả 9 bài kiểm thử. Nhóm 117 bài backend liên quan có 116 bài đạt và một bài bỏ qua vì cơ sở dữ liệu chưa khả dụng trong lần chạy. Cấu trúc Python và cây cú pháp TypeScript/JavaScript đã được đối chiếu qua các lượt sửa. Các script PowerShell đã được phân tích cú pháp và đối chiếu các thành phần lệnh.
+
 ## Phạm vi và phương pháp
 
 - Ảnh chụp tại thời điểm kiểm kê ngày 2026-12-08. Nguồn danh sách: `git ls-files` và `git status --short --untracked-files=all`; lấy file tồn tại, đã theo dõi hoặc chưa theo dõi nhưng không bị Git ignore. Không dùng AST để công nhận tính đầy đủ hoặc chính xác của comment.

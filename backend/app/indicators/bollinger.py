@@ -7,6 +7,7 @@ import pandas as pd
 from app.indicators.sma import sma
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def bollinger_bands(
     series: pd.Series,
     window: int = 20,

@@ -2,12 +2,15 @@
 import { CheckCircle2, FlaskConical, History, XCircle, Zap } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
+// Kiểu RecentActivityProps mô tả dữ liệu có các trường như pipeline, model, backtest. TypeScript dùng
+// mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface RecentActivityProps {
   pipeline?: Record<string, unknown> | null;
   model?: Record<string, unknown> | null;
   backtest?: Record<string, unknown> | null;
 }
 
+// React dùng phần JSX trả về để dựng giao diện của StatusRow. Phần tử ngoài cùng ở nhánh này là <li>.
 function StatusRow({
   icon,
   title,

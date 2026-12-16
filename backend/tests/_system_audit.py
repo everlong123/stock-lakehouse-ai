@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 results: list[tuple[str, str, str]] = []  # (category, status, detail)
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def check(category: str, status: str, detail: str) -> None:
     results.append((category, status, detail))
     icon = {"PASS": "+", "WARN": "!", "FAIL": "-"}[status]
@@ -37,6 +38,7 @@ check(
     "PASS" if storage.backend_name in {"minio", "local"} else "FAIL",
     f"backend={storage.backend_name} class={type(storage).__name__}",
 )
+# Python xét hasattr(storage, 'health') rồi chỉ tính nhánh được chọn để gán cho health.
 health = storage.health() if hasattr(storage, "health") else {"available": True}
 if not health.get("available"):
     check("Storage health", "FAIL", str(health.get("error", "")))
@@ -169,7 +171,8 @@ for method, path, payload in endpoints:
             resp = client.get(path)
         else:
             resp = client.post(path, json=payload)
-        status = "PASS" if resp.status_code == 200 else "WARN"
+        expected = 403 if path == "/api/v1/forecast/train" else 200
+        status = "PASS" if resp.status_code == expected else "WARN"
         if resp.status_code >= 500:
             status = "FAIL"
         body_preview = ""
@@ -215,6 +218,7 @@ import subprocess
 import socket
 
 
+# Thử kết nối TCP đến máy và cổng được chỉ định rồi ghi kết quả vào báo cáo.
 def tcp_check(host: str, port: int, name: str) -> None:
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

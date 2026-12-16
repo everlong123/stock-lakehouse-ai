@@ -24,6 +24,8 @@ router = APIRouter(prefix="/pipeline", tags=["lakehouse"])
 # ─── Request/Response Models ────────────────────────────────────────────────────
 
 
+# Khai báo kiểu dữ liệu PipelineRunRequest. Các thuộc tính như symbols, use_minio, skip_silver có kiểu ghi
+# sau dấu hai chấm.
 class PipelineRunRequest(BaseModel):
     """Request to run the pipeline."""
     symbols: list[str] | None = Field(
@@ -53,6 +55,7 @@ class PipelineRunRequest(BaseModel):
         description="Number of days of historical data to fetch (5-10 years).",
     )
 
+    # Biến value giữ kết quả được chuyển về nơi gọi.
     @field_validator("interval")
     @classmethod
     def _validate_interval(cls, value: str) -> str:
@@ -63,6 +66,8 @@ class PipelineRunRequest(BaseModel):
         return value
 
 
+# Khai báo kiểu dữ liệu PipelineRunResponse. Các thuộc tính như run_id, status, started_at có kiểu ghi sau
+# dấu hai chấm.
 class PipelineRunResponse(BaseModel):
     """Response from pipeline run."""
     run_id: str
@@ -81,6 +86,8 @@ class PipelineRunResponse(BaseModel):
     warnings: list[str]
 
 
+# Khai báo kiểu dữ liệu LayerInfoResponse. Các thuộc tính như symbol, bronze, silver có kiểu ghi sau dấu
+# hai chấm.
 class LayerInfoResponse(BaseModel):
     """Information about data in a layer."""
     symbol: str
@@ -90,6 +97,8 @@ class LayerInfoResponse(BaseModel):
     storage_backend: str
 
 
+# Khai báo kiểu dữ liệu StorageStatusResponse. Các thuộc tính như backend, available, details có kiểu ghi
+# sau dấu hai chấm.
 class StorageStatusResponse(BaseModel):
     """Storage backend status."""
     backend: str
@@ -132,6 +141,7 @@ async def run_lakehouse_pipeline(request: PipelineRunRequest) -> PipelineRunResp
         skip_gold=request.skip_gold,
     )
 
+    # Chuyển kết quả của PipelineRunResponse về nơi gọi hàm.
     def _run() -> PipelineRunResponse:
         logger.info(f"Starting pipeline for {len(symbols)} symbols")
         pipeline = LakehousePipeline(config)
@@ -149,6 +159,7 @@ def get_pipeline_run(run_id: str, use_minio: bool | None = None) -> PipelineRunR
     """Read the persisted result of an actual pipeline execution."""
     if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
         raise HTTPException(status_code=422, detail="Invalid pipeline run identifier.")
+    # Python xét use_minio is False rồi chỉ tính nhánh được chọn để gán cho storage.
     storage = LocalStorageBackend() if use_minio is False else get_storage_backend()
     try:
         payload = storage.read_json("quality", f"_pipeline_runs/{run_id}.json")
@@ -212,6 +223,7 @@ def get_lakehouse_data(
         records = []
         for _, row in df.iterrows():
             record = {}
+            # items() lấy từng cặp khóa và giá trị của row để gán vào (col, val).
             for col, val in row.items():
                 if hasattr(val, 'isoformat'):
                     record[col] = val.isoformat()

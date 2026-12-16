@@ -36,6 +36,7 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/quality", tags=["quality"])
 
 
+# FastAPI gọi hàm này khi nhận yêu cầu GET tại đường dẫn con '/gate'.
 @router.get("/gate")
 def quality_gate(run: bool = False) -> dict:
     """Read the latest published snapshot without starting a batch."""

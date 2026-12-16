@@ -89,37 +89,28 @@ def _session_date(value: Any) -> date | None:
     return stamp.date()
 
 
-# Tạo bảng tra cứu ngày giao dịch → giá đóng cửa hợp lệ từ dữ liệu Gold.
-# Lập bảng tra giá đóng cửa theo ngày giao dịch để khớp với phiên dự báo.
-def _closes_by_session(frame: pd.DataFrame) -> dict[date, float]:
-    """Map each trading day in ``frame`` to its closing price."""
-    # Thiếu dữ liệu hoặc cột close thì không có giá để đối chiếu.
+# Ở nhánh có return, chuyển kết quả của pd.DataFrame về nơi gọi hàm.
+def _last_daily_bars(frame: pd.DataFrame) -> pd.DataFrame:
+    """Keep the price and its provenance on the same row, indexed by local session."""
     if frame.empty or "close" not in frame.columns:
-        return {}
-    # Chỉ giữ các cột cần dùng; timestamp được giả định có trong dữ liệu đầu vào.
-    # Chuyển dữ liệu lỗi thành NaT/NaN rồi loại giá thiếu, vô hạn hoặc không dương.
-    working = frame.loc[:, [c for c in ("timestamp", "close", "symbol") if c in frame.columns]].copy()
+        return pd.DataFrame(columns=["close"])
+    working = frame.copy()
     working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
     working["close"] = pd.to_numeric(working["close"], errors="coerce")
     working = working.dropna(subset=["timestamp", "close"])
     working = working[working["close"].map(math.isfinite) & (working["close"] > 0)]
     # Sắp xếp ổn định theo thời gian để bản ghi cuối ngày ghi đè bản ghi trước.
     working = working.sort_values("timestamp", kind="stable")
-    if working.empty:
-        return {}
-
-    closes: dict[date, float] = {}
-    for row in working.itertuples(index=False):
-        # Ngày phiên phụ thuộc múi giờ sàn của mã; bỏ qua ngày không xác định.
-        day = session_day_of(row.timestamp, getattr(row, "symbol", None))
-        if day is None:
-            continue
-        # The last bar of a trading day wins: a provider may publish an
-        # open-stamped bar first and settle it at the close.
-        closes[day] = float(row.close)
-    return closes
+    working.index = session_days(working)
+    return working.loc[working.index.notna() & ~working.index.duplicated(keep="last")]
 
 
+# Chuyển kết quả của to_dict về nơi gọi hàm.
+def _closes_by_session(frame: pd.DataFrame) -> dict[date, float]:
+    return _last_daily_bars(frame)["close"].astype(float).to_dict()
+
+
+# Đối chiếu nguồn của phiên bản Gold dùng cho PXS để nhận diện dữ liệu của mã Việt Nam.
 @lru_cache(maxsize=256)
 def _pxs_input_is_vietnamese(version: str) -> bool:
     # The ledger spans an issuer correction. Read the immutable input, since
@@ -135,12 +126,14 @@ def _pxs_input_is_vietnamese(version: str) -> bool:
 VN_DAILY_SOURCES = frozenset({"yahoo_http", "ssi_vn", "yfinance_python_vn", "web_scraper_vn"})
 
 
+# Chuyển kết quả của bool về nơi gọi hàm.
 def has_valid_issuer(forecast: Any) -> bool:
     if forecast.symbol != "PXS":
         return True
     return bool(forecast.data_version and _pxs_input_is_vietnamese(forecast.data_version))
 
 
+# Chuyển kết quả của bool về nơi gọi hàm.
 def published_before_open(row: Any) -> bool:
     bounds = session_bounds(row.symbol, row.target_session)
     return bool(row.created_at and row.target_open_at and bounds
@@ -149,39 +142,51 @@ def published_before_open(row: Any) -> bool:
                 and session_day_of(row.target_open_at, row.symbol) == row.target_session)
 
 
+# Chuyển kết quả của has_valid_issuer về nơi gọi hàm.
 def _can_score(row: Any) -> bool:
     if row.source in ("manual_api", "auto_eod_batch"):
         return published_before_open(row) and has_valid_issuer(row) and has_settled_reference(row)
     return has_valid_issuer(row)
 
 
+# Điều kiện bounds quyết định nhánh nào cung cấp giá trị trả về.
 def observation_cutoff(symbol: str, day: date) -> pd.Timestamp | None:
     """Earliest UTC receipt time accepted as evidence for this session."""
     bounds = session_bounds(symbol, day)
     return bounds[1] if bounds else None
 
 
-def settled_closes(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> dict[date, float]:
+# Chuyển kết quả của _last_daily_bars về nơi gọi hàm.
+def settled_bars(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
     """Accept a daily Gold observation only if it was received after the cutoff."""
     required = {"timestamp", "symbol", "close", "source", "ingestion_time"}
     if not required.issubset(frame) or frame.empty:
-        return {}
-    bars = frame.loc[frame.symbol.eq(symbol) & frame.source.isin(DAILY_BAR_SOURCES)].copy()
+        return pd.DataFrame(columns=["close"])
+    bars = frame.loc[frame.symbol.eq(symbol) & frame.source.isin(DAILY_BAR_SOURCES), sorted(required)].copy()
     if currency_for_symbol(symbol) == "VND":
         # Old unqualified fallbacks could resolve a different issuer abroad.
         bars = bars.loc[bars.source.isin(VN_DAILY_SOURCES)]
     if bars.empty:
-        return {}
+        return bars
     bars["timestamp"] = pd.to_datetime(bars.timestamp, utc=True, errors="coerce")
     days = session_days(bars)
+    # Trong biểu thức tạo cutoffs, day lần lượt nhận từng phần tử của days.dropna().unique().
     cutoffs = {day: observation_cutoff(symbol, day) for day in days.dropna().unique()}
     earliest = pd.to_datetime(days.map(cutoffs), utc=True)
     received = pd.to_datetime(bars.ingestion_time, utc=True, errors="coerce")
     now = pd.Timestamp.now(tz="UTC") if now is None else now
     eligible = received.ge(earliest) & received.le(now) & received.ge(bars.timestamp)
-    return _closes_by_session(bars.loc[eligible])
+    bars["ingestion_time"] = received
+    bars["cutoff"] = earliest
+    return _last_daily_bars(bars.loc[eligible])
 
 
+# Chuyển kết quả của to_dict về nơi gọi hàm.
+def settled_closes(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> dict[date, float]:
+    return settled_bars(frame, symbol, now)["close"].astype(float).to_dict()
+
+
+# Đọc phiên bản Gold đã ghi trong dự báo để lấy lại mốc dữ liệu và giá tham chiếu.
 @lru_cache(maxsize=4096)
 def _input_reference(symbol: str, version: str) -> tuple[pd.Timestamp, pd.Timestamp, float] | None:
     gold = GoldLayer()
@@ -198,6 +203,7 @@ def _input_reference(symbol: str, version: str) -> tuple[pd.Timestamp, pd.Timest
     return pd.to_datetime(row.timestamp, utc=True), pd.to_datetime(row.ingestion_time, utc=True), float(row.close)
 
 
+# Kiểm tra giá tham chiếu và mốc thời gian của bản dự báo với phiên đầu vào đã được xác nhận.
 def has_settled_reference(row: Any) -> bool:
     if not row.data_version or not row.input_data_end or not row.created_at or row.reference_close is None:
         return False
@@ -251,6 +257,8 @@ def score_forecast(
         # A flat session has no direction to agree or disagree with, so it
         # is excluded rather than counted as a miss.
         if actual_direction != 0:
+            # Python xét predicted_direction == actual_direction rồi chỉ tính nhánh được chọn để gán cho
+            # direction_correct.
             direction_correct = 1 if predicted_direction == actual_direction else 0
 
     # Thời điểm chấm mặc định là UTC hiện tại, lưu dưới dạng datetime không kèm múi giờ.
@@ -508,6 +516,7 @@ def score_all(
     try:
         repository = PredictionRepository(session)
         total = 0
+        # items() lấy từng cặp khóa và giá trị của by_symbol để gán vào (symbol, forecasts).
         for symbol, forecasts in by_symbol.items():
             closes = closes_by_symbol.get(symbol)
             if not closes:

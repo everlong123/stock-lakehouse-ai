@@ -27,6 +27,7 @@ logger = get_logger(__name__)
 
 # Tổng hợp dữ liệu thị trường, mô hình và lịch sử xử lý cho bảng điều khiển.
 class DashboardService:
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.market.
     def __init__(self) -> None:
         # Dịch vụ thị trường cung cấp lịch sử giá và giá mới nhất.
         self.market = MarketService()
@@ -60,11 +61,13 @@ class DashboardService:
         )
         # Mỗi tác vụ đếm trả về một future chứa kết quả hoặc ngoại lệ.
         with ThreadPoolExecutor(max_workers=3) as pool:
+            # Trong biểu thức tạo futures, (name, layer) lần lượt nhận từng phần tử của layers.
             futures = {
                 pool.submit(layer.record_count, symbol): name
                 for name, layer in layers
             }
             counts: dict[str, int] = {}
+            # items() lấy từng cặp khóa và giá trị của futures để gán vào (future, name).
             for future, name in futures.items():
                 try:
                     counts[name] = int(future.result())
@@ -107,6 +110,7 @@ class DashboardService:
         rsi_value = None
         if "rsi_14" in history.columns and pd.notna(last["rsi_14"]):
             rsi_value = float(last["rsi_14"])
+        # Python xét 'sma_20' in history.columns rồi chỉ tính nhánh được chọn để gán cho summary.
         summary = describe_indicators(last) if "sma_20" in history.columns else {}
         # The requested window already bounds the frame. Preserve every
         # session in it: even ten years can exceed 2500 daily bars, and
@@ -232,6 +236,8 @@ class DashboardService:
                     # Lấy dự báo của các mô hình khác cho cùng phiên giao dịch.
                     target_session = stored_prediction.target_session
                     if target_session is not None:
+                        # Trong biểu thức tạo published_forecasts, row lần lượt nhận từng phần tử của
+                        # rows.
                         published_forecasts = [
                             {
                                 "model_name": row.model_name,

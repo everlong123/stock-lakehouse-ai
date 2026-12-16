@@ -46,6 +46,7 @@ from app.lakehouse.plausibility import screen_batch
 LAYER = "bronze"
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(symbols) và gán vào (i, sym) để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Actually delete rows (default is a dry run).")
@@ -69,6 +70,8 @@ def main() -> int:
             return 1
         print(f"backup bucket present: {args.backup}\n")
 
+    # Trong biểu thức tạo keys, k lần lượt nhận từng phần tử của storage.list_objects(LAYER). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     keys = [k for k in storage.list_objects(LAYER) if k.endswith(".parquet")]
     symbols = sorted({k.split("symbol=")[1].split("/")[0] for k in keys if k.startswith("symbol=")})
     if args.limit:
@@ -84,6 +87,8 @@ def main() -> int:
     total_removed = 0
 
     for i, sym in enumerate(symbols):
+        # Trong biểu thức tạo sym_keys, k lần lượt nhận từng phần tử của keys. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         sym_keys = [k for k in keys if k.startswith(symbol_prefix(sym))]
         removed_here = 0
         rows_before = 0
@@ -103,6 +108,7 @@ def main() -> int:
             if sym not in reference_cache:
                 reference_cache[sym] = _reference_price(storage, sym)
             reference = reference_cache[sym]
+            # Python xét reference > 0 rồi chỉ tính nhánh được chọn để gán cho ref_map.
             ref_map = {sym: reference} if reference > 0 else None
 
             kept, report = screen_batch(frame, reference_prices=ref_map)
@@ -164,6 +170,7 @@ def main() -> int:
     return 0
 
 
+# Điều kiện not closes.empty quyết định nhánh nào cung cấp giá trị trả về.
 def _reference_price(storage: MinioStorageBackend, symbol: str) -> float:
     """Median close of the newest stored partition for ``symbol``."""
     try:
@@ -187,5 +194,6 @@ def _reference_price(storage: MinioStorageBackend, symbol: str) -> float:
     return float(closes.median()) if not closes.empty else 0.0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

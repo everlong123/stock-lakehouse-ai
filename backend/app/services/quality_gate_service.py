@@ -62,6 +62,7 @@ ROTATION_KEY = "_gate/rotation.json"
 HISTORY_LIMIT = 30
 
 
+# Chuyển kết quả của get_storage_backend về nơi gọi hàm.
 def _quality_storage():
     """The storage backend used for the gate's own artefacts.
 
@@ -77,6 +78,7 @@ def _quality_storage():
     return get_storage_backend()
 
 
+# Chuyển kết quả của storage.read_json về nơi gọi hàm.
 def load_rotation() -> dict:
     """Use the same cursor in API and short-lived worker containers."""
     storage = _quality_storage()
@@ -85,6 +87,7 @@ def load_rotation() -> dict:
     return storage.read_json("quality", ROTATION_KEY)
 
 
+# Trong thân hàm có lời gọi write_json('quality', ROTATION_KEY, rotation).
 def save_rotation(rotation: dict) -> None:
     _quality_storage().write_json("quality", ROTATION_KEY, rotation)
 
@@ -104,6 +107,7 @@ def read_latest() -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
+# Biến history giữ kết quả được chuyển về nơi gọi.
 def read_history(limit: int = HISTORY_LIMIT) -> list[dict]:
     """The recent gate snapshots, newest first.
 
@@ -135,6 +139,8 @@ def read_history(limit: int = HISTORY_LIMIT) -> list[dict]:
     return history
 
 
+# Tạo đường dẫn lưu lần kiểm tra chất lượng từ dấu thời gian, có cả mili giây để phân biệt các lần sát
+# nhau.
 def _history_key(report: QualityGateReport) -> str:
     """The history object's key for a snapshot.
 
@@ -169,6 +175,7 @@ def run_and_persist(
     from app.core.quality_gate import PROVIDER_CHECK_BATCH, PROVIDER_CHECK_WINDOW
 
     publish = symbols is None
+    # Python xét publish rồi chỉ tính nhánh được chọn để gán cho rotation.
     rotation = load_rotation() if publish else {"cursor": 0}
     recheck = []
     if publish:
@@ -206,6 +213,7 @@ def run_and_persist(
             "symbols_count": len(symbols)}
 
 
+# Kết quả là từ điển với các khóa như verdict, checked_at, airflow_run_id, elapsed_seconds.
 def summary() -> dict[str, Any]:
     """A compact view of the gate's state, for the API.
 
@@ -226,6 +234,8 @@ def summary() -> dict[str, Any]:
 
     # Lấy tối đa 14 bản gần nhất để trình bày và tính xu hướng.
     history = read_history(limit=14)
+    # Trong biểu thức tạo verdicts, item lần lượt nhận từng phần tử của history. Phần if giữ lại các phần
+    # tử thỏa điều kiện.
     verdicts = [item.get("verdict") for item in history if isinstance(item, dict)]
     checks = _filter_checks_to_universe(latest.get("checks", {}))
     return {
@@ -248,12 +258,14 @@ def summary() -> dict[str, Any]:
     }
 
 
+# Chuyển kết quả của len về nơi gọi hàm.
 def _universe_size() -> int:
     from app.core.constants import configured_universe
 
     return len(configured_universe())
 
 
+# Biến filtered giữ kết quả được chuyển về nơi gọi.
 def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
     """Separate archived freshness warnings in old reports."""
     if not isinstance(checks, dict):
@@ -262,6 +274,7 @@ def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
 
     allowed = set(configured_universe())
     filtered = {}
+    # items() lấy từng cặp khóa và giá trị của checks để gán vào (name, check).
     for name, check in checks.items():
         if not isinstance(check, dict):
             continue
@@ -272,6 +285,8 @@ def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
         if name == "freshness" and item.get("status") == "warning":
             offenders = item.get("offenders") or []
             if offenders and len(offenders) == item.get("warned") and not item.get("details", {}).get("missing_symbols"):
+                # Trong biểu thức tạo kept, o lần lượt nhận từng phần tử của offenders. Phần if giữ lại
+                # các phần tử thỏa điều kiện.
                 kept = [o for o in offenders if o.upper() in allowed]
                 archived = len(offenders) - len(kept)
                 item.update(offenders=kept, warned=len(kept), status="warning" if kept else "passed")
@@ -281,7 +296,10 @@ def _filter_checks_to_universe(checks: Any) -> dict[str, Any]:
     return filtered
 
 
+# Đổi fallback or 'unknown' sang chuỗi rồi trả về.
 def _verdict_from_checks(checks: dict[str, Any], fallback: Any = None) -> str:
+    # Trong biểu thức tạo statuses, c lần lượt nhận từng phần tử của checks.values(). Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     statuses = [c.get("status") for c in checks.values() if isinstance(c, dict)]
     if fallback in ("failed", "unavailable"):
         return fallback

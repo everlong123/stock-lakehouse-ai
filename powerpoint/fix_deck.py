@@ -40,6 +40,7 @@ COLOR_MAP = {
 }
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def patch_text(s):
     out = s
     for a, b in TEXT_REPL:
@@ -49,6 +50,7 @@ def patch_text(s):
     return out
 
 
+# Đọc màu RGB của một đoạn chữ trong slide để thay những màu có trong bảng ánh xạ.
 def recolor_run(run):
     try:
         color = run.font.color
@@ -62,6 +64,7 @@ def recolor_run(run):
         run.font.color.rgb = RGBColor(*COLOR_MAP[key])
 
 
+# Vòng for lấy lần lượt từng phần tử trong tf.paragraphs và gán vào p để xử lý.
 def walk_tf(tf):
     for p in tf.paragraphs:
         for run in p.runs:
@@ -71,6 +74,7 @@ def walk_tf(tf):
             recolor_run(run)
 
 
+# Vòng for lấy lần lượt từng phần tử trong prs.slides và gán vào slide để xử lý.
 def main():
     prs = Presentation(str(SRC))
     n_slides = 0
@@ -89,5 +93,6 @@ def main():
     print("slides", n_slides, "saved", DST)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -51,6 +51,7 @@ from app.schemas.backtesting import BacktestRequest, WalkForwardRequest
 BASE = {"symbol": "AAPL", "strategy": "ma_crossover"}
 
 
+# Bài kiểm thử yêu cầu timed.end_date bằng datetime(2024, 12, 31).
 @pytest.mark.parametrize("request_type", [BacktestRequest, WalkForwardRequest])
 def test_end_date_includes_final_session_but_preserves_explicit_cutoff(request_type):
     daily = request_type(**BASE, end_date="2024-12-31")
@@ -59,6 +60,7 @@ def test_end_date_includes_final_session_but_preserves_explicit_cutoff(request_t
     assert timed.end_date == datetime(2024, 12, 31)
 
 
+# Duyệt excinfo.value.errors(), lần lượt đặt mỗi phần tử vào d để tạo kết quả.
 def _errors(payload: dict) -> list[str]:
     """The refusal messages of a request that cannot be accepted.
 
@@ -74,6 +76,8 @@ def _errors(payload: dict) -> list[str]:
     The helper accepts both so a test can assert on the message without
     caring which mechanism produced it.
     """
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh (DataValidationError,
+    # ValidationError).
     with pytest.raises((DataValidationError, ValidationError)) as excinfo:
         BacktestRequest(**payload)
     if isinstance(excinfo.value, DataValidationError):
@@ -86,6 +90,7 @@ def _errors(payload: dict) -> list[str]:
     ]
 
 
+# Bài kiểm thử yêu cầu request.long_window trỏ đến đúng đối tượng None.
 def test_valid_request_is_accepted():
     request = BacktestRequest(**BASE)
     assert request.initial_capital == 10000
@@ -95,6 +100,7 @@ def test_valid_request_is_accepted():
     assert request.long_window is None
 
 
+# assert yêu cầu điều kiện any((field in e for e in errors)) đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize(
     "payload,field",
     [
@@ -118,23 +124,28 @@ def test_out_of_range_values_are_refused(payload, field):
     assert any(field in e for e in errors), errors
 
 
+# assert yêu cầu điều kiện 'short' in joined.lower() and 'long' in joined.lower() đúng để phép kiểm tra
+# này đạt.
 def test_short_window_must_be_shorter_than_long_window():
     errors = _errors({**BASE, "short_window": 50, "long_window": 20})
     joined = " ".join(errors)
     assert "short" in joined.lower() and "long" in joined.lower()
 
 
+# assert yêu cầu điều kiện 'lower' in joined and 'upper' in joined đúng để phép kiểm tra này đạt.
 def test_rsi_thresholds_must_be_ordered():
     errors = _errors({**BASE, "strategy": "rsi_strategy", "lower_threshold": 90, "upper_threshold": 10})
     joined = " ".join(errors).lower()
     assert "lower" in joined and "upper" in joined
 
 
+# assert yêu cầu điều kiện errors đúng để phép kiểm tra này đạt.
 def test_equal_windows_are_refused():
     errors = _errors({**BASE, "short_window": 30, "long_window": 30})
     assert errors, "equal windows must be refused"
 
 
+# Bài kiểm thử yêu cầu request.transaction_fee bằng 0.05.
 def test_boundary_values_are_accepted():
     request = BacktestRequest(
         **BASE,
@@ -155,6 +166,7 @@ def test_boundary_values_are_accepted():
 # MA field and were refused about a stale RSI field (or the reverse).
 
 
+# Bài kiểm thử yêu cầu request.short_window bằng 20.
 def test_stale_rsi_fields_do_not_refuse_an_ma_run():
     request = BacktestRequest(
         **BASE,
@@ -166,6 +178,7 @@ def test_stale_rsi_fields_do_not_refuse_an_ma_run():
     assert request.short_window == 20
 
 
+# Bài kiểm thử yêu cầu request.lower_threshold bằng 30.
 def test_stale_ma_fields_do_not_refuse_an_rsi_run():
     request = BacktestRequest(
         symbol="AAPL",
@@ -178,6 +191,7 @@ def test_stale_ma_fields_do_not_refuse_an_rsi_run():
     assert request.lower_threshold == 30
 
 
+# Bài kiểm thử yêu cầu request.short_window bằng 1.
 def test_an_out_of_range_field_of_another_strategy_is_ignored():
     # `short_window=1` is outside the MA bounds, but the running strategy
     # is RSI, which never reads it. It must not refuse the request.
@@ -191,6 +205,8 @@ def test_an_out_of_range_field_of_another_strategy_is_ignored():
     assert request.short_window == 1
 
 
+# assert yêu cầu điều kiện collected == {'short_window': 20.0, 'long_window': 50.0} đúng để phép kiểm tra
+# này đạt.
 def test_the_engine_receives_only_the_running_strategy_parameters():
     collected = collect_parameters(
         "ma_crossover",
@@ -199,11 +215,15 @@ def test_the_engine_receives_only_the_running_strategy_parameters():
     assert collected == {"short_window": 20.0, "long_window": 50.0}
 
 
+# assert yêu cầu điều kiện collected == {'short_window': 20.0, 'long_window': 50.0} đúng để phép kiểm tra
+# này đạt.
 def test_a_missing_parameter_falls_back_to_the_catalog_default():
     collected = collect_parameters("ma_crossover", {"short_window": 20})
     assert collected == {"short_window": 20.0, "long_window": 50.0}
 
 
+# assert yêu cầu điều kiện collected == {'short_window': 20.0, 'long_window': 50.0} đúng để phép kiểm tra
+# này đạt.
 def test_a_none_parameter_falls_back_to_the_catalog_default():
     # `None` is how an optional request field expresses "not supplied".
     collected = collect_parameters("ma_crossover", {"short_window": None, "long_window": None})
@@ -213,6 +233,7 @@ def test_a_none_parameter_falls_back_to_the_catalog_default():
 # ── The walk-forward request follows the same rules ─────────────────────
 
 
+# Bài kiểm thử yêu cầu request.train_period_days bằng 180.
 def test_walk_forward_accepts_a_stale_field_of_another_strategy():
     request = WalkForwardRequest(
         symbol="AAPL",
@@ -223,6 +244,7 @@ def test_walk_forward_accepts_a_stale_field_of_another_strategy():
     assert request.train_period_days == 180
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi DataValidationError như dự kiến.
 def test_walk_forward_refuses_an_inverted_window():
     with pytest.raises(DataValidationError):
         WalkForwardRequest(symbol="AAPL", strategy="ma_crossover", short_window=50, long_window=20)
@@ -231,26 +253,32 @@ def test_walk_forward_refuses_an_inverted_window():
 # ── The engine check, which covers the paths that bypass the schema ──
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi DataValidationError như dự kiến.
 def test_engine_rejects_zero_window():
     with pytest.raises(DataValidationError):
         _validate_parameters("ma_crossover", {"short_window": 0, "long_window": 50})
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi DataValidationError như dự kiến.
 def test_engine_rejects_inverted_windows():
     with pytest.raises(DataValidationError):
         _validate_parameters("ma_crossover", {"short_window": 50, "long_window": 20})
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi DataValidationError như dự kiến.
 def test_engine_rejects_inverted_rsi_thresholds():
     with pytest.raises(DataValidationError):
         _validate_parameters("rsi_strategy", {"lower_threshold": 90, "upper_threshold": 10})
 
 
+# Trong thân hàm có lời gọi _validate_parameters trong khối xử lý.
 def test_engine_accepts_valid_parameters():
     _validate_parameters("ma_crossover", {"short_window": 20, "long_window": 50})
     _validate_parameters("rsi_strategy", {"rsi_period": 14, "lower_threshold": 30, "upper_threshold": 70})
 
 
+# assert yêu cầu điều kiện values == {'short_window': 20.0, 'long_window': 50.0} đúng để phép kiểm tra này
+# đạt.
 def test_validate_parameters_ignores_another_strategys_fields():
     # The catalog validator is the single gate every caller goes through.
     values = validate_parameters(

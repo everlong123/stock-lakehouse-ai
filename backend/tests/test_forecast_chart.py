@@ -33,6 +33,7 @@ from app.forecasting.multistep import forecast_ahead, holdout_history  # noqa: E
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -41,6 +42,7 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Biến frame giữ kết quả được chuyển về nơi gọi.
 def _gold(symbol: str, close: float, sessions: int = 120) -> pd.DataFrame:
     """A synthetic Gold frame with a rising close and full features."""
     index = pd.date_range("2025-01-02", periods=sessions, freq="B", tz="UTC")
@@ -65,6 +67,7 @@ def _gold(symbol: str, close: float, sessions: int = 120) -> pd.DataFrame:
     return frame
 
 
+# Lớp _EchoModel gom các thao tác như predict vào cùng một kiểu đối tượng.
 class _EchoModel:
     """A model that echoes the close plus a fixed drift.
 
@@ -72,14 +75,17 @@ class _EchoModel:
     the alignment and the recursion - rather than the model's accuracy.
     """
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.drift.
     def __init__(self, drift: float = 1.0) -> None:
         self.drift = drift
 
+    # Chuyển kết quả của reshape về nơi gọi hàm.
     def predict(self, X):
         frame = pd.DataFrame(X)
         return (frame["close"].to_numpy(dtype=float) * self.drift).reshape(-1, 1)
 
 
+# Vòng for lấy lần lượt từng phần tử trong history và gán vào point để xử lý.
 def main() -> int:
     print("forecast chart behaviour")
 
@@ -184,13 +190,16 @@ def main() -> int:
     print()
     print("lstm array shape")
 
+    # Lớp _EchoLSTM gom các thao tác như predict vào cùng một kiểu đối tượng.
     class _EchoLSTM(_EchoModel):
         """Mimics the LSTM contract: a windowed model with an offset."""
 
+        # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.sequence_length.
         def __init__(self, sequence_length: int = 5, drift: float = 1.01) -> None:
             super().__init__(drift=drift)
             self.sequence_length = sequence_length
 
+        # Chuyển kết quả của reshape về nơi gọi hàm.
         def predict(self, X):
             frame = pd.DataFrame(X)
             closes = frame["close"].to_numpy(dtype=float)
@@ -243,5 +252,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

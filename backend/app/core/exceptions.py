@@ -9,6 +9,7 @@ from __future__ import annotations
 class StockLakehouseError(Exception):
     """Base exception for the platform."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.message, self.status_code.
     def __init__(self, message: str, status_code: int = 500) -> None:
         # Khởi tạo Exception chuẩn, đồng thời lưu thông điệp và mã phản hồi.
         super().__init__(message)
@@ -20,6 +21,7 @@ class StockLakehouseError(Exception):
 class DataSourceError(StockLakehouseError):
     """Raised when a market data provider fails."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=502)
 
@@ -28,6 +30,7 @@ class DataSourceError(StockLakehouseError):
 class DataValidationError(StockLakehouseError):
     """Raised when incoming or transformed data fails validation."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=422)
 
@@ -36,6 +39,7 @@ class DataValidationError(StockLakehouseError):
 class StorageError(StockLakehouseError):
     """Raised when lakehouse storage operations fail."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=500)
 
@@ -44,6 +48,7 @@ class StorageError(StockLakehouseError):
 class DatabaseError(StockLakehouseError):
     """Raised when MySQL operations fail."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=503)
 
@@ -67,6 +72,7 @@ class ModelTrainingError(StockLakehouseError):
     never train until its history is re-ingested.
     """
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=422)
 
@@ -75,6 +81,7 @@ class ModelTrainingError(StockLakehouseError):
 class PredictionError(StockLakehouseError):
     """Raised when a forecast cannot be produced."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=400)
 
@@ -83,6 +90,7 @@ class PredictionError(StockLakehouseError):
 class BacktestError(StockLakehouseError):
     """Raised when a backtest cannot run."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=400)
 
@@ -91,6 +99,7 @@ class BacktestError(StockLakehouseError):
 class AgentError(StockLakehouseError):
     """Raised when the AI agent cannot complete a request."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=500)
 
@@ -105,6 +114,7 @@ class AgentTimeoutError(AgentError):
     because it says what to do next.
     """
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.status_code.
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.status_code = 504
@@ -120,6 +130,7 @@ class LLMTimeoutError(AgentError):
     spending another three attempts x N candidates on the socket.
     """
 
+    # Trong thân hàm có lời gọi __init__(message).
     def __init__(self, message: str) -> None:
         super().__init__(message)
 
@@ -128,5 +139,6 @@ class LLMTimeoutError(AgentError):
 class NotFoundError(StockLakehouseError):
     """Raised when a requested resource is missing."""
 
+    # Trong thân hàm có lời gọi __init__ trong khối xử lý.
     def __init__(self, message: str) -> None:
         super().__init__(message, status_code=404)

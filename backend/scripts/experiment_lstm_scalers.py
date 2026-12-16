@@ -76,6 +76,7 @@ logger = get_logger(__name__)
 SYMBOL = "AAPL"
 
 
+# Chuyển kết quả của copy về nơi gọi hàm.
 def _prepare(gold: pd.DataFrame) -> pd.DataFrame:
     feature_cols = [col for col in LSTM_FEATURE_COLUMNS if col in gold.columns]
     needed: list[str] = []
@@ -85,6 +86,7 @@ def _prepare(gold: pd.DataFrame) -> pd.DataFrame:
     return gold[needed].dropna(subset=feature_cols + ["target_close_next"]).copy()
 
 
+# Kết quả là từ điển với các khóa như sessions, mae, baseline_mae, skill_score.
 def _evaluate(model: LSTMForecastModel, split, feature_cols: list[str]) -> dict:
     """Score the trained model on the hold-out split, the way the trainer does."""
     predicted = model.predict(split.test[feature_cols])
@@ -127,6 +129,7 @@ def _evaluate(model: LSTMForecastModel, split, feature_cols: list[str]) -> dict:
     }
 
 
+# Chuyển kết quả của round về nơi gọi hàm.
 def _out_of_range_share(model: LSTMForecastModel, frame: pd.DataFrame, feature_cols: list[str]) -> float:
     scaler = model.feature_scaler
     scaled = scaler.transform(frame[feature_cols])
@@ -134,6 +137,7 @@ def _out_of_range_share(model: LSTMForecastModel, frame: pd.DataFrame, feature_c
     return round(float(outside.mean() * 100), 2)
 
 
+# Biến model giữ kết quả được chuyển về nơi gọi.
 def _train_with_scaler(scaler_factory, split, feature_cols: list[str]) -> LSTMForecastModel:
     """Train the production LSTM, then swap in a different feature scaler.
 
@@ -185,34 +189,43 @@ def _train_with_scaler(scaler_factory, split, feature_cols: list[str]) -> LSTMFo
     return model
 
 
+# Lớp _ClippedMinMaxScaler gom các thao tác như fit_transform, transform, inverse_transform vào cùng một
+# kiểu đối tượng.
 class _ClippedMinMaxScaler:
     """A MinMaxScaler whose output is clamped to the fitted [0, 1] range."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._inner.
     def __init__(self) -> None:
         from sklearn.preprocessing import MinMaxScaler
 
         self._inner = MinMaxScaler()
 
+    # Chuyển kết quả của self._inner.fit_transform về nơi gọi hàm.
     def fit_transform(self, X, y=None):
         return self._inner.fit_transform(X)
 
+    # Chuyển kết quả của np.clip về nơi gọi hàm.
     def transform(self, X):
         from sklearn.utils.validation import check_array
 
         return np.clip(self._inner.transform(X), 0.0, 1.0)
 
+    # Chuyển kết quả của self._inner.inverse_transform về nơi gọi hàm.
     def inverse_transform(self, X):
         return self._inner.inverse_transform(X)
 
+    # Lấy giá trị self._inner.data_min_ làm kết quả.
     @property
     def data_min_(self):
         return self._inner.data_min_
 
+    # Lấy giá trị self._inner.data_max_ làm kết quả.
     @property
     def data_max_(self):
         return self._inner.data_max_
 
 
+# Vòng for lấy lần lượt từng phần tử trong variants.items() và gán vào (name, factory) để xử lý.
 def main() -> None:
     from sklearn.preprocessing import MinMaxScaler, RobustScaler, QuantileTransformer
 
@@ -220,6 +233,8 @@ def main() -> None:
     gold["timestamp"] = pd.to_datetime(gold["timestamp"], utc=True)
     gold = add_target_features(gold)
     clean = _prepare(gold)
+    # Trong biểu thức tạo feature_cols, col lần lượt nhận từng phần tử của LSTM_FEATURE_COLUMNS. Phần if
+    # giữ lại các phần tử thỏa điều kiện.
     feature_cols = [col for col in LSTM_FEATURE_COLUMNS if col in clean.columns]
     split = chronological_split(clean)
 
@@ -258,6 +273,7 @@ def main() -> None:
         ),
     }
 
+    # items() lấy từng cặp khóa và giá trị của variants để gán vào (name, factory).
     for name, factory in variants.items():
         try:
             model = _train_with_scaler(factory, split, feature_cols)
@@ -274,5 +290,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

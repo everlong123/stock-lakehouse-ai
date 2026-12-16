@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     api_prefix: str = "/api/v1"
+    forecast_train_token: str = Field(default="", repr=False, exclude=True)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,https://*.vercel.app"
 
     # Thông số MySQL và URL kết nối mặc định; URL riêng có thể ghi đè.
@@ -124,6 +125,9 @@ class Settings(BaseSettings):
     # Gemini Free API (Google AI Studio - free tier)
     # Khóa truy cập Gemini; chuỗi rỗng là giá trị mặc định.
     gemini_api_key: str = ""
+    agent_redis_url: str = ""
+    agent_planner_seconds: float = 5
+    agent_generation_seconds: float = 6
     # Default model. The old "gemini-2.0-flash-exp" alias now returns HTTP 404
     # ("no longer available"), and the "gemini-flash-latest" alias HANGS for
     # 75s+ on this project key before the socket times out - both were making
@@ -288,16 +292,19 @@ class Settings(BaseSettings):
         # Trả lại giá trị hợp lệ cho Pydantic.
         return value
 
+    # Duyệt self.cors_origins.split(','), lần lượt đặt mỗi phần tử vào item để tạo kết quả.
     @property
     # Chuyển chuỗi CORS thành danh sách, bỏ khoảng trắng và phần tử rỗng.
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
 
+    # Biến BACKEND_ROOT giữ kết quả được chuyển về nơi gọi.
     @property
     # Cung cấp đường dẫn tuyệt đối tới thư mục backend.
     def backend_root(self) -> Path:
         return BACKEND_ROOT
 
+    # Biến path giữ kết quả được chuyển về nơi gọi.
     @property
     # Chuyển thư mục dữ liệu tương đối thành đường dẫn tính từ backend.
     def data_root_path(self) -> Path:
@@ -307,6 +314,7 @@ class Settings(BaseSettings):
             path = BACKEND_ROOT / path
         return path
 
+    # Biến path giữ kết quả được chuyển về nơi gọi.
     @property
     # Chuyển thư mục mô hình tương đối thành đường dẫn tính từ backend.
     def model_dir_path(self) -> Path:
@@ -316,6 +324,7 @@ class Settings(BaseSettings):
             path = BACKEND_ROOT / path
         return path
 
+    # Biến path giữ kết quả được chuyển về nơi gọi.
     @property
     # Chuyển đường dẫn log tương đối thành đường dẫn tính từ backend.
     def log_file_path(self) -> Path:
@@ -325,6 +334,7 @@ class Settings(BaseSettings):
             path = BACKEND_ROOT / path
         return path
 
+    # Trả về 3 giá trị theo thứ tự parts[0], parts[1], parts[2].
     @property
     # Tách chuỗi ARIMA thành bộ ba số nguyên và kiểm tra số lượng.
     def arima_order_tuple(self) -> tuple[int, int, int]:

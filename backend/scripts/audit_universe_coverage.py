@@ -55,6 +55,7 @@ _NTH_WEEKDAY = {
 }
 
 
+# Biến d giữ kết quả được chuyển về nơi gọi.
 def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
     """Return the n-th ``weekday`` (0=Mon) of ``month``; n=-1 means last."""
     if n > 0:
@@ -75,6 +76,7 @@ def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
     return d
 
 
+# Chuyển kết quả của date về nơi gọi hàm.
 def _easter(year: int) -> date:
     """Anonymous Gregorian algorithm."""
     a = year % 19
@@ -90,6 +92,7 @@ def _easter(year: int) -> date:
     return date(year, month, day + 1)
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def us_holidays(year: int) -> set[date]:
     """Market holidays for a US equity calendar."""
     out: set[date] = set()
@@ -105,6 +108,7 @@ def us_holidays(year: int) -> set[date]:
     return out
 
 
+# Lấy phần (:, ~df.columns.duplicated()) từ df.loc làm kết quả.
 def load_symbol(client: Minio, symbol: str, max_partitions: int = 4) -> pd.DataFrame:
     """Read the newest ``max_partitions`` partitions for one symbol.
 
@@ -135,6 +139,7 @@ def load_symbol(client: Minio, symbol: str, max_partitions: int = 4) -> pd.DataF
     return df.loc[:, ~df.columns.duplicated()]
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào sym để xử lý.
 def main() -> None:
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
 
@@ -155,6 +160,8 @@ def main() -> None:
             continue
         df["day"] = df["timestamp"].dt.date
         counts = df["day"].value_counts()
+        # Trong biểu thức tạo dup, (d, n) lần lượt nhận từng phần tử của counts.items(). Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         dup = {d: int(n) for d, n in counts.items() if n > 1}
         per_symbol[sym] = {
             "rows": len(df),
@@ -163,6 +170,8 @@ def main() -> None:
             "last": df["day"].max(),
         }
 
+    # Trong biểu thức tạo live, (s, v) lần lượt nhận từng phần tử của per_symbol.items(). Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     live = {s: v for s, v in per_symbol.items() if v["rows"]}
     if not live:
         print("no data")
@@ -174,6 +183,8 @@ def main() -> None:
     print(f"oldest bar in the lake: {earliest}\n")
 
     # ── 1. staleness ──────────────────────────────────────────────────────
+    # Trong biểu thức tạo stale, (s, v) lần lượt nhận từng phần tử của live.items(). Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     stale = {s: v["last"] for s, v in live.items() if v["last"] < latest}
     print(f"=== 1. STALE SYMBOLS: {len(stale)}/{len(live)} ===")
     buckets = collections.Counter(v for v in stale.values())
@@ -184,6 +195,8 @@ def main() -> None:
         print("    worst offenders: " + ", ".join(f"{s}@{d}" for s, d in worst))
 
     # ── 2. duplicate trading days ─────────────────────────────────────────
+    # Trong biểu thức tạo with_dup, (s, v) lần lượt nhận từng phần tử của live.items(). Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     with_dup = {s: v["dup_days"] for s, v in live.items() if v["dup_days"]}
     total_dup_rows = sum(sum(d.values()) - len(d) for d in with_dup.values())
     print(f"\n=== 2. SYMBOLS WITH >1 BAR PER TRADING DAY: {len(with_dup)}/{len(live)} ===")
@@ -222,9 +235,11 @@ def main() -> None:
     print(f"    explained by US market holidays: {len(holiday_gaps)} distinct dates")
     print(f"    UNEXPLAINED (real gaps):        {len(real_gaps)} distinct dates")
     for d, n in real_gaps.most_common(15):
+        # Tra d trong day_presence. Nếu thiếu khóa, present nhận 0.
         present = day_presence.get(d, 0)
         print(f"      {d} ({d.strftime('%a')}): missing in {n} symbols, present in {present}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -34,6 +34,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong buckets và gán vào bucket để xử lý.
 def bootstrap_minio(verbose: bool = True) -> bool:
     """Create MinIO buckets declared in :class:`Settings`.
 
@@ -85,17 +86,20 @@ def bootstrap_minio(verbose: bool = True) -> bool:
     return True
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Bootstrap MinIO buckets.")
     parser.add_argument("--skip-minio", action="store_true")
     return parser.parse_args(argv)
 
 
+# Đọc tham số dòng lệnh rồi chuẩn bị các thành phần hạ tầng đã chọn.
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if not args.skip_minio:
         bootstrap_minio()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

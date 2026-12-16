@@ -14,8 +14,11 @@ export async function trainModel(payload: Record<string, unknown>) {
   return data.data;
 }
 
+// Dấu | liệt kê các giá trị hợp lệ của PathMethod. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 export type PathMethod = "direct" | "recursive" | "persistence" | "arima" | "lstm";
 
+// Kiểu ReplayWindow mô tả dữ liệu có các trường như origin, anchor, paths. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface ReplayWindow {
   origin: string;
   anchor: number;
@@ -24,6 +27,8 @@ interface ReplayWindow {
   actual: number[] | null;
 }
 
+// Kiểu ReplayReport mô tả dữ liệu có các trường như model_versions, unavailable_models, data_version.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ReplayReport {
   model_versions: Record<string, string | null>;
   unavailable_models: Record<string, string>;
@@ -35,6 +40,7 @@ interface ReplayReport {
   scores: Array<{ method: PathMethod; mae_by_step: number[]; daily_direction_accuracy: number }>;
 }
 
+// return chuyển giá trị của biểu thức data.data về chỗ gọi fetchPathReplay.
 export async function fetchPathReplay(symbol: string) {
   const { data } = await api.get<ApiEnvelope<ReplayReport>>(`/forecast/path-replay/${encodeURIComponent(symbol)}`);
   return data.data;
@@ -74,6 +80,7 @@ export async function fetchVerifiedPublications(symbol: string): Promise<Verifie
   return data.data;
 }
 
+// return chuyển giá trị của biểu thức data.data về chỗ gọi fetchForecastAccuracy.
 export async function fetchForecastAccuracy(
   symbol?: string,
   modelName?: string,

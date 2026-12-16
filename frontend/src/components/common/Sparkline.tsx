@@ -2,8 +2,12 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
+// Dấu | liệt kê các giá trị hợp lệ của SparklineTone. Mỗi lần dùng chỉ chọn một giá trị trong danh
+// sách.
 export type SparklineTone = "up" | "down" | "brand" | "muted" | "auto";
 
+// Kiểu SparklineProps mô tả dữ liệu có các trường như values, width, height. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface SparklineProps {
   /** The series, oldest first. Non-finite values are skipped. */
   values: number[];

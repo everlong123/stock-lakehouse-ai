@@ -1,3 +1,4 @@
+import { Details } from "@/components/common/Details";
 import { ReadingGuide } from "@/components/common/ReadingGuide";
 // Dựng khung chung và đặt nội dung của đường dẫn hiện hành vào vùng trang.
 import { Outlet, useLocation } from "react-router-dom";
@@ -39,13 +40,18 @@ export function MainLayout() {
     <div className="app-canvas flex min-h-screen flex-col">
       <Header />
       <NavBar />
-      <MarketTape />
+
       <main
         key={location.pathname}
         className="page-enter mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-8 sm:py-8"
       >
-        <ReadingGuide />
         <Outlet />
+        <ReadingGuide />
+        {location.pathname === "/" && (
+          <Details title={locale === "vi" ? "Bảng giá nhanh các mã khác" : "Market ticker"}>
+            <MarketTape />
+          </Details>
+        )}
       </main>
       <footer className="mt-6 border-t border-hairline px-6 py-4">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">

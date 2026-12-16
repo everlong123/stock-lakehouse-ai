@@ -26,6 +26,7 @@ FIG_RE = re.compile(r"^Hình (\d+)\.\s+(.*)$")
 TAB_RE = re.compile(r"^Bảng (\d+)\.\s+(.*)$")
 
 
+# Vòng for lấy lần lượt từng phần tử trong has_pageref và gán vào f để xử lý.
 def is_list_entry(p):
     """Danh muc sinh tu dong: doan co PAGEREF va chu 'Hinh N.'/'Bang N.'."""
     has_pageref = p._p.findall('.//' + qn('w:fldSimple'))
@@ -63,6 +64,7 @@ for p in paras:
 fail = False
 
 
+# Biến ok giữ kết quả được chuyển về nơi gọi.
 def check_seq(name, items):
     global fail
     print("=" * 72)
@@ -115,6 +117,8 @@ if n_list_fig != 1 or n_list_tab != 1:
     fail = True
 
 # Marker con lai?
+# Trong biểu thức tạo left, p lần lượt nhận từng phần tử của paras. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 left = [p.text.strip() for p in paras if "DANH_MUC_HINH_BANG" in p.text]
 print(f"- Marker thua con lai: {len(left)} (mong doi 0)")
 if left:
@@ -122,8 +126,13 @@ if left:
 
 # Bookmark check
 bms = d.element.body.findall('.//' + qn('w:bookmarkStart'))
+# Trong biểu thức tạo names, b lần lượt nhận từng phần tử của bms.
 names = [b.get(qn('w:name')) for b in bms]
+# Trong biểu thức tạo fig_bms, n lần lượt nhận từng phần tử của names. Phần if giữ lại các phần tử thỏa
+# điều kiện.
 fig_bms = [n for n in names if n and n.startswith('_Fig')]
+# Trong biểu thức tạo tab_bms, n lần lượt nhận từng phần tử của names. Phần if giữ lại các phần tử thỏa
+# điều kiện.
 tab_bms = [n for n in names if n and n.startswith('_Tab')]
 print(f"- Bookmark hinh: {len(fig_bms)}   Bookmark bang: {len(tab_bms)}")
 if len(fig_bms) != len(body_figs) or len(tab_bms) != len(body_tabs):
@@ -131,12 +140,20 @@ if len(fig_bms) != len(body_figs) or len(tab_bms) != len(body_tabs):
     fail = True
 
 refs = d.element.body.findall('.//' + qn('w:fldSimple'))
+# Trong biểu thức tạo pagerefs, f lần lượt nhận từng phần tử của refs. Phần if giữ lại các phần tử thỏa
+# điều kiện.
 pagerefs = [f for f in refs if f.get(qn('w:instr'), '').startswith('PAGEREF')]
+# Trong biểu thức tạo tocs, f lần lượt nhận từng phần tử của refs. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 tocs = [f for f in refs if f.get(qn('w:instr'), '').startswith('TOC')]
 
 # Complex fields: <w:instrText> chua lenh
 instr_texts = [it.text or '' for it in d.element.body.findall('.//' + qn('w:instrText'))]
+# Trong biểu thức tạo pageref_instrs, s lần lượt nhận từng phần tử của instr_texts. Phần if giữ lại các
+# phần tử thỏa điều kiện.
 pageref_instrs = [s for s in instr_texts if s.strip().startswith('PAGEREF')]
+# Trong biểu thức tạo toc_instrs, s lần lượt nhận từng phần tử của instr_texts. Phần if giữ lại các phần
+# tử thỏa điều kiện.
 toc_instrs = [s for s in instr_texts if s.strip().startswith('TOC')]
 
 n_pageref = len(pagerefs) + len(pageref_instrs)

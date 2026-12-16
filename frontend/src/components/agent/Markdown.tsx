@@ -25,6 +25,7 @@ const HTML_ENTITY_DECODES: ReadonlyArray<readonly [string, string]> = [
   ["&nbsp;", " "],
 ];
 
+// return chuyển giá trị của biểu thức out về chỗ gọi unescapeHtmlEntities.
 function unescapeHtmlEntities(text: string): string {
   let out = text;
     for (const [needle, replacement] of HTML_ENTITY_DECODES) {
@@ -41,10 +42,13 @@ function unescapeHtmlEntities(text: string): string {
 // JSX into the DOM*, but text nodes set via `{value}` (or our dangerously-
 // rendered AST) are inserted with `textContent`, never as HTML. So we only
 // need to decode the entities the model pre-escaped, not re-escape anything.
+// Giải mã các ký tự HTML đã được viết dưới dạng thực thể trước khi hiển thị văn bản.
 function escapeHtml(text: string): string {
   return unescapeHtmlEntities(text);
 }
 
+// Kiểu ListItem mô tả dữ liệu có các trường như text, children. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 type ListItem = {
   /** Inline text of the item itself (the "1." / "-" marker is stripped). */
   text: string;
@@ -68,6 +72,8 @@ const ORDERED_RE = /^(\s*)(\d{1,3})[.)]\s+(.*)$/;
 // "---", "***", "___" (at least three of the same character).
 const HR_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 
+// Kiểu Marker mô tả dữ liệu có các trường như indent, ordered, number. TypeScript dùng mô tả này để
+// kiểm tra cách truyền và đọc dữ liệu.
 type Marker = {
   indent: number;
   ordered: boolean;
@@ -273,6 +279,8 @@ function renderInline(text: string): ReactNode[] {
   let cursor = 0;
   let key = 0;
 
+  // Đưa đoạn chữ vào danh sách phần tử React, bỏ qua đoạn rỗng và gắn key để React nhận diện từng phần
+  // tử.
   const pushText = (raw: string) => {
     if (!raw) return;
     nodes.push(<Fragment key={`t-${key++}`}>{raw}</Fragment>);
@@ -330,6 +338,7 @@ function renderInline(text: string): ReactNode[] {
   return nodes;
 }
 
+// Dựa vào block.kind để chọn phần tử React tương ứng với loại khối Markdown.
 function renderBlock(block: Block, idx: number): ReactNode {
   switch (block.kind) {
     case "heading": {
@@ -405,6 +414,7 @@ function renderBlock(block: Block, idx: number): ReactNode {
   }
 }
 
+// React dùng phần JSX trả về để dựng giao diện của Markdown. Phần tử ngoài cùng ở nhánh này là <div>.
 export function Markdown({ source }: { source: string }) {
   // Hard-cap rendering input. The chat pipeline already limits this, but a
   // pathological LLM reply should not be able to block the main thread.

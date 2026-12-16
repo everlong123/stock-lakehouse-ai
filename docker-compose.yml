@@ -34,6 +34,13 @@
 # pull vào config (để resolve depends_on của backend/frontend).
 
 services:
+  agent-memory:
+    profiles: ["minimal", "app", "all"]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [app_net]
+
   # ════════════════════════════════════════════════════════════════════════════
   # INFRASTRUCTURE — hạ tầng dữ liệu (MySQL, Object Storage)
   # Profiles: infra, app, all (cần ở app để backend.depends_on resolve)
@@ -123,6 +130,7 @@ services:
       DATA_SOURCE: multi_source
       CORS_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80"
       LLM_PROVIDER: gemini
+      AGENT_REDIS_URL: redis://agent-memory:6379/0
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       # Batch is owned by Airflow (profile app/all). The API must not also refresh.
       ORCHESTRATOR: "${ORCHESTRATOR:-airflow}"
@@ -149,6 +157,8 @@ services:
     ports:
       - "8000:8000"
     depends_on:
+      agent-memory:
+        condition: service_started
       mysql:
         condition: service_healthy
       minio:
@@ -205,18 +215,38 @@ services:
     entrypoint: ["python", "scripts/run_scheduled_job.py", "--help"]
     restart: "no"
 
+  airflow-init:
+    profiles: ["orchestration", "app", "all"]
+    image: stock-lakehouse-airflow:latest
+    pull_policy: never
+    depends_on:
+      mysql:
+        condition: service_healthy
+    user: "0:0"
+    entrypoint: ["python", "/bootstrap.py"]
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    volumes:
+      - ./orchestration/bootstrap.py:/bootstrap.py:ro
+      - /var/lib/docker-data/airflow:/legacy:ro
+      - airflow_config:/config
+      - airflow_reader:/reader
+    networks: [app_net]
+    restart: "no"
+
   airflow-status:
     profiles: ["orchestration", "app", "all"]
     image: stock-lakehouse-airflow:latest
     pull_policy: never
     depends_on: [airflow]
     restart: unless-stopped
-    network_mode: none
+    networks: [app_net]
     user: "0:0"
     entrypoint: ["python", "/status.py"]
     volumes:
       - ./orchestration/status.py:/status.py:ro
-      - /var/lib/docker-data/airflow:/db:ro
+      - airflow_reader:/reader:ro
       - ./backend/logs/monitor:/status
 
   airflow:
@@ -229,6 +259,8 @@ services:
     restart: unless-stopped
     user: "0:0"
     depends_on:
+      airflow-init:
+        condition: service_completed_successfully
       mysql:
         condition: service_healthy
       minio:
@@ -238,12 +270,13 @@ services:
         required: false
     environment:
       TZ: UTC
-      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "1"
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
-      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
       AIRFLOW__WEBSERVER__WEB_SERVER_PORT: "8088"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/sqlite/airflow.db
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN_CMD: "cat /config/connection"
       AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
       AIRFLOW_BATCH_IMAGE: stock-lakehouse-backend:latest
       AIRFLOW_BATCH_NETWORK: stock-lakehouse-ai_app_net
@@ -257,15 +290,18 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./orchestration/dags:/opt/airflow/dags:ro
-      - /var/lib/docker-data/airflow:/opt/airflow/sqlite
+      - airflow_config:/config:ro
+      - /var/lib/docker-data/airflow-logs:/opt/airflow/logs
     command:
       - bash
       - -c
       - |
-        airflow db migrate
+        set -e
         airflow users create --username admin --password admin --firstname Admin --lastname Anchor --role Admin --email admin@localhost || true
         airflow scheduler &
-        exec airflow webserver --port 8088
+        airflow webserver --port 8088 &
+        wait -n
+        exit 1
     extra_hosts:
       - "minio:172.18.0.1"
     networks:
@@ -407,15 +443,9 @@ networks:
   app_net:
     driver: bridge
 
-# ── Volumes (legacy named volumes) ─────────────────────────────────────────
-# All stateful services now use bind mounts on /var/lib/docker-data instead.
-# The named volumes below are kept ONLY for backward compatibility with
-# `docker compose down -v` and any external tooling that references them by
-# name. They are empty unless something in this file still mounts them.
-#
-# NOTE: `iceberg_rest_data` and `kafka_data` were removed on 10/11/2026 when
-# the Iceberg catalog and the Kafka broker were deleted from the project.
-# Các volume có tên giữ dữ liệu MySQL và MinIO qua các lần tạo lại container.
+# MySQL and MinIO data live on WSL bind mounts. Keep the two legacy names.
 volumes:
+  airflow_config:
+  airflow_reader:
   mysql_data:
   minio_data:

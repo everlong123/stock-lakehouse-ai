@@ -90,9 +90,13 @@ DEFAULT_CHAINS: dict[str, list[str]] = {
 }
 
 
+# Lớp MultiSourceProvider gom các thao tác như source_name, sources, get_historical_data vào cùng một kiểu
+# đối tượng.
 class MultiSourceProvider:
     """Try a chain of providers until one yields non-empty data."""
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self._sources,
+    # self._providers, self._breaker.
     def __init__(self, sources: Sequence[str] | None = None) -> None:
         # Lazy import to avoid a circular dependency with factory.py.
         from app.data_sources.factory import get_data_provider
@@ -102,11 +106,14 @@ class MultiSourceProvider:
                 "finnhub": settings.finnhub_api_key,
                 "alpha_vantage": settings.alpha_vantage_api_key,
             }
+            # Trong biểu thức tạo sources, name lần lượt nhận từng phần tử của DEFAULT_CHAINS['1d']. Phần
+            # if giữ lại các phần tử thỏa điều kiện.
             sources = [
                 name for name in DEFAULT_CHAINS["1d"]
                 if name not in optional_keys or optional_keys[name]
             ]
         self._sources = list(sources)
+        # Trong biểu thức tạo self._providers, name lần lượt nhận từng phần tử của self._sources.
         self._providers = {name: get_data_provider(name) for name in self._sources}
         # provider name -> (consecutive_failures, disabled_until_monotonic)
         self._breaker: dict[str, tuple[int, float]] = {}
@@ -147,6 +154,7 @@ class MultiSourceProvider:
         if not _is_fatal_provider_error(message):
             return
         with self._breaker_lock:
+            # Tra name trong self._breaker. Nếu thiếu khóa, (failures, _) nhận (0, 0.0).
             failures, _ = self._breaker.get(name, (0, 0.0))
             failures += 1
             disabled_until = 0.0
@@ -159,10 +167,12 @@ class MultiSourceProvider:
                 )
             self._breaker[name] = (failures, disabled_until)
 
+    # Mỗi lần gọi, hàm trả về 'multi_source'.
     @property
     def source_name(self) -> str:
         return "multi_source"
 
+    # Đổi self._sources sang danh sách rồi trả về.
     @property
     def sources(self) -> list[str]:
         return list(self._sources)
@@ -219,6 +229,7 @@ class MultiSourceProvider:
             f"All providers failed for {symbol} ({interval}): {errors}"
         )
 
+    # Vòng for lấy lần lượt từng phần tử trong self._sources và gán vào name để xử lý.
     def _sources_for(self, symbol: str):
         vietnam = currency_for_symbol(symbol) == "VND"
         for name in self._sources:
@@ -228,9 +239,11 @@ class MultiSourceProvider:
                 continue
             yield name
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         return self.get_historical_data(symbol=symbol, interval=interval).tail(1).reset_index(drop=True)
 
+    # Vòng for lấy lần lượt từng phần tử trong self._sources_for(symbol) và gán vào name để xử lý.
     def validate_symbol(self, symbol: str) -> bool:
         for name in self._sources_for(symbol):
             try:

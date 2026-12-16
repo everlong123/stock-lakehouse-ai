@@ -9,6 +9,7 @@ import pandas as pd
 from app.backtesting.trade import Trade
 
 
+# Kết quả là từ điển với các khóa như total_return, final_capital, win_rate, sharpe_ratio.
 def compute_metrics(
     equity_curve: list[dict],
     trades: list[Trade],
@@ -52,12 +53,15 @@ def compute_metrics(
 
     # Tách lãi/lỗ của giao dịch đã đóng; giao dịch hòa không thuộc nhóm thắng hay thua.
     pnls = [trade.pnl for trade in trades]
+    # Trong biểu thức tạo wins, pnl lần lượt nhận từng phần tử của pnls. Phần if giữ lại các phần tử thỏa
+    # điều kiện.
     wins = [pnl for pnl in pnls if pnl > 0]
     losses = [pnl for pnl in pnls if pnl < 0]
     # Tỷ lệ thắng chia cho tất cả giao dịch đã đóng, kể cả giao dịch hòa.
     win_rate = (len(wins) / len(pnls)) if pnls else 0.0
     # Tổng lãi dương chia cho trị tuyệt đối tổng lỗ tạo profit factor.
     gross_profit = float(sum(wins)) if wins else 0.0
+    # Python xét losses rồi chỉ tính nhánh được chọn để gán cho gross_loss.
     gross_loss = float(abs(sum(losses))) if losses else 0.0
     # Không có tổng lỗ thì không chia cho 0; None biểu thị không xác định.
     profit_factor = gross_profit / gross_loss if gross_loss > 0 else None
@@ -73,6 +77,7 @@ def compute_metrics(
     }
 
 
+# Duyệt range(len(equity_curve)), lần lượt đặt mỗi phần tử vào i để tạo kết quả.
 def drawdown_series(equity_curve: list[dict]) -> list[dict]:
     # Nhận danh sách điểm vốn theo thời gian, trả danh sách timestamp và drawdown
     # tương ứng; drawdown là tỷ lệ so với đỉnh vốn đã đạt đến thời điểm đó.

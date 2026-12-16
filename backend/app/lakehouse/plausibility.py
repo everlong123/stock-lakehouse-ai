@@ -180,10 +180,12 @@ class PlausibilityReport:
     reasons: dict[str, int] = field(default_factory=dict)
     samples: list[dict] = field(default_factory=list)
 
+    # Trả về đúng hoặc sai theo phép so sánh self.rejected_rows > 0.
     @property
     def has_rejections(self) -> bool:
         return self.rejected_rows > 0
 
+    # Kết quả là từ điển với các khóa như accepted_rows, rejected_rows, reasons.
     def to_dict(self) -> dict:
         return {
             "accepted_rows": self.accepted_rows,
@@ -245,12 +247,14 @@ def _effective_floor(
     if reference_prices and symbol is not None:
         level = reference_prices.get(str(symbol).upper())
         if level is not None:
+            # Python xét isinstance(level, dict) rồi chỉ tính nhánh được chọn để gán cho reference.
             reference = level.get("floor") if isinstance(level, dict) else level
             if reference is not None and 0 < reference < MIN_PLAUSIBLE_PRICE:
                 return MIN_SUBUNIT_PRICE
     return MIN_PLAUSIBLE_PRICE
 
 
+# Vòng for lấy lần lượt từng phần tử trong price_cols và gán vào col để xử lý.
 def _reason_for(
     row: pd.Series,
     now: pd.Timestamp,
@@ -292,6 +296,7 @@ def _reason_for(
     return None
 
 
+# So giá mới với mức giá gần đây của chính mã đó để phát hiện lỗi thang đo, ví dụ lệch một nghìn lần.
 def _magnitude_reason(
     row: pd.Series,
     reference_prices: ReferenceLevel | dict[str, float] | None,
@@ -415,6 +420,7 @@ def screen_batch(
         bad = prepared.loc[rejected]
         keep_cols = [c for c in ("symbol", "timestamp", "close", "source", "ingestion_time") if c in bad.columns]
         for record in bad[keep_cols].head(5).to_dict("records"):
+            # Trong biểu thức tạo sample, (k, v) lần lượt nhận từng phần tử của record.items().
             sample = {k: (str(v) if pd.notna(v) else None) for k, v in record.items()}
             sample["reason"] = next(r for r, flag in zip(reasons, rejected) if flag)
             report.samples.append(sample)

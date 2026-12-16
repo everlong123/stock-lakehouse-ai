@@ -23,7 +23,7 @@ import { ChatTurn, StoredTurn } from "@/types/agent";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n, t } from "@/lib/i18n";
 
-import { Badge } from "@/components/ui/badge";
+import { Details } from "@/components/common/Details";
 import { cn } from "@/lib/utils";
 
 /**
@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
  * bound to a ticker when it is not (the agent falls back to its own
  * symbol resolution when the header has no selection).
  */
+// React dùng phần JSX trả về để dựng giao diện của ChatBox. Phần tử ngoài cùng ở nhánh này là <div>.
 export function ChatBox() {
   const { symbol } = useMarket();
   const { locale } = useI18n();
@@ -45,33 +46,40 @@ export function ChatBox() {
 
   // The active session. Persisted so a page reload lands back in the same
   // conversation instead of starting a blank one.
+  // useState trả về một cặp. sessionId là giá trị của lần hiển thị hiện tại, setSessionId yêu cầu
+  // React cập nhật giá trị và vẽ lại giao diện.
   const [sessionId, setSessionId] = useState(
     () => localStorage.getItem("agentSession") || crypto.randomUUID(),
   );
   const prompts = locale === "vi" ? [
     { label: "Giá đóng cửa là gì?", prompt: "Giá đóng cửa là gì?" },
-    { label: `RSI của ${symbol}`, prompt: `Giải thích RSI của ${symbol}` },
-    { label: "Đúng hướng 52%?", prompt: "Đúng hướng 52% có nghĩa là giá có 52% khả năng tăng không?" },
+    { label: `Giá ${symbol}`, prompt: `Giá ${symbol} phiên gần nhất?` },
     { label: "Dữ liệu đến từ đâu?", prompt: "Dữ liệu qua những tầng nào trong Lakehouse?" },
   ] : [
     { label: "Closing price", prompt: "What is a closing price?" },
-    { label: `RSI · ${symbol}`, prompt: `Latest RSI for ${symbol}` },
-    { label: "Direction accuracy", prompt: "What is directional accuracy?" },
-    { label: "Lakehouse", prompt: "What is a lakehouse?" },
+    { label: `${symbol} price`, prompt: `Latest closing price for ${symbol}?` },
+    { label: "Data sources", prompt: "How does data move through the lakehouse?" },
   ];
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
+  const [evidence, setEvidence] = useState("");
+  // useRef giữ activeSession qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị
+  // đang giữ.
+  const activeSession = useRef(sessionId);
+  activeSession.current = sessionId;
   const [historyOpen, setHistoryOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
 
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     localStorage.setItem("agentSession", sessionId);
   }, [sessionId]);
 
   useEffect(() => {
     if (turns.length) bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns, busy]);
+  }, [turns, busy, evidence]);
 
   // The list of past sessions. Refetched whenever a chat is deleted or a
   // new one starts, so the sidebar never shows a stale entry.
@@ -85,6 +93,8 @@ export function ChatBox() {
 
   // Load the stored turns of the active session on mount and whenever the
   // session changes.
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const historyQuery = useQuery({
     queryKey: ["agent-history", sessionId],
     queryFn: () => fetchChatHistory(sessionId),
@@ -105,12 +115,19 @@ export function ChatBox() {
 
   // Gửi nội dung và cập nhật trạng thái các lượt trò chuyện.
   const submit = async (message: string) => {
-    if (!message.trim() || busy) return;
+    if (!message.trim() || busy || historyQuery.isPending) return;
+    seededSession.current = sessionId;
     setTurns((prev) => [...prev, { role: "user", content: message }]);
     setInput("");
     setBusy(true);
     try {
-      const result = await sendChat(sessionId, message, symbol);
+      const result = await sendChat(sessionId, message, symbol, (text) => {
+        if (activeSession.current === sessionId) setEvidence(text);
+      });
+      void queryClient.invalidateQueries({ queryKey: ["agent-history", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["agent-sessions"] });
+      // Nếu người dùng đã chuyển hội thoại trong lúc chờ, bỏ qua kết quả dành cho phiên cũ.
+      if (activeSession.current !== sessionId) return;
       setTurns((prev) => [
         ...prev,
         {
@@ -120,21 +137,23 @@ export function ChatBox() {
           suggested_questions: result.suggested_questions,
           tool_count: result.tool_count,
           answer_source: result.answer_source,
+          planner: result.planner,
+          timings: result.timings,
         },
       ]);
-      // The chat just wrote a new session row, so the sidebar list is out
-      // of date.
-      void queryClient.invalidateQueries({ queryKey: ["agent-sessions"] });
     } catch (error) {
+      if (activeSession.current !== sessionId) return;
       setTurns((prev) => [
         ...prev,
-        { role: "assistant", content: errorMessage(error, t("agent.failed", locale)) },
+        { role: "assistant", content: error instanceof Error ? error.message : errorMessage(error, t("agent.failed", locale)) },
       ]);
     } finally {
+      setEvidence("");
       setBusy(false);
     }
   };
 
+  // preventDefault() giữ biểu mẫu trên trang hiện tại. submit(input) gửi nội dung người dùng vừa nhập.
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     void submit(input);
@@ -147,19 +166,26 @@ export function ChatBox() {
    * history list and can be reopened. Deleting a saved conversation is a
    * separate action on its row in the sidebar.
    */
+  // Tạo mã hội thoại mới và dọn tin nhắn đang hiển thị. Người dùng vẫn có thể mở lại phiên cũ từ lịch
+  // sử.
   const newChat = () => {
+    setEvidence("");
     setTurns([]);
     setSessionId(crypto.randomUUID());
     seededSession.current = null;
   };
 
+  // Chuyển sang mã hội thoại đã chọn và xóa nội dung tạm để lần tải kế tiếp hiện đúng lịch sử.
   const openSession = (id: string) => {
+    setEvidence("");
     setSessionId(id);
     setTurns([]);
     seededSession.current = null;
     setHistoryOpen(false);
   };
 
+  // Chờ API xóa hội thoại rồi yêu cầu tải lại lịch sử. Nếu người dùng đang xem hội thoại vừa xóa thì mở
+  // cuộc mới.
   const removeSession = async (id: string) => {
     try {
       await deleteChatSession(id);
@@ -174,6 +200,8 @@ export function ChatBox() {
     }
   };
 
+  // Toán tử ?? dùng [] khi sessionsQuery.data có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const sessions = sessionsQuery.data ?? [];
 
   return (
@@ -305,21 +333,27 @@ export function ChatBox() {
               {turns.map((turn, index) => (
                 <div key={turn.id ?? index} className="space-y-2">
                   <ChatMessage turn={turn} />
-                  {turn.tools && turn.tools.length > 0 ? <ToolCallDisplay tools={turn.tools} /> : null}
+                  {turn.tools?.length ? (
+                    <Details title={turn.tools.some(tool => tool.error)
+                      ? (locale === "vi" ? "Một phần tra cứu gặp lỗi · Xem chi tiết" : "Some lookups failed · View details")
+                      : (locale === "vi" ? "Xem cách Anchor tra cứu" : "How Anchor looked this up")}>
+                      <ToolCallDisplay tools={turn.tools} />
+                    </Details>
+                  ) : null}
                   {turn.suggested_questions && turn.suggested_questions.length > 0 ? (
                     <SuggestedFollowUps
                       items={turn.suggested_questions}
-                      onPick={(prompt) => void submit(prompt)}
-                      busy={busy}
-                      toolCount={turn.tool_count}
+                      onPick={setInput}
+                      busy={busy || historyQuery.isPending}
                     />
                   ) : null}
                 </div>
               ))}
+              {busy && evidence ? <ChatMessage turn={{ role: "assistant", content: evidence }} /> : null}
               {busy ? (
                 <div className="flex items-center gap-2 text-small text-muted">
                   <Loader2 size={14} className="animate-spin" />
-                  {t("agent.thinking", locale)}
+                  {evidence ? (locale === "vi" ? "Đang tổng hợp bằng chứng…" : "Summarizing evidence…") : t("agent.thinking", locale)}
                 </div>
               ) : null}
               <div ref={bottom} />
@@ -334,7 +368,7 @@ export function ChatBox() {
               key={item.label}
               disabled={busy}
               className="inline-flex min-h-10 items-center justify-center rounded border border-hairline bg-surface px-2 text-small font-medium text-ink transition-colors hover:bg-surface-2"
-              onClick={() => void submit(item.prompt)}
+              onClick={() => setInput(item.prompt)}
               type="button"
             >
               {item.label}
@@ -350,7 +384,7 @@ export function ChatBox() {
             onChange={(e) => setInput(e.target.value)}
             placeholder={t("agent.placeholder", locale)}
           />
-          <Button type="submit" disabled={busy || !input.trim()} variant="primary">
+          <Button type="submit" disabled={busy || historyQuery.isPending || !input.trim()} variant="primary">
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
             {t("agent.send", locale)}
           </Button>
@@ -407,28 +441,26 @@ function formatWhen(iso: string | null, locale: string): string {
 // Vietnamese (with English technical terms kept verbatim, per the thesis
 // writing convention) and de-duplicates against the prompt already sent
 // so the user never sees "phân tích AAPL" twice in a row.
+// Chọn câu hỏi gợi ý từ phản hồi và lọc câu trùng với câu người dùng vừa gửi.
 function SuggestedFollowUps({
   items,
   onPick,
   busy,
-  toolCount,
+
 }: {
   items: string[];
   onPick: (prompt: string) => void;
   busy: boolean;
-  toolCount?: number;
+
 }) {
+  const { locale } = useI18n();
   return (
     <div className="mt-2 flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="font-mono text-label uppercase text-muted">
-          Gợi ý tiếp
+          {locale === "vi" ? "Gợi ý tiếp" : "Follow-up questions"}
         </span>
-        {typeof toolCount === "number" && toolCount > 0 ? (
-          <Badge variant="primary">
-            Đã gọi {toolCount} tool
-          </Badge>
-        ) : null}
+
       </div>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => (

@@ -32,6 +32,7 @@ UA = (
 )
 
 
+# Duyệt result.get('timestamp', []), lần lượt đặt mỗi phần tử vào t để tạo kết quả.
 def fetch(symbol: str, period1: datetime, period2: datetime) -> list[str]:
     params = {
         "period1": int(period1.timestamp()),
@@ -52,7 +53,9 @@ def fetch(symbol: str, period1: datetime, period2: datetime) -> list[str]:
             for t in result.get("timestamp", [])]
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def main() -> None:
+    # Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho symbol.
     symbol = sys.argv[1] if len(sys.argv) > 1 else "AAPL"
     end = datetime(2026, 10, 27, tzinfo=timezone.utc)
 
@@ -78,5 +81,6 @@ def main() -> None:
     print(f"  2026-10-21 present with period1=13:29:59 ? {has(c, '2026-10-21')}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

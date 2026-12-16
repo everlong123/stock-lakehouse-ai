@@ -47,6 +47,8 @@ def split_by_partition(frame: pd.DataFrame) -> dict[str, pd.DataFrame]:
 _PARTITION_PATTERN = re.compile(r"year=(?P<year>\d{4})/month=(?P<month>\d{1,2})/")
 
 
+# Tách năm và tháng từ đường dẫn phân vùng. None báo cho nơi gọi biết đường dẫn thiếu cặp thông tin
+# này.
 def partition_month(key: str) -> tuple[int, int] | None:
     """The (year, month) a partition key holds, or None when it has none.
 
@@ -93,6 +95,7 @@ def filter_keys_by_window(
 
     # So sánh theo cặp (năm, tháng), bao gồm cả tháng ở hai đầu khoảng.
     first = (since.year, since.month) if since is not None else None
+    # Python xét until is not None rồi chỉ tính nhánh được chọn để gán cho last.
     last = (until.year, until.month) if until is not None else None
 
     kept: list[str] = []
@@ -111,6 +114,7 @@ def filter_keys_by_window(
     return kept
 
 
+# Biến kept giữ kết quả được chuyển về nơi gọi.
 def partitions_from(
     partitions: dict[str, pd.DataFrame],
     changed_since: date | None,
@@ -143,6 +147,7 @@ def partitions_from(
     # Chỉ giữ phân vùng từ tháng thay đổi trở đi; khóa không nhận diện vẫn được giữ.
     first = (changed_since.year, changed_since.month)
     kept: dict[str, pd.DataFrame] = {}
+    # items() lấy từng cặp khóa và giá trị của partitions để gán vào (path, frame).
     for path, frame in partitions.items():
         placed = partition_month(path)
         if placed is None or placed >= first:

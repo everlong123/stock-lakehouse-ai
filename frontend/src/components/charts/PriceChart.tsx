@@ -9,8 +9,10 @@ import {
   YAxis,
 } from "recharts";
 import { useI18n } from "@/lib/i18n";
-import { shortDate } from "@/utils/format";
+import { tradingDay } from "@/utils/format";
 
+// Kiểu PriceChartProps mô tả dữ liệu có các trường như data. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 interface PriceChartProps {
   data: Array<{
     timestamp: string;
@@ -57,6 +59,8 @@ const tooltipStyle = {
  * tells the reader the chart just arrived; above it, the chart simply
  * appears.
  */
+// React dùng phần JSX trả về để dựng giao diện của PriceChart. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function PriceChart({ data }: PriceChartProps) {
   // Giảm chi phí hiển thị bằng cách tắt hiệu ứng với nhiều điểm dữ liệu.
   const vi = useI18n().locale === "vi";
@@ -68,14 +72,14 @@ export function PriceChart({ data }: PriceChartProps) {
           <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
           <XAxis
             dataKey="timestamp"
-            tickFormatter={shortDate}
+            tickFormatter={tradingDay}
             minTickGap={32}
             stroke="hsl(var(--muted))"
             fontSize={13}
             tickLine={false}
           />
           <YAxis domain={["auto", "auto"]} stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => tradingDay(String(v))} />
           <Line
             type="monotone"
             dataKey="close"
@@ -92,8 +96,8 @@ export function PriceChart({ data }: PriceChartProps) {
               of a series (the lookback window isn't full yet). Without this,
               recharts breaks the line there, so the indicator appears to start
               mid-chart instead of fading in from the left edge. */}
-          <Line type="monotone" dataKey="sma_20" stroke="hsl(var(--ink))" strokeWidth={1.3} dot={false} name="SMA20" connectNulls isAnimationActive={animate} animationDuration={600} />
-          <Line type="monotone" dataKey="sma_50" stroke="hsl(var(--muted))" strokeWidth={1.3} strokeDasharray="5 4" dot={false} name="SMA50" connectNulls isAnimationActive={animate} animationDuration={600} />
+          <Line type="monotone" dataKey="sma_20" stroke="hsl(var(--ink))" strokeWidth={1.3} dot={false} name={vi ? "Trung bình 20 phiên" : "20-session average"} connectNulls isAnimationActive={animate} animationDuration={600} />
+          <Line type="monotone" dataKey="sma_50" stroke="hsl(var(--muted))" strokeWidth={1.3} strokeDasharray="5 4" dot={false} name={vi ? "Trung bình 50 phiên" : "50-session average"} connectNulls isAnimationActive={animate} animationDuration={600} />
           <Line type="monotone" dataKey="ema_12" stroke="hsl(var(--muted))" strokeWidth={1} strokeDasharray="4 3" dot={false} name="EMA12" connectNulls isAnimationActive={animate} animationDuration={600} />
           <Line
             type="monotone"

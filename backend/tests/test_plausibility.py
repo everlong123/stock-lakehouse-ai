@@ -45,6 +45,7 @@ from app.lakehouse.plausibility import (  # noqa: E402
 FAILURES: list[str] = []
 
 
+# Chuyển kết quả của pd.Series về nơi gọi hàm.
 def _row(symbol: str, close: float, **overrides) -> pd.Series:
     """A minimal daily bar."""
     row = {
@@ -62,6 +63,7 @@ def _row(symbol: str, close: float, **overrides) -> pd.Series:
     return pd.Series(row)
 
 
+# Trả về đúng hoặc sai theo phép so sánh len(kept) == 1.
 def _accepts(symbol: str, close: float, reference) -> bool:
     """Does the screen keep this bar?
 
@@ -73,6 +75,7 @@ def _accepts(symbol: str, close: float, reference) -> bool:
     return len(kept) == 1
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -81,6 +84,7 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Vòng for lấy lần lượt từng phần tử trong FAILURES và gán vào name để xử lý.
 def main() -> int:
     print("plausibility screen")
 
@@ -173,5 +177,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

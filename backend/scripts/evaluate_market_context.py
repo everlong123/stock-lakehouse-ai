@@ -26,6 +26,7 @@ PEERS = {
 }
 
 
+# Chuyển kết quả của rename về nơi gọi hàm.
 def read_close(root: Path, symbol: str, last_year: int = 2025) -> pd.Series:
     frames = []
     for year in range(2019, last_year + 1):
@@ -42,6 +43,7 @@ def read_close(root: Path, symbol: str, last_year: int = 2025) -> pd.Series:
     return close.where(np.isfinite(close) & (close > 0)).rename(symbol)
 
 
+# Biến records giữ kết quả được chuyển về nơi gọi.
 def evaluate(prices: pd.DataFrame, symbol: str, *, peer_context: bool = False) -> list[dict]:
     close = prices[symbol]
     returns = close.pct_change(fill_method=None)
@@ -86,6 +88,7 @@ def evaluate(prices: pd.DataFrame, symbol: str, *, peer_context: bool = False) -
     return records
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('naive', 'own') và gán vào baseline để xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--peers", action="store_true",
@@ -93,6 +96,7 @@ def main() -> None:
     parser.add_argument("--gold-root", type=Path, default=Path(__file__).resolve().parents[1] / "data/gold")
     args = parser.parse_args()
     # The union retains a session when any series observed it. Keep gaps as NaN.
+    # Python xét args.peers rồi chỉ tính nhánh được chọn để gán cho context.
     context = [ticker for pair in PEERS.values() for ticker in pair] if args.peers else CONTEXT
     last_year = 2026 if args.peers else max(YEARS)
     prices = pd.concat([read_close(args.gold_root, s, last_year) for s in (*STOCKS, *context)],
@@ -107,5 +111,6 @@ def main() -> None:
         print(f"Context vs {baseline}: {sum(ratios < 1)}/{len(ratios)} lower MAE, median ratio {ratios.median():.5f}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -34,6 +34,7 @@ from app.core.quality_gate import partition_index  # noqa: E402
 from app.lakehouse.storage_factory import get_storage_backend  # noqa: E402
 
 
+# Vòng for lấy lần lượt từng phần tử trong keys và gán vào key để xử lý.
 def main(symbol: str, layer: str, months: int = 3) -> int:
     storage = get_storage_backend()
     index = partition_index(storage, layer)
@@ -66,6 +67,7 @@ def main(symbol: str, layer: str, months: int = 3) -> int:
         stamp = row.get("timestamp")
         close = row.get("close")
         volume = row.get("volume")
+        # Tra 'source' trong row. Nếu thiếu khóa, source nhận ''.
         source = row.get("source", "")
         print(
             f"  {str(stamp):28} {close if close is None else f'{float(close):.4f}':>14} "
@@ -85,6 +87,7 @@ def main(symbol: str, layer: str, months: int = 3) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     symbol = sys.argv[1] if len(sys.argv) > 1 else "BTC-USD"
     layer = sys.argv[2] if len(sys.argv) > 2 else "bronze"

@@ -14,6 +14,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Biến syms giữ kết quả được chuyển về nơi gọi.
 def already_in_bronze() -> set[str]:
     """Symbols that already have at least one Bronze object."""
     bronze = BronzeLayer()
@@ -25,8 +26,10 @@ def already_in_bronze() -> set[str]:
     return syms
 
 
+# Điều kiện stats.failed == 0 quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     existing = already_in_bronze()
+    # Trong biểu thức tạo target, s lần lượt nhận từng phần tử của GLOBAL_SYMBOLS.
     target = {s.upper() for s in GLOBAL_SYMBOLS}
     missing = sorted(target - existing)
     logger.info("Already in Bronze: %d / %d", len(existing), len(target))
@@ -57,5 +60,6 @@ def main() -> int:
     return 0 if stats.failed == 0 else 1
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

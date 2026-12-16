@@ -84,6 +84,7 @@ REQUIRED_ARTEFACTS = {
 }
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def run_ssh(
     host: str,
     command: str,
@@ -108,6 +109,7 @@ def run_ssh(
     return result
 
 
+# Biến found giữ kết quả được chuyển về nơi gọi.
 def discover_models(models_dir: Path) -> dict[str, dict[str, Path]]:
     """Map ``{symbol: {model_name: directory}}`` for every trained model."""
     found: dict[str, dict[str, Path]] = {}
@@ -126,6 +128,7 @@ def discover_models(models_dir: Path) -> dict[str, dict[str, Path]]:
     return found
 
 
+# Biến missing giữ kết quả được chuyển về nơi gọi.
 def missing_artefacts(model_name: str, model_dir: Path) -> list[str]:
     """Return the required artefact names that are missing or empty."""
     required = REQUIRED_ARTEFACTS.get(model_name, ("metadata.json",))
@@ -137,6 +140,7 @@ def missing_artefacts(model_name: str, model_dir: Path) -> list[str]:
     return missing
 
 
+# Lấy giá trị archive_path.stat().st_size làm kết quả.
 def pack_model(model_dir: Path, archive_path: Path) -> int:
     """Pack a model directory into a ``tar.gz`` and return its byte size."""
     with tarfile.open(archive_path, "w:gz") as tar:
@@ -146,6 +150,7 @@ def pack_model(model_dir: Path, archive_path: Path) -> int:
     return archive_path.stat().st_size
 
 
+# Kết quả là từ điển với các khóa như symbol, model, remote_path, verified.
 def deploy_model(
     host: str,
     symbol: str,
@@ -185,6 +190,7 @@ def deploy_model(
         )
 
     # 3. Extract into staging and verify the artefacts landed.
+    # Tra model_name trong REQUIRED_ARTEFACTS. Nếu thiếu khóa, required nhận ('metadata.json',).
     required = REQUIRED_ARTEFACTS.get(model_name, ("metadata.json",))
     verify_expr = " && ".join(
         f'test -s {staging}/{name}' for name in required
@@ -214,6 +220,7 @@ def deploy_model(
     }
 
 
+# Vòng for lấy lần lượt từng phần tử trong models.items() và gán vào (symbol, per_model) để xử lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default=None, help="SSH target, e.g. user@vps")
@@ -262,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list:
         print(f"{'SYMBOL':10} {'MODEL':20} {'ARTEFACTS':40} STATE")
+        # items() lấy từng cặp khóa và giá trị của models để gán vào (symbol, per_model).
         for symbol, per_model in models.items():
             for model_name, model_dir in per_model.items():
                 missing = missing_artefacts(model_name, model_dir)
@@ -278,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     for symbol, per_model in models.items():
         if args.symbol and symbol.upper() not in {s.upper() for s in args.symbol}:
             continue
+        # items() lấy từng cặp khóa và giá trị của per_model để gán vào (model_name, model_dir).
         for model_name, model_dir in per_model.items():
             if args.model and model_name not in args.model:
                 continue
@@ -349,5 +358,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

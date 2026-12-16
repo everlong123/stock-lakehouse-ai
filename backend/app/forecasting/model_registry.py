@@ -20,6 +20,7 @@ MODEL_CLASSES: dict[str, type[BaseForecastModel]] = {
     "arima": ARIMAForecastModel,
 }
 
+# Ở nhánh có return, biến LSTMForecastModel giữ kết quả được chuyển về nơi gọi.
 def _lazy_load_lstm():
     """Lazy load LSTM model to avoid PyTorch DLL issues on Windows."""
     try:
@@ -29,6 +30,7 @@ def _lazy_load_lstm():
         return None
 
 
+# Tính giá trị trả về bằng biểu thức settings.model_dir_path / symbol / model_name.
 def model_directory(symbol: str, model_name: str) -> Path:
     # Kiểm tra mã và tên mô hình trước khi ghép đường dẫn. Chỉ tạo thư mục lúc lưu.
     symbol = str(symbol).strip().upper()
@@ -39,6 +41,7 @@ def model_directory(symbol: str, model_name: str) -> Path:
     return settings.model_dir_path / symbol / model_name
 
 
+# Biến path giữ kết quả được chuyển về nơi gọi.
 def save_registry_record(symbol: str, model_name: str, record: dict[str, Any]) -> Path:
     directory = model_directory(symbol, model_name)
     directory.mkdir(parents=True, exist_ok=True)
@@ -48,6 +51,7 @@ def save_registry_record(symbol: str, model_name: str, record: dict[str, Any]) -
     return path
 
 
+# Biến record giữ kết quả được chuyển về nơi gọi.
 def load_registry_record(symbol: str, model_name: str) -> dict[str, Any]:
     path = model_directory(symbol, model_name) / "registry.json"
     if not path.exists():
@@ -70,6 +74,7 @@ def load_registry_record(symbol: str, model_name: str) -> dict[str, Any]:
     return record
 
 
+# Chuyển kết quả của load về nơi gọi hàm.
 def load_model(symbol: str, model_name: str) -> BaseForecastModel:
     record = load_registry_record(symbol, model_name)
     if record.get("status") == "blocked":
@@ -88,6 +93,7 @@ def load_model(symbol: str, model_name: str) -> BaseForecastModel:
     return MODEL_CLASSES[model_name].load(directory)
 
 
+# Chuyển kết quả của load_model về nơi gọi hàm.
 def load_evaluation_model(symbol: str, model_name: str) -> BaseForecastModel:
     """Load the model scored out of sample, never a refit on those targets."""
     record = load_registry_record(symbol, model_name)
@@ -110,6 +116,7 @@ def load_evaluation_model(symbol: str, model_name: str) -> BaseForecastModel:
     return load_model(symbol, model_name)
 
 
+# Biến records giữ kết quả được chuyển về nơi gọi.
 def list_trained_models(symbol: str) -> list[dict[str, Any]]:
     root = model_directory(symbol, "linear_regression").parent
     if not root.exists():

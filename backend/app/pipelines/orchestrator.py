@@ -39,6 +39,7 @@ logger = get_logger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Biến metadata giữ kết quả được chuyển về nơi gọi.
 def ingest_symbol(
     symbol: str,
     interval: str = "1d",
@@ -86,6 +87,7 @@ def ingest_symbol(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Kết quả là từ điển với các khóa như row_count, missing_count, duplicate_count, invalid_ohlc_count.
 def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
     """Count validation issues without mutating the input.
 
@@ -96,6 +98,8 @@ def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
     """
     # Kiểm tra cấu trúc của bảng trước khi đếm các lỗi trong từng dòng.
     required = ["symbol", "timestamp", "open", "high", "low", "close", "volume"]
+    # Trong biểu thức tạo missing_cols, col lần lượt nhận từng phần tử của required. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     missing_cols = [col for col in required if col not in frame.columns]
     if missing_cols:
         raise DataValidationError(f"Validation missing columns: {missing_cols}")
@@ -131,6 +135,7 @@ def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Kết quả là từ điển với các khóa như quality, write.
 def transform_to_silver(
     symbol: str,
     interval: str = "1d",
@@ -171,6 +176,7 @@ def transform_to_silver(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Biến report giữ kết quả được chuyển về nơi gọi.
 def build_quality_report(symbol: str) -> dict:
     """Produce a quality report from Silver data for *symbol*."""
     # Kiểm định trên dữ liệu Silver đã lưu. Bảng rỗng nhận trạng thái failed và không có mốc thời gian.
@@ -208,6 +214,7 @@ def build_quality_report(symbol: str) -> dict:
     return report
 
 
+# Dừng quá trình dựng dữ liệu Gold khi báo cáo chất lượng ghi nhận lỗi nghiêm trọng.
 def assert_quality_passed(report: dict) -> None:
     """Raise if quality report shows critical failure.
 
@@ -225,6 +232,7 @@ def assert_quality_passed(report: dict) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Biến write_info giữ kết quả được chuyển về nơi gọi.
 def build_gold_layer(symbol: str, changed_since: date | None = None, run_id: str | None = None) -> dict:
     """Read Silver for *symbol*, engineer features, write Gold.
 
@@ -258,6 +266,7 @@ def build_gold_layer(symbol: str, changed_since: date | None = None, run_id: str
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# Kết quả là từ điển với các khóa như pipeline_name, symbol, source, status.
 def run_symbol_pipeline(
     symbol: str,
     interval: str = "1d",

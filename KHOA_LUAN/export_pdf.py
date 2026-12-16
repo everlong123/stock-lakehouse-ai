@@ -80,6 +80,7 @@ $word.Quit()
 """
 
 
+# Trong thân hàm có lời gọi subprocess.run trong khối xử lý.
 def kill_word():
     subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command",
@@ -87,6 +88,7 @@ def kill_word():
         capture_output=True)
 
 
+# Vòng for lấy lần lượt từng phần tử trong (p.stdout or '').splitlines() và gán vào line để xử lý.
 def main():
     if not os.path.exists(SRC):
         print(f"[LOI] Khong tim thay: {SRC}")
@@ -97,6 +99,7 @@ def main():
     out = os.path.join(tmp, "thesis.pdf")
     ps_path = os.path.join(tmp, "export.ps1")
     shutil.copy2(SRC, src)
+    # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
     with open(ps_path, "w", encoding="utf-8") as f:
         f.write(PS)
 
@@ -131,5 +134,6 @@ def main():
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

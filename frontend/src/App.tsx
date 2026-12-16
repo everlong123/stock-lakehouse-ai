@@ -23,11 +23,14 @@ import { DashboardPage } from "@/pages/Dashboard";
  */
 // React tải mã của những trang này khi mở đường dẫn tương ứng. Dashboard được nạp ngay khi vào ứng dụng.
 const MarketDataPage = lazy(() => import("@/pages/MarketData").then((m) => ({ default: m.MarketDataPage })));
+// lazy trì hoãn việc nạp mã của TechnicalAnalysisPage cho tới khi React cần hiển thị thành phần này.
 const TechnicalAnalysisPage = lazy(() => import("@/pages/TechnicalAnalysis").then((m) => ({ default: m.TechnicalAnalysisPage })));
 const ForecastingPage = lazy(() => import("@/pages/Forecasting").then((m) => ({ default: m.ForecastingPage })));
 const BacktestingPage = lazy(() => import("@/pages/Backtesting").then((m) => ({ default: m.BacktestingPage })));
 const AIAgentPage = lazy(() => import("@/pages/AIAgent").then((m) => ({ default: m.AIAgentPage })));
 const SystemStatusPage = lazy(() => import("@/pages/SystemStatus").then((m) => ({ default: m.SystemStatusPage })));
+const GlobalForecasts = lazy(() => import("@/pages/GlobalForecasts").then(m => ({ default: m.GlobalForecasts })));
+const StockScreener = lazy(() => import("@/pages/StockScreener").then(m => ({ default: m.StockScreener })));
 
 // Dùng bố cục chung cho các đường dẫn; hiển thị trạng thái tải khi trang chưa sẵn sàng.
 export default function App() {
@@ -39,6 +42,8 @@ export default function App() {
           <Route path="/market" element={<MarketDataPage />} />
           <Route path="/analysis" element={<TechnicalAnalysisPage />} />
           <Route path="/forecast" element={<ForecastingPage />} />
+          <Route path="/screener" element={<StockScreener />} />
+          <Route path="/verification" element={<GlobalForecasts verification />} />
           <Route path="/backtesting" element={<BacktestingPage />} />
           <Route path="/agent" element={<AIAgentPage />} />
           <Route path="/system" element={<SystemStatusPage />} />

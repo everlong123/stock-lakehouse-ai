@@ -30,6 +30,7 @@ def stored_symbols() -> frozenset[str]:
             if storage.backend_name == "local":
                 # Chỉ lấy thư mục symbol có ít nhất một tệp Parquet trong Bronze.
                 root = Path(storage.root) / "bronze"
+                # Python xét root.exists() rồi chỉ tính nhánh được chọn để gán cho found.
                 found = {
                     p.name.split("=", 1)[1].upper()
                     for p in root.iterdir()
@@ -40,6 +41,8 @@ def stored_symbols() -> frozenset[str]:
                 objects = storage.client.list_objects(
                     storage._bucket("bronze"), prefix="symbol=", recursive=False
                 )
+                # Trong biểu thức tạo found, obj lần lượt nhận từng phần tử của objects. Phần if giữ lại
+                # các phần tử thỏa điều kiện.
                 found = {
                     obj.object_name.split("/", 1)[0].split("=", 1)[1].upper()
                     for obj in objects

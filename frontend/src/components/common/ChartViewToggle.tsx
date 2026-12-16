@@ -2,8 +2,11 @@
 import { ChartLine, CandlestickChart as CandlestickIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Dấu | liệt kê các giá trị hợp lệ của ChartView. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 export type ChartView = "line" | "candle";
 
+// Kiểu ChartViewToggleProps mô tả dữ liệu có các trường như value, onChange, className. TypeScript
+// dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ChartViewToggleProps {
   value: ChartView;
   onChange: (next: ChartView) => void;

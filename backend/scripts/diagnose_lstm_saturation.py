@@ -61,6 +61,7 @@ logger = get_logger(__name__)
 SYMBOL = "AAPL"
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def main() -> None:
     import torch
 
@@ -74,6 +75,8 @@ def main() -> None:
     scaler = model.feature_scaler
     names = list(scaler.feature_names_in_)
 
+    # Trong biểu thức tạo keep, c lần lượt nhận từng phần tử của names. Phần if giữ lại các phần tử thỏa
+    # điều kiện.
     keep = [c for c in names if c in gold.columns]
     keep += [c for c in ("target_close_next", "timestamp") if c in gold.columns]
     clean = gold[keep].dropna(subset=names).copy()
@@ -83,6 +86,7 @@ def main() -> None:
     train_rows = clean[is_train]
     holdout_rows = clean[~is_train].tail(200)
 
+    # Kết quả là từ điển với các khóa như label, rows, raw_close_min, raw_close_max.
     def _describe(frame: pd.DataFrame, label: str) -> dict:
         scaled = scaler.transform(frame[names])
         outside = (scaled < 0.0) | (scaled > 1.0)
@@ -112,6 +116,7 @@ def main() -> None:
     # Does the network's RAW output collapse on the out-of-range rows?
     model.network.eval()
 
+    # Đổi out.std() sang số thực rồi trả về.
     def _raw_std(frame: pd.DataFrame) -> float:
         scaled = scaler.transform(frame[names])
         count = len(scaled) - model.sequence_length + 1
@@ -136,5 +141,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

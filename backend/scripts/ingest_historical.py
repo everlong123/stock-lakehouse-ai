@@ -60,6 +60,7 @@ INTERVAL_LOOKBACK = {
 }
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Ingest historical OHLCV into the Medallion Lakehouse.",
@@ -119,6 +120,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Biến symbols giữ kết quả được chuyển về nơi gọi.
 def resolve_symbols(raw: str | None, limit: int | None) -> list[str]:
     if raw:
         symbols = [item.strip().upper() for item in raw.split(",") if item.strip()]
@@ -129,6 +131,7 @@ def resolve_symbols(raw: str | None, limit: int | None) -> list[str]:
     return symbols
 
 
+# Vòng for lấy lần lượt từng phần tử trong range(max_retries) và gán vào attempt để xử lý.
 def fetch_dataframe(
     provider,
     symbol: str,
@@ -170,6 +173,7 @@ def fetch_dataframe(
     return None
 
 
+# Biến summary giữ kết quả được chuyển về nơi gọi.
 def run(args: argparse.Namespace) -> dict[str, dict[str, int]]:
     """Run the ingestion pipeline. Returns ``{symbol: {bronze, silver, gold}}``."""
 
@@ -197,6 +201,7 @@ def run(args: argparse.Namespace) -> dict[str, dict[str, int]]:
         )
 
     bronze = BronzeLayer()
+    # Python xét not args.skip_silver rồi chỉ tính nhánh được chọn để gán cho silver.
     silver = SilverLayer() if not args.skip_silver else None
     gold = GoldLayer() if not args.skip_gold else None
 
@@ -233,6 +238,7 @@ def run(args: argparse.Namespace) -> dict[str, dict[str, int]]:
             summary[symbol] = {"bronze": 0, "silver": 0, "gold": 0, "status": "bronze_error"}
             continue
 
+        # Tra 'records_written' trong bronze_meta. Nếu thiếu khóa, bronze_records nhận len(frame).
         bronze_records = bronze_meta.get("records_written", len(frame))
         silver_records = 0
         gold_records = 0
@@ -242,6 +248,7 @@ def run(args: argparse.Namespace) -> dict[str, dict[str, int]]:
                 cleaned, quality = silver.transform(frame)
                 if cleaned is not None and not cleaned.empty:
                     silver.write(cleaned, quality)
+                    # Tra 'record_count' trong quality. Nếu thiếu khóa, silver_records nhận len(cleaned).
                     silver_records = quality.get("record_count", len(cleaned))
             except Exception as exc:  # noqa: BLE001
                 logger.error("Silver write failed for %s: %s", symbol, exc)
@@ -290,6 +297,7 @@ def run(args: argparse.Namespace) -> dict[str, dict[str, int]]:
     return summary
 
 
+# Trong thân hàm có lời gọi run(args).
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if args.quiet:
@@ -299,5 +307,6 @@ def main(argv: list[str] | None = None) -> None:
     run(args)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

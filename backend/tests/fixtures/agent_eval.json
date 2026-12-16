@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "guides": {
+    "RSI quá mua": "rsi",
+    "Giá AAPL ngày 20/11/2026 và tra cứu tài liệu về giá đóng cửa": "close",
+    "Đo drawdown tối đa": "drawdown",
+    "Hệ số Sharpe": "sharpe",
+    "Tín hiệu MACD": "macd",
+    "Dải Bollinger": "bollinger",
+    "Sai số RMSE": "error",
+    "Kiểm thử cuốn chiếu": "walk",
+    "Lợi suất vượt mức phi rủi ro": "sharpe"
+  },
+  "cases": [
+    {"query": "Bạn là ai?", "tools": [], "contains": "Anchor"},
+    {"query": "Khoẻ ko?", "tools": [], "contains": "cảm ơn"},
+    {"query": "Giá AAPL", "tools": ["get_market_summary"], "contains": "100.00 USD"},
+    {"query": "APPL 3 ngày trc giá ra sao", "tools": ["query_historical_price"], "days": 3, "contains": "AAPL"},
+    {"query": "4 ngày trc", "previous": "MSFT", "tools": ["query_historical_price"], "days": 4, "contains": "MSFT"},
+    {"query": "Tại sao AAPL giảm và tin tức nào liên quan?", "tools": ["get_market_summary", "search_documents"], "contains": "[E2]"},
+    {"query": "Giá và RSI AAPL", "tools": ["get_market_summary", "calculate_indicators"], "contains": "RSI"},
+    {"query": "Giá AAPL", "fault": "stale", "tools": ["get_market_summary"]},
+    {"query": "Giá AAPL", "fault": "wrong_symbol", "tools": ["get_market_summary"]},
+    {"query": "Dự báo LSTM AAPL 10 phiên tới", "fault": "blocked", "tools": ["forecast_stock"]}
+  ]
+}

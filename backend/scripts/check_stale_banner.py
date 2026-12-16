@@ -54,12 +54,14 @@ FRONTEND = "http://127.0.0.1:5173/system"
 failures: list[str] = []
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name:44} {detail}")
     if not ok:
         failures.append(name)
 
 
+# Vòng for lấy lần lượt từng phần tử trong candidates và gán vào path để xử lý.
 def find_chrome() -> Path | None:
     candidates = [
         Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
@@ -73,6 +75,7 @@ def find_chrome() -> Path | None:
     return None
 
 
+# Trong thân hàm có lời gọi print('all checks passed').
 def main() -> int:
     chrome = find_chrome()
     if chrome is None:
@@ -133,6 +136,7 @@ def main() -> int:
 
         msg_id = 0
 
+        # Trong thân hàm có lời gọi ws.send trong khối xử lý.
         def send(method: str, params: dict | None = None) -> dict:
             nonlocal msg_id
             msg_id += 1
@@ -142,6 +146,8 @@ def main() -> int:
                 if reply.get("id") == msg_id:
                     return reply.get("result", {})
 
+        # Tra khóa 'value' trong result.get('result', {}).
+        # Gửi biểu thức JavaScript đến Chrome, chờ kết quả rồi lấy giá trị trả về.
         def evaluate(expression: str, await_promise: bool = False):
             result = send(
                 "Runtime.evaluate",
@@ -222,5 +228,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

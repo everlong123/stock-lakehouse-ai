@@ -5,9 +5,11 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import agent, backtesting, dashboard, data, forecasting, health, indicators, market, pipeline, quality, stocks
 from app.api.v1.endpoints import admin as admin_endpoints
+from app.api.v1.endpoints import global_forecasts
 
 # Gom các router chức năng vào router API phiên bản v1.
 api_router = APIRouter()
+api_router.include_router(global_forecasts.router)
 api_router.include_router(health.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(stocks.router)

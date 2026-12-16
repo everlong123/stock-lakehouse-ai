@@ -124,6 +124,8 @@ MAX_REVISION_RELATIVE = 0.01
 # ---------------------------------------------------------------------------
 
 
+# Khai báo kiểu dữ liệu BarVerdict. Các thuộc tính như session, stored, provider có kiểu ghi sau dấu hai
+# chấm.
 @dataclass
 class BarVerdict:
     """Verdict for a single (symbol, session) comparison."""
@@ -135,6 +137,8 @@ class BarVerdict:
     detail: str = ""
 
 
+# Khai báo kiểu dữ liệu SymbolReport. Các thuộc tính như symbol, provider_name, provider_rows có kiểu ghi
+# sau dấu hai chấm.
 @dataclass
 class SymbolReport:
     """Verdict for one symbol across all checked layers."""
@@ -153,6 +157,7 @@ class SymbolReport:
     #: is nothing to compare it against. Such a symbol is not a mismatch.
     no_provider: bool = False
 
+    # Python chạy phần thụt vào bên dưới khi ok được gọi.
     @property
     def ok(self) -> bool:
         return not self.error and not self.mismatches
@@ -163,6 +168,7 @@ class SymbolReport:
 # ---------------------------------------------------------------------------
 
 
+# Lấy giá trị stamps.dt.date làm kết quả.
 def _session_key(series: pd.Series) -> pd.Series:
     """Map timestamps to their trading session (UTC date).
 
@@ -175,6 +181,7 @@ def _session_key(series: pd.Series) -> pd.Series:
     return stamps.dt.date
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def _to_frame(payload) -> pd.DataFrame:
     """Normalise a provider frame to the columns we compare."""
     if payload is None or payload.empty:
@@ -190,6 +197,7 @@ def _to_frame(payload) -> pd.DataFrame:
     return out
 
 
+# Ở nhánh có return, chuyển kết quả của read về nơi gọi hàm.
 def _read_layer(layer_cls, symbol: str) -> pd.DataFrame:
     try:
         return layer_cls().read(symbol)
@@ -197,6 +205,7 @@ def _read_layer(layer_cls, symbol: str) -> pd.DataFrame:
         return pd.DataFrame()
 
 
+# Chuyển kết quả của survivors.set_index về nơi gọi hàm.
 def _pick_session_survivor(frame: pd.DataFrame) -> pd.DataFrame:
     """Reduce a frame to one row per session, the way the lakehouse serves it.
 
@@ -245,6 +254,7 @@ def _pick_session_survivor(frame: pd.DataFrame) -> pd.DataFrame:
         ascending=[True, True, False, False],
         kind="mergesort",
     )
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào survivors.
     survivors = ordered.drop_duplicates(subset=["_session"], keep="first")
     return survivors.set_index("_session")
 
@@ -254,6 +264,7 @@ def _pick_session_survivor(frame: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 
+# Trả về 4 giá trị theo thứ tự counts, mismatches, stale, restated_bars.
 def compare_layer(
     symbol: str,
     layer_name: str,
@@ -296,6 +307,8 @@ def compare_layer(
     provider = _pick_session_survivor(provider)
 
     # Only compare the trailing window of sessions the provider actually has.
+    # Trong biểu thức tạo sessions, s lần lượt nhận từng phần tử của provider.index. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     sessions = [s for s in provider.index if s in stored.index]
     sessions = sorted(sessions)[-window:]
 
@@ -411,6 +424,7 @@ def compare_layer(
     return counts, mismatches, stale, restated_bars
 
 
+# Tìm dấu hiệu nhà cung cấp đã điều chỉnh giá lịch sử và trả về mô tả nếu khớp mẫu kiểm tra.
 def _looks_restated(stored: pd.DataFrame, provider: pd.DataFrame, session) -> str:
     """Heuristic: did the provider revise this bar, or is the lakehouse wrong?
 
@@ -437,6 +451,7 @@ def _looks_restated(stored: pd.DataFrame, provider: pd.DataFrame, session) -> st
     except (KeyError, IndexError):
         return ""
 
+    # Ở nhánh có return, điều kiện value is not None quyết định nhánh nào cung cấp giá trị trả về.
     def _num(row, key):
         try:
             value = row.get(key)
@@ -453,6 +468,7 @@ def _looks_restated(stored: pd.DataFrame, provider: pd.DataFrame, session) -> st
     if p_open <= 0 or p_close <= 0:
         return ""
 
+    # Trả về đúng hoặc sai theo phép so sánh abs(a - b) <= 1e-06 * max(abs(b), 1.0).
     def _same(a, b) -> bool:
         return abs(a - b) <= 1e-6 * max(abs(b), 1.0)
 
@@ -471,6 +487,7 @@ def _looks_restated(stored: pd.DataFrame, provider: pd.DataFrame, session) -> st
     return ""
 
 
+# Biến notes giữ kết quả được chuyển về nơi gọi.
 def check_cross_source_agreement(symbol: str, stored: pd.DataFrame) -> list[str]:
     """Within one symbol, do the different ``source`` values agree on price?
 
@@ -520,6 +537,7 @@ def check_cross_source_agreement(symbol: str, stored: pd.DataFrame) -> list[str]
 # ---------------------------------------------------------------------------
 
 
+# Ở nhánh có return, chuyển kết quả của _to_frame về nơi gọi hàm.
 def fetch_provider(symbol: str, provider) -> pd.DataFrame:
     """Re-fetch a symbol straight from the provider."""
     try:
@@ -528,6 +546,7 @@ def fetch_provider(symbol: str, provider) -> pd.DataFrame:
         raise RuntimeError(f"provider failed for {symbol}: {exc}") from exc
 
 
+# Chuyển kết quả của frame.dropna về nơi gọi hàm.
 def fetch_api(symbol: str, base_url: str, timeout: float) -> pd.DataFrame:
     """Fetch a symbol from the running API - the data the browser actually sees.
 
@@ -562,6 +581,7 @@ def fetch_api(symbol: str, base_url: str, timeout: float) -> pd.DataFrame:
     return frame.dropna(subset=["timestamp"])
 
 
+# Trả về 5 giá trị theo thứ tự counts, mismatches, stale, restated_bars, ''.
 def verify_api_layer(
     symbol: str,
     base_url: str,
@@ -671,6 +691,7 @@ def verify_api_layer(
     return counts, mismatches, stale, restated_bars, ""
 
 
+# Biến report giữ kết quả được chuyển về nơi gọi.
 def verify_symbol(
     symbol: str,
     provider,
@@ -744,6 +765,7 @@ def verify_symbol(
     return report
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def resolve_symbols(requested: list[str]) -> list[str]:
     """Expand the ``--symbols`` argument into an actual symbol list."""
     if "all" not in requested:
@@ -763,6 +785,7 @@ def resolve_symbols(requested: list[str]) -> list[str]:
     return sorted(symbols)
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(symbols, 1) và gán vào (i, symbol) để xử lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -828,6 +851,7 @@ def main(argv: list[str] | None = None) -> int:
                                tuple(args.layers), api_url=api_url)
         reports.append(report)
 
+        # Python xét report.error rồi chỉ tính nhánh được chọn để gán cho status.
         status = "ERROR" if report.error else ("FAIL" if report.mismatches else " OK ")
         if report.no_provider and not report.error:
             status = "NOPV"
@@ -841,6 +865,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         else:
             parts = []
+            # items() lấy từng cặp khóa và giá trị của report.layers để gán vào (layer_name, counts).
             for layer_name, counts in report.layers.items():
                 if "EMPTY" in counts:
                     parts.append(f"{layer_name}=EMPTY")
@@ -908,5 +933,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

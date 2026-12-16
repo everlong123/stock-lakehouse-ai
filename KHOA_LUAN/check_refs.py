@@ -36,6 +36,7 @@ for p in paras:
 from docx.oxml.ns import qn
 
 
+# Vòng for lấy lần lượt từng phần tử trong p._p.findall('.//' + qn('w:fldSimple')) và gán vào f để xử lý.
 def has_pageref(p):
     for f in p._p.findall('.//' + qn('w:fldSimple')):
         if f.get(qn('w:instr'), '').startswith('PAGEREF'):

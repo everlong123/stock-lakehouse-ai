@@ -16,16 +16,20 @@ class FundamentalMetricsInput(BaseModel):
     symbol: str = Field(description="Ticker symbol, e.g. VCB, AAPL")
 
 
+# Khai báo kiểu dữ liệu IncomeStatementInput. Các thuộc tính như symbol, years có kiểu ghi sau dấu hai
+# chấm.
 class IncomeStatementInput(BaseModel):
     symbol: str = Field(description="Ticker symbol")
     years: int = Field(default=4, ge=1, le=10, description="Số năm dữ liệu")
 
 
+# Khai báo kiểu dữ liệu BalanceSheetInput. Các thuộc tính như symbol, years có kiểu ghi sau dấu hai chấm.
 class BalanceSheetInput(BaseModel):
     symbol: str = Field(description="Ticker symbol")
     years: int = Field(default=4, ge=1, le=10, description="Số năm dữ liệu")
 
 
+# Khai báo kiểu dữ liệu CashFlowInput. Các thuộc tính như symbol, years có kiểu ghi sau dấu hai chấm.
 class CashFlowInput(BaseModel):
     symbol: str = Field(description="Ticker symbol")
     years: int = Field(default=4, ge=1, le=10, description="Số năm dữ liệu")
@@ -36,6 +40,7 @@ class MarketIndexInput(BaseModel):
     symbol: Literal["^GSPC", "^DJI", "^IXIC"] = "^GSPC"
 
 
+# Khai báo kiểu dữ liệu OrderBookInput. Các thuộc tính như symbol, depth có kiểu ghi sau dấu hai chấm.
 class OrderBookInput(BaseModel):
     symbol: str = Field(description="Ticker symbol")
     depth: int = Field(default=10, ge=1, le=50, description="Số mức giá")

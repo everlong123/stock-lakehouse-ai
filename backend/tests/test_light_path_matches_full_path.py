@@ -46,6 +46,7 @@ from app.lakehouse.gold import GoldLayer  # noqa: E402
 CANDIDATE_SYMBOLS = ("AAPL", "MSFT", "NVDA", "VCB", "FPT", "ROKU", "VNM", "AON")
 
 
+# Biến pairs giữ kết quả được chuyển về nơi gọi.
 def _symbols_with_models() -> list[tuple[str, str]]:
     from app.forecasting.model_registry import model_directory
 
@@ -58,6 +59,7 @@ def _symbols_with_models() -> list[tuple[str, str]]:
     return pairs
 
 
+# Điều kiện frame.empty quyết định nhánh nào cung cấp giá trị trả về.
 def _gold(symbol: str):
     try:
         frame = GoldLayer().read(symbol)
@@ -66,6 +68,7 @@ def _gold(symbol: str):
     return None if frame.empty else frame
 
 
+# Bài kiểm thử yêu cầu abs(light_value - full_value) nhỏ hơn hoặc bằng tolerance.
 @pytest.mark.parametrize("symbol,model_name", _symbols_with_models())
 def test_light_path_matches_full_path(symbol: str, model_name: str) -> None:
     """The forward point of the two paths must be the same number."""
@@ -78,6 +81,8 @@ def test_light_path_matches_full_path(symbol: str, model_name: str) -> None:
         pytest.skip(f"The model produced no forward point for {symbol}/{model_name}.")
 
     full = predict_symbol(symbol, model_name, horizon=1)
+    # Trong biểu thức tạo full_future, p lần lượt nhận từng phần tử của full.get('predictions', []). Phần
+    # if giữ lại các phần tử thỏa điều kiện.
     full_future = [p for p in full.get("predictions", []) if p.get("actual") is None]
     if not full_future:
         pytest.skip(f"The full path produced no forward point for {symbol}/{model_name}.")

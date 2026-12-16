@@ -33,6 +33,8 @@ from app.lakehouse.session import as_utc_timestamp, inclusive_date_end
 logger = get_logger(__name__)
 
 
+# Khai báo kiểu dữ liệu WalkForwardWindow. Các thuộc tính như window_id, train_start, train_end có kiểu
+# ghi sau dấu hai chấm.
 @dataclass
 class WalkForwardWindow:
     """Single walk-forward window result."""
@@ -55,6 +57,8 @@ class WalkForwardWindow:
     error: str | None = None
 
 
+# Khai báo kiểu dữ liệu WalkForwardResult. Các thuộc tính như symbol, strategy_name, total_windows có kiểu
+# ghi sau dấu hai chấm.
 @dataclass
 class WalkForwardResult:
     """Aggregated walk-forward validation results."""
@@ -99,6 +103,7 @@ class WalkForwardResult:
     disclaimer: str = ""
 
 
+# Lớp WalkForwardValidator gom các thao tác như run vào cùng một kiểu đối tượng.
 class WalkForwardValidator:
     """
     Walk-forward validation engine.
@@ -109,6 +114,8 @@ class WalkForwardValidator:
     - The reference period supplies indicator warmup, not parameter optimisation
     """
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm
+    # self.train_period_days, self.test_period_days, self.step_days.
     def __init__(
         self,
         train_period_days: int = 180,  # 6 months training
@@ -133,6 +140,7 @@ class WalkForwardValidator:
             max(10, int(test_period_days * 5 / 7) - 3),
         )
 
+    # Chuyển kết quả của self._to_dict về nơi gọi hàm.
     def run(
         self,
         symbol: str,
@@ -262,6 +270,8 @@ class WalkForwardValidator:
                     window.test_sharpe = test_result.get("sharpe_ratio")
                     window.test_max_drawdown = test_result.get("maximum_drawdown")
                     window.test_win_rate = test_result.get("win_rate")
+                    # Tra 'number_of_trades' trong test_result. Nếu thiếu khóa, window.test_num_trades
+                    # nhận 0.
                     window.test_num_trades = test_result.get("number_of_trades", 0)
 
                     test_returns.append(test_result["total_return"])
@@ -318,6 +328,7 @@ class WalkForwardValidator:
         # Calculate stability
         # Đo độ nhất quán bằng tỷ lệ cửa sổ kiểm thử có lợi nhuận dương.
         positive_test = sum(1 for r in test_returns if r is not None and r > 0)
+        # Python xét test_returns rồi chỉ tính nhánh được chọn để gán cho consistency.
         consistency = positive_test / len(test_returns) if test_returns else 0
 
         # Calculate the overfitting ratio.
@@ -334,6 +345,7 @@ class WalkForwardValidator:
         # answers the actual question: does the strategy hold up out of
         # sample, or did it only work on the period it was fitted to?
         # Near 1.0 means it generalises; a large value means it did not.
+        # Python xét train_returns rồi chỉ tính nhánh được chọn để gán cho avg_train.
         avg_train = sum(r for r in train_returns if r is not None) / len(train_returns) if train_returns else 0
         avg_test = sum(r for r in test_returns if r is not None) / len(test_returns) if test_returns else 0
 
@@ -382,6 +394,7 @@ class WalkForwardValidator:
 
         return self._to_dict(aggregated)
 
+    # Biến windows giữ kết quả được chuyển về nơi gọi.
     def _generate_windows(self, frame: pd.DataFrame) -> list[WalkForwardWindow]:
         """Generate walk-forward window definitions.
 
@@ -467,6 +480,7 @@ class WalkForwardValidator:
 
         return windows
 
+    # Ở nhánh có return, biến metrics giữ kết quả được chuyển về nơi gọi.
     def _train_on_window(
         self,
         train_data: pd.DataFrame,
@@ -498,6 +512,7 @@ class WalkForwardValidator:
             logger.warning(f"Train phase failed: {exc}")
             return None
 
+    # Ở nhánh có return, biến metrics giữ kết quả được chuyển về nơi gọi.
     def _test_on_window(
         self,
         test_data: pd.DataFrame,
@@ -568,6 +583,7 @@ class WalkForwardValidator:
             logger.warning(f"Test phase failed: {exc}")
             return None
 
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def _load_data(
         self,
         symbol: str,
@@ -596,6 +612,7 @@ class WalkForwardValidator:
         frame = frame.dropna(subset=["open", "high", "low", "close"]).reset_index(drop=True)
         return frame
 
+    # Python chạy phần thụt vào bên dưới khi _build_disclaimer được gọi.
     @staticmethod
     def _build_disclaimer() -> str:
         return """
@@ -614,6 +631,7 @@ Tuy nhiên:
 KẾT QUẢ MANG TÍNH THAM KHẢO, KHÔNG PHẢI KHUYẾN NGHỊ ĐẦU TƯ.
 """
 
+    # Kết quả là từ điển với các khóa như symbol, strategy, summary, verdict.
     @staticmethod
     def _to_dict(result: WalkForwardResult) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
@@ -685,6 +703,7 @@ KẾT QUẢ MANG TÍNH THAM KHẢO, KHÔNG PHẢI KHUYẾN NGHỊ ĐẦU TƯ.
             "disclaimer": result.disclaimer,
         }
 
+    # Kết quả là từ điển với các khóa như headline, headline_key, headline_params, rows.
     @staticmethod
     def _build_verdict(result: WalkForwardResult) -> dict[str, Any]:
         """The paired comparison of the whole walk-forward run.
@@ -801,6 +820,7 @@ KẾT QUẢ MANG TÍNH THAM KHẢO, KHÔNG PHẢI KHUYẾN NGHỊ ĐẦU TƯ.
         }
 
 
+# Tính giá trị trả về bằng biểu thức variance ** 0.5.
 def _std(values: list[float]) -> float:
     """Calculate standard deviation."""
     if not values:

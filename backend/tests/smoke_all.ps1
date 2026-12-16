@@ -2,6 +2,7 @@
 $base = "http://127.0.0.1:8000/api/v1"
 $results = @()
 
+# Đo thời gian phản hồi và trả về đối tượng chứa tên bước, mã HTTP, kích thước và kết quả kiểm tra.
 function Test-Endpoint {
     param($name, $method, $url, $body = $null, $timeout = 10)
     $start = Get-Date

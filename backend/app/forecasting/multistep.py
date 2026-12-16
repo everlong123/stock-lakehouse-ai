@@ -91,6 +91,7 @@ def _feature_columns(model_name: str, gold: pd.DataFrame) -> list[str]:
     return [col for col in candidates if col in gold.columns]
 
 
+# Chuyển kết quả của max về nơi gọi hàm.
 def _prediction_offset(model: Any, model_name: str) -> int:
     """How many rows at the start of the frame the model cannot score.
 
@@ -157,6 +158,7 @@ def _recompute_indicators(frame: pd.DataFrame, feature_cols: list[str]) -> pd.Da
     return work
 
 
+# Đổi raw[-1] sang số thực rồi trả về.
 def _last_prediction(model: Any, frame: pd.DataFrame, feature_cols: list[str]) -> float:
     """Predict the close of the session AFTER the last row of `frame`.
 
@@ -238,6 +240,8 @@ def forecast_ahead(
         raise ValueError(f"No forecast features available for model {model_name}.")
 
     expected = getattr(model, "feature_names", None)
+    # Trong biểu thức tạo missing, col lần lượt nhận từng phần tử của expected or []. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     missing = [col for col in (expected or []) if col not in feature_cols]
     if missing:
         raise PredictionError(f"Gold thiếu đặc trưng của mô hình đã lưu: {', '.join(missing)}. Hãy dựng lại Gold và huấn luyện lại.")

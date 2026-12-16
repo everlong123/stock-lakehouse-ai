@@ -1,0 +1,59 @@
+{
+  "checked_utc": "2026-12-15T23:34:07.456137+00:00",
+  "run_id": "scheduled__2026-12-15T08:30:00+00:00",
+  "symbol": "AAPL",
+  "target_session": "2026-12-16",
+  "target_open_utc": "2026-12-16 14:30:00",
+  "previous_revision_57151": {
+    "revision_id": 36436,
+    "issued_utc": "2026-12-15 18:10:43",
+    "version": "20261215T180050Z-24d7348b11d240b3a66aa69089c49bbd",
+    "reference_close": 329.29998779296875,
+    "source": "yahoo_http",
+    "session_timestamp": "2026-12-15 14:30:00+00:00",
+    "receipt_utc": "2026-12-15 18:00:42.473671+00:00",
+    "cutoff_utc": "2026-12-15 21:15:00+00:00"
+  },
+  "input_gold": {
+    "version": "20261215T230704Z-40c4c11329e142cd9d86ebd8ce9f5663",
+    "reference_close": 327.67999267578125,
+    "source": "yahoo_http",
+    "session_timestamp": "2026-12-15 14:30:00+00:00",
+    "receipt_utc": "2026-12-15 23:06:54.533161+00:00",
+    "cutoff_utc": "2026-12-15 21:15:00+00:00"
+  },
+  "published": [
+    {
+      "id": 57151,
+      "model": "linear_regression",
+      "issued_utc": "2026-12-15 23:32:35",
+      "predicted_close": 327.8167695124087,
+      "actual_close": null,
+      "matches_http": true
+    },
+    {
+      "id": 57152,
+      "model": "arima",
+      "issued_utc": "2026-12-15 23:32:35",
+      "predicted_close": 327.9999315773672,
+      "actual_close": null,
+      "matches_http": true
+    },
+    {
+      "id": 57153,
+      "model": "lstm",
+      "issued_utc": "2026-12-15 23:32:35",
+      "predicted_close": 329.20667146659997,
+      "actual_close": null,
+      "matches_http": true
+    }
+  ],
+  "verified_summary": {
+    "verified": 3,
+    "direction_hits": 1,
+    "direction_count": 3,
+    "directional_accuracy": 0.3333333333333333,
+    "median_error_pct": 0.018231131833275082
+  },
+  "target_in_verified_series": false
+}

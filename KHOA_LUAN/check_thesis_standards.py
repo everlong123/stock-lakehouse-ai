@@ -40,20 +40,24 @@ FAIL = []
 WARN = []
 
 
+# Trong thân hàm có lời gọi print(f'  [SAI] {msg}').
 def fail(msg):
     FAIL.append(msg)
     print(f"  [SAI] {msg}")
 
 
+# Trong thân hàm có lời gọi print(f'  [CANH BAO] {msg}').
 def warn(msg):
     WARN.append(msg)
     print(f"  [CANH BAO] {msg}")
 
 
+# Trong thân hàm có lời gọi print(f'  [OK ] {msg}').
 def ok(msg):
     print(f"  [OK ] {msg}")
 
 
+# Chuyển kết quả của Document về nơi gọi hàm.
 def load_doc():
     from docx import Document
     return Document(DOC)
@@ -62,6 +66,7 @@ def load_doc():
 # =====================================================================
 #  A. CAU TRUC
 # =====================================================================
+# Trả về 2 giá trị theo thứ tự d, paras.
 def check_structure():
     from docx import Document
     from docx.oxml.ns import qn
@@ -76,6 +81,8 @@ def check_structure():
     fig_re = re.compile(r"^Hình (\d+)\.\s")
     tab_re = re.compile(r"^Bảng (\d+)\.\s")
 
+    # Vòng for lấy lần lượt từng phần tử trong p._p.findall('.//' + qn('w:instrText')) và gán vào it để xử
+    # lý.
     def is_list_entry(p):
         for it in p._p.findall('.//' + qn('w:instrText')):
             if (it.text or '').strip().startswith('PAGEREF'):
@@ -150,6 +157,7 @@ def check_structure():
     real = {}
     for k in range(len(marks)):
         s, name = marks[k]
+        # Python xét k + 1 < len(marks) rồi chỉ tính nhánh được chọn để gán cho e.
         e = marks[k + 1][0] if k + 1 < len(marks) else len(paras)
         f = sum(1 for p in paras[s:e] if fig_re.match(p.text.strip()))
         t = sum(1 for p in paras[s:e] if tab_re.match(p.text.strip()))
@@ -166,6 +174,7 @@ def check_structure():
 
     claimed = {}
     for tb in d.tables:
+        # Trong biểu thức tạo cells, c lần lượt nhận từng phần tử của tb.rows[0].cells.
         cells = [c.text.strip() for c in tb.rows[0].cells]
         if cells == ["Chương", "Nội dung", "Số hình", "Số bảng"]:
             for r in tb.rows[1:]:
@@ -174,9 +183,11 @@ def check_structure():
             break
 
     mismatch = []
+    # items() lấy từng cặp khóa và giá trị của claimed để gán vào (ch, (nf, nt)).
     for ch, (nf, nt) in claimed.items():
         rf, rt = real.get(ch, ("?", "?"))
 
+        # Điều kiện v in ('—', '-', '–', '') quyết định nhánh nào cung cấp giá trị trả về.
         def norm(v):
             """'—' va '0' la cung mot sac luong (khong co hinh/bang)."""
             v = v.strip()
@@ -206,6 +217,7 @@ def check_structure():
     for tb in d.tables:
         cells = [c.text.strip() for c in tb.rows[0].cells]
         if cells and cells[0] == "Từ viết tắt":
+            # Trong biểu thức tạo abbrs, r lần lượt nhận từng phần tử của tb.rows[1:].
             abbrs = [r.cells[0].text.strip() for r in tb.rows[1:]]
             break
     chunks = [p.text for p in paras[body_start:]]
@@ -216,6 +228,7 @@ def check_structure():
     body = "\n".join(chunks)
     unused = []
     for a in abbrs:
+        # Python xét '/' in a rồi chỉ tính nhánh được chọn để gán cho parts.
         parts = [x.strip() for x in a.split("/")] if "/" in a else [a]
         if not any(re.search(r'(?<![A-Za-z])' + re.escape(pp) + r'(?![A-Za-z])', body)
                    for pp in parts if pp):
@@ -226,6 +239,7 @@ def check_structure():
         ok(f"Toàn bộ {len(abbrs)} từ viết tắt đều được dùng trong nội dung")
 
     # --- A6. Trich dan trong noi dung (chi phan noi dung chinh)
+    # Nhận diện tiêu đề chương qua đoạn chữ đầu tiên in đậm và có cỡ chữ 14 điểm.
     def is_chapter_heading(p):
         if not p.runs:
             return False
@@ -287,12 +301,14 @@ def check_structure():
 # =====================================================================
 #  B. TRUY XUET DU LIEU
 # =====================================================================
+# Điều kiện pct quyết định nhánh nào cung cấp giá trị trả về.
 def fmt(v, pct=False, dec=2):
     if v is None:
         return "—"
     return f"{v * 100:.2f}%" if pct else f"{v:.{dec}f}"
 
 
+# Vòng for lấy lần lượt từng phần tử trong d.tables và gán vào tb để xử lý.
 def check_data(d, paras):
     print()
     print("=" * 78)
@@ -314,6 +330,7 @@ def check_data(d, paras):
         j = json.load(open(f, encoding="utf-8"))
         reg[j["model_name"]] = j
     if t17 and reg:
+        # Trong biểu thức tạo claimed, r lần lượt nhận từng phần tử của t17.rows[1:].
         claimed = {r.cells[0].text.strip(): [c.text.strip() for c in r.cells[1:]]
                    for r in t17.rows[1:]}
         name_map = {"Hồi quy tuyến tính": "linear_regression",
@@ -368,6 +385,7 @@ def check_data(d, paras):
               f"MA({int(p['short_window'])}/{int(p['long_window'])})")
         t20 = next((tb for k, tb in tables.items() if k == "Chỉ số|Giá trị"), None)
         if t20:
+            # Trong biểu thức tạo claimed, r lần lượt nhận từng phần tử của t20.rows[1:].
             claimed = {r.cells[0].text.strip(): r.cells[1].text.strip() for r in t20.rows[1:]}
             checks = [
                 ("Tổng lợi nhuận", f"+{j['total_return'] * 100:.2f}".replace(".", ",") + "%"),
@@ -377,6 +395,7 @@ def check_data(d, paras):
                 ("Số giao dịch", str(j["number_of_trades"])),
             ]
             for label, real in checks:
+                # Tra label trong claimed. Nếu thiếu khóa, got nhận ''.
                 got = claimed.get(label, "")
                 if got and got.replace("−", "-").replace("+", "") != real.replace("−", "-").replace("+", ""):
                     fail(f"Bảng 20 / {label}: tài liệu '{got}' vs file thật '{real}'")
@@ -391,17 +410,20 @@ def check_data(d, paras):
         rsi = json.load(open(rsi_p, encoding="utf-8"))
         t21 = next((tb for k, tb in tables.items() if "MA Crossover" in k and "RSI" in k), None)
         if t21:
+            # Trong biểu thức tạo claimed, r lần lượt nhận từng phần tử của t21.rows[1:].
             claimed = {r.cells[0].text.strip(): [c.text.strip() for c in r.cells[1:]]
                        for r in t21.rows[1:]}
             sd, rd = ma["strategy_distribution"], rsi["strategy_distribution"]
             bh = ma["buy_and_hold_distribution"]
             h2m, h2r = ma["head_to_head"], rsi["head_to_head"]
 
+            # Vòng for lấy lần lượt từng phần tử trong enumerate(real_vals) và gán vào (i, rv) để xử lý.
             def cmp_row(label, real_vals):
                 got = claimed.get(label)
                 if not got:
                     return
                 for i, rv in enumerate(real_vals):
+                    # Python xét i < len(got) rồi chỉ tính nhánh được chọn để gán cho gv.
                     gv = got[i] if i < len(got) else "—"
                     if gv == "—":
                         continue
@@ -465,6 +487,7 @@ def check_data(d, paras):
     if t26:
         missing = []
 
+        # Biến out giữ kết quả được chuyển về nơi gọi.
         def split_paths(cell):
             """Tach theo dau phay, NHUNG khong cat ben trong {..}."""
             out, buf, depth = [], "", 0
@@ -482,6 +505,7 @@ def check_data(d, paras):
                 out.append(buf.strip())
             return out
 
+        # Duyệt names.split(','), lần lượt đặt mỗi phần tử vào n để tạo kết quả.
         def expand(raw):
             """'a/{x,y}.py' -> ['a/x.py', 'a/y.py']"""
             m = re.match(r"^(.*?)\{([^}]*)\}(.*)$", raw)
@@ -520,6 +544,7 @@ def check_data(d, paras):
                              cwd=os.path.join(ROOT, "backend"),
                              capture_output=True, text=True, timeout=180).stdout
         m = re.search(r"(\d+) tests collected", out)
+        # Python xét m rồi chỉ tính nhánh được chọn để gán cho n_collect.
         n_collect = int(m.group(1)) if m else None
         if n_collect:
             alltxt = "\n".join(p.text for p in paras)
@@ -536,6 +561,7 @@ def check_data(d, paras):
         warn(f"Không chạy được pytest: {e}")
 
 
+# Vòng for lấy lần lượt từng phần tử trong FAIL và gán vào m để xử lý.
 def main():
     if not os.path.exists(DOC):
         print(f"KHONG TIM THAY {DOC}")
@@ -553,5 +579,6 @@ def main():
         print(f"  CANH BAO: {m}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

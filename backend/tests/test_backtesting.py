@@ -10,6 +10,7 @@ from app.backtesting.strategies.ma_crossover import MACrossoverStrategy
 from tests.conftest import make_ohlcv
 
 
+# Bài kiểm thử yêu cầu signals.iloc[index] bằng local.iloc[-1].
 def test_signal_does_not_use_future_close() -> None:
     frame = make_ohlcv(120)
     signals = MACrossoverStrategy({"short_window": 5, "long_window": 10}).generate_signals(frame)
@@ -20,10 +21,12 @@ def test_signal_does_not_use_future_close() -> None:
         assert signals.iloc[index] == local.iloc[-1]
 
 
+# Bài kiểm thử yêu cầu first['exit_time'] lớn hơn hoặc bằng first['entry_time'].
 def test_execution_uses_next_bar(monkeypatch) -> None:
     frame = make_ohlcv(150)
     engine = BacktestEngine()
 
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def fake_load(symbol, start_date, end_date):
         return frame
 

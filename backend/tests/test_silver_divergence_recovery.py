@@ -83,6 +83,7 @@ from app.services.auto_refresh import (  # noqa: E402
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -91,6 +92,7 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Kết quả là từ điển với các khóa như symbol, timestamp, open, high.
 def _bar(day: str, close: float, stamp: str = "01:30:00", symbol: str = "0001.HK") -> dict:
     return {
         "symbol": symbol,
@@ -103,20 +105,25 @@ def _bar(day: str, close: float, stamp: str = "01:30:00", symbol: str = "0001.HK
     }
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Lớp _FakeLayer gom các thao tác như read_newest vào cùng một kiểu đối tượng.
 class _FakeLayer:
     """A layer stub that exposes the readers the probe uses."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._frame.
     def __init__(self, frame: pd.DataFrame) -> None:
         self._frame = frame
 
+    # Chuyển kết quả của self._frame.copy về nơi gọi hàm.
     def read_newest(self, symbol: str):
         return self._frame.copy()
 
 
+# Trong thân hàm có lời gọi print('all checks passed').
 def main() -> int:
     print("silver divergence recovery")
 
@@ -298,5 +305,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

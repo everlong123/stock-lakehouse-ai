@@ -8,6 +8,7 @@ from app.data_sources.factory import get_data_provider
 from app.data_sources.multi_source import MultiSourceProvider
 
 
+# Bài kiểm thử yêu cầu yahoo_ticker(symbol) bằng venue_symbol.
 @pytest.mark.parametrize(("symbol", "venue_symbol"), [
     ("PXS", "PXS.VN"), ("HDB", "HDB.VN"), ("NSC", "NSC.VN"),
     ("CMG", "CMG.VN"), ("PLD", "PLD"),
@@ -18,6 +19,7 @@ def test_yahoo_uses_selected_listing(symbol, venue_symbol):
     assert yahoo_ticker(symbol) == venue_symbol
 
 
+# Bài kiểm thử yêu cầu bar.source bằng 'yfinance_python_vn'.
 def test_yfinance_vietnamese_midnight_preserves_session_date():
     from app.data_sources.yfinance_python_provider import YFinancePythonProvider
     provider = YFinancePythonProvider()
@@ -31,6 +33,8 @@ def test_yfinance_vietnamese_midnight_preserves_session_date():
     assert bar.source == "yfinance_python_vn"
 
 
+# assert yêu cầu điều kiện provider.sources == ['yahoo_http', 'yfinance', 'web_scraper', 'ssi_vn'] đúng để
+# phép kiểm tra này đạt.
 def test_default_chain_skips_unconfigured_providers(monkeypatch):
     monkeypatch.setattr(settings, "finnhub_api_key", "")
     monkeypatch.setattr(settings, "alpha_vantage_api_key", "")
@@ -42,6 +46,7 @@ def test_default_chain_skips_unconfigured_providers(monkeypatch):
         MultiSourceProvider(["finnhub"])
 
 
+# Trong thân hàm có lời gọi monkeypatch.setattr(settings, 'alpha_vantage_api_key', 'test').
 def test_default_chain_keeps_configured_provider_in_order(monkeypatch):
     monkeypatch.setattr(settings, "finnhub_api_key", "")
     monkeypatch.setattr(settings, "alpha_vantage_api_key", "test")

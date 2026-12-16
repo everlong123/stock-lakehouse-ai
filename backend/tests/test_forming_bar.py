@@ -30,6 +30,7 @@ from app.lakehouse.forming_bar import (
 )
 
 
+# Chuyển kết quả của pd.Series về nơi gọi hàm.
 def _bar(
     high: float,
     low: float,
@@ -54,6 +55,7 @@ def _bar(
 # ── The measured case ──────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(settled, forming) trỏ đến đúng đối tượng False.
 def test_the_measured_amd_pair_is_detected() -> None:
     """AMD 2026-10-28: the yfinance_eod row is the frozen mid-session one."""
     forming = _bar(573.96, 560.52, 567.00, 7_367_032, source="yfinance_eod",
@@ -69,6 +71,7 @@ def test_the_measured_amd_pair_is_detected() -> None:
 # ── The structural rule ───────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(settled, forming) trỏ đến đúng đối tượng False.
 def test_a_wider_range_with_larger_volume_is_the_settled_bar() -> None:
     """Containment plus a larger volume identifies the settled copy."""
     forming = _bar(10.5, 9.8, 10.0, 1_000)
@@ -78,6 +81,7 @@ def test_a_wider_range_with_larger_volume_is_the_settled_bar() -> None:
     assert forming_snapshot_reason(settled, forming) is False
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(a, b) trỏ đến đúng đối tượng False.
 def test_an_identical_bar_is_not_reported() -> None:
     """Two providers reporting the same bar agree; nothing is stale."""
     a = _bar(10.5, 9.8, 10.0, 1_000)
@@ -86,6 +90,7 @@ def test_an_identical_bar_is_not_reported() -> None:
     assert forming_snapshot_reason(a, b) is False
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_equal_volume_means_the_same_moment() -> None:
     """A session's volume only grows, so equal volume is not a snapshot."""
     forming = _bar(10.5, 9.8, 10.0, 1_000)
@@ -94,6 +99,7 @@ def test_equal_volume_means_the_same_moment() -> None:
     assert forming_snapshot_reason(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_narrower_range_with_a_larger_volume_is_not_a_snapshot() -> None:
     """Containment is required in BOTH directions, not just the volume."""
     forming = _bar(11.0, 9.5, 10.8, 1_000)
@@ -102,6 +108,7 @@ def test_a_narrower_range_with_a_larger_volume_is_not_a_snapshot() -> None:
     assert forming_snapshot_reason(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_tiny_price_difference_is_not_reported() -> None:
     """Float noise between two providers is not a stale snapshot."""
     forming = _bar(10.5, 9.8, 10.0, 1_000)
@@ -113,6 +120,7 @@ def test_a_tiny_price_difference_is_not_reported() -> None:
 # ── The exclusion that keeps this rule out of the scale-break case ────────
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_split_inside_the_session_is_not_a_snapshot() -> None:
     """CMG split 50:1 in October 2026 - that is a scale break, not a snapshot."""
     forming = _bar(19_900.0, 19_500.0, 19_750.0, 100_000)
@@ -121,6 +129,7 @@ def test_a_split_inside_the_session_is_not_a_snapshot() -> None:
     assert forming_snapshot_reason(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu SCALE_BREAK_RATIO bằng 10.0.
 def test_the_scale_break_ratio_is_documented() -> None:
     """The threshold that separates a snapshot from a split."""
     assert SCALE_BREAK_RATIO == 10.0
@@ -129,6 +138,7 @@ def test_the_scale_break_ratio_is_documented() -> None:
 # ── Robustness ────────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_missing_value_does_not_raise() -> None:
     """A row with a NaN price must be ignored, not crash the screen."""
     forming = _bar(10.5, 9.8, float("nan"), 1_000)
@@ -137,6 +147,7 @@ def test_a_missing_value_does_not_raise() -> None:
     assert forming_snapshot_reason(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng False.
 def test_a_non_numeric_volume_does_not_raise() -> None:
     forming = _bar(10.5, 9.8, 10.0, 1_000)
     settled = _bar(11.0, 9.5, 10.8, "not-a-number")
@@ -144,6 +155,7 @@ def test_a_non_numeric_volume_does_not_raise() -> None:
     assert forming_snapshot_reason(forming, settled) is False
 
 
+# Bài kiểm thử yêu cầu settled['close'] bằng 578.44.
 def test_find_forming_snapshots_reports_the_pair() -> None:
     frame = pd.DataFrame(
         [
@@ -161,16 +173,19 @@ def test_find_forming_snapshots_reports_the_pair() -> None:
     assert settled["close"] == 578.44
 
 
+# Bài kiểm thử yêu cầu find_forming_snapshots(frame) bằng [].
 def test_find_forming_snapshots_on_a_single_row_frame() -> None:
     frame = pd.DataFrame([_bar(10.5, 9.8, 10.0, 1_000)])
 
     assert find_forming_snapshots(frame) == []
 
 
+# Bài kiểm thử yêu cầu find_forming_snapshots(pd.DataFrame()) bằng [].
 def test_find_forming_snapshots_on_an_empty_frame() -> None:
     assert find_forming_snapshots(pd.DataFrame()) == []
 
 
+# Bài kiểm thử yêu cầu forming_snapshot_reason(forming, settled) trỏ đến đúng đối tượng expected.
 @pytest.mark.parametrize(
     "forming_high,forming_low,forming_close,forming_volume,"
     "settled_high,settled_low,settled_close,settled_volume,expected",

@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.constants import OHLCV_COLUMNS, yahoo_ticker
 from app.core.exceptions import DataSourceError
 from app.core.logging_config import get_logger
-from app.data_sources.base import StockDataProvider
+from app.data_sources.base import StockDataProvider, exclude_flat_placeholders
 from app.data_sources.time_utils import as_utc
 
 logger = get_logger(__name__)
@@ -42,6 +42,7 @@ class YahooHttpProvider(StockDataProvider):
         "Chrome/124.0.0.0 Safari/537.36"
     )
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.timeout, self.session.
     def __init__(self, timeout: int | None = None):
         self.timeout = timeout or settings.yfinance_timeout or 30
         self.session = requests.Session()
@@ -59,6 +60,7 @@ class YahooHttpProvider(StockDataProvider):
         """Add .VN for VN tickers (basic, without external provider)."""
         return yahoo_ticker(symbol)
 
+    # Hỏi nguồn về giá gần nhất của mã. Hàm trả về True khi nhận được bảng có ít nhất một dòng.
     def validate_symbol(self, symbol: str) -> bool:
         try:
             frame = self.get_latest_data(symbol)
@@ -100,6 +102,7 @@ class YahooHttpProvider(StockDataProvider):
         try:
             result = data["chart"]["result"][0]
         except (KeyError, IndexError, TypeError) as exc:
+            # Tra 'error' trong data.get('chart', {}). Nếu thiếu khóa, err nhận {}.
             err = data.get("chart", {}).get("error", {})
             msg = err.get("description", "unknown error") if isinstance(err, dict) else str(err)
             raise DataSourceError(f"Yahoo returned no data for {symbol}: {msg}") from exc
@@ -172,14 +175,13 @@ class YahooHttpProvider(StockDataProvider):
 
         before = len(out)
 
-        # Rows we cannot repair at all: non-positive prices, or a high/low pair
-        # so inverted that clamping would invent a range that never traded.
-        lo = out[price_cols].min(axis=1)
-        hi = out[price_cols].max(axis=1)
+        # A thinly traded stock may trade at one price all day. Distinguish
+        # that from the flat, zero-volume placeholders returned by Yahoo.
+        out = exclude_flat_placeholders(out)
         unrepairable = (
             (out[price_cols] <= 0).any(axis=1)
             | out[price_cols].isna().any(axis=1)
-            | ((hi - lo) <= 0)
+            | out[price_cols].eq(float("inf")).any(axis=1)
         )
         if unrepairable.any():
             logger.warning(
@@ -201,6 +203,7 @@ class YahooHttpProvider(StockDataProvider):
             logger.info("[yahoo_http] dropped %d bar(s)", before - repaired)
         return out
 
+    # Chuyển kết quả của tail về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc)
         start = end - pd.Timedelta(days=10)

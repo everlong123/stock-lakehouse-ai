@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 from app.core import config
 
 
+# Bài kiểm thử yêu cầu result.minio_secret_key bằng 'custom-secret'.
 @pytest.mark.parametrize("platform", ["nt", "posix"])
 @pytest.mark.parametrize("wsl_ip", [None, "172.28.64.10"])
 def test_full_stack_connection_settings(monkeypatch, platform, wsl_ip):
@@ -22,6 +23,7 @@ def test_full_stack_connection_settings(monkeypatch, platform, wsl_ip):
         minio_access_key="custom-access",
         minio_secret_key="custom-secret",
     )
+    # Python xét wsl_ip rồi chỉ tính nhánh được chọn để gán cho environment.
     environment = {"STOCK_LH_WSL_IP": wsl_ip} if wsl_ip else {}
     # Replace this module's os reference, not the global os.name: pytest and
     # pathlib must keep using the real host platform.

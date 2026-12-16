@@ -136,6 +136,8 @@ WINDOW = 20
 DEFAULT_SPAN_FACTOR = 100.0
 
 
+# Khai báo kiểu dữ liệu ScaleDiscontinuity. Các thuộc tính như symbol, break_session, factor có kiểu ghi
+# sau dấu hai chấm.
 @dataclass
 class ScaleDiscontinuity:
     """One detected break in a symbol's price scale."""
@@ -149,6 +151,7 @@ class ScaleDiscontinuity:
     level_before: float
     level_after: float
 
+    # Kết quả là từ điển với các khóa như symbol, break_session, factor, level_before.
     def to_dict(self) -> dict:
         return {
             "symbol": self.symbol,
@@ -159,6 +162,8 @@ class ScaleDiscontinuity:
         }
 
 
+# Khai báo kiểu dữ liệu ScaleReport. Các thuộc tính như symbol, rows, discontinuities có kiểu ghi sau dấu
+# hai chấm.
 @dataclass
 class ScaleReport:
     """Everything found in one symbol's history."""
@@ -167,14 +172,17 @@ class ScaleReport:
     rows: int = 0
     discontinuities: list[ScaleDiscontinuity] = field(default_factory=list)
 
+    # Chuyển kết quả của len về nơi gọi hàm.
     @property
     def breaks(self) -> int:
         return len(self.discontinuities)
 
+    # Python chạy phần thụt vào bên dưới khi continuous được gọi.
     @property
     def continuous(self) -> bool:
         return not self.discontinuities
 
+    # Kết quả là từ điển với các khóa như symbol, rows, continuous, breaks.
     def to_dict(self) -> dict:
         return {
             "symbol": self.symbol,
@@ -258,6 +266,7 @@ def detect_scale_discontinuity(
     return report
 
 
+# Biến reports giữ kết quả được chuyển về nơi gọi.
 def contaminated_symbols(
     frames: dict[str, pd.DataFrame],
     threshold: float = DEFAULT_JUMP_FACTOR,
@@ -268,6 +277,7 @@ def contaminated_symbols(
     at least one detected break are returned.
     """
     reports: dict[str, ScaleReport] = {}
+    # items() lấy từng cặp khóa và giá trị của frames để gán vào (symbol, frame).
     for symbol, frame in frames.items():
         report = detect_scale_discontinuity(frame, symbol=symbol, threshold=threshold)
         if report.breaks:

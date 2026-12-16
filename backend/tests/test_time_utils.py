@@ -35,21 +35,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.data_sources.time_utils import as_utc, to_ymd, to_unix  # noqa: E402
 
 
+# assert yêu cầu điều kiện as_utc(naive) == datetime(2026, 10, 21, 13, 30, tzinfo=timezone.utc) đúng để
+# phép kiểm tra này đạt.
 def test_naive_datetime_is_read_as_utc():
     naive = datetime(2026, 10, 21, 13, 30)
     assert as_utc(naive) == datetime(2026, 10, 21, 13, 30, tzinfo=timezone.utc)
 
 
+# assert yêu cầu điều kiện as_utc(aware) == datetime(2026, 10, 21, 13, 30, tzinfo=timezone.utc) đúng để
+# phép kiểm tra này đạt.
 def test_aware_datetime_is_converted_to_utc():
     aware = datetime(2026, 10, 21, 20, 30, tzinfo=timezone(timedelta(hours=7)))
     assert as_utc(aware) == datetime(2026, 10, 21, 13, 30, tzinfo=timezone.utc)
 
 
+# Bài kiểm thử yêu cầu to_unix(None) trỏ đến đúng đối tượng None.
 def test_none_passes_through():
     assert as_utc(None) is None
     assert to_unix(None) is None
 
 
+# Bài kiểm thử yêu cầu to_unix(naive) bằng expected.
 def test_to_unix_is_independent_of_the_host_timezone():
     """The whole point: the timestamp must not depend on the local clock."""
     naive = datetime(2026, 10, 21, 13, 30)
@@ -57,17 +63,21 @@ def test_to_unix_is_independent_of_the_host_timezone():
     assert to_unix(naive) == expected
 
 
+# assert yêu cầu điều kiện to_unix(aware) == to_unix(datetime(2026, 10, 21, 13, 30)) đúng để phép kiểm tra
+# này đạt.
 def test_to_unix_of_an_aware_value_matches_utc():
     aware = datetime(2026, 10, 21, 20, 30, tzinfo=timezone(timedelta(hours=7)))
     assert to_unix(aware) == to_unix(datetime(2026, 10, 21, 13, 30))
 
 
+# Bài kiểm thử yêu cầu to_ymd(aware) bằng '20261021'.
 def test_date_helper_uses_the_utc_calendar_day():
     # 20:30 in UTC+7 is 13:30 UTC - still the same UTC calendar day.
     aware = datetime(2026, 10, 21, 20, 30, tzinfo=timezone(timedelta(hours=7)))
     assert to_ymd(aware) == "20261021"
 
 
+# Bài kiểm thử yêu cầu period1 % 86400 bằng (13 * 3600 + 30 * 60) % 86400.
 def test_provider_period_boundary_keeps_the_session_open():
     """A boundary at the session open must still return that session.
 
@@ -83,6 +93,8 @@ def test_provider_period_boundary_keeps_the_session_open():
     assert period1 % 86400 == (13 * 3600 + 30 * 60) % 86400
 
 
+# assert yêu cầu điều kiện start <= datetime(2026, 10, 21, 13, 30, tzinfo=timezone.utc) đúng để phép kiểm
+# tra này đạt.
 def test_refresh_overlap_reaches_back_over_previously_skipped_days():
     """The refresh must re-request days it may have stepped over.
 

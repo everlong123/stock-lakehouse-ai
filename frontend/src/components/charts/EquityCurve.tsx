@@ -22,6 +22,8 @@ const tooltipStyle = {
   boxShadow: "var(--shadow-lg)",
 };
 
+// Kiểu MergedPoint mô tả dữ liệu có các trường như benchmark_equity. TypeScript dùng mô tả này để kiểm
+// tra cách truyền và đọc dữ liệu.
 interface MergedPoint extends EquityPoint {
   benchmark_equity?: number | null;
 }
@@ -51,6 +53,12 @@ function mergeCurves(strategy: EquityPoint[], benchmark?: EquityPoint[] | null):
   }));
 }
 
+// React dùng phần JSX trả về để dựng giao diện của EquityCurve. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của EquityCurve. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của EquityCurve. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function EquityCurve({
   data,
   benchmark,
@@ -59,6 +67,7 @@ export function EquityCurve({
   benchmark?: EquityPoint[] | null;
 }) {
   const { locale } = useI18n();
+  // useMemo giữ lại kết quả tính merged giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const merged = useMemo(() => mergeCurves(data, benchmark), [data, benchmark]);
   // Chỉ hiển thị đường tham chiếu khi có ít nhất một giá trị.
   const hasBenchmark = merged.some((point) => point.benchmark_equity != null);

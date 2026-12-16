@@ -37,6 +37,7 @@ from app.backtesting.benchmark import run_buy_and_hold
 from app.backtesting.engine import BacktestEngine
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(rows: int = 300, start: float = 100.0) -> pd.DataFrame:
     """A deterministic rising series."""
     import numpy as np
@@ -58,6 +59,7 @@ def _frame(rows: int = 300, start: float = 100.0) -> pd.DataFrame:
     )
 
 
+# Bài kiểm thử yêu cầu metrics['number_of_trades'] bằng 1.
 def test_the_benchmark_holds_the_whole_period() -> None:
     """Buy-and-hold must capture the whole move, not a slice of it."""
     frame = _frame(rows=200, start=100.0)
@@ -74,6 +76,7 @@ def test_the_benchmark_holds_the_whole_period() -> None:
     assert metrics["number_of_trades"] == 1
 
 
+# Bài kiểm thử yêu cầu without_costs['total_return'] lớn hơn with_costs['total_return'].
 def test_the_benchmark_pays_the_same_costs_as_the_strategy() -> None:
     """A frictionless baseline would make the comparison meaningless."""
     frame = _frame(rows=200, start=100.0)
@@ -87,6 +90,7 @@ def test_the_benchmark_pays_the_same_costs_as_the_strategy() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu first['sharpe_ratio'] bằng second['sharpe_ratio'].
 def test_the_benchmark_is_reproducible() -> None:
     """The same bars must always give the same numbers."""
     frame = _frame(rows=150)
@@ -98,6 +102,7 @@ def test_the_benchmark_is_reproducible() -> None:
     assert first["sharpe_ratio"] == second["sharpe_ratio"]
 
 
+# Bài kiểm thử yêu cầu metrics['maximum_drawdown'] nhỏ hơn hoặc bằng 0.0.
 def test_the_benchmark_drawdown_is_not_worse_than_the_strategy_free_run() -> None:
     """The maximum drawdown must be measured, not defaulted to zero."""
     frame = _frame(rows=250, start=100.0)
@@ -107,6 +112,7 @@ def test_the_benchmark_drawdown_is_not_worse_than_the_strategy_free_run() -> Non
     assert metrics["maximum_drawdown"] <= 0.0
 
 
+# assert yêu cầu điều kiện benchmark['equity_curve'] đúng để phép kiểm tra này đạt.
 def test_the_engine_returns_the_benchmark_on_the_same_bars(monkeypatch) -> None:
     """The engine response must carry the baseline for the same period."""
     frame = _frame(rows=400)
@@ -136,6 +142,7 @@ def test_the_engine_returns_the_benchmark_on_the_same_bars(monkeypatch) -> None:
     assert result["beat_benchmark"] == (result["total_return"] > benchmark["total_return"])
 
 
+# Bài kiểm thử yêu cầu summary['avg_excess_return'] bằng pytest.approx(expected).
 def test_the_walk_forward_records_the_baseline_per_window(monkeypatch) -> None:
     """Each walk-forward window must carry its own baseline number."""
     from app.backtesting.walk_forward import WalkForwardValidator
@@ -155,6 +162,8 @@ def test_the_walk_forward_records_the_baseline_per_window(monkeypatch) -> None:
     result = validator.run("TEST", "ma_crossover", parameters={"short_window": 20, "long_window": 50})
     summary = result["summary"]
 
+    # Trong biểu thức tạo compared, w lần lượt nhận từng phần tử của result['windows']. Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     compared = [w for w in result["windows"] if w.get("test_excess_return") is not None]
     assert compared, "no window carries a baseline comparison"
     assert summary["windows_compared"] == len(compared)

@@ -106,6 +106,7 @@ STDLIB_NAMES = frozenset(
 SKIP_PARTS = frozenset({".venv", "node_modules", "__pycache__", ".git", "data"})
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def _python_files() -> list[Path]:
     """Every hand-written ``.py`` file in the backend.
 
@@ -116,6 +117,8 @@ def _python_files() -> list[Path]:
     """
     found: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
+        # Trong biểu thức tạo dirnames[:], name lần lượt nhận từng phần tử của dirnames. Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         dirnames[:] = [name for name in dirnames if name not in SKIP_PARTS]
         for name in filenames:
             if name.endswith(".py"):
@@ -123,6 +126,7 @@ def _python_files() -> list[Path]:
     return sorted(found)
 
 
+# Biến bound giữ kết quả được chuyển về nơi gọi.
 def _bound_names(tree: ast.AST) -> set[str]:
     bound: set[str] = set()
     for node in ast.walk(tree):
@@ -145,6 +149,7 @@ def _bound_names(tree: ast.AST) -> set[str]:
     return bound
 
 
+# Duyệt ast.walk(tree), lần lượt đặt mỗi phần tử vào node để tạo kết quả.
 def _used_names(tree: ast.AST) -> set[str]:
     return {
         node.id
@@ -153,6 +158,7 @@ def _used_names(tree: ast.AST) -> set[str]:
     }
 
 
+# assert yêu cầu điều kiện not missing đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize("path", _python_files(), ids=lambda p: str(p.relative_to(ROOT)))
 def test_no_stdlib_name_is_used_without_being_imported(path: Path) -> None:
     """Every stdlib name a module READS must also be BOUND in that module."""

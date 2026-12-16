@@ -28,6 +28,7 @@ from app.lakehouse.scale_repair import detect_scale_span, is_scale_contaminated
 logger = get_logger(__name__)
 
 
+# Kiểm tra chuỗi giá trước khi huấn luyện để phát hiện lịch sử ghép lẫn các thang giá.
 def _reject_contaminated_history(symbol: str, gold: pd.DataFrame) -> None:
     """Refuse to train a model on a history that mixes price scales.
 
@@ -82,6 +83,7 @@ def _reject_contaminated_history(symbol: str, gold: pd.DataFrame) -> None:
     )
 
 
+# Chọn các cột đầu vào và giá phiên kế tiếp cần học. Loại dòng còn thiếu chỉ báo hoặc thiếu giá mục tiêu.
 def _prepare_supervised(frame: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
     # Dedupe while preserving order — `close` already lives inside
     # `feature_cols` for Linear/LSTM, so appending it again would create
@@ -97,6 +99,7 @@ def _prepare_supervised(frame: pd.DataFrame, feature_cols: list[str]) -> pd.Data
     return clean
 
 
+# Giữ các dòng có thời điểm bằng hoặc sớm hơn ngày cuối được truyền vào.
 def _truncate_to(frame: pd.DataFrame, end_date: Any) -> pd.DataFrame:
     """Return the rows of ``frame`` whose timestamp is at or before ``end_date``.
 
@@ -119,6 +122,8 @@ def _truncate_to(frame: pd.DataFrame, end_date: Any) -> pd.DataFrame:
     return frame.loc[stamps <= boundary]
 
 
+# Huấn luyện một mô hình từ dữ liệu Gold. Chia các phiên theo thời gian để đánh giá trên giai đoạn sau tập
+# huấn luyện.
 def train_model(
     symbol: str,
     model_name: str,
@@ -284,6 +289,7 @@ def train_model(
     # Lưu bản dùng để kiểm thử ngoài mẫu trước khi huấn luyện bản dự báo trên toàn bộ dữ liệu.
     evaluation_directory = directory / "evaluation"
     model.save(evaluation_directory)
+    # Python xét model_name == 'arima' rồi chỉ tính nhánh được chọn để gán cho fitted_through.
     fitted_through = split.validation["timestamp"].max() if model_name == "arima" else split.train["timestamp"].max()
     # Huấn luyện lại trên toàn bộ dữ liệu đã chọn khi cần bản dự báo cập nhật nhất.
     if full_fit:

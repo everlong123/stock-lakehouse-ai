@@ -96,6 +96,7 @@ def run_scheduled(daily: bool = True, hour: int = 18, minute: int = 0) -> None:
     """Chạy batch theo lịch hàng ngày."""
     import schedule
 
+    # Trong thân hàm có lời gọi run_batch().
     def job() -> None:
         logger.info("Scheduled batch job started")
         run_batch()
@@ -126,6 +127,7 @@ def run_watch(interval_minutes: int = 60) -> None:
         time.sleep(interval_minutes * 60)
 
 
+# Trong thân hàm có lời gọi parser.add_argument trong khối xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description="VN Stock Batch Ingestion Scheduler")
     parser.add_argument("--symbols", default=None, help="Symbols (cách nhau bằng dấu phẩy)")
@@ -142,6 +144,7 @@ def main() -> None:
     # Parse symbols
     symbols = None
     if args.symbols:
+        # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.split(',').
         symbols = [s.strip().upper() for s in args.symbols.split(",")]
 
     if args.daily or args.watch:
@@ -161,5 +164,6 @@ def main() -> None:
         run_batch(symbols=symbols, dry_run=args.dry_run)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

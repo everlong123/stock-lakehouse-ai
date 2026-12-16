@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { FileSearch } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Kiểu EmptyStateProps mô tả dữ liệu có các trường như message, hint, icon. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface EmptyStateProps {
   message: string;
   hint?: string;

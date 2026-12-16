@@ -39,7 +39,10 @@ LAYERS = ("bronze", "silver", "gold")
 SAMPLE_PER_LAYER = 300
 
 
+# Biến data giữ kết quả được chuyển về nơi gọi.
 def analyse(storage: MinioStorageBackend, layer: str, sample_size: int) -> pd.DataFrame:
+    # Trong biểu thức tạo keys, k lần lượt nhận từng phần tử của storage.list_objects(layer). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     keys = [k for k in storage.list_objects(layer) if k.endswith(".parquet") and "_errors" not in k]
     if not keys:
         return pd.DataFrame()
@@ -63,6 +66,7 @@ def analyse(storage: MinioStorageBackend, layer: str, sample_size: int) -> pd.Da
     return data
 
 
+# Điều kiện rows quyết định nhánh nào cung cấp giá trị trả về.
 def violations(frame: pd.DataFrame) -> pd.DataFrame:
     """Return one row per violation, with the offending magnitude."""
     close = frame["close"].abs().clip(lower=1e-9)
@@ -102,7 +106,9 @@ def violations(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
+# Vòng for lấy lần lượt từng phần tử trong LAYERS và gán vào layer để xử lý.
 def main() -> int:
+    # Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho sample_size.
     sample_size = int(sys.argv[1]) if len(sys.argv) > 1 else SAMPLE_PER_LAYER
     storage = MinioStorageBackend()
 
@@ -144,5 +150,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

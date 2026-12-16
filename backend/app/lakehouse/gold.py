@@ -23,15 +23,18 @@ from app.lakehouse.versioning import new_run_id, source_versions
 logger = get_logger(__name__)
 
 
+# Lớp GoldLayer gom các thao tác như transform, write, silver_changed vào cùng một kiểu đối tượng.
 class GoldLayer:
     """Feature and target zone consumed by TA, ML, DL, backtesting, and dashboards."""
 
     layer_name = "gold"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.storage.
     def __init__(self, storage: StorageBackend | None = None) -> None:
         # Cho phép truyền kho dữ liệu riêng. Mặc định dùng kho đã cấu hình cho ứng dụng.
         self.storage = storage or get_storage_backend()
 
+    # Điều kiện bench is not None and (not bench.empty) quyết định nhánh nào cung cấp giá trị trả về.
     def _benchmark_frame(self) -> pd.DataFrame | None:
         from app.lakehouse.silver import SilverLayer
 
@@ -39,6 +42,7 @@ class GoldLayer:
 
         return bench if bench is not None and not bench.empty else None
 
+    # Biến bảng Silver thành bảng Gold bằng cách tính các cột đặc trưng dùng cho phân tích và dự báo.
     def transform(self, silver_frame: pd.DataFrame) -> pd.DataFrame:
         """Build Gold features. Spark is used for column-level transforms when enabled."""
         # Exclude the open UTC day before computing next-session targets.
@@ -62,6 +66,7 @@ class GoldLayer:
             result.attrs["benchmark_inputs"] = source_versions(benchmark, "silver_manifest")
         return result
 
+    # Ghi dữ liệu Gold theo mã và phân vùng để những lần đọc sau tìm được đúng phần dữ liệu cần dùng.
     def write(self, gold_frame: pd.DataFrame, changed_since: date | None = None,
               run_id: str | None = None) -> dict:
         """Write Gold partitions for the symbols present in the frame.
@@ -87,6 +92,7 @@ class GoldLayer:
             current = f"{symbol_prefix(symbol)}_published.json"
             previous = self._published(symbol)
             partitions = split_by_partition(group)
+            # Tra 'partitions' trong previous. Nếu thiếu khóa, previous_keys nhận {}.
             previous_keys = previous.get("partitions", {})
             # Bootstrap legacy histories in full, then retain unchanged immutable keys.
             first = changed_since
@@ -95,11 +101,14 @@ class GoldLayer:
                 earlier = days[days < first]
                 if not earlier.empty:
                     first = earlier.max()
+            # Python xét previous_keys rồi chỉ tính nhánh được chọn để gán cho selected.
             selected = partitions_from(partitions, first) if previous_keys else partitions
             selected = {k: rows for k, rows in partitions.items() if k in selected or k not in previous_keys}
             keys = dict(previous_keys) if changed_since else {}
             if symbol in CRYPTO_PAIRS:
                 # An older version may only have a forming candle in the new month.
+                # Trong biểu thức tạo keys, (key, path) lần lượt nhận từng phần tử của keys.items(). Phần
+                # if giữ lại các phần tử thỏa điều kiện.
                 keys = {key: path for key, path in keys.items() if key in partitions}
             archive = {}
             for key, rows in selected.items():
@@ -116,6 +125,7 @@ class GoldLayer:
         self._invalidate_written(gold_frame)
         return {"paths": paths, "records": int(len(gold_frame)), "data_version": version}
 
+    # Xóa bản lưu tạm của những mã vừa ghi để lần đọc tiếp theo thấy dữ liệu mới.
     def _invalidate_written(self, gold_frame: pd.DataFrame) -> None:
         """Drop the cached frames of the symbols this write touched."""
         if "symbol" not in gold_frame.columns:
@@ -124,10 +134,12 @@ class GoldLayer:
         for symbol in gold_frame["symbol"].dropna().unique():
             self.invalidate_cache(str(symbol))
 
+    # Đọc tệp ghi phiên bản Gold đang được công bố cho mã. Cặp ngoặc {} tạo từ điển rỗng nếu chưa có tệp.
     def _published(self, symbol: str) -> dict:
         key = f"{symbol_prefix(symbol)}_published.json"
         return self.storage.read_json("gold", key) if self.storage.exists("gold", key) else {}
 
+    # So phiên bản đầu vào Silver với bản ghi của lần dựng Gold để biết Gold cần được dựng lại hay không.
     def silver_changed(self, symbol: str) -> bool:
         manifest = self._published(symbol)
         if not manifest:
@@ -139,6 +151,8 @@ class GoldLayer:
         inputs = manifest.get("silver_inputs") or {}
         return bool(generation and generation not in inputs.get("versions", []))
 
+    # Dùng danh sách đường dẫn trong bản mô tả phiên bản để đọc đúng các phân vùng, sau đó gắn số phiên
+    # bản vào bảng kết quả.
     def _read_manifest(self, manifest: dict, keys: list[str]) -> pd.DataFrame:
         partitions = manifest["partitions"]
         frame = self.storage.read_partitions("gold", [partitions[key] for key in keys])
@@ -146,6 +160,8 @@ class GoldLayer:
         frame.attrs["data_version"] = manifest["version"]
         return frame
 
+    # Bỏ cột trùng tên, đổi dấu thời gian về UTC rồi sắp xếp các dòng theo thời gian và đánh lại số thứ
+    # tự.
     @staticmethod
     def _ordered(frame: pd.DataFrame) -> pd.DataFrame:
         if frame.empty:
@@ -154,12 +170,16 @@ class GoldLayer:
         frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
         return frame.sort_values("timestamp").reset_index(drop=True)
 
-    def read_version(self, symbol: str, version: str, *, last_partition_only: bool = False) -> pd.DataFrame:
+    # Đọc đúng bản Gold đã lưu cùng mô hình để có thể tái hiện dữ liệu dùng cho dự báo cũ.
+    def read_version(self, symbol: str, version: str, *, last_partition_only: bool = False,
+                     since: date | None = None, until: date | None = None) -> pd.DataFrame:
         """Replay exactly the inputs referenced by a model or forecast."""
         manifest = self.storage.read_json("gold", f"_manifests/{version}/{symbol.upper()}.json")
-        keys = sorted(manifest["partitions"])
-        return self._read_manifest(manifest, keys[-1:] if last_partition_only else keys)
+        keys = filter_keys_by_window(sorted(manifest["partitions"]), since, until)
+        frame = self._read_manifest(manifest, keys[-1:] if last_partition_only else keys)
+        return slice_window(frame, since, until) if since or until else frame
 
+    # Chuẩn hóa thứ tự dòng của bảng cũ và cập nhật đặc trưng thị trường khi bảng có cột market_return.
     def _legacy_frame(self, frame: pd.DataFrame) -> pd.DataFrame:
         frame = self._ordered(frame)
         if "market_return" in frame:
@@ -168,6 +188,7 @@ class GoldLayer:
             frame = add_market_asof_features(frame, self._benchmark_frame())
         return frame
 
+    # Lấy bảng Gold của mã được hỏi. Bảng này có giá cùng các cột tính thêm phục vụ phân tích.
     def read(self, symbol: str) -> pd.DataFrame:
         manifest = self._published(symbol)
         if not manifest:
@@ -179,6 +200,7 @@ class GoldLayer:
         frame_cache.put_cached("gold", symbol, frame)
         return frame
 
+    # Đọc phần dữ liệu Gold của mã trong khoảng ngày yêu cầu.
     def read_window(self, symbol: str, since: date | None = None,
                     until: date | None = None) -> pd.DataFrame:
         if since is None and until is None:
@@ -193,23 +215,27 @@ class GoldLayer:
             ))
         return slice_window(frame, since, until)
 
+    # Lấy dữ liệu ở các phân vùng Gold mới nhất của một mã để tìm giá gần nhất.
     def read_newest(self, symbol: str) -> pd.DataFrame:
         manifest = self._published(symbol)
         if manifest:
             return self._read_manifest(manifest, sorted(manifest["partitions"])[-2:])
         return self._legacy_frame(self.storage.read_newest_partition("gold", symbol_prefix(symbol)))
 
+    # Bỏ bản Gold của mã đang lưu trong bộ nhớ tạm. Lần đọc sau sẽ lấy dữ liệu từ kho.
     def invalidate_cache(self, symbol: str) -> None:
         """Drop the symbol's cached frame after it was rewritten."""
         # Xóa mục trong bộ nhớ đệm của một mã thuộc tầng Gold.
         frame_cache.invalidate_cached(self.layer_name, symbol)
 
+    # Đếm đối tượng đã lưu trong kho. Một tệp Parquet có thể chứa nhiều dòng giá của cùng một mã.
     def record_count(self, symbol: str | None = None) -> int:
         """Count stored objects without downloading/parsing parquet payloads."""
         # Có mã thì đếm tệp của mã đó. Tiền tố rỗng dùng để đếm tệp trong cả tầng.
         prefix = symbol_prefix(symbol) if symbol else ""
         return int(self.storage.count_objects(self.layer_name, prefix))
 
+    # Tìm dấu thời gian mới nhất đã lưu của mã qua các phân vùng gần đây.
     def latest_timestamp(self, symbol: str) -> pd.Timestamp | None:
         """Return the newest stored timestamp for ``symbol`` without a full read.
 
@@ -220,6 +246,7 @@ class GoldLayer:
         frame = self.read_newest(symbol)
         return None if frame.empty else frame["timestamp"].max()
 
+    # Dùng Spark chuẩn hóa kiểu số rồi gọi lại hàm tính đặc trưng theo cửa sổ thời gian.
     def _transform_spark(self, frame: pd.DataFrame, spark, benchmark: pd.DataFrame | None) -> pd.DataFrame:
         """Apply Spark numeric casting then reuse Pandas feature builder for window features."""
         from pyspark.sql import functions as F

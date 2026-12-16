@@ -33,11 +33,13 @@ $ErrorActionPreference = "Stop"
 
 $reportPath = Join-Path $env:TEMP "enable_pagefile_report.txt"
 $report = New-Object System.Collections.Generic.List[string]
+# Hiển thị thông báo và lưu lại để có thể xem toàn bộ báo cáo sau khi script chạy.
 function Say($msg) {
     Write-Host $msg
     $report.Add([string]$msg)
 }
 
+# Kiểm tra tài khoản đang chạy PowerShell có quyền quản trị để thay đổi cấu hình hệ thống hay không.
 function Test-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole(

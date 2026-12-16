@@ -32,6 +32,7 @@ LAYER_FOLDERS = {
 }
 
 
+# Trong thân hàm có lời gọi path.parent.mkdir trong khối xử lý.
 @contextmanager
 def _atomic_destination(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,6 +137,8 @@ class LocalStorageBackend(StorageBackend):
             return pd.DataFrame()
         # Tập hợp khóa giúp kiểm tra nhanh trước khi đọc các tệp được chọn.
         chosen = set(selected)
+        # Trong biểu thức tạo frames, (file, key) lần lượt nhận từng phần tử của zip(files, keys). Phần if
+        # giữ lại các phần tử thỏa điều kiện.
         frames = [
             pd.read_parquet(file, engine="pyarrow")
             for file, key in zip(files, keys)
@@ -147,6 +150,11 @@ class LocalStorageBackend(StorageBackend):
         return pd.concat(frames, ignore_index=True)
 
     # Liệt kê đường dẫn tệp theo tiền tố chuỗi tương đối với layer.
+    def object_times(self, layer: str, prefix: str) -> dict[str, pd.Timestamp]:
+        return {key: pd.Timestamp(self._path(layer, key).stat().st_mtime_ns, unit="ns", tz="UTC")
+                for key in self.list_objects(layer, prefix)}
+
+    # Duyệt sorted(base.rglob('*')), lần lượt đặt mỗi phần tử vào path để tạo kết quả.
     def list_objects(self, layer: str, prefix: str = "") -> list[str]:
         """List the layer's files under ``prefix``.
 

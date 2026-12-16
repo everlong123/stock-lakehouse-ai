@@ -42,6 +42,7 @@ logger = get_logger(__name__)
 REPORT_DIR = ROOT / "docs" / "vn_quality_reports"
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Ingest Vietnamese stocks (SSI iBoard) with quality report.",
@@ -80,12 +81,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Đổi VN_HOSE_SYMBOLS sang danh sách rồi trả về.
 def resolve_symbols(raw: str | None) -> list[str]:
     if raw:
         return [item.strip().upper() for item in raw.split(",") if item.strip()]
     return list(VN_HOSE_SYMBOLS)
 
 
+# Biến metrics giữ kết quả được chuyển về nơi gọi.
 def quality_report(frame: pd.DataFrame, symbol: str) -> dict:
     """Compute a quality summary for a symbol's bronze frame."""
     if frame.empty:
@@ -152,11 +155,13 @@ def quality_report(frame: pd.DataFrame, symbol: str) -> dict:
     metrics["avg_volume"] = round(float(frame["volume"].mean()), 2)
     metrics["total_volume"] = round(float(frame["volume"].sum()), 2)
 
+    # Python xét not issues rồi chỉ tính nhánh được chọn để gán cho metrics['status'].
     metrics["status"] = "ok" if not issues else "warnings"
     metrics["issues"] = issues
     return metrics
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def ingest_symbol(
     provider: SSIVNProvider,
     symbol: str,
@@ -186,6 +191,8 @@ def ingest_symbol(
     if bronze is not None:
         try:
             bronze_meta = bronze.append(frame, lineage={"source": provider.source_name})
+            # Python xét isinstance(bronze_meta, dict) rồi chỉ tính nhánh được chọn để gán cho
+            # bronze_records.
             bronze_records = (
                 bronze_meta.get("records_written")
                 if isinstance(bronze_meta, dict)
@@ -218,6 +225,7 @@ def ingest_symbol(
 
     if not skip_gold and gold is not None:
         try:
+            # Python xét silver is not None rồi chỉ tính nhánh được chọn để gán cho silver_frame.
             silver_frame = silver.read(symbol) if silver is not None else frame
             gold_frame = gold.transform(silver_frame)
             if gold_frame is not None and not gold_frame.empty:
@@ -238,6 +246,8 @@ def ingest_symbol(
     return result
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(symbols, start=1) và gán vào (index, symbol) để xử
+# lý.
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     symbols = resolve_symbols(args.symbols)
@@ -286,6 +296,7 @@ def main(argv: list[str] | None = None) -> None:
             silver=silver,
             gold=gold,
         )
+        # Tra 'quality' trong result. Nếu thiếu khóa, q nhận {}.
         q = result.get("quality", {})
         logger.info(
             "[%d/%d] %s status=%s rows=%s span=%s..%s (%.1fy)",
@@ -352,5 +363,6 @@ def main(argv: list[str] | None = None) -> None:
     logger.info("=" * 70)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

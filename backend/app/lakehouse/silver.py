@@ -24,14 +24,17 @@ from app.lakehouse.versioning import new_run_id, source_versions
 logger = get_logger(__name__)
 
 
+# Lớp SilverLayer gom các thao tác như transform, write, read vào cùng một kiểu đối tượng.
 class SilverLayer:
     """Cleaned zone. Invalid records are reported, never silently dropped without counts."""
 
     layer_name = "silver"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.storage.
     def __init__(self, storage: StorageBackend | None = None) -> None:
         self.storage = storage or get_storage_backend()
 
+    # Làm sạch bảng giá gốc Bronze bằng Spark hoặc Pandas tùy cấu hình.
     def transform(self, bronze_frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         """Clean Bronze data using Spark when enabled, otherwise Pandas."""
         if bronze_frame.empty:
@@ -45,6 +48,7 @@ class SilverLayer:
         quality["bronze_inputs"] = source_versions(bronze_frame, "bronze_version")
         return frame, quality
 
+    # Ghi lại các phân vùng Silver tương ứng với mã có trong bảng đầu vào.
     def write(
         self,
         silver_frame: pd.DataFrame,
@@ -94,6 +98,7 @@ class SilverLayer:
             frame_cache.invalidate_cached(self.layer_name, str(symbol))
         return {"paths": paths, "records": int(len(silver_frame))}
 
+    # Đọc bảng giá đã làm sạch của mã qua bộ nhớ đệm để giảm số lần đọc kho.
     def read(self, symbol: str) -> pd.DataFrame:
         """The symbol's Silver rows, through the shared frame cache.
 
@@ -106,6 +111,8 @@ class SilverLayer:
         """
         # Dùng lại dữ liệu đầy đủ đã đọc để tránh tải lại các tệp Parquet.
         marker = f"{symbol_prefix(symbol)}_quality.json"
+        # Python xét self.storage.exists('silver', marker) rồi chỉ tính nhánh được chọn để gán cho
+        # generation.
         generation = (self.storage.read_json("silver", marker).get("silver_manifest")
                       if self.storage.exists("silver", marker) else None)
         cached = frame_cache.get_cached(self.layer_name, symbol)
@@ -122,6 +129,7 @@ class SilverLayer:
         frame_cache.put_cached(self.layer_name, symbol, frame)
         return frame
 
+    # Đọc dữ liệu Silver của mã trong khoảng ngày cần xem.
     def read_window(
         self,
         symbol: str,
@@ -162,6 +170,7 @@ class SilverLayer:
         frame = frame.sort_values("timestamp").reset_index(drop=True)
         return slice_window(frame, since, until)
 
+    # Đọc các hàng Silver mới nhất để tìm giá gần đây của mã.
     def read_newest(self, symbol: str) -> pd.DataFrame:
         """The symbol's NEWEST stored Silver rows, without reading its history.
 
@@ -182,6 +191,7 @@ class SilverLayer:
         frame = frame.loc[:, ~frame.columns.duplicated()]
         return frame.sort_values("timestamp").reset_index(drop=True)
 
+    # Trả ngày giao dịch cùng giá đóng cửa của phiên mới nhất có trong bảng.
     def newest_session_close(self, symbol: str) -> tuple[object, float | None]:
         """Return ``(session_date, close)`` of the newest stored bar.
 
@@ -199,6 +209,8 @@ class SilverLayer:
         previous month if the last one is empty.
         """
         keys = self.storage.list_objects(self.layer_name, symbol_prefix(symbol))
+        # Trong biểu thức tạo data_keys, k lần lượt nhận từng phần tử của keys. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         data_keys = [k for k in keys if k.endswith(".parquet")]
         if not data_keys:
             return None, None
@@ -216,6 +228,7 @@ class SilverLayer:
                 return result
         return None, None
 
+    # Lấy các ngày giao dịch gần nhất và tra được giá đóng cửa theo từng ngày trong kết quả.
     def recent_session_closes(self, symbol: str, limit: int = 5) -> dict[object, float]:
         """Return the newest ``limit`` Silver sessions as ``{session_date: close}``.
 
@@ -272,11 +285,13 @@ class SilverLayer:
             closes[day] = float(row["close"])
         return dict(sorted(closes.items(), key=lambda item: str(item[0]), reverse=True)[:limit])
 
+    # Đếm đối tượng đã lưu trong kho. Một tệp Parquet có thể chứa nhiều dòng giá của cùng một mã.
     def record_count(self, symbol: str | None = None) -> int:
         """Count stored objects without downloading/parsing parquet payloads."""
         prefix = symbol_prefix(symbol) if symbol else ""
         return int(self.storage.count_objects(self.layer_name, prefix))
 
+    # Trả về 2 giá trị theo thứ tự valid, quality.
     def _transform_pandas(self, frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         # Sao chép dữ liệu Bronze trước khi chuẩn hóa mã, thời gian và cột số.
         working = frame.copy()
@@ -302,6 +317,7 @@ class SilverLayer:
         working, same_bar_count = dedupe_same_bars(working)
         if same_bar_count:
             logger.info("Silver collapsed %s re-stamped session rows", same_bar_count)
+        # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào working.
         working = working.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
 
         # Xác định từng dòng thiếu trường bắt buộc hoặc có giá và khối lượng không hợp lệ.
@@ -364,6 +380,7 @@ class SilverLayer:
                 session_report["duplicate_session_rows_dropped"],
                 session_report["intraday_days_aggregated"],
             )
+        # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào valid.
         valid = valid.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
         valid = valid.sort_values(["symbol", "timestamp"]).reset_index(drop=True)
 
@@ -391,6 +408,7 @@ class SilverLayer:
             quality["quality_status"] = "failed"
         return valid, quality
 
+    # Làm sạch dữ liệu bằng Spark rồi trả bảng có cùng cấu trúc cột với nhánh Pandas.
     def _transform_spark(self, frame: pd.DataFrame, spark) -> tuple[pd.DataFrame, dict]:
         """Spark implementation with the same output schema as Pandas."""
         from pyspark.sql import functions as F

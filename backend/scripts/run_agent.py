@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run AI Agent headless (CLI).")
     parser.add_argument("query", nargs="*", help="Câu hỏi / yêu cầu phân tích")
@@ -32,6 +33,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Trong thân hàm có lời gọi print('=' * 70).
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
 
@@ -64,10 +66,13 @@ def main(argv: list[str] | None = None) -> None:
     print(response.get("assistant_message", ""))
     print("=" * 70)
     if response.get("tools"):
+        # Trong biểu thức tạo names, item lần lượt nhận từng phần tử của response['tools']. Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         names = [item.get("tool_name") for item in response["tools"] if item.get("tool_name")]
         if names:
             print("Tools used:", ", ".join(names))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

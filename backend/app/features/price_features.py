@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def add_price_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Add returns, log returns, and price/volume changes."""
     # Tạo bảng riêng để gắn đặc trưng mà không sửa bảng của bên gọi.

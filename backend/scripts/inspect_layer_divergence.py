@@ -35,6 +35,7 @@ from app.core.quality_gate import _layer_closes, _three_indexes  # noqa: E402
 from app.lakehouse.storage_factory import get_storage_backend  # noqa: E402
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main(symbols: list[str]) -> int:
     storage = get_storage_backend()
     bronze_index, silver_index, gold_index = _three_indexes(storage, None)
@@ -54,6 +55,7 @@ def main(symbols: list[str]) -> int:
                 print(f"  {name:7} ERROR {type(exc).__name__}: {exc}")
                 layers[name] = {}
 
+        # items() lấy từng cặp khóa và giá trị của layers để gán vào (name, closes).
         for name, closes in layers.items():
             print(f"  {name:7} {len(closes):3} session(s)")
 
@@ -101,6 +103,7 @@ def main(symbols: list[str]) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     args = sys.argv[1:] or ["ADS.DE", "BTC-USD", "AAPL"]
     sys.exit(main(args))

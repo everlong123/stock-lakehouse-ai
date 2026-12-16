@@ -74,6 +74,7 @@ class ForecastingService:
                 db_rows = ModelRepository(db).comparison_rows(symbol)
                 # Chuyển từng dòng cơ sở dữ liệu thành từ điển cùng cấu trúc dữ liệu so sánh.
                 if db_rows:
+                    # Trong biểu thức tạo records, row lần lượt nhận từng phần tử của db_rows.
                     records = [
                         {
                             "symbol": row.symbol,
@@ -189,6 +190,7 @@ def _common_session_metrics(symbol: str, records: list[dict]) -> tuple[list[dict
                 return [], None, 0
         # Đánh giá từng mô hình trên cùng giá thực tế và giá đóng cửa phiên trước.
         previous = reference.loc[shared].to_numpy(dtype=float)
+        # Trong biểu thức tạo compared, record lần lượt nhận từng phần tử của records.
         compared = [
             {**record, **evaluate_forecast(actual, frames[record["model_name"]].loc[shared, "predicted"].to_numpy(dtype=float), previous), "test_points": len(shared)}
             for record in records

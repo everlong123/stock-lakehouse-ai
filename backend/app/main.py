@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder as _orig_encode
 
 
+# Chuyển kết quả của _orig_encode về nơi gọi hàm.
 def _np_safe_encode(obj, *args, **kwargs):
     """Numpy/pandas-aware encoder patch for FastAPI."""
     # Chuyển dữ liệu Pandas sang danh sách JSON và đổi ngày giờ thành chuỗi.
@@ -88,6 +89,7 @@ set_global_seed(settings.random_seed)
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi logger.info('Background services stopped').
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # ── startup ──
@@ -167,6 +169,7 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 
+# FastAPI gọi hàm này khi nhận yêu cầu MIDDLEWARE tại đường dẫn con 'http'.
 @app.middleware("http")
 async def track_inflight_requests(request: Request, call_next):
     """Tell the background lakehouse work that a user is waiting.
@@ -194,12 +197,14 @@ async def track_inflight_requests(request: Request, call_next):
 app.include_router(api_router, prefix=settings.api_prefix)
 
 
+# Chuyển kết quả của JSONResponse về nơi gọi hàm.
 @app.exception_handler(StockLakehouseError)
 async def domain_exception_handler(_request: Request, exc: StockLakehouseError) -> JSONResponse:
     logger.warning("Domain error: %s", exc.message)
     return JSONResponse(status_code=exc.status_code, content=fail(exc.message))
 
 
+# Chuyển kết quả của JSONResponse về nơi gọi hàm.
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error: %s", exc)
@@ -207,6 +212,7 @@ async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSON
     return JSONResponse(status_code=500, content=fail("Internal server error."))
 
 
+# FastAPI gọi hàm này khi nhận yêu cầu GET tại đường dẫn con '/'.
 @app.get("/")
 def root() -> dict:
     return {

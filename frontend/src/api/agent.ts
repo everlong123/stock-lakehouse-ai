@@ -1,6 +1,7 @@
 import { api, ApiEnvelope } from "@/api/client";
 import { AgentChatResponse, ChatSession, StoredTurn } from "@/types/agent";
 
+// Lấy mã nhận diện của trình duyệt hoặc tạo mã mới. Gửi mã này trong tiêu đề HTTP để API tìm lịch sử của đúng người dùng.
 function chatAccess() {
   const storageKey = "anchorChatOwner";
   let token = localStorage.getItem(storageKey);
@@ -13,13 +14,41 @@ function chatAccess() {
 
 // Gửi nội dung và mã phiên; mã cổ phiếu có thể không được cung cấp.
 // Gửi tin nhắn cùng mã phiên để backend nối lượt trả lời vào đúng cuộc trò chuyện.
-export async function sendChat(sessionId: string, message: string, symbol?: string) {
-  const { data } = await api.post<ApiEnvelope<AgentChatResponse>>("/agent/chat", {
-    session_id: sessionId,
-    message,
-    symbol,
-  }, chatAccess());
-  return data.data;
+export async function sendChat(sessionId: string, message: string, symbol?: string,
+  onEvidence?: (text: string) => void): Promise<AgentChatResponse> {
+  const response = await fetch(api.getUri({ url: "/agent/chat/stream" }), {
+    method: "POST",
+    headers: { ...chatAccess().headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, message, symbol }),
+    signal: AbortSignal.timeout(90000),
+  });
+  if (!response.ok || !response.body) throw new Error("Không thể mở luồng phản hồi của Anchor.");
+  // Phản hồi đến thành nhiều phần. TextDecoderStream ghép các byte thành chữ, kể cả khi một ký tự tiếng
+  // Việt nằm ở ranh giới giữa hai phần.
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (pending + value).split("\n");
+      // Mỗi sự kiện JSON kết thúc bằng một dấu xuống dòng. Giữ mẩu cuối lại để nối với phần dữ liệu tiếp
+      // theo.
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        // ?.(…) chỉ gọi hàm nhận bằng chứng nếu nơi gọi đã truyền hàm đó. Sự kiện data phía sau chứa câu
+        // trả lời hoàn chỉnh.
+        if (event.evidence) onEvidence?.(event.evidence);
+        if (event.data) return event.data;
+      }
+    }
+    throw new Error("Phản hồi của Anchor bị gián đoạn.");
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 // Lấy các lượt hội thoại đã lưu theo mã phiên.

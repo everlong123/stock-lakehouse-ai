@@ -7,6 +7,7 @@ import pandas as pd
 from app.indicators.ema import ema
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def macd(
     series: pd.Series,
     fast: int = 12,

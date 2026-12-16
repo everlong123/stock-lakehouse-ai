@@ -11,6 +11,8 @@ from app.backtesting.trade import Trade
 _CASH_TOLERANCE = 1e-9
 
 
+# Khai báo kiểu dữ liệu Portfolio. Các thuộc tính như initial_capital, cash, position_qty có kiểu ghi sau
+# dấu hai chấm.
 @dataclass
 class Portfolio:
     """Cash plus a single-asset position."""
@@ -127,6 +129,7 @@ class Portfolio:
         entry_notional = self.position_qty * self.avg_entry_price
         pnl = net - self.entry_fees - entry_notional
         cost_basis = entry_notional + self.entry_fees
+        # Python xét cost_basis rồi chỉ tính nhánh được chọn để gán cho return_pct.
         return_pct = pnl / cost_basis if cost_basis else 0.0
         # Lưu đầy đủ thông tin mở, đóng và tổng phí của giao dịch hoàn tất.
         trade = Trade(

@@ -14,7 +14,7 @@ Hai mốc tạo cơ hội cập nhật sau phiên Việt Nam và Mỹ. Giờ đ�
 
 **3. Dùng Airflow làm gì khi chỉ chạy tuần tự?**
 
-Lợi ích trên máy này là theo dõi từng bước, điều kiện phụ thuộc, log và thử lại sau lỗi. `SequentialExecutor` với SQLite giới hạn một tác vụ tại một thời điểm. Ba nhánh của DAG cho biết tác vụ nào đủ điều kiện chạy. Các luồng xử lý nhiều mã bên trong một tác vụ là cơ chế khác. Một tác vụ dài có thể làm chậm cả lượt. Chưa có bằng chứng về khả năng chịu tải phân tán.
+Airflow theo dõi từng bước, điều kiện phụ thuộc, log và lần thử lại sau lỗi. `LocalExecutor` chạy tác vụ ở tiến trình riêng để scheduler tiếp tục cập nhật heartbeat trong lúc xử lý batch. MySQL lưu metadata ở schema `airflow`. Cấu hình `parallelism=1` giới hạn một tác vụ tại một thời điểm để kiểm soát RAM trên WSL. Ba nhánh của DAG cho biết tác vụ nào đủ điều kiện chạy. Mỗi tác vụ có thể dùng nhiều luồng để xử lý các mã. Một tác vụ dài vẫn làm các tác vụ khác chờ.
 
 **4. Có thể cập nhật hai lần vì FastAPI và Airflow cùng chạy không?**
 

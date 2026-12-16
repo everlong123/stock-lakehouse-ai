@@ -348,6 +348,7 @@ class MarketService:
         frame["interval"] = interval
         return frame.reset_index(drop=True)
 
+    # Lấy dòng giá mới nhất của mã mà chỉ cần đọc phần gần đây của kho.
     def get_latest(self, symbol: str, interval: str = "1d") -> dict:
         """The symbol's newest bar, read WITHOUT loading its whole history.
 
@@ -416,11 +417,13 @@ class MarketService:
         """
         # Lấy dòng cuối và giá đóng cửa dòng trước; một dòng thì dùng chính giá đó.
         last = frame.iloc[-1]
+        # Python xét len(frame) > 1 rồi chỉ tính nhánh được chọn để gán cho prev_close.
         prev_close = float(frame.iloc[-2]["close"]) if len(frame) > 1 else float(last["close"])
         # Mức thay đổi là tỷ lệ thập phân; giá trước bằng 0 cho kết quả 0.
         change_pct = (float(last["close"]) - prev_close) / prev_close if prev_close else 0.0
         # Xác định ngày phiên theo thị trường, rồi tính độ cũ theo ngày lịch UTC.
         latest_day = session_day_of(last["timestamp"], symbol)
+        # Python xét latest_day rồi chỉ tính nhánh được chọn để gán cho age.
         age = max(0, (pd.Timestamp.now(tz="UTC").date() - latest_day).days) if latest_day else None
         # Chuyển giá và khối lượng sang số thực để tạo bản tóm tắt phiên.
         return {

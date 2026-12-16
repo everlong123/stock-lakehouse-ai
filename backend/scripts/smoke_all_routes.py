@@ -20,6 +20,7 @@ from uuid import uuid4
 
 CHAT_TOKEN = str(uuid4())
 
+# Python xét len(sys.argv) > 1 rồi chỉ tính nhánh được chọn để gán cho BASE.
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 
 # Endpoints that take minutes and monopolise the server (tested separately).
@@ -41,8 +42,10 @@ BODIES = {
 }
 
 
+# Ở nhánh có return, trả về 2 giá trị theo thứ tự r.status, r.read().
 def call(url, method="GET", body=None, timeout=120):
     data = None
+    # Python xét url.startswith(BASE + '/api/v1/agent/') rồi chỉ tính nhánh được chọn để gán cho headers.
     headers = {"X-Anchor-Chat": CHAT_TOKEN} if url.startswith(BASE + "/api/v1/agent/") else {}
     if body is not None:
         data = json.dumps(body).encode()
@@ -57,6 +60,7 @@ def call(url, method="GET", body=None, timeout=120):
         return -1, str(e).encode()
 
 
+# Trả về 3 giá trị theo thứ tự None, '', type(j).__name__.
 def describe(raw):
     try:
         j = json.loads(raw)
@@ -76,6 +80,7 @@ def describe(raw):
     return None, "", type(j).__name__
 
 
+# Vòng for lấy lần lượt từng phần tử trong sorted(paths.items()) và gán vào (path, methods) để xử lý.
 def main():
     st, body = call(BASE + "/openapi.json")
     spec = json.loads(body)
@@ -102,12 +107,14 @@ def main():
             rows.append(("SKIP", "", "", path, None, 0, "", ""))
             continue
         url_path = path
+        # items() lấy từng cặp khóa và giá trị của replacements để gán vào (k, v).
         for k, v in replacements.items():
             url_path = url_path.replace(k, v)
         for method in methods:
             if method not in ("get", "post", "delete", "put"):
                 continue
             url = BASE + url_path
+            # Python xét method == 'post' rồi chỉ tính nhánh được chọn để gán cho body_in.
             body_in = BODIES.get(path) if method == "post" else None
             t0 = time.time()
             code, raw = call(url, method.upper(), body_in)
@@ -140,5 +147,6 @@ def main():
     print(f"total={len(rows)}  200-ok={n_ok}  expected-4xx={n_exp}  review={n_rev}  conn-error={n_err}  skipped={n_skip}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -9,6 +9,8 @@ export interface ToolCallTrace {
 
 // Phản hồi hội thoại gồm nội dung, công cụ và câu hỏi gợi ý.
 export interface AgentChatResponse {
+  planner?: "gemini" | "local";
+  timings?: { first_content_ms: number; total_ms: number };
   session_id: string;
   assistant_message: string;
   tools: ToolCallTrace[];
@@ -19,6 +21,8 @@ export interface AgentChatResponse {
 
 // Một lượt hiển thị trong hội thoại, thuộc người dùng hoặc trợ lý.
 export interface ChatTurn {
+  planner?: AgentChatResponse["planner"];
+  timings?: AgentChatResponse["timings"];
   role: "user" | "assistant";
   content: string;
   tools?: ToolCallTrace[];

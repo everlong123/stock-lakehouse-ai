@@ -7,6 +7,7 @@ import pandas as pd
 from app.indicators.service import IndicatorConfig, add_indicators
 
 
+# Chuyển kết quả của add_indicators về nơi gọi hàm.
 def add_technical_features(frame: pd.DataFrame, config: IndicatorConfig | None = None) -> pd.DataFrame:
     """Attach SMA/EMA/RSI/MACD/Bollinger features."""
     # Dùng chung công thức với API chỉ báo để tầng Gold và giao diện đọc cùng cách tính.

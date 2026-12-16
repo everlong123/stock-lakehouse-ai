@@ -9,6 +9,7 @@ branch_labels = None
 depends_on = None
 
 
+# Thêm cột vào bảng table.
 def upgrade() -> None:
     # MySQL may commit the column before an interrupted index creation.
     table = "agent_conversations"
@@ -20,6 +21,7 @@ def upgrade() -> None:
         op.create_index(index, table, ["owner_hash"])
 
 
+# Bỏ cột khỏi bảng 'agent_conversations'.
 def downgrade() -> None:
     op.drop_index("ix_agent_conversations_owner_hash", table_name="agent_conversations")
     op.drop_column("agent_conversations", "owner_hash")

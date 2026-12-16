@@ -95,6 +95,7 @@ _MAX_HORIZON_SPREAD = 3.00
 MIN_RESIDUAL_SAMPLES = 20
 
 
+# Biến paths giữ kết quả được chuyển về nơi gọi.
 def build_scenario_paths(
     history: list[dict[str, Any]],
     future: list[dict[str, Any]],
@@ -239,6 +240,7 @@ def build_band(
         }
 
     band_levels: dict[str, dict[str, float]] = {}
+    # items() lấy từng cặp khóa và giá trị của edges để gán vào (level, (lower_q, upper_q)).
     for level, (lower_q, upper_q) in edges.items():
         lower_offset = lower_q * spread_scale
         upper_offset = upper_q * spread_scale

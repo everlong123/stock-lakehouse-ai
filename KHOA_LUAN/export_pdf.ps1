@@ -14,6 +14,7 @@
 #      => dung ExportAsFixedFormat.
 $ErrorActionPreference = "Stop"
 
+# Ghi thông báo rồi đẩy ngay nội dung ra đầu ra để theo dõi tiến độ xuất tài liệu.
 function Log($m) { Write-Output $m; [Console]::Out.Flush() }
 
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path

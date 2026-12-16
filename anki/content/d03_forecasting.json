@@ -150,6 +150,12 @@
       "answer": "Trong hệ thống này, các ngưỡng thực tế là:\n\n- **5 năm daily** tối thiểu cho mỗi symbol - được verify trong `docs/data_verification.md`.\n- **> sequence_length + 5** dòng cho LSTM (sequence_length mặc định theo `settings.lstm_sequence_length`).\n- **>= 20** quan sát cho ARIMA.\n- **>= 60 bar train** và **>= 20 bar test** cho một cửa sổ walk-forward (`min_train_bars`, `min_test_bars`).\n\nĐiểm quan trọng về nguyên tắc: đủ dữ liệu là điều kiện **đủ dùng**, không phải điều kiện **có ý nghĩa thống kê**. Tài liệu dự án nói rõ: không phải mọi mã lịch sử đều còn nguồn cập nhật hoặc đủ điều kiện dự báo.\n\n> Số lượng mẫu và chất lượng mẫu là hai câu hỏi khác nhau. Một mã có 5 năm dữ liệu liên tục là mẫu tốt; một mã có 5 năm dữ liệu đầy lỗ hổng thì không.",
       "code": "backend/app/core/config.py",
       "tags": "data sufficiency minimum history requirements"
+    },
+    {
+      "term": "Vì sao ARIMA của AZN có giá chạy thử mà bảng công bố chỉ có hồi quy?",
+      "answer": "Ngày 16/12, hệ thống công bố hồi quy lúc 06:32. ARIMA được huấn luyện lúc 07:43. Giá 177,39 USD nhắm tới phiên thứ năm ngày 22/12. Bảng công bố ghi 177,29 USD cho ngày 16/12.",
+      "code": "docs/audits/settlement_2026-12-16/README.md",
+      "tags": "forecast verification"
     }
   ]
 }

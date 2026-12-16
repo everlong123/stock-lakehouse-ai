@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def add_target_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Add next-bar close, return, and direction. The last row is NaN by design."""
     # Gắn nhãn dự báo vào bản sao để giữ bảng đầu vào của bên gọi.

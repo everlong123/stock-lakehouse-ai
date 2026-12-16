@@ -65,6 +65,7 @@ __all__ = ["classify_exchange", "main"]
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi print().
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=0, help="Sample N symbols from the whole universe")
@@ -108,5 +109,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

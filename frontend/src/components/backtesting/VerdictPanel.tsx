@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { BacktestVerdict, WalkForwardVerdict } from "@/types/backtesting";
+import { Details } from "@/components/common/Details";
 import { formatNumber, formatPercent } from "@/utils/format";
 import { useI18n, t, Locale } from "@/lib/i18n";
 import { metricLabel } from "@/utils/backtestLabels";
@@ -26,6 +27,8 @@ import { metricLabel } from "@/utils/backtestLabels";
  * simply performs worse, and hiding the drawdown would make the
  * comparison one-sided.
  */
+// React dùng phần JSX trả về để dựng giao diện của VerdictPanel. Phần tử ngoài cùng ở nhánh này là
+// <section>.
 export function VerdictPanel({
   verdict,
   currency,
@@ -62,7 +65,8 @@ export function VerdictPanel({
       <p className="max-w-4xl text-body text-ink">{headline}</p>
 
       {verdict.rows.length ? (
-        <div className="mt-4 overflow-hidden rounded border border-hairline">
+        <Details title={locale === "vi" ? "So sánh từng chỉ số với mua rồi giữ" : "Compare metrics against buy and hold"}>
+        <div className="mt-4 overflow-x-auto rounded border border-hairline">
           <table className="table">
             <thead>
               <tr>
@@ -117,6 +121,7 @@ export function VerdictPanel({
             </tbody>
           </table>
         </div>
+        </Details>
       ) : null}
 
       {isWalkForward ? (
@@ -259,11 +264,14 @@ function formatVerdictValue(
  * WHY THIS EXISTS: an arrow on a zero difference would claim a
  * direction that is not there.
  */
+// React dùng phần JSX trả về để dựng giao diện của FlatMark. Phần tử ngoài cùng ở nhánh này là
+// <Minus>.
 export function FlatMark() {
   return <Minus size={12} />;
 }
 
 /** The number of the metric row, formatted the same way as the verdict. */
+// Định dạng giá trị để hiển thị trong phần kết quả mô phỏng.
 export function formatVerdictNumber(value: number | null | undefined, _currency?: string): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return formatNumber(value);

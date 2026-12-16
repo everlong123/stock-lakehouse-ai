@@ -26,6 +26,7 @@ from datetime import date
 from typing import Any
 
 
+# Kết quả là từ điển với các khóa như symbol, records, quality_status, paths.
 def rebuild_silver_job(
     symbol: str,
     interval: str = "1d",
@@ -53,6 +54,7 @@ def rebuild_silver_job(
     }
 
 
+# Kết quả là từ điển với các khóa như symbol, records, paths.
 def rebuild_gold_job(symbol: str, changed_since: date | None = None, run_id: str | None = None) -> dict[str, Any]:
     """Rebuild Gold for one symbol and return a small summary dict.
 

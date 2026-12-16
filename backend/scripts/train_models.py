@@ -17,6 +17,7 @@ from app.forecasting.trainer import train_model
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi parser.add_argument trong khối xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train forecasting models.")
     parser.add_argument("--symbol", default="AAPL")
@@ -24,6 +25,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=8, help="LSTM epochs for a faster local demo.")
     args = parser.parse_args()
     for model_name in [item.strip() for item in args.models.split(",") if item.strip()]:
+        # Python xét model_name == 'lstm' rồi chỉ tính nhánh được chọn để gán cho extra.
         extra = {"epochs": args.epochs} if model_name == "lstm" else {}
         result = train_model(args.symbol.upper(), model_name, extra_params=extra)
         logger.info(
@@ -37,5 +39,6 @@ def main() -> None:
         )
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

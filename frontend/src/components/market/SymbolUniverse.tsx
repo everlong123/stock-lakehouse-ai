@@ -5,19 +5,27 @@ import { useMarket } from "@/hooks/useMarket";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+// Hiển thị danh mục mã để người dùng tìm và chọn mã cần xem.
 export function SymbolUniverse() {
   const { symbol, setSymbol } = useMarket();
   const { locale } = useI18n();
+  // useState trả về một cặp. query là giá trị của lần hiển thị hiện tại, setQuery yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [query, setQuery] = useState("");
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const symbolsQuery = useQuery({
     queryKey: ["symbols", "universe-v2"],
     queryFn: fetchSymbols,
     staleTime: 5 * 60 * 1000,
   });
   const symbols = [...new Set(symbolsQuery.data?.symbols ?? [])];
+  // Toán tử ?? dùng symbols.length khi symbolsQuery.data?.configured_count có giá trị null hoặc
+  // undefined. Các giá trị như 0 vẫn được giữ.
   const count = symbolsQuery.data?.configured_count ?? symbols.length;
   const groups = symbolsQuery.data?.groups;
 
+  // useMemo giữ lại kết quả tính filtered giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const filtered = useMemo(() => {
     const needle = query.trim().toUpperCase();
     if (!needle) return symbols;

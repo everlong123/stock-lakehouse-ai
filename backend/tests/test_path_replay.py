@@ -7,6 +7,7 @@ from app.forecasting.uncertainty import build_scenario_paths
 from tests.conftest import make_ohlcv
 
 
+# Bài kiểm thử yêu cầu revised['actual'] khác first['actual'].
 def test_replay_uses_only_matured_labels_and_scores_each_step(monkeypatch):
     gold = build_gold_features(make_ohlcv(240))
     gold.attrs["data_version"] = "snapshot-id"
@@ -20,6 +21,7 @@ def test_replay_uses_only_matured_labels_and_scores_each_step(monkeypatch):
     assert report["latest"]["dates"][0][:10] > report["latest"]["origin"][:10]
     assert report["latest"]["dates"][0][:4] == "2024"
     assert len(first["paths"]["direct"]) == 5
+    # Trong biểu thức tạo errors, w lần lượt nhận từng phần tử của (first, second).
     errors = [abs(w["actual"][-1] - w["paths"]["direct"][-1]) for w in (first, second)]
     assert report["scores"][0]["mae_by_step"][-1] == pytest.approx(np.mean(errors))
 
@@ -30,7 +32,9 @@ def test_replay_uses_only_matured_labels_and_scores_each_step(monkeypatch):
     assert revised["actual"] != first["actual"]
 
 
+# Bài kiểm thử yêu cầu build_scenario_paths(history, future) bằng [].
 def test_scenarios_replay_consecutive_errors_without_changing_forecast():
+    # Trong biểu thức tạo history, i lần lượt nhận từng phần tử của range(20).
     history = [{"timestamp": str(i), "reference_close": 100 + i, "actual": 101 + i,
                 "predicted": 100 + i} for i in range(20)]
     future = [{"timestamp": str(i), "predicted": 120.0} for i in range(20, 25)]

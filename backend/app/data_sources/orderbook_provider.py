@@ -50,11 +50,14 @@ class Trade:
     trade_type: str  # 'regular', 'odd_lot', 'block'
 
 
+# Lớp OrderBookProvider gom các thao tác như get_order_book, get_recent_trades, get_trade_summary vào cùng
+# một kiểu đối tượng.
 class OrderBookProvider:
     """Fetch order book and trade data from VN stock exchange."""
 
     source_name = "orderbook"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -85,6 +88,8 @@ class OrderBookProvider:
 
         return orderbook
 
+    # Vòng for lấy lần lượt từng phần tử trong enumerate(data.get('Buy', [])[:depth]) và gán vào (i, bid)
+    # để xử lý.
     def _fetch_cafef_orderbook(self, symbol: str, depth: int) -> OrderBook | None:
         """Fetch order book from Cafef."""
         try:
@@ -116,6 +121,7 @@ class OrderBookProvider:
                     orders=int(ask.get("Orders", 1)),
                 ))
 
+            # Python xét bids rồi chỉ tính nhánh được chọn để gán cho best_bid.
             best_bid = bids[0].price if bids else 0
             best_ask = asks[0].price if asks else 0
             spread = best_ask - best_bid
@@ -136,6 +142,7 @@ class OrderBookProvider:
             logger.debug(f"Cafef orderbook fetch failed for {symbol}: {exc}")
             return None
 
+    # Vòng for lấy lần lượt từng phần tử trong data.get('bids', [])[:depth] và gán vào bid để xử lý.
     def _fetch_ssi_orderbook(self, symbol: str, depth: int) -> OrderBook | None:
         """Fetch order book from SSI."""
         try:
@@ -167,6 +174,7 @@ class OrderBookProvider:
                 ))
 
             best_bid = bids[0].price if bids else 0
+            # Python xét asks rồi chỉ tính nhánh được chọn để gán cho best_ask.
             best_ask = asks[0].price if asks else 0
 
             return OrderBook(
@@ -184,6 +192,7 @@ class OrderBookProvider:
             logger.debug(f"SSI orderbook fetch failed for {symbol}: {exc}")
             return None
 
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def get_recent_trades(self, symbol: str, limit: int = 100) -> pd.DataFrame:
         """Get recent trades for a symbol."""
         symbol = symbol.upper()
@@ -288,6 +297,7 @@ class OrderBookProvider:
 
         return frame
 
+    # Chuyển kết quả của datetime.now về nơi gọi hàm.
     @staticmethod
     def _parse_time(time_str: str) -> datetime:
         """Parse time string to datetime."""

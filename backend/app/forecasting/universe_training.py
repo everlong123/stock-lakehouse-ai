@@ -75,6 +75,8 @@ UNIVERSE_MODEL = "linear_regression"
 MIN_TRAINING_ROWS = 300
 
 
+# Khai báo kiểu dữ liệu TrainingSummary. Các thuộc tính như trained, skipped, failed có kiểu ghi sau dấu
+# hai chấm.
 @dataclass
 class TrainingSummary:
     """What one training pass did."""
@@ -84,6 +86,7 @@ class TrainingSummary:
     failed: dict[str, str] = field(default_factory=dict)
     elapsed_seconds: float = 0.0
 
+    # Kết quả là từ điển với các khóa như trained, skipped, failed, elapsed_seconds.
     def as_dict(self) -> dict[str, Any]:
         return {
             "trained": len(self.trained),
@@ -151,6 +154,7 @@ def train_universe(
     summary = TrainingSummary()
     started = time.perf_counter()
 
+    # Python xét symbols is not None rồi chỉ tính nhánh được chọn để gán cho target.
     target = list(symbols) if symbols is not None else list_gold_symbols()
     layer = GoldLayer()
 

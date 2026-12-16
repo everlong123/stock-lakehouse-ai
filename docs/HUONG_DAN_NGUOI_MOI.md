@@ -480,7 +480,7 @@ Nếu hết API key Gemini, hệ thống vẫn chạy: một bộ định tuyế
 | Bronze | Internet (Yahoo, Finnhub, SSI...) | MinIO | Pipeline, cron |
 | Silver | Bronze | MinIO | Pipeline |
 | Gold | Silver | MinIO | Pipeline, dự báo, backtest |
-| Dự báo | Gold + model đã train | MySQL (`predictions`) | Cron, nút bấm trên web |
+| Dự báo | Gold + model đã train | MySQL (`predictions`) | Tác vụ định kỳ, web đọc bản công bố |
 | Backtest | Gold | MySQL (`backtest_runs`) | Nút bấm trên web |
 | AI Agent | Gọi tool → đọc Gold | MySQL (`agent_conversations`) | Khung chat trên web |
 
@@ -646,7 +646,7 @@ LỚP 3 — LỆNH KHỚP Ở BAR KẾ TIẾP
 ### 6.1 Quy trình đầy đủ
 
 ```
-[BẠN BẤM NÚT "Train và Dự báo"]
+[NGƯỜI VẬN HÀNH CHẠY backend/scripts/train_models.py]
     │
     ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -696,8 +696,8 @@ LỚP 3 — LỆNH KHỚP Ở BAR KẾ TIẾP
 |---|---|---|
 | **MAE** | Trung bình \|dự báo − thực tế\| | Sai số trung bình, tính bằng đơn vị tiền |
 | **RMSE** | √(trung bình bình phương sai số) | Giống MAE nhưng phạt nặng hơn lỗi lớn |
-| **MAPE** | Trung bình % sai số | Sai số tương đối, so sánh được giữa các mã có giá khác nhau |
-| **DA** (độ đúng hướng) | % lần đoán đúng tăng/giảm | Chỉ số quan trọng nhất về mặt nghiệp vụ |
+| **MAPE** | Trung bình sai số tuyệt đối chia cho giá thực tế, nhân 100 | Sai số tương đối, nhạy khi giá gần 0 |
+| **DA** (độ đúng hướng) | Tỷ lệ lần đoán đúng tăng/giảm | Cần đọc cùng số phiên, quy tắc xử lý giá đứng yên và mốc luôn đoán tăng |
 
 **Về MAPE:** có một cái bẫy mà đồ án này đã gặp phải. `mean_error_pct` tính trên **toàn bộ** mã cho ra 263,85%, con số vô lý. Nguyên nhân: một số mã có giá rất nhỏ (ví dụ `VIV.PA` giá 1,69), nên sai số 4,5đ trên giá 1,69 là **266%**. Lỗi tuyệt đối nhỏ nhưng phần trăm lại khổng lồ.
 
@@ -1039,3 +1039,11 @@ Nếu bạn chỉ nhớ 4 điều từ file này, hãy nhớ:
 2. **Mọi số đều truy vết được**, và hệ thống nói rõ khi không có dữ liệu thay vì bịa ra số.
 3. **Đo lường trung thực quan trọng hơn kết quả đẹp**: chia theo thời gian, lệnh khớp bar kế tiếp, so với mua và giữ, và báo cả kết quả xấu.
 4. **Kết quả thật của đồ án**: 50,71% đúng hướng, chiến lược thua mua và giữ ở 91% số mã, nhưng giảm mức lỗ tệ nhất từ −11,87% xuống −2,00%.
+
+## Cách đọc trang Dự báo khi chỉ có một phiên
+
+Đọc ngày ở bảng công bố T+1 và số phiên đã chấm. So sai số của mỗi mô hình với giữ nguyên giá trên cùng những phiên đó. Mở hồi cứu để xem kết quả trên các cửa sổ lịch sử. T+5 là phiên giao dịch thứ năm kể từ mốc xuất phát. Muốn xem dự báo thử nghiệm Global LSTM, chọn kỳ hạn và mở sổ kiểm chứng để xem số ngày đã có giá thật.
+
+Với AZN sáng 16/12, bảng công bố ghi 177,29 USD cho ngày 16/12 và lần chạy thử ghi 177,39 USD cho ngày 22/12. Bảng đối chiếu chỉ có ngày 14/12 nên hiển thị một dòng. Khi một mô hình có ít nhất hai phiên đủ điều kiện, biểu đồ mới thể hiện được thay đổi theo thời gian.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

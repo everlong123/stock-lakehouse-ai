@@ -90,6 +90,7 @@ MIN_RE_STAMP_GAP = pd.Timedelta(hours=1)
 PREFERRED_STAMPS = ("13:30", "14:30", "20:00")
 
 
+# Đổi getattr(series.dt, 'tz', None) is not None sang giá trị đúng/sai rồi trả về.
 def _is_utc(series: pd.Series) -> bool:
     """True when every timestamp in the series is timezone-aware."""
     if series.empty:
@@ -97,6 +98,7 @@ def _is_utc(series: pd.Series) -> bool:
     return bool(getattr(series.dt, "tz", None) is not None)
 
 
+# Chuyển kết quả của session_days về nơi gọi hàm.
 def trading_day(timestamp: pd.Series, symbol: pd.Series | None = None) -> pd.Series:
     """Return the calendar day (UTC) of each timestamp as a date.
 
@@ -145,6 +147,7 @@ def _payload_matches(left: pd.Series, right: pd.Series) -> bool:
     return True
 
 
+# Vòng for lấy lần lượt từng phần tử trong zip(left, right) và gán vào (a, b) để xử lý.
 def _payload_matches_arrays(
     left: tuple[float, float, float, float],
     right: tuple[float, float, float, float],
@@ -219,6 +222,7 @@ def find_same_bar_duplicates(frame: pd.DataFrame) -> pd.DataFrame:
     # Ties are broken by PREFERRED_STAMPS so the result does not depend on row
     # order, which matters because a partition holding a single re-stamped day
     # has exactly one row per stamp and therefore always ties.
+    # Lấy phần 0 từ sorted(top) làm kết quả.
     def _modal_stamp(stamps: pd.Series) -> str | None:
         counts = stamps.value_counts()
         if counts.empty:
@@ -275,6 +279,7 @@ def find_same_bar_duplicates(frame: pd.DataFrame) -> pd.DataFrame:
                 working[column], errors="coerce"
             ).to_numpy(dtype=float, na_value=np.nan)
 
+    # Chuyển kết quả của tuple về nơi gọi hàm.
     def _payload_at(position: int) -> tuple[float, float, float, float]:
         return tuple(
             float(price_vectors[column][position]) if column in price_vectors else float("nan")

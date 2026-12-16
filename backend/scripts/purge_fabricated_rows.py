@@ -120,6 +120,7 @@ INTRADAY_ONLY_SOURCES = frozenset({"vn_rest"})
 STREAMING_SOURCES = frozenset({"finnhub_ws", "finnhub_rest"})
 
 
+# Trả về 2 giá trị theo thứ tự mask, dict(reasons).
 def classify_rows(frame: pd.DataFrame) -> tuple[pd.Series, dict[str, int]]:
     """Return a boolean mask of rows to remove, plus the reason counts.
 
@@ -156,6 +157,7 @@ def classify_rows(frame: pd.DataFrame) -> tuple[pd.Series, dict[str, int]]:
     return mask, dict(reasons)
 
 
+# Biến summary giữ kết quả được chuyển về nơi gọi.
 def purge_symbol(
     storage: MinioStorageBackend,
     symbol: str,
@@ -187,6 +189,7 @@ def purge_symbol(
         mask, reasons = classify_rows(frame)
         if not mask.any():
             continue
+        # items() lấy từng cặp khóa và giá trị của reasons để gán vào (reason, count).
         for reason, count in reasons.items():
             summary["reasons"][reason] = summary["reasons"].get(reason, 0) + count
         removed = int(mask.sum())
@@ -206,6 +209,7 @@ def purge_symbol(
     return summary
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -225,6 +229,7 @@ def main() -> int:
 
     setup_logging()
     storage = MinioStorageBackend()
+    # Python xét args.apply rồi chỉ tính nhánh được chọn để gán cho mode.
     mode = "APPLY" if args.apply else "DRY RUN"
 
     symbols = (
@@ -255,6 +260,7 @@ def main() -> int:
         summary = purge_symbol(storage, symbol, args.apply)
         if summary["rows_removed"]:
             per_symbol.append(summary)
+            # items() lấy từng cặp khóa và giá trị của summary['reasons'] để gán vào (reason, count).
             for reason, count in summary["reasons"].items():
                 totals[reason] += count
 
@@ -301,5 +307,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

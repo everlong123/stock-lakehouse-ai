@@ -1,10 +1,16 @@
 """AI agent endpoints."""
 
+import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from hashlib import sha256
+from queue import SimpleQueue
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_agent_service, get_db
@@ -13,8 +19,10 @@ from app.schemas.common import ok
 from app.services.agent_service import AgentService
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+_streams = ThreadPoolExecutor(max_workers=6, thread_name_prefix="anchor-stream")
 
 
+# Chuyển kết quả của hexdigest về nơi gọi hàm.
 def chat_owner(x_anchor_chat: Annotated[str | None, Header()] = None) -> str:
     try:
         token = UUID(x_anchor_chat or "")
@@ -36,6 +44,38 @@ def agent_chat(
 ) -> dict:
     result = service.chat(payload.session_id, payload.message, payload.symbol, db=db, owner=owner)
     return ok(result)
+
+
+# FastAPI gọi hàm này khi nhận yêu cầu POST tại đường dẫn con '/chat/stream'.
+@router.post("/chat/stream")
+def stream_chat(payload: ChatRequest, owner: str = Depends(chat_owner),
+                service: AgentService = Depends(get_agent_service)):
+    """Send only checked facts, then the final answer. Never stream raw model output."""
+    events = SimpleQueue()
+
+    # Xử lý lượt trò chuyện trong phiên cơ sở dữ liệu rồi chuyển sự kiện cho luồng gửi kết quả về
+    # trình duyệt.
+    def run():
+        try:
+            with contextmanager(get_db)() as db:
+                result = service.chat(payload.session_id, payload.message, payload.symbol, db=db,
+                                      owner=owner, on_evidence=lambda text: events.put({"evidence": text}))
+            events.put({"data": result})
+        except Exception:
+            events.put({"error": "Anchor chưa hoàn thành yêu cầu. Bạn thử lại sau nhé."})
+
+    # Trong thân hàm có lời gọi _streams.submit(run).
+    def stream():
+        _streams.submit(run)
+        while True:
+            event = events.get()
+            yield json.dumps(jsonable_encoder(event), ensure_ascii=False) + "\n"
+            if "evidence" not in event:
+                break
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store",
+                                      "Content-Encoding": "identity"})
 
 
 # Đọc lịch sử hội thoại theo mã phiên.

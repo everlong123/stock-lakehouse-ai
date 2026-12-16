@@ -7,6 +7,8 @@ from app.features.feature_engineering import build_gold_features
 from tests.conftest import make_ohlcv
 
 
+# assert yêu cầu điều kiện pd.isna(gold.loc[len(gold) - 1, 'target_close_next']) đúng để phép kiểm tra này
+# đạt.
 def test_targets_are_shifted_forward() -> None:
     frame = make_ohlcv(80)
     gold = build_gold_features(frame)
@@ -15,6 +17,7 @@ def test_targets_are_shifted_forward() -> None:
     assert pd.isna(gold.loc[len(gold) - 1, "target_close_next"])
 
 
+# Bài kiểm thử yêu cầu gold.loc[2, 'close_lag_2'] bằng gold.loc[0, 'close'].
 def test_lags_use_past_only() -> None:
     frame = make_ohlcv(80)
     gold = build_gold_features(frame)
@@ -22,6 +25,7 @@ def test_lags_use_past_only() -> None:
     assert gold.loc[2, "close_lag_2"] == gold.loc[0, "close"]
 
 
+# assert yêu cầu điều kiện expected.issubset(gold.columns) đúng để phép kiểm tra này đạt.
 def test_required_gold_columns_exist() -> None:
     gold = build_gold_features(make_ohlcv(120))
     expected = {

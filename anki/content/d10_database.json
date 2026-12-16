@@ -168,6 +168,12 @@
       "answer": "Hai query phục vụ hai nhu cầu khác nhau:\n\n- `latest_for_symbol(symbol)` - **một** dòng: dự báo mới nhất của mã đó, bất kể model nào. Đây là thứ Dashboard hiển thị.\n- `for_symbol_and_session(symbol, target_session)` - **tất cả** model cho **một** phiên đích, sắp xếp theo `model_name`.\n\nCần hàm thứ hai vì batch đêm có thể publish **một dự báo cho mỗi model** trên cùng một phiên. Người đọc muốn so sánh các model cạnh nhau thì phải lấy chúng **cùng lúc**.\n\nLợi ích thực tế: trang Dự báo hiển thị chúng cạnh nhau, Dashboard hiển thị dự báo tốt nhất - và **cả hai đọc cùng một bảng**. Không có bản sao thứ hai của dự báo ở đâu cả.\n\n> Nếu mỗi model được gọi một query riêng, số query sẽ nhân với số model, và hai màn hình có thể hiển thị dữ liệu lệch nhau nếu giữa hai lần gọi có một dòng mới được publish.",
       "code": "backend/app/database/repositories/prediction_repository.py:for_symbol_and_session",
       "tags": "database query comparison multiple models single session"
+    },
+    {
+      "term": "Tại sao phải đọc hai phiên bản Gold khi xác minh dự báo?",
+      "answer": "Bản lúc công bố cho phép kiểm tra giá tham chiếu đã chốt. Bản hiện hành cung cấp giá phiên mục tiêu sau ngưỡng đóng cửa. Sổ MySQL giữ kết quả lần chấm gốc, có thể khác sau khi nguồn sửa giá.",
+      "code": "docs/audits/settlement_2026-12-16/README.md",
+      "tags": "forecast verification"
     }
   ]
 }

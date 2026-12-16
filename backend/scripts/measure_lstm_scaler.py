@@ -64,6 +64,7 @@ from app.core.logging_config import get_logger  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(holdout) và gán vào (index, point) để xử lý.
 def main() -> None:
     import joblib
     import numpy as np
@@ -140,6 +141,7 @@ def main() -> None:
     for index, point in enumerate(holdout):
         reference = point.get("reference_close")
         if reference is None:
+            # Python xét index rồi chỉ tính nhánh được chọn để gán cho reference.
             reference = holdout[index - 1]["actual"] if index else point["actual"]
         emitted.append(float(point["predicted"]) / float(reference))
     if emitted:
@@ -149,5 +151,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

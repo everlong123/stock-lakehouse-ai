@@ -40,6 +40,7 @@ from app.core.logging_config import get_logger  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong range(1, 6) và gán vào lag để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -67,6 +68,7 @@ def main() -> None:
         if lag >= centred.size:
             break
         covariance = float((centred[:-lag] * centred[lag:]).mean())
+        # Python xét variance > 1e-12 rồi chỉ tính nhánh được chọn để gán cho autocorr[f'lag_{lag}'].
         autocorr[f"lag_{lag}"] = round(covariance / variance, 4) if variance > 1e-12 else None
     report["naive_error_autocorrelation"] = autocorr
     report["naive_error_autocorrelation_verdict"] = (
@@ -130,5 +132,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

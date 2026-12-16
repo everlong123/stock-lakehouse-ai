@@ -30,6 +30,7 @@ from app.core.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+# Điều kiện stats.failed == 0 quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Backfill Bronze for global symbols (5y daily).")
     parser.add_argument("--workers", "-w", type=int, default=5,
@@ -44,6 +45,7 @@ def main() -> int:
                         help="Print plan only, do not fetch")
     args = parser.parse_args()
 
+    # Python xét args.symbols rồi chỉ tính nhánh được chọn để gán cho symbols.
     symbols = args.symbols if args.symbols else list(GLOBAL_SYMBOLS)
 
     logger.info("=" * 70)
@@ -94,5 +96,6 @@ def main() -> int:
     return 0 if stats.failed == 0 else 1
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

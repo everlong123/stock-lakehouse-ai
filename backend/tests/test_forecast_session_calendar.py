@@ -48,8 +48,10 @@ from app.forecasting import sessions  # noqa: E402
 _FLOOR = date(2020, 1, 1)
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _daily_series(days: list[date], hour: int = 14, minute: int = 30) -> pd.DataFrame:
     """A Gold-like frame whose bars fall on the given dates."""
+    # Trong biểu thức tạo stamps, day lần lượt nhận từng phần tử của days.
     stamps = [
         pd.Timestamp(
             year=day.year,
@@ -64,6 +66,7 @@ def _daily_series(days: list[date], hour: int = 14, minute: int = 30) -> pd.Data
     return pd.DataFrame({"timestamp": stamps, "close": [100.0 + i for i in range(len(stamps))]})
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def _weekdays_between(start: date, end: date) -> list[date]:
     """Every Mon-Fri between two dates."""
     out: list[date] = []
@@ -75,6 +78,7 @@ def _weekdays_between(start: date, end: date) -> list[date]:
     return out
 
 
+# Duyệt days, lần lượt đặt mỗi phần tử vào day để tạo kết quả.
 def _with_holidays(
     days: list[date],
     holidays: list[date],
@@ -84,9 +88,12 @@ def _with_holidays(
     return [day for day in days if day not in blocked]
 
 
+# Nhóm các bài kiểm thử của TestWeekendsAreNeverTargeted. Công cụ pytest tìm và chạy các phương thức có
+# tên bắt đầu bằng test_.
 class TestWeekendsAreNeverTargeted:
     """The bug: Saturday and Sunday must be skipped."""
 
+    # Bài kiểm thử yêu cầu targets[0].date() bằng date(2026, 11, 16).
     def test_friday_rolls_forward_to_monday(self) -> None:
         """The Friday-after-the-Friday case that produced the 151 rows."""
         history = _weekdays_between(date(2024, 1, 1), date(2026, 11, 13))
@@ -102,6 +109,7 @@ class TestWeekendsAreNeverTargeted:
             f"not {targets[0].date()}."
         )
 
+    # Bài kiểm thử yêu cầu target.weekday() nhỏ hơn 5.
     def test_a_multi_step_horizon_skips_every_weekend(self) -> None:
         """Each step of a horizon lands on a trading weekday."""
         history = _weekdays_between(date(2024, 1, 1), date(2026, 11, 13))
@@ -124,6 +132,7 @@ class TestWeekendsAreNeverTargeted:
             date(2026, 11, 20),
         ]
 
+    # Bài kiểm thử yêu cầu str(targets[0].tz) bằng 'UTC'.
     def test_the_time_of_day_is_preserved(self) -> None:
         """Only the DATE moves; the session's own convention stays."""
         history = _weekdays_between(date(2024, 1, 1), date(2026, 11, 13))
@@ -138,12 +147,16 @@ class TestWeekendsAreNeverTargeted:
         assert str(targets[0].tz) == "UTC"
 
 
+# Nhóm các bài kiểm thử của TestHolidaysAreSkipped. Công cụ pytest tìm và chạy các phương thức có tên bắt
+# đầu bằng test_.
 class TestHolidaysAreSkipped:
     """A recurring absence in the history is a holiday, not a gap."""
 
+    # Bài kiểm thử yêu cầu targets[0].date() bằng date(2026, 12, 28).
     def test_a_fixed_date_holiday_is_skipped(self) -> None:
         """Christmas is absent every year, so it is a holiday."""
         days = _weekdays_between(date(2021, 1, 1), date(2026, 11, 13))
+        # Trong biểu thức tạo holidays, year lần lượt nhận từng phần tử của range(2021, 2027).
         holidays = [date(year, 12, 25) for year in range(2021, 2027)]
         holidays = [d for d in holidays if d.weekday() < 5]
         frame = _daily_series(_with_holidays(days, holidays))
@@ -160,6 +173,7 @@ class TestHolidaysAreSkipped:
             "weekend, not target a day nobody trades."
         )
 
+    # Bài kiểm thử yêu cầu (5, 0, 4) nằm trong calendar.weekday_holidays.
     def test_a_movable_holiday_is_skipped(self) -> None:
         """A holiday defined by its weekday within the month is found too.
 
@@ -185,6 +199,7 @@ class TestHolidaysAreSkipped:
             "The 4th Monday of May must be recognised as a holiday."
         )
 
+    # assert yêu cầu điều kiện calendar.is_session(date(2026, 5, 15)) đúng để phép kiểm tra này đạt.
     def test_a_one_off_gap_is_not_treated_as_a_holiday(self) -> None:
         """A single missing day is a data gap, not a holiday.
 
@@ -202,6 +217,8 @@ class TestHolidaysAreSkipped:
         assert calendar.is_session(date(2026, 5, 15))
 
 
+# Nhóm các bài kiểm thử của TestHolidayObservedOnAnotherDay. Công cụ pytest tìm và chạy các phương thức có
+# tên bắt đầu bằng test_.
 class TestHolidayObservedOnAnotherDay:
     """A holiday that lands on a weekend is closed on another day.
 
@@ -211,6 +228,7 @@ class TestHolidayObservedOnAnotherDay:
     and the calendar learns exactly that from the data.
     """
 
+    # Chuyển kết quả của _daily_series về nơi gọi hàm.
     def _series_with_shifted_holiday(self) -> pd.DataFrame:
         """A series whose 4th of July is closed on the adjacent weekday.
 
@@ -236,6 +254,7 @@ class TestHolidayObservedOnAnotherDay:
                 closures.append(holiday + timedelta(days=1))
         return _daily_series(_with_holidays(days, closures))
 
+    # Bài kiểm thử yêu cầu calendar.weekend_shifts.get((7, 4)) bằng -1.
     def test_the_convention_is_learned_from_the_history(self) -> None:
         """The calendar learns the shift instead of hard-coding it.
 
@@ -250,6 +269,7 @@ class TestHolidayObservedOnAnotherDay:
         # Sunday - so both observations point at the same offset.
         assert calendar.weekend_shifts.get((7, 4)) == -1
 
+    # Bài kiểm thử yêu cầu calendar.weekend_shifts.get((8, 15)) bằng 1.
     def test_a_per_holiday_rule_beats_the_weekday_fallback(self) -> None:
         """Two holidays can be observed on DIFFERENT days.
 
@@ -277,6 +297,7 @@ class TestHolidayObservedOnAnotherDay:
         assert calendar.weekend_shifts.get((7, 4)) == -1
         assert calendar.weekend_shifts.get((8, 15)) == 1
 
+    # assert yêu cầu điều kiện calendar.is_session(date(2021, 7, 6)) đúng để phép kiểm tra này đạt.
     def test_the_observed_closure_day_is_not_a_session(self) -> None:
         """The day the exchange actually closed is not a trading day."""
         calendar = sessions.build_calendar(self._series_with_shifted_holiday())
@@ -286,6 +307,7 @@ class TestHolidayObservedOnAnotherDay:
         # And the day before is an ordinary session.
         assert calendar.is_session(date(2021, 7, 6))
 
+    # Bài kiểm thử yêu cầu calendar.weekend_shifts bằng {}.
     def test_a_weekend_holiday_needs_more_than_one_occurrence(self) -> None:
         """One occurrence could be a coincidence, so it is not a rule.
 
@@ -302,9 +324,12 @@ class TestHolidayObservedOnAnotherDay:
         assert calendar.weekend_shifts == {}
 
 
+# Nhóm các bài kiểm thử của TestTheCalendarIsNotHardCoded. Công cụ pytest tìm và chạy các phương thức có
+# tên bắt đầu bằng test_.
 class TestTheCalendarIsNotHardCoded:
     """The calendar must follow the symbol's own history."""
 
+    # Bài kiểm thử yêu cầu targets[0].date() bằng date(2026, 11, 14).
     def test_a_market_that_trades_on_saturday_is_honoured(self) -> None:
         """A symbol whose history contains Saturdays trades on Saturdays.
 
@@ -332,9 +357,12 @@ class TestTheCalendarIsNotHardCoded:
         assert targets[0].date() == date(2026, 11, 14)
 
 
+# Nhóm các bài kiểm thử của TestStaleSymbols. Công cụ pytest tìm và chạy các phương thức có tên bắt đầu
+# bằng test_.
 class TestStaleSymbols:
     """A stale symbol must not target a session in the past."""
 
+    # Bài kiểm thử yêu cầu targets[0].date() lớn hơn hoặc bằng floor.
     def test_a_target_in_the_past_is_pushed_forward(self) -> None:
         """The target may not be a session that has already happened."""
         history = _weekdays_between(date(2024, 1, 1), date(2025, 6, 30))
@@ -352,6 +380,7 @@ class TestStaleSymbols:
         assert targets[0].date() >= floor
 
 
+# Bài kiểm thử yêu cầu calendar.sessions bằng ().
 def test_the_module_never_raises_on_an_empty_history() -> None:
     """An empty frame yields no sessions, not an exception."""
     empty = pd.DataFrame({"timestamp": [], "close": []})
@@ -360,6 +389,7 @@ def test_the_module_never_raises_on_an_empty_history() -> None:
     assert sessions.future_session_timestamps(empty, pd.Timestamp("2026-11-13"), 3) == []
 
 
+# Bài kiểm thử yêu cầu gap nằm trong (1, 3).
 @pytest.mark.parametrize("weekday", [0, 1, 2, 3, 4])
 def test_every_weekday_rolls_forward(weekday: int) -> None:
     """From any weekday, the next target is the next trading day.

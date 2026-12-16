@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 
+# Chuyển kết quả của mean về nơi gọi hàm.
 def sma(series: pd.Series, window: int) -> pd.Series:
     """Return the simple moving average of `series` over `window` periods."""
     # Số phiên phải dương để tạo được một cửa sổ tính trung bình.

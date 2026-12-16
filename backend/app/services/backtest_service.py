@@ -47,6 +47,7 @@ class BacktestService:
         self._persist(result, db)
         return result
 
+    # Ở nhánh có return, chuyển kết quả của run_backtest_job về nơi gọi hàm.
     def _run_engine(self, payload: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
         """Run the backtest engine, in a child process when possible.
 
@@ -94,6 +95,7 @@ class BacktestService:
             )
             return run_backtest_job(**kwargs)
 
+    # Ở nhánh có return, duyệt rows, lần lượt đặt mỗi phần tử vào row để tạo kết quả.
     def history(self, symbol: str | None = None, db: Session | None = None) -> list[dict[str, Any]]:
         # Chỉ đọc lịch sử khi có phiên làm việc và kết nối cơ sở dữ liệu.
         if db is not None and check_database_connection():
@@ -205,6 +207,7 @@ class WalkForwardService:
 
         return result
 
+    # Ở nhánh có return, chuyển kết quả của run_walk_forward_job về nơi gọi hàm.
     def _run_validation(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Execute the validation, in a child process when possible."""
         from app.backtesting.worker import run_walk_forward_job

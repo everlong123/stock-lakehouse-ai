@@ -69,6 +69,7 @@ def check_database_connection() -> bool:
     import time
     now = time.time()
     cached = _DB_HEALTH_CACHE.get("value")
+    # Tra 'at' trong _DB_HEALTH_CACHE. Nếu thiếu khóa, cached_at nhận 0.0.
     cached_at = _DB_HEALTH_CACHE.get("at", 0.0)
     if cached is not None and (now - cached_at) < 5.0:
         return cached

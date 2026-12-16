@@ -55,6 +55,7 @@ FEATURES = ["ret_1", "ret_5", "ret_20", "vol_20"]
 FEATURE_COLUMNS = ["ret_1", "ret_5", "ret_20", "vol_20", "ret_5_lag5"]
 
 
+# Biến data giữ kết quả được chuyển về nơi gọi.
 def _features(symbol: str):
     import numpy as np
     import pandas as pd
@@ -75,6 +76,7 @@ def _features(symbol: str):
     return data
 
 
+# Vòng for lấy lần lượt từng phần tử trong GROUPS.items() và gán vào (group, symbols) để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -83,6 +85,7 @@ def main() -> None:
 
     report: dict = {}
 
+    # items() lấy từng cặp khóa và giá trị của GROUPS để gán vào (group, symbols).
     for group, symbols in GROUPS.items():
         panels = []
         for symbol in symbols:
@@ -188,5 +191,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False, default=str))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

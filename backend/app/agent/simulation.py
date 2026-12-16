@@ -13,6 +13,7 @@ _AMOUNT = re.compile(
     r"(?P<currency>usd|đô(?: la)?|dollars?|vnd|đồng|đ|₫|do)?(?!\w)", re.I)
 
 
+# Điều kiện matches quyết định nhánh nào cung cấp giá trị trả về.
 def capital_for(text, symbol):
     matches = []
     for match in _AMOUNT.finditer(text):
@@ -40,18 +41,23 @@ def capital_for(text, symbol):
     return matches[0] if matches else None
 
 
+# Chuyển kết quả của join về nơi gọi hàm.
 def describe_simulation(question, result):
     symbol = result["symbol"]
     code = currency_for_symbol(symbol)
 
+    # Định dạng số tiền theo mã tiền tệ. Với VND dùng số nguyên, các đơn vị còn lại giữ hai chữ số
+    # thập phân.
     def money(value):
         amount = f"{value:,.0f}" if code == "VND" else f"{value:,.2f}"
         return amount.translate(str.maketrans(",.", ".,")) + " " + code
 
+    # Chuyển kết quả của strftime về nơi gọi hàm.
     def day(value):
         return date.fromisoformat(str(value)[:10]).strftime("%d/%m/%Y")
 
     rsi = result["strategy"] == "rsi_strategy"
+    # Python xét rsi rồi chỉ tính nhánh được chọn để gán cho strategy.
     strategy = "RSI" if rsi else "giao cắt đường trung bình"
     rule = ("RSI đo sức mạnh của các biến động giá trong 14 phiên. Tín hiệu mua xuất hiện khi RSI dưới 30, tín hiệu bán khi RSI trên 70." if rsi else
             "Tín hiệu mua xuất hiện khi giá trung bình 20 phiên cắt lên đường trung bình 50 phiên, tín hiệu bán khi cắt xuống.")

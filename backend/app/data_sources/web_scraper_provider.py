@@ -18,6 +18,8 @@ from app.data_sources.time_utils import as_utc
 
 logger = get_logger(__name__)
 
+# Lớp StockScraperProvider gom các thao tác như validate_symbol, get_historical_data, get_latest_data vào
+# cùng một kiểu đối tượng.
 class StockScraperProvider(StockDataProvider):
     """Scrape stock data from public websites - no API required."""
 
@@ -35,6 +37,7 @@ class StockScraperProvider(StockDataProvider):
         },
     }
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.source, self.session.
     def __init__(self, source: Literal["us", "vietnam"] = "us"):
         self.source = source
         self.session = requests.Session()
@@ -44,6 +47,7 @@ class StockScraperProvider(StockDataProvider):
             "Accept-Language": "en-US,en;q=0.5",
         })
 
+    # Hỏi nguồn về giá gần nhất của mã. Hàm trả về True khi nhận được bảng có ít nhất một dòng.
     def validate_symbol(self, symbol: str) -> bool:
         try:
             frame = self.get_latest_data(symbol)
@@ -100,6 +104,7 @@ class StockScraperProvider(StockDataProvider):
         
         # Parse response
         if "chart" not in data or "result" not in data["chart"]:
+            # Tra 'error' trong data.get('chart', {}). Nếu thiếu khóa, error nhận {}.
             error = data.get("chart", {}).get("error", {})
             raise DataSourceError(f"Yahoo Finance error: {error.get('description', 'Unknown')}")
         
@@ -110,6 +115,7 @@ class StockScraperProvider(StockDataProvider):
         result = result[0]
         timestamps = result["timestamp"]
         quote = result["indicators"]["quote"][0]
+        # Python xét 'adjclose' in result['indicators'] rồi chỉ tính nhánh được chọn để gán cho adj_close.
         adj_close = result["indicators"]["adjclose"][0]["adjclose"] if "adjclose" in result["indicators"] else quote["close"]
         
         records = []
@@ -130,12 +136,14 @@ class StockScraperProvider(StockDataProvider):
         
         frame = pd.DataFrame(records)
         frame["symbol"] = symbol
+        # Python xét yahoo_symbol.endswith('.VN') rồi chỉ tính nhánh được chọn để gán cho frame['source'].
         frame["source"] = "web_scraper_vn" if yahoo_symbol.endswith(".VN") else self.source_name
         frame["ingestion_time"] = pd.Timestamp.now(tz="UTC")
         frame = frame[OHLCV_COLUMNS].sort_values("timestamp").reset_index(drop=True)
         
         # Filter by date range - use tz_convert for timezone handling
         if start:
+            # Python xét pd.Timestamp(start).tzinfo rồi chỉ tính nhánh được chọn để gán cho start_ts.
             start_ts = pd.Timestamp(start).tz_convert("UTC") if pd.Timestamp(start).tzinfo else pd.Timestamp(start, tz="UTC")
             frame = frame[frame["timestamp"] >= start_ts]
         if end:
@@ -213,6 +221,7 @@ class StockScraperProvider(StockDataProvider):
         except requests.exceptions.RequestException as exc:
             raise DataSourceError(f"CafeF request failed: {exc}") from exc
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc).replace(tzinfo=None)  # Naive datetime
         start = end - pd.Timedelta(days=30)  # Last 30 days

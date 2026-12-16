@@ -48,6 +48,7 @@ SYMBOL = "AAPL"
 MODELS = ("linear_regression", "arima", "lstm")
 
 
+# Trả về 2 giá trị theo thứ tự holdout, future.
 def _split(points: list[dict]) -> tuple[list[dict], list[dict]]:
     """The hold-out rows and the future rows."""
     holdout = [p for p in points if p.get("actual") is not None]
@@ -55,6 +56,8 @@ def _split(points: list[dict]) -> tuple[list[dict], list[dict]]:
     return holdout, future
 
 
+# Kết quả là từ điển với các khóa như sessions, price_mean, model_deviation_pct_mean,
+# model_deviation_pct_max.
 def _measure_holdout(points: list[dict]) -> dict:
     """How straight is the model's ONE-STEP-LOOKING estimate?
 
@@ -104,6 +107,7 @@ def _measure_holdout(points: list[dict]) -> dict:
     }
 
 
+# Kết quả là từ điển với các khóa như horizon_sessions, start_price, end_price, total_move_pct.
 def _measure_future(points: list[dict]) -> dict | None:
     """The FORWARD path: the straight line the reader actually sees."""
     import numpy as np
@@ -120,6 +124,7 @@ def _measure_future(points: list[dict]) -> dict | None:
     fitted = slope * x + intercept
     residual = predicted - fitted
     total_var = float(((predicted - predicted.mean()) ** 2).sum())
+    # Python xét total_var > 1e-12 rồi chỉ tính nhánh được chọn để gán cho r2.
     r2 = 1.0 - float((residual ** 2).sum()) / total_var if total_var > 1e-12 else 1.0
     return {
         "horizon_sessions": int(predicted.size),
@@ -131,6 +136,7 @@ def _measure_future(points: list[dict]) -> dict | None:
     }
 
 
+# Vòng for lấy lần lượt từng phần tử trong MODELS và gán vào model để xử lý.
 def main() -> None:
     report: dict[str, dict] = {}
     for model in MODELS:
@@ -166,5 +172,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -35,6 +35,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+# Trong thân hàm có lời gọi logging.disable(logging.WARNING).
 def _train_one(symbol: str) -> tuple[str, float, str | None]:
     """Train one symbol. Returns (symbol, seconds, error)."""
     import logging
@@ -50,6 +51,7 @@ def _train_one(symbol: str) -> tuple[str, float, str | None]:
         return symbol, time.perf_counter() - started, str(exc)
 
 
+# Vòng for lấy lần lượt từng phần tử trong worker_counts và gán vào workers để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="lstm")
@@ -63,6 +65,8 @@ def main() -> int:
     from app.core.logging_config import setup_logging
 
     setup_logging()
+    # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.split(','). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     symbols = [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
     worker_counts = [int(w) for w in args.workers.split(",") if w.strip()]
 
@@ -75,6 +79,8 @@ def main() -> int:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(_train_one, batch))
         wall = time.perf_counter() - started
+        # Trong biểu thức tạo failures, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         failures = [r for r in results if r[2]]
         per_symbol = wall / len(results)
         print(
@@ -88,5 +94,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

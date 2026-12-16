@@ -19,9 +19,12 @@ from app.lakehouse.bronze import BronzeLayer
 logger = get_logger(__name__)
 
 
+# Lớp StockCrawler gom các thao tác như start, stop, add_callback vào cùng một kiểu đối tượng.
 class StockCrawler:
     """Background crawler that fetches and stores stock data continuously."""
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm self._running,
+    # self._thread, self._provider.
     def __init__(self):
         # Cờ điều khiển vòng lặp và tham chiếu đến luồng chạy nền.
         self._running = False
@@ -35,6 +38,7 @@ class StockCrawler:
         self._last_fetch: dict[str, datetime] = {}
         self._callbacks: list[Callable[[str, pd.DataFrame], None]] = []
 
+    # Trong thân hàm có lời gọi logger.info trong khối xử lý.
     def start(self):
         """Start the crawler in a background thread."""
         # Tránh tạo thêm luồng khi crawler đã chạy.
@@ -48,6 +52,7 @@ class StockCrawler:
         self._thread.start()
         logger.info(f"StockCrawler started for symbols: {self._symbols}, interval: {self._interval}s")
 
+    # Trong thân hàm có lời gọi logger.info('StockCrawler stopped').
     def stop(self):
         """Stop the crawler."""
         # Báo vòng lặp dừng và chờ tối đa 5 giây để luồng kết thúc.
@@ -56,6 +61,7 @@ class StockCrawler:
             self._thread.join(timeout=5)
         logger.info("StockCrawler stopped")
 
+    # Trong thân hàm có lời gọi self._callbacks.append(callback).
     def add_callback(self, callback: Callable[[str, pd.DataFrame], None]):
         """Register a callback to be called when new data arrives."""
         # Lưu hàm nhận hai đối số: mã chứng khoán và bảng dữ liệu.
@@ -130,12 +136,14 @@ class StockCrawler:
 
         return frame
 
+    # Chuyển kết quả của self._last_fetch.copy về nơi gọi hàm.
     @property
     def last_fetch_times(self) -> dict[str, datetime]:
         """Return dict of symbol -> last fetch time."""
         # Trả về bản sao để thay đổi bên ngoài không sửa trực tiếp trạng thái nội bộ.
         return self._last_fetch.copy()
 
+    # Lấy giá trị self._running làm kết quả.
     @property
     def is_running(self) -> bool:
         # Trả về cờ điều khiển, không kiểm tra trực tiếp trạng thái luồng.
@@ -146,6 +154,7 @@ class StockCrawler:
 _crawler: StockCrawler | None = None
 
 
+# Biến _crawler giữ kết quả được chuyển về nơi gọi.
 def get_crawler() -> StockCrawler:
     """Get or create the global crawler instance."""
     global _crawler
@@ -154,6 +163,7 @@ def get_crawler() -> StockCrawler:
     return _crawler
 
 
+# Ở nhánh có return, biến crawler giữ kết quả được chuyển về nơi gọi.
 def start_crawler():
     """Start the global crawler if enabled."""
     # Chỉ khởi động crawler dùng chung khi cấu hình cho phép.
@@ -164,6 +174,7 @@ def start_crawler():
     return None
 
 
+# Dừng tiến trình thu thập đang được quản lý và bỏ tham chiếu để có thể khởi tạo lại.
 def stop_crawler():
     """Stop the global crawler."""
     global _crawler

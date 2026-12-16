@@ -40,14 +40,17 @@ from app.services.forecast_scoring import score_forecast  # noqa: E402
 from scripts.audit_forecast_direction import _recompute  # noqa: E402
 
 
+# class tạo kiểu đối tượng _FakeForecast với các thuộc tính và thao tác được khai báo bên dưới.
 class _FakeForecast:
     """The minimum surface `score_forecast` reads off a forecast row."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.predicted_close, self.reference_close.
     def __init__(self, predicted_close: float, reference_close: float | None) -> None:
         self.predicted_close = predicted_close
         self.reference_close = reference_close
 
 
+# Bài kiểm thử yêu cầu result['error_pct'] bằng pytest.approx((110.0 - 105.0) / 100.0).
 def test_error_is_computed_from_two_stored_numbers() -> None:
     """The error is the difference between the forecast and the real close."""
     forecast = _FakeForecast(predicted_close=110.0, reference_close=100.0)
@@ -60,6 +63,7 @@ def test_error_is_computed_from_two_stored_numbers() -> None:
     assert result["error_pct"] == pytest.approx((110.0 - 105.0) / 100.0)
 
 
+# Bài kiểm thử yêu cầu result['direction_correct'] bằng 1.
 def test_direction_is_measured_from_the_reference_close() -> None:
     """A forecast that rose while the market fell is a direction miss."""
     forecast = _FakeForecast(predicted_close=110.0, reference_close=100.0)
@@ -71,6 +75,7 @@ def test_direction_is_measured_from_the_reference_close() -> None:
     assert result["direction_correct"] == 1
 
 
+# Bài kiểm thử yêu cầu _recompute(100.0, 100.0, 100.0) trỏ đến đúng đối tượng None.
 def test_consecutive_chart_moves_are_not_the_direction_verdict() -> None:
     """Chart 10→11 can reverse while each row is still scored vs its own prior close."""
     day10 = score_forecast(_FakeForecast(105.87, 105.49), actual_close=103.18)
@@ -84,6 +89,7 @@ def test_consecutive_chart_moves_are_not_the_direction_verdict() -> None:
     assert _recompute(100.0, 100.0, 100.0) is None
 
 
+# Bài kiểm thử yêu cầu result['direction_correct'] trỏ đến đúng đối tượng None.
 def test_direction_is_undefined_without_a_reference() -> None:
     """Without a starting price, a move has no direction to compare."""
     forecast = _FakeForecast(predicted_close=110.0, reference_close=None)
@@ -94,6 +100,7 @@ def test_direction_is_undefined_without_a_reference() -> None:
     assert result["direction_correct"] is None
 
 
+# Bài kiểm thử yêu cầu result['direction_correct'] trỏ đến đúng đối tượng None.
 def test_a_flat_session_is_not_counted_as_a_miss() -> None:
     """Neither the forecast nor the market moved, so there is no verdict."""
     forecast = _FakeForecast(predicted_close=100.0, reference_close=100.0)
@@ -101,6 +108,8 @@ def test_a_flat_session_is_not_counted_as_a_miss() -> None:
     assert result["direction_correct"] is None
 
 
+# assert yêu cầu điều kiện row.actual_close is None and row.scored_at is None đúng để phép kiểm tra này
+# đạt.
 def test_a_forecast_with_a_missing_session_stays_unscored(isolated_repository, monkeypatch) -> None:
     """A target session that is not in Gold must not receive a score."""
     from datetime import date
@@ -118,6 +127,7 @@ def test_a_forecast_with_a_missing_session_stays_unscored(isolated_repository, m
     assert row.actual_close is None and row.scored_at is None
 
 
+# Bài kiểm thử yêu cầu matching[0].actual_close bằng before.
 def test_a_forecast_rerun_keeps_the_score() -> None:
     """Re-running the forecast must not erase a computed outcome."""
     if not check_database_connection():
@@ -165,6 +175,7 @@ def test_a_forecast_rerun_keeps_the_score() -> None:
         session.close()
 
 
+# Trong thân hàm có lời gọi engine.dispose().
 @pytest.fixture
 def isolated_repository():
     """Publication tests must not edit forecasts in the live ledger."""
@@ -182,6 +193,7 @@ def isolated_repository():
     engine.dispose()
 
 
+# Kết quả là từ điển với các khóa như symbol, model_name, target_session, reference_close.
 def _publication(**changes):
     from datetime import date
     return {"symbol": "AAPL", "model_name": "linear_regression",
@@ -189,18 +201,21 @@ def _publication(**changes):
             "predicted_close": 110., "source": "manual_api", **changes}
 
 
+# Bài kiểm thử yêu cầu row.actual_close bằng 105.0.
 def test_staleness_survives_a_forecast_rerun(isolated_repository) -> None:
     """Scored publication metadata cannot be rewritten by a retried batch."""
     repository = isolated_repository
     row = repository.upsert(_publication(data_staleness_days=0))
     repository.score({"symbol": row.symbol, "model_name": row.model_name,
                       "target_session": row.target_session, "actual_close": 105.})
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh ValueError.
     with pytest.raises(ValueError, match="immutable"):
         repository.upsert(_publication(data_staleness_days=3))
     assert row.data_staleness_days == 0
     assert row.actual_close == 105.
 
 
+# Bài kiểm thử yêu cầu revision.payload['predicted_close'] bằng 110.0.
 def test_a_forecast_revision_moves_the_publication_time(isolated_repository) -> None:
     """A changed unscored forecast records a new issue time and archives the old one."""
     from datetime import datetime
@@ -218,6 +233,7 @@ def test_a_forecast_revision_moves_the_publication_time(isolated_repository) -> 
     assert revision.payload["predicted_close"] == 110.
 
 
+# Bài kiểm thử yêu cầu row.data_staleness_days trỏ đến đúng đối tượng None.
 def test_staleness_is_none_when_it_was_not_measured(isolated_repository) -> None:
     """Unknown freshness must stay distinct from measured zero lag."""
     row = isolated_repository.upsert(_publication())

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+# Trong thân hàm có lời gọi setLevel(logging.ERROR).
 def repair_one(task: tuple[str, str, str, int]) -> dict:
     phase, symbol, model_name, history_sessions = task
     logging.getLogger().setLevel(logging.ERROR)
@@ -49,6 +50,7 @@ def repair_one(task: tuple[str, str, str, int]) -> dict:
 
         logging.getLogger().setLevel(logging.ERROR)
         frame = GoldLayer(storage=storage).read(symbol)
+        # Python xét model_name == 'linear_regression' rồi chỉ tính nhánh được chọn để gán cho minimum.
         minimum = 100 if model_name == "linear_regression" else 300
         if frame.empty or len(frame) < minimum:
             return {"symbol": symbol, "model": model_name, "phase": phase, "status": "skipped", "reason": f"Fewer than {minimum} historical rows"}
@@ -56,6 +58,7 @@ def repair_one(task: tuple[str, str, str, int]) -> dict:
         age = (datetime.now(timezone.utc).date() - newest.date()).days
         if age > 10:
             return {"symbol": symbol, "model": model_name, "phase": phase, "status": "skipped", "reason": f"Historical listing: latest data {newest.date()}, {age} calendar days old"}
+        # Python xét model_name == 'lstm' rồi chỉ tính nhánh được chọn để gán cho parameters.
         parameters = {"epochs": 8} if model_name == "lstm" else {}
         if history_sessions:
             parameters["history_sessions"] = history_sessions
@@ -65,6 +68,7 @@ def repair_one(task: tuple[str, str, str, int]) -> dict:
         return {"symbol": symbol, "model": model_name, "phase": phase, "status": "failed", "reason": str(exc)}
 
 
+# Vòng for lấy lần lượt từng phần tử trong list(remaining) và gán vào symbol để xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=["gold", "models"], required=True)
@@ -95,11 +99,14 @@ def main() -> None:
     results = []
     if args.resume and args.output.exists():
         results = json.loads(args.output.read_text(encoding="utf-8")).get("results", [])
+    # Trong biểu thức tạo complete, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     complete = {r["symbol"] for r in results if r["status"] in ("repaired", "skipped")}
     tasks = [(args.phase, symbol, args.model, args.history_sessions) for symbol in symbols if symbol not in complete]
     started = time.monotonic()
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
+    # Trong thân hàm có lời gọi temp.replace(args.output).
     def save() -> None:
         report = {"phase": args.phase, "model": args.model, "updated_at_utc": datetime.now(timezone.utc).isoformat(), "total": len(symbols), "results": results}
         temp = args.output.with_suffix(".tmp")
@@ -108,6 +115,7 @@ def main() -> None:
 
     print(json.dumps({"phase": args.phase, "tasks": len(tasks), "model": args.model}), flush=True)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        # Trong biểu thức tạo remaining, task lần lượt nhận từng phần tử của tasks.
         remaining = {task[1]: task for task in tasks}
         pending = {}
         while remaining or pending:
@@ -117,6 +125,8 @@ def main() -> None:
                     upstream = json.loads(args.follow_gold_report.read_text(encoding="utf-8"))
                 except (FileNotFoundError, json.JSONDecodeError):
                     upstream = {"results": []}
+                # Trong biểu thức tạo ready, r lần lượt nhận từng phần tử của upstream['results']. Phần if
+                # giữ lại các phần tử thỏa điều kiện.
                 ready = {r["symbol"] for r in upstream["results"] if r["status"] == "repaired"}
                 if len(upstream["results"]) >= upstream.get("total", float("inf")):
                     for symbol in list(remaining):
@@ -147,5 +157,6 @@ def main() -> None:
     print(json.dumps({"status": dict(Counter(r["status"] for r in results)), "report": str(args.output)}), flush=True)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -18,6 +18,7 @@ MAX_WINDOWS = 12
 MIN_TRAIN = 100
 
 
+# Biến paths giữ kết quả được chuyển về nơi gọi.
 def _paths(history, columns):
     """Both fits use the same origins and labels that have matured by the cutoff."""
     close = history["close"]
@@ -41,6 +42,7 @@ def _paths(history, columns):
     return paths
 
 
+# Trả về 2 giá trị theo thứ tự versions, unavailable.
 def _add_saved_paths(symbol, gold, windows):
     """Replay frozen evaluation models only after their validation and training cutoffs."""
     versions = {}
@@ -69,6 +71,7 @@ def _add_saved_paths(symbol, gold, windows):
                     seen = origin
                 else:
                     points = forecast_ahead(model, history, name, HORIZON, calendar_floor=origin.date())
+                    # Trong biểu thức tạo values, p lần lượt nhận từng phần tử của points.
                     values = [p["predicted"] for p in points]
                 if len(values) != HORIZON or any(is_impossible_price(v, window["anchor"]) for v in values):
                     raise PredictionError("Đường dự báo chứa giá không hợp lệ.")
@@ -81,6 +84,7 @@ def _add_saved_paths(symbol, gold, windows):
     return versions, unavailable
 
 
+# Biến scores giữ kết quả được chuyển về nơi gọi.
 def _summary(windows):
     scores = []
     if not windows:
@@ -101,9 +105,11 @@ def _summary(windows):
     return scores
 
 
+# Kết quả là từ điển với các khóa như model_versions, unavailable_models, symbol, horizon.
 def path_replay(symbol: str, version: str | None = None) -> dict:
     symbol = require_supported_symbol(symbol.upper())
     layer = GoldLayer()
+    # Python xét version rồi chỉ tính nhánh được chọn để gán cho gold.
     gold = layer.read_version(symbol, version) if version else layer.read(symbol)
     if gold.empty:
         raise PredictionError(f"Chưa có dữ liệu Gold cho {symbol}.")
@@ -113,6 +119,8 @@ def path_replay(symbol: str, version: str | None = None) -> dict:
     if gold["timestamp"].duplicated().any() or not np.isfinite(close).all() or np.any(close <= 0):
         raise PredictionError("Gold có phiên trùng hoặc giá đóng cửa không hợp lệ.")
     _reject_contaminated_history(symbol, gold)
+    # Trong biểu thức tạo columns, col lần lượt nhận từng phần tử của LINEAR_REGRESSION_FEATURES. Phần if
+    # giữ lại các phần tử thỏa điều kiện.
     columns = [col for col in LINEAR_REGRESSION_FEATURES if col in gold]
     windows = []
     skipped = []
@@ -141,6 +149,7 @@ def path_replay(symbol: str, version: str | None = None) -> dict:
         latest_reason = str(exc)
 
     comparison = windows + ([latest] if latest else [])
+    # Python xét comparison rồi chỉ tính nhánh được chọn để gán cho (versions, unavailable).
     versions, unavailable = _add_saved_paths(symbol, gold, comparison) if comparison else ({}, {})
     return {"model_versions": versions, "unavailable_models": unavailable, "symbol": symbol, "horizon": HORIZON, "data_version": data_version, "windows": windows,
             "latest": latest, "latest_reason": latest_reason, "skipped": skipped, "scores": _summary(windows)}

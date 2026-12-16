@@ -43,6 +43,7 @@ CHROME_CANDIDATES = [
 SHAPE_ORDER = ["price line", "stem", "baseline"]
 
 
+# Vòng for lấy lần lượt từng phần tử trong CHROME_CANDIDATES và gán vào candidate để xử lý.
 def find_chrome() -> Path | None:
     for candidate in CHROME_CANDIDATES:
         if candidate.exists():
@@ -50,12 +51,14 @@ def find_chrome() -> Path | None:
     return None
 
 
+# Chuyển kết quả của re.findall về nơi gọi hàm.
 def component_paths() -> list[str]:
     """The `d="..."` of every path in the React component, in order."""
     source = COMPONENT.read_text(encoding="utf-8")
     return re.findall(r'<path d="([^"]+)"', source)
 
 
+# Trả về 3 giá trị theo thứ tự float(match.group(1)), float(match.group(2)), float(match.group(3)).
 def component_dot() -> tuple[float, float, float]:
     """The (cx, cy, r) of the filled circle in the React component."""
     source = COMPONENT.read_text(encoding="utf-8")
@@ -67,12 +70,14 @@ def component_dot() -> tuple[float, float, float]:
     return (float(match.group(1)), float(match.group(2)), float(match.group(3)))
 
 
+# Chuyển kết quả của re.findall về nơi gọi hàm.
 def favicon_paths() -> list[str]:
     """The `d="..."` of every path in the favicon, in order."""
     source = FAVICON.read_text(encoding="utf-8")
     return re.findall(r'<path d="([^"]+)"', source)
 
 
+# Biến points giữ kết quả được chuyển về nơi gọi.
 def normalise(path: str, scale: float, dx: float = 0.0, dy: float = 0.0) -> list[tuple[float, float]]:
     """Turn a path `d` into points, scaled and translated into one space."""
     numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", path)]
@@ -84,6 +89,7 @@ def normalise(path: str, scale: float, dx: float = 0.0, dy: float = 0.0) -> list
     return points
 
 
+# Biến problems giữ kết quả được chuyển về nơi gọi.
 def check_geometry() -> list[str]:
     """Return a list of problems. Empty means the mark is fine."""
     problems: list[str] = []
@@ -132,6 +138,7 @@ def check_geometry() -> list[str]:
     return problems
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def render_favicon(chrome: Path) -> Path:
     """Screenshot the favicon at 32px and 256px, the two sizes that matter."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -161,6 +168,8 @@ def render_favicon(chrome: Path) -> Path:
     return out
 
 
+# Vòng for lấy lần lượt từng phần tử trong zip(SHAPE_ORDER, component_paths()) và gán vào (name, path) để
+# xử lý.
 def main() -> int:
     problems = check_geometry()
 
@@ -194,5 +203,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

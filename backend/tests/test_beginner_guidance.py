@@ -1,9 +1,11 @@
 import pytest
 
 from app.agent import agent
+from app.agent.conversation import today_vn
 from app.api.v1.endpoints import health
 
 
+# Bài kiểm thử yêu cầu expected nằm trong result['assistant_message'].
 @pytest.mark.parametrize(("question", "expected"), [
     ("RSI là gì?", "0–100"),
     ("RSI 54,24 của AAPL có nghĩa là gì?", "54,24 nằm trong vùng trung tính"),
@@ -25,11 +27,16 @@ def test_local_glossary(monkeypatch, question, expected):
     assert expected in result["assistant_message"]
 
 
+# Bài kiểm thử yêu cầu result['tool_count'] bằng 2.
 @pytest.mark.parametrize("question", ["RSI gần nhất của AAPL là bao nhiêu?", "Giải thích RSI của AAPL"])
 def test_indicator_question_uses_market_tools(monkeypatch, question):
+    # Bài kiểm thử yêu cầu args['symbol'] bằng 'AAPL'.
     def fake_tool(name, args):
         assert args["symbol"] == "AAPL"
-        return {"symbol": "AAPL", "last_close": 100} if name == "query_stock_data" else {"rsi": 54.23948}
+        common = {"symbol": "AAPL", "latest_session": today_vn().isoformat()}
+        if name == "query_stock_data":
+            return {**common, "last_close": 100, "volume": 500}
+        return {**common, "rsi": 54.23948}
 
     monkeypatch.setattr(agent, "execute_tool", fake_tool)
     result = agent.StockAnalysisAgent().reply(question, "FPT")
@@ -38,6 +45,7 @@ def test_indicator_question_uses_market_tools(monkeypatch, question):
     assert result["tool_count"] == 2
 
 
+# Bài kiểm thử yêu cầu health._layer_counts_snapshot() bằng (empty, 'ready').
 def test_pending_counts_are_distinct_from_empty_layers(monkeypatch):
     empty = dict(bronze=0, silver=0, gold=0)
     monkeypatch.setattr(health, "_schedule_refresh", lambda: None)

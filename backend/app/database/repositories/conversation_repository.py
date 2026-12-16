@@ -25,9 +25,12 @@ def _truncate(text: str, limit: int) -> str:
     return f"{cut}…"
 
 
+# Lớp ConversationRepository gom các thao tác như create, list_by_session, recent_ids vào cùng một kiểu
+# đối tượng.
 class ConversationRepository:
     """CRUD operations for agent_conversations."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session, self.owner.
     def __init__(self, session: Session, owner: str) -> None:
         self.session = session
         self.owner = owner
@@ -68,6 +71,27 @@ class ConversationRepository:
         )
         return list(self.session.scalars(stmt).all())
 
+    # Chuyển kết quả của limit về nơi gọi hàm.
+    def _recent(self, session_id, *columns):
+        return (
+            select(*columns)
+            .where(AgentConversation.owner_hash == self.owner, AgentConversation.session_id == session_id)
+            .order_by(AgentConversation.created_at.desc(), AgentConversation.id.desc())
+            .limit(4)
+        )
+
+    # Chuyển kết quả của list về nơi gọi hàm.
+    def recent_ids(self, session_id):
+        return list(self.session.scalars(self._recent(session_id, AgentConversation.id)))
+
+    # Chuyển kết quả của all về nơi gọi hàm.
+    def recent_tools(self, session_id, ids=None):
+        stmt = self._recent(session_id, AgentConversation.id, AgentConversation.tool_name,
+                            AgentConversation.tool_arguments)
+        if ids is not None:
+            stmt = stmt.where(AgentConversation.id.in_(ids))
+        return self.session.execute(stmt).all()
+
     # Gom các mục trò chuyện thành danh sách phiên.
     def list_sessions(self, limit: int = 100) -> list[dict[str, Any]]:
         """Summarise every chat session, newest activity first.
@@ -102,6 +126,7 @@ class ConversationRepository:
         # Fetch the first message of each session in one extra query rather
         # than one query per session (N+1). The list is small, but the
         # pattern matters: this endpoint is called on every page load.
+        # Trong biểu thức tạo session_ids, row lần lượt nhận từng phần tử của rows.
         session_ids = [row.session_id for row in rows]
         first_messages: dict[str, str] = {}
         for session_id in session_ids:
@@ -134,6 +159,7 @@ class ConversationRepository:
         self.session.flush()
         return int(result.rowcount or 0)
 
+    # Đổi result.rowcount or 0 sang số nguyên rồi trả về.
     def delete_message(self, message_id: int) -> int:
         """Delete one single turn. Returns the number of rows removed."""
         stmt = delete(AgentConversation).where(AgentConversation.owner_hash == self.owner, AgentConversation.id == message_id)

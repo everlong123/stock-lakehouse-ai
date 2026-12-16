@@ -12,6 +12,7 @@ from app.services import quality_gate_service as service
 from scripts import run_scheduled_job as scheduled
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi HTTPException như dự kiến.
 def test_read_cannot_trigger_expensive_batch(monkeypatch):
     runner = Mock()
     monkeypatch.setattr(service, "run_and_persist", runner)
@@ -20,6 +21,7 @@ def test_read_cannot_trigger_expensive_batch(monkeypatch):
     runner.assert_not_called()
 
 
+# assert yêu cầu điều kiện not storage.mock_calls đúng để phép kiểm tra này đạt.
 def test_manual_sample_never_replaces_universe_or_advances_rotation(monkeypatch):
     storage = Mock()
     monkeypatch.setattr(service, "_quality_storage", lambda: storage)
@@ -32,6 +34,7 @@ def test_manual_sample_never_replaces_universe_or_advances_rotation(monkeypatch)
     assert not storage.mock_calls
 
 
+# Bài kiểm thử yêu cầu service.ROTATION_KEY nằm ngoài keys.
 def test_failed_snapshot_write_never_advances_rotation(monkeypatch):
     store = Mock()
     store.exists.return_value = False
@@ -39,6 +42,7 @@ def test_failed_snapshot_write_never_advances_rotation(monkeypatch):
     store.write_json.side_effect = [None, OSError("write failed")]
     monkeypatch.setattr(service, "_quality_storage", lambda: store)
     monkeypatch.setattr(service, "run_gate", lambda **kw: gate.QualityGateReport(provider_batch=["AAPL"]))
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh OSError.
     with pytest.raises(OSError):
         service.run_and_persist()
     keys = [call.args[1] for call in store.write_json.call_args_list]
@@ -46,6 +50,7 @@ def test_failed_snapshot_write_never_advances_rotation(monkeypatch):
     assert service.ROTATION_KEY not in keys
 
 
+# Bài kiểm thử yêu cầu health._quality_gate_status()['status'] bằng verdict.
 @pytest.mark.parametrize("verdict", ["failed", "unavailable"])
 def test_api_preserves_gate_severity(monkeypatch, verdict):
     monkeypatch.setattr(service, "read_latest", lambda: {
@@ -54,6 +59,7 @@ def test_api_preserves_gate_severity(monkeypatch, verdict):
     assert health._quality_gate_status()["status"] == verdict
 
 
+# Bài kiểm thử yêu cầu result.details['unverified_symbols'] bằng ['AAPL'].
 def test_provider_outage_is_not_a_warning(monkeypatch):
     provider = Mock()
     provider.get_historical_data.side_effect = TimeoutError
@@ -63,6 +69,7 @@ def test_provider_outage_is_not_a_warning(monkeypatch):
     assert result.details["unverified_symbols"] == ["AAPL"]
 
 
+# Bài kiểm thử yêu cầu (result.checked, result.failed) bằng (1, 1).
 def test_same_price_elsewhere_cannot_excuse_wrong_session(monkeypatch):
     provider = Mock()
     provider.get_historical_data.return_value = pd.DataFrame({
@@ -78,6 +85,7 @@ def test_same_price_elsewhere_cannot_excuse_wrong_session(monkeypatch):
     assert result.details["mismatch_sessions"] == result.details["exact_sessions"] == 1
 
 
+# Bài kiểm thử yêu cầu scheduled.main(['eod']) bằng 1.
 def test_worker_refuses_ephemeral_store(monkeypatch):
     monkeypatch.setattr(health.settings, "storage_backend", "minio")
     monkeypatch.setattr("app.lakehouse.storage_factory.get_storage_backend",
@@ -90,6 +98,7 @@ def test_worker_refuses_ephemeral_store(monkeypatch):
     runner.assert_not_called()
 
 
+# Bài kiểm thử yêu cầu status['airflow'] trỏ đến đúng đối tượng None.
 def test_cached_client_is_not_evidence_of_connectivity(monkeypatch):
     client = SimpleNamespace(backend_name="minio", health=lambda: {"available": False})
     monkeypatch.setattr(health, "get_storage_backend", lambda: client)
@@ -103,6 +112,7 @@ def test_cached_client_is_not_evidence_of_connectivity(monkeypatch):
     assert status["airflow"] is None
 
 
+# Bài kiểm thử yêu cầu service.run_and_persist()['verdict'] bằng 'unavailable'.
 def test_no_provider_coverage_keeps_same_rotation(monkeypatch):
     store = Mock()
     store.exists.return_value = False
@@ -114,6 +124,7 @@ def test_no_provider_coverage_keeps_same_rotation(monkeypatch):
     assert [call.args[1] for call in store.write_json.call_args_list][-1] == service.LATEST_KEY
 
 
+# Bài kiểm thử yêu cầu health._quality_gate_status()['status'] bằng 'unavailable'.
 def test_unavailable_and_failed_checks_match_the_stored_verdict(monkeypatch):
     monkeypatch.setattr(service, "read_latest", lambda: {
         "verdict": "unavailable",
@@ -122,6 +133,7 @@ def test_unavailable_and_failed_checks_match_the_stored_verdict(monkeypatch):
     assert health._quality_gate_status()["status"] == "unavailable"
 
 
+# Bài kiểm thử yêu cầu service.summary()['airflow_run_id'] trỏ đến đúng đối tượng None.
 def test_airflow_run_id_survives_roundtrip_and_manual_check_clears_it(monkeypatch):
     store = Mock()
     objects = {}
@@ -139,6 +151,8 @@ def test_airflow_run_id_survives_roundtrip_and_manual_check_clears_it(monkeypatc
     assert service.summary()["airflow_run_id"] is None
 
 
+# assert yêu cầu điều kiện result['verdict'] == result['checks']['gate']['status'] == 'unavailable' đúng
+# để phép kiểm tra này đạt.
 def test_crashed_audit_is_unavailable(monkeypatch):
     monkeypatch.setattr(service, "run_gate", Mock(side_effect=OSError("unreadable")))
     result = service.run_and_persist(symbols=["AAPL"])

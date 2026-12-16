@@ -11,6 +11,7 @@ lines = DOC.read_text(encoding="utf-8").split("\n")
 problems = []
 
 
+# Chuyển kết quả của len về nơi gọi hàm.
 def pipe_count(text: str) -> int:
     """Count table separators, ignoring the escaped pipes inside LaTeX.
 
@@ -20,6 +21,7 @@ def pipe_count(text: str) -> int:
     return len(re.findall(r"(?<!\\)\|", text))
 
 
+# Biến inside giữ kết quả được chuyển về nơi gọi.
 def fenced_line_numbers() -> set[int]:
     """Line numbers that sit inside a fenced code block."""
     inside: set[int] = set()

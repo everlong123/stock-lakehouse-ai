@@ -1,3 +1,7 @@
+import { Details } from "@/components/common/Details";
+import { PriceMovement } from "@/components/common/PriceMovement";
+import { Link } from "react-router-dom";
+import { GoldContext } from "@/components/forecasting/GoldContext";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { fetchDashboard } from "@/api/agent";
@@ -46,6 +50,7 @@ import { resampleSolidBars, type BarInterval, type SolidBar } from "@/utils/resa
  * later, behind a skeleton. The library itself is downloaded once and
  * cached by the browser, so this costs nothing on the second visit.
  */
+// lazy trì hoãn việc nạp mã của PriceAreaChart cho tới khi React cần hiển thị thành phần này.
 const PriceAreaChart = lazy(() =>
   import("@/components/charts/DashboardCharts").then((m) => ({ default: m.PriceAreaChart })),
 );
@@ -80,10 +85,13 @@ const PublishedForecastComparison = lazy(() =>
 );
 
 /** Which reading of the symbol the reader is looking at. */
+// Dấu | liệt kê các giá trị hợp lệ của ViewId. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 type ViewId = "overview" | "analysis" | "forecast" | "activity";
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Trang tổng quan của mã đang chọn. Khoảng thời gian và loại biểu đồ quyết định cách trình bày chuỗi
+// giá.
 export function DashboardPage() {
   // Lấy mã chứng khoán và ngôn ngữ đang chọn.
   const { symbol } = useMarket();
@@ -93,6 +101,8 @@ export function DashboardPage() {
   // Granularity of the drawn bars. The lakehouse only stores daily bars, so
   // the weekly and monthly series are folded from the daily ones on the
   // client - see `utils/resample`.
+  // useState trả về một cặp. barInterval là giá trị của lần hiển thị hiện tại, setBarInterval yêu cầu
+  // React cập nhật giá trị và vẽ lại giao diện.
   const [barInterval, setBarInterval] = useState<BarInterval>("1d");
   // Line or candles. Both read the same bars; they answer different
   // questions, so the reader picks.
@@ -115,6 +125,7 @@ export function DashboardPage() {
   // exact window.
   // Dùng phiên mới nhất làm mốc tính ngày bắt đầu truy vấn.
   const [anchorMs, setAnchorMs] = useState<number | null>(null);
+  // useMemo giữ lại kết quả tính startDate giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const startDate = useMemo(() => rangeStartDate(range, anchorMs), [range, anchorMs]);
 
   // Tải dữ liệu của mã theo khoảng thời gian đã chọn.
@@ -141,6 +152,8 @@ export function DashboardPage() {
     staleTime: 60_000,
   });
 
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     const candles = (query.data?.candles as { timestamp?: string }[] | undefined) ?? [];
     const last = candles[candles.length - 1];
@@ -221,6 +234,8 @@ export function DashboardPage() {
   // Lấy phiên mới nhất và phiên trước để tính giá và mức thay đổi.
   const lastBar = candles.at(-1);
   const lastClose = lastBar?.close ?? (isUsableNumber(data.current_price) ? data.current_price : null);
+  // Toán tử ?? dùng null khi candles.at(-2)?.close có giá trị null hoặc undefined. Các giá trị như 0
+  // vẫn được giữ.
   const prevClose = candles.at(-2)?.close ?? null;
   // The quote currency of this symbol. Prices in the lakehouse are unitless,
   // so the unit has to come from the backend rather than being assumed.
@@ -290,27 +305,20 @@ export function DashboardPage() {
     {
       id: "overview" as ViewId,
       label: locale === "vi" ? "Biểu đồ giá" : "Price chart",
-      hint: `${rangedDaily.length.toLocaleString("en-US")} ${locale === "vi" ? "phiên" : "sessions"}`,
+
     },
     {
       id: "analysis" as ViewId,
-      label: locale === "vi" ? "Chỉ báo nhanh" : "Indicator summary",
-      hint: locale === "vi" ? "Xu hướng và RSI" : "Trend and RSI",
+      label: locale === "vi" ? "Xu hướng nhanh" : "Trend summary",
     },
     {
       id: "forecast" as ViewId,
       label: locale === "vi" ? "Dự báo đã lưu" : "Saved forecasts",
-      hint:
-        publishedCount > 0
-          ? `${publishedCount} ${locale === "vi" ? "mô hình" : "models"}`
-          : locale === "vi"
-            ? "chưa có"
-            : "none",
     },
     {
       id: "activity" as ViewId,
       label: locale === "vi" ? "Cập nhật dữ liệu" : "Data updates",
-      hint: locale === "vi" ? "Xử lý và huấn luyện" : "Pipeline & models",
+
     },
   ];
 
@@ -354,7 +362,8 @@ export function DashboardPage() {
         forecast, watchlist). The chart column is wider because a chart
         squeezed into a third of the width is not readable.
       */}
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <div className="min-w-0 space-y-8">
           {tab === "overview" ? (
             <>
@@ -365,13 +374,10 @@ export function DashboardPage() {
                     <h2 className="section-title">
                       {locale === "vi" ? "Diễn biến giá" : "Price history"}
                     </h2>
-                    <p className="section-sub">
-                      {locale === "vi"
-                        ? "Đường liền thể hiện giá đóng cửa cuối mỗi kỳ."
-                        : "The line is the closing price, read straight from the Gold layer."}
-                    </p>
+
                   </div>
                 </div>
+                <div className="mb-3"><PriceMovement points={rangedDaily} /></div>
                 <ChartTimeControls
                   barInterval={barInterval}
                   onBarIntervalChange={setBarInterval}
@@ -407,21 +413,7 @@ export function DashboardPage() {
                 </div>
               </section>
 
-              {/* Volume, under the price chart — the same window, the same
-                  grouping, so the two read as one figure. */}
-              <section>
-                <div className="section-head">
-                  <div>
-                    <h2 className="section-title">
-                      {locale === "vi" ? "Khối lượng giao dịch" : "Volume"}
-                    </h2>
-                    <p className="section-sub">
-                      {locale === "vi"
-                        ? "Cùng cách gộp và khoảng xem của biểu đồ giá."
-                        : "The same grouping and date range as the price chart."}
-                    </p>
-                  </div>
-                </div>
+              <Details title={locale === "vi" ? "Xem khối lượng giao dịch" : "Trading volume"}>
                 <div className="h-48 pt-4">
                   {rangedCandles.length ? (
                     <Suspense fallback={<Loading variant="skeleton" className="h-48" />}>
@@ -431,7 +423,7 @@ export function DashboardPage() {
                     <EmptyState message={locale === "vi" ? "Không có khối lượng." : "No volume data."} />
                   )}
                 </div>
-              </section>
+              </Details>
             </>
           ) : null}
 
@@ -461,16 +453,13 @@ export function DashboardPage() {
 
           {tab === "activity" ? (
             <section>
+              <GoldContext symbol={symbol} />
               <div className="section-head">
                 <div>
                   <h2 className="section-title">
-                    {locale === "vi" ? "Chi tiết phân tích" : "Analysis details"}
+                    {locale === "vi" ? "Lần xử lý gần nhất" : "Latest data processing run"}
                   </h2>
-                  <p className="section-sub">
-                    {locale === "vi"
-                      ? "Những gì đã chạy trong pipeline gần nhất."
-                      : "What the last pipeline run actually produced."}
-                  </p>
+
                 </div>
               </div>
               <div className="metric-grid grid-cols-2">
@@ -494,30 +483,42 @@ export function DashboardPage() {
           ) : null}
         </div>
 
-        <aside className="min-w-0 space-y-8 xl:border-l xl:border-hairline xl:pl-8">
-          {/* The statistics: read down a column, compared against each
-              other — which is why they are rows and not cards. */}
+        <aside className="min-w-0 space-y-6 lg:border-l lg:border-hairline lg:pl-8">
+          <nav aria-label={locale === "vi" ? "Khám phá Anchor" : "Explore Anchor"}>
+            <h2 className="section-title">{locale === "vi" ? "Bạn muốn tìm hiểu gì?" : "Explore Anchor"}</h2>
+            <div className="mt-3 divide-y divide-hairline">
+              {[
+                ["/system", "Dữ liệu được xử lý thế nào?", "How is the data processed?"],
+                ["/forecast", "Dự báo có sát giá thật?", "How accurate were forecasts?"],
+                ["/backtesting", "Thử giao dịch với dữ liệu cũ", "Simulate past trades"],
+                ["/agent", "Hỏi trợ lý về " + symbol, "Ask about " + symbol],
+              ].map(([to, vi, en]) => (
+                <Link key={to} to={to} className="flex items-center justify-between gap-3 py-3 text-body text-primary hover:underline">
+                  {locale === "vi" ? vi : en}<span aria-hidden>→</span>
+                </Link>
+              ))}
+            </div>
+          </nav>
+          <div>
+          <Details title={locale === "vi" ? "Thống kê " + symbol : symbol + " statistics"}>
           <KeyStatistics
             title={locale === "vi" ? "Chỉ số chính" : "Key statistics"}
             stats={keyStats}
           />
-
+          </Details>
+          <Details title={locale === "vi" ? "Danh sách theo dõi" : "Watchlist"}>
+            <LakehouseWatchlist />
+          </Details>
+          </div>
+          {tab === "forecast" && <>
           <NextSessionCard
             forecast={(data.next_session_forecast as NextSessionForecast | null) ?? null}
             currency={currency}
             modelCount={publishedCount}
-            historicalMae={
-              typeof data.forecast_model_mae === "number" ? data.forecast_model_mae : null
-            }
-            historicalDirectionalAccuracy={
-              typeof data.forecast_model_directional_accuracy === "number"
-                ? data.forecast_model_directional_accuracy
-                : null
-            }
           />
 
           <ForecastVerification symbol={symbol} currency={currency} compact />
-          <LakehouseWatchlist />
+          </>}
         </aside>
       </div>
     </div>
@@ -533,6 +534,8 @@ export function DashboardPage() {
  * numbers, not another control panel — so this takes the same endpoint
  * with the same defaults and shows the result.
  */
+// React dùng phần JSX trả về để dựng giao diện của AnalysisPanel. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 function AnalysisPanel({
   symbol,
   currency,
@@ -541,15 +544,17 @@ function AnalysisPanel({
   currency?: string | null;
 }) {
   const { locale } = useI18n();
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const query = useQuery({
-    queryKey: ["indicators", symbol, true, true, true, true, true, 14],
+    queryKey: ["indicators", symbol, true, false, true, false, false, 14],
     queryFn: () =>
       fetchIndicators(symbol, {
         sma: true,
-        ema: true,
+        ema: false,
         rsi: true,
-        macd: true,
-        bollinger: true,
+        macd: false,
+        bollinger: false,
         rsi_period: 14,
       }),
     retry: 1,
@@ -574,7 +579,7 @@ function AnalysisPanel({
         message={locale === "vi" ? "Không có chỉ báo cho mã này." : "No indicators for this symbol."}
         hint={
           locale === "vi"
-            ? "Mở trang Chỉ báo để chọn chỉ báo."
+            ? "Mở trang Xu hướng để tùy chỉnh biểu đồ."
             : "Open the Analysis page to choose indicators."
         }
       />
@@ -587,20 +592,20 @@ function AnalysisPanel({
         <div className="section-head">
           <div>
             <h2 className="section-title">
-              {locale === "vi" ? "Giá + SMA / EMA / Bollinger" : "Price + SMA / EMA / Bollinger"}
+              {locale === "vi" ? "Giá và các đường trung bình" : "Price and moving averages"}
             </h2>
             <p className="section-sub">
               {locale === "vi"
-                ? "So sánh giá đóng cửa với các đường trung bình."
-                : "The price line and its moving averages, read from the Gold layer."}
+                ? "Đường liền mảnh là trung bình 20 phiên, đường nét đứt là trung bình 50 phiên."
+                : "Thin line for the 20-session average, dashed line for the 50-session average."}
             </p>
           </div>
         </div>
         <div className="pt-4">
           <PriceChartWithOverlays
-            data={series.map((row) => ({
+            data={series.filter(row => toFinite(row.close) !== undefined).map((row) => ({
               timestamp: String(row.timestamp),
-              close: toFinite(row.close) ?? 0,
+              close: toFinite(row.close)!,
               sma_20: toFinite(row.sma_20),
               sma_50: toFinite(row.sma_50),
               ema_12: toFinite(row.ema_12),
@@ -611,10 +616,7 @@ function AnalysisPanel({
         </div>
       </section>
 
-      <section>
-        <div className="section-head">
-          <h2 className="section-title">RSI (14)</h2>
-        </div>
+      <Details title={locale === "vi" ? "Sức tăng giảm của giá · RSI (14)" : "Price momentum · RSI (14)"}>
         <div className="pt-4">
           <IndicatorChart
             data={series}
@@ -626,10 +628,12 @@ function AnalysisPanel({
             height={200}
           />
         </div>
-      </section>
-
+      </Details>
+      <Link className="inline-block text-primary hover:underline" to="/analysis">
+        {locale === "vi" ? "Tùy chỉnh biểu đồ xu hướng →" : "Customize the trend chart →"}
+      </Link>
       <p className="font-mono text-label text-muted">
-        {series.length.toLocaleString("en-US")} {locale === "vi" ? "nến" : "bars"} ·{" "}
+        {series.length.toLocaleString("en-US")} {locale === "vi" ? "phiên" : "sessions"} ·{" "}
         {currency ?? "—"}
       </p>
     </div>
@@ -640,6 +644,8 @@ function AnalysisPanel({
  * The forecast reading: the forecasts the system published, next to the
  * real close once it exists.
  */
+// React dùng phần JSX trả về để dựng giao diện của ForecastPanel. Phần tử ngoài cùng ở nhánh này là
+// <PublishedForecastComparison>.
 function ForecastPanel({ symbol, currency }: { symbol: string; currency?: string | null }) {
   const { locale } = useI18n();
   const query = useQuery({
@@ -667,8 +673,8 @@ function ForecastPanel({ symbol, currency }: { symbol: string; currency?: string
         }
         hint={
           locale === "vi"
-            ? "Mở trang Dự báo để chạy mô hình."
-            : "Open the Forecast page to run a model."
+            ? "Mở trang Dự báo để xem kết quả đối chiếu với giá thật."
+            : "Open Forecasts for published results and historical replay."
         }
       />
     );
@@ -678,6 +684,7 @@ function ForecastPanel({ symbol, currency }: { symbol: string; currency?: string
     <PublishedForecastComparison
       symbol={symbol}
       targetSession={query.data?.target_session ?? null}
+      targetClosed={query.data?.target_closed}
       forecasts={forecasts}
       trainedModels={query.data?.trained_models ?? []}
       currency={currency}

@@ -38,6 +38,7 @@ if str(ROOT) not in sys.path:
 from app.database.session import check_database_connection, get_session_factory  # noqa: E402
 
 
+# Tính lại trung vị trên cùng tập dữ liệu để đối chiếu với kết quả trong báo cáo.
 def test_the_median_matches_an_independent_calculation() -> None:
     """Check the same clean population against Python's median.
 
@@ -76,6 +77,7 @@ def test_the_median_matches_an_independent_calculation() -> None:
         session.close()
 
 
+# Bài kiểm thử yêu cầu summary['excluded_impossible'] lớn hơn hoặc bằng 0.
 def test_the_reported_mean_is_not_destroyed_by_impossible_rows() -> None:
     """The headline mean must survive the rows that cannot exist.
 
@@ -121,6 +123,7 @@ def test_the_reported_mean_is_not_destroyed_by_impossible_rows() -> None:
         session.close()
 
 
+# Bài kiểm thử yêu cầu row.actual_close là đối tượng khác với None.
 def test_the_published_summary_is_not_empty_when_published_rows_exist() -> None:
     """The published count must reflect the table, not the series window.
 
@@ -149,6 +152,7 @@ def test_the_published_summary_is_not_empty_when_published_rows_exist() -> None:
         session.close()
 
 
+# Bài kiểm thử yêu cầu summary['median_error_pct'] là đối tượng khác với None.
 def test_the_published_summary_matches_the_table() -> None:
     """The endpoint's published summary must equal the table's own count."""
     if not check_database_connection():

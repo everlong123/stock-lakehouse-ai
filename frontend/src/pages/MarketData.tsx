@@ -9,6 +9,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { PriceMovement } from "@/components/common/PriceMovement";
+import { Details } from "@/components/common/Details";
 import { Download, X } from "lucide-react";
 import { useMarket } from "@/hooks/useMarket";
 import { useStocks } from "@/hooks/useStocks";
@@ -117,6 +119,7 @@ const tooltipStyle = {
  * closes, the comparison is rebased from those same closes, and the table
  * is the stored rows. Nothing is smoothed, extrapolated, or filled in.
  */
+// Trang xem lịch sử giá cho mã đang chọn và khoảng thời gian người dùng yêu cầu.
 export function MarketDataPage() {
   // Lấy mã đang chọn, chu kỳ dữ liệu và ngôn ngữ hiển thị.
   const { symbol: activeSymbol, interval } = useMarket();
@@ -126,9 +129,11 @@ export function MarketDataPage() {
   // Lưu lựa chọn cho biểu đồ, danh sách so sánh và bảng phiên.
   const [range, setRange] = useState<TimeRange>("1Y");
   // The granularity of the drawn bars.
+  // useState trả về một cặp. barInterval là giá trị của lần hiển thị hiện tại, setBarInterval yêu cầu
+  // React cập nhật giá trị và vẽ lại giao diện.
   const [barInterval, setBarInterval] = useState<BarInterval>("1d");
   // Line or candles.
-  const [view, setView] = useState<ChartView>("candle");
+  const [view, setView] = useState<ChartView>("line");
   // The tickers being compared on the common-scale chart.
   const [compareSymbols, setCompareSymbols] = useState<string[]>([
     "AAPL", "MSFT", "FPT",
@@ -158,6 +163,7 @@ export function MarketDataPage() {
   // window. Both are real requests for real stored rows.
   // Dùng phiên mới nhất làm mốc tính ngày bắt đầu gửi lên máy chủ.
   const [anchorTs, setAnchorTs] = useState<number | null>(null);
+  // useMemo giữ lại kết quả tính startDate giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const startDate = useMemo(
     () => rangeStartDate(range, anchorTs),
     [range, anchorTs],
@@ -166,6 +172,8 @@ export function MarketDataPage() {
   // Tải các phiên giao dịch của mã theo khoảng thời gian.
   const query = useStocks(activeSymbol, interval, startDate);
 
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     const latest = query.data?.latest?.timestamp;
     if (!latest) return;
@@ -203,6 +211,8 @@ export function MarketDataPage() {
   // comment; this file follows it.
   // ────────────────────────────────────────────────────────────────────
 
+  // Toán tử ?? dùng [] khi query.data?.rows có giá trị null hoặc undefined. Các giá trị như 0 vẫn được
+  // giữ.
   const rows = query.data?.rows ?? [];
 
   // ────────────────────────────────────────────────────────────────────
@@ -352,7 +362,7 @@ export function MarketDataPage() {
 
   if (query.isLoading) {
     return (
-      <div className="space-y-10">
+      <div className="space-y-6">
         {catalog}
         <Loading />
       </div>
@@ -360,7 +370,7 @@ export function MarketDataPage() {
   }
   if (query.isError)
     return (
-      <div className="space-y-10">
+      <div className="space-y-6">
         {catalog}
         <ErrorState
           message={errorMessage(query.error, t("dashboard.err_connect", locale))}
@@ -371,11 +381,11 @@ export function MarketDataPage() {
 
   if (!rows.length)
     return (
-      <div className="space-y-10">
+      <div className="space-y-6">
         {catalog}
         <EmptyState
           message={`${t("market.empty", locale)} ${activeSymbol}.`}
-          hint="Chọn mã khác trong danh sách, hoặc chạy ingest để nạp dữ liệu."
+          hint={locale === "vi" ? "Chọn mã khác trong danh sách." : "Select another symbol from the list."}
         />
       </div>
     );
@@ -454,18 +464,18 @@ export function MarketDataPage() {
     : [];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/*
         ── The page header ───────────────────────────────────────────
         The symbol and the export action. The title stays a title; the
         symbol lives beside it because that is the thing the page is
         actually about.
       */}
-      {catalog}
+
       <PageHeader
-        section="Dữ liệu"
+        section={t("nav.data", locale)}
         title={t("market.title", locale)}
-        subtitle={t("market.subtitle", locale)}
+
         aside={
           <>
             <span className="rounded border border-hairline bg-surface-2 px-2 py-1 font-mono text-small font-semibold text-ink">
@@ -498,6 +508,7 @@ export function MarketDataPage() {
         controls say it shows.
       */}
       <section>
+        <div className="mb-4"><PriceMovement points={windowedRows} /></div>
         <ChartTimeControls
           barInterval={barInterval}
           onBarIntervalChange={setBarInterval}
@@ -529,30 +540,13 @@ export function MarketDataPage() {
         </div>
       </section>
 
-      <section>
-        <div className="section-head">
-          <div>
-            <h2 className="section-title">{t("dashboard.volume_title", locale)}</h2>
-            <p className="section-sub">
-              {locale === "vi"
-                ? "Khối lượng theo cùng cách gộp và khoảng xem của biểu đồ nến."
-                : "Volume uses the same grouping and date range as the candlestick chart."}
-            </p>
-          </div>
-        </div>
+      <div>
+      <Details title={t("dashboard.volume_title", locale)}>
         <div className="h-48 pt-4">
           <VolumeChart data={chartBars} barInterval={barInterval} />
         </div>
-      </section>
-
-      {/*
-        ── Two columns ─────────────────────────────────────────────────
-        The left column is the focused symbol's statistical profile; the
-        right column is the cross-ticker comparison. A hairline separates
-        them instead of two cards.
-      */}
-      <div className="grid gap-12 xl:grid-cols-2">
-        {/* ── Statistical profile ─────────────────────────────────── */}
+      </Details>
+      <Details title={t("market.stats_title", locale)}>
         <section>
           {statsQuery.isLoading ? (
             <>
@@ -586,12 +580,11 @@ export function MarketDataPage() {
             </>
           ) : null}
         </section>
-
-        {/* ── Cross-ticker comparison ──────────────────────────────── */}
+      </Details>
+      <Details title={t("market.compare_title", locale)}>
         <section>
           <div className="section-head">
             <div>
-              <h2 className="section-title">{t("market.compare_title", locale)}</h2>
               <p className="section-sub">{t("market.compare_sub", locale)}</p>
             </div>
           </div>
@@ -718,7 +711,7 @@ export function MarketDataPage() {
             </table>
           ) : null}
         </section>
-      </div>
+      </Details>
 
       {/*
         ── The complete session table ─────────────────────────────────
@@ -726,12 +719,11 @@ export function MarketDataPage() {
         the page's reason to exist: the dashboard shows a summary of the
         latest session, this shows the archive.
       */}
-      <section>
+      <Details title={t("market.table_title", locale)}>
         <div className="section-head">
           <div>
-            <h2 className="section-title">{t("market.table_title", locale)}</h2>
             <p className="section-sub">
-              {windowedRows.length.toLocaleString("en-US")} phiên trong khung đang chọn
+              {windowedRows.length.toLocaleString("en-US")} {locale === "vi" ? "phiên trong khoảng đã chọn" : "sessions in range"}
             </p>
           </div>
           <span className="font-mono text-label uppercase text-muted">
@@ -753,7 +745,9 @@ export function MarketDataPage() {
             maxHeight="max-h-[520px]"
           />
         </div>
-      </section>
+      </Details>
+      </div>
+      {catalog}
     </div>
   );
 }
@@ -765,6 +759,7 @@ export function MarketDataPage() {
  * while this one uses recharts, and the page chooses between them. Keeping
  * them apart means neither pays for the other's code path.
  */
+// React dùng phần JSX trả về để dựng giao diện của PriceLine. Phần tử ngoài cùng ở nhánh này là <div>.
 function PriceLine({
   points,
   currency,
@@ -775,6 +770,7 @@ function PriceLine({
   barInterval: BarInterval;
 }) {
   const { locale } = useI18n();
+  // useRef giữ box qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang giữ.
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const height = 360;
@@ -786,6 +782,7 @@ function PriceLine({
   useLayoutEffect(() => {
     const node = box.current;
     if (!node) return;
+    // Đọc chiều rộng thật của khung biểu đồ trên trang rồi lưu lại để tính vị trí các điểm.
     const measure = () => setWidth(Math.floor(node.getBoundingClientRect().width));
     measure();
     const observer = new ResizeObserver(measure);

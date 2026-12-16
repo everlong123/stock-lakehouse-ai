@@ -88,6 +88,7 @@ SHORTLIST: dict[str, list[str]] = {
 }
 
 
+# Biến suffix giữ kết quả được chuyển về nơi gọi.
 def _exchange_of(symbol: str) -> str:
     """The exchange a symbol belongs to, by its suffix.
 
@@ -102,6 +103,7 @@ def _exchange_of(symbol: str) -> str:
     return suffix
 
 
+# Biến chosen giữ kết quả được chuyển về nơi gọi.
 def pick_symbols(per_exchange: int) -> list[str]:
     """Pick up to ``per_exchange`` symbols from each exchange.
 
@@ -110,12 +112,14 @@ def pick_symbols(per_exchange: int) -> list[str]:
     comparison table can be reproduced.
     """
     chosen: list[str] = []
+    # items() lấy từng cặp khóa và giá trị của SHORTLIST để gán vào (exchange, tickers).
     for exchange, tickers in SHORTLIST.items():
         for ticker in tickers[:per_exchange]:
             chosen.append(ticker)
     return chosen
 
 
+# Ở nhánh có return, trả về 4 giá trị theo thứ tự symbol, model_name, True, f'MAE={mae}'.
 def _train_one(symbol: str, model_name: str) -> tuple[str, str, bool, str]:
     """Train one model. Returns (symbol, model, ok, detail).
 
@@ -132,6 +136,7 @@ def _train_one(symbol: str, model_name: str) -> tuple[str, str, bool, str]:
         return symbol, model_name, False, str(exc)
 
 
+# Điều kiện not failures quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -160,11 +165,14 @@ def main() -> int:
     args = parser.parse_args()
 
     setup_logging()
+    # Trong biểu thức tạo models, name lần lượt nhận từng phần tử của args.models.split(','). Phần if giữ
+    # lại các phần tử thỏa điều kiện.
     models = [name.strip().lower() for name in args.models.split(",") if name.strip()]
 
     # Only the symbols that actually have Gold history are worth training.
     from app.forecasting.universe_training import list_gold_symbols
 
+    # Trong biểu thức tạo available, symbol lần lượt nhận từng phần tử của list_gold_symbols().
     available = {symbol.upper() for symbol in list_gold_symbols()}
     wanted = [s for s in pick_symbols(args.per_exchange) if s.upper() in available]
     missing = [s for s in pick_symbols(args.per_exchange) if s.upper() not in available]
@@ -182,6 +190,7 @@ def main() -> int:
             flush=True,
         )
 
+    # Trong biểu thức tạo jobs, symbol lần lượt nhận từng phần tử của wanted.
     jobs = [(symbol, model) for symbol in wanted for model in models]
     started = time.perf_counter()
     done = 0
@@ -189,6 +198,7 @@ def main() -> int:
     failures: list[tuple[str, str, str]] = []
 
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        # Trong biểu thức tạo futures, (symbol, model) lần lượt nhận từng phần tử của jobs.
         futures = {
             pool.submit(_train_one, symbol, model): (symbol, model)
             for symbol, model in jobs
@@ -205,6 +215,7 @@ def main() -> int:
             else:
                 failures.append((symbol, model, detail))
             elapsed = time.perf_counter() - started
+            # Python xét elapsed rồi chỉ tính nhánh được chọn để gán cho rate.
             rate = done / elapsed if elapsed else 0
             eta = (len(jobs) - done) / rate if rate else 0
             print(
@@ -226,5 +237,6 @@ def main() -> int:
     return 0 if not failures else 1
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

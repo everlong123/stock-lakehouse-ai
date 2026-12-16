@@ -2,6 +2,8 @@
 import { InputHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
+// Kiểu CheckboxProps mô tả dữ liệu có các trường như label. TypeScript dùng mô tả này để kiểm tra cách
+// truyền và đọc dữ liệu.
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   label: string;
 }

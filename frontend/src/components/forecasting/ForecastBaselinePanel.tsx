@@ -25,6 +25,8 @@ import { formatNumber, formatPercent } from "@/utils/format";
  * the model and the baseline, and the baseline is a property of the data
  * that every model shares.
  */
+// React dùng phần JSX trả về để dựng giao diện của ForecastBaselinePanel. Phần tử ngoài cùng ở nhánh
+// này là <div>.
 export function ForecastBaselinePanel({
   metrics,
   baseline,
@@ -44,6 +46,8 @@ export function ForecastBaselinePanel({
 
   // Lấy sai số tuyệt đối trung bình của mô hình và đường cơ sở để so sánh.
   const modelMae = metrics?.mae ?? null;
+  // Toán tử ?? dùng null khi baseline.mae có giá trị null hoặc undefined. Các giá trị như 0 vẫn được
+  // giữ.
   const baselineMae = baseline.mae ?? null;
   const skill =
     modelMae != null && baselineMae != null && baselineMae > 0

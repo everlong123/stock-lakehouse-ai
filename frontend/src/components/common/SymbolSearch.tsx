@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Kiểu SymbolSearchProps mô tả dữ liệu có các trường như value, symbols, onSelect. TypeScript dùng mô
+// tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface SymbolSearchProps {
   /** The symbol currently selected. */
   value: string;
@@ -50,9 +52,12 @@ export function SymbolSearch({
   placeholder = "Mã chứng khoán",
   className,
 }: SymbolSearchProps) {
+  // useState trả về một cặp. query là giá trị của lần hiển thị hiện tại, setQuery yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
+  // useRef giữ rootRef qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang giữ.
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -68,8 +73,11 @@ export function SymbolSearch({
   }, [query, symbols]);
 
   // Close the dropdown when the pointer lands outside the widget.
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     if (!open) return;
+    // Khi người dùng bấm bên ngoài vùng tìm mã, đóng danh sách gợi ý.
     const onPointerDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };

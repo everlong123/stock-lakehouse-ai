@@ -53,8 +53,10 @@ if str(ROOT) not in sys.path:
 from app.forecasting import light_forecast  # noqa: E402
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame_from_sessions(sessions: list[date]) -> pd.DataFrame:
     """A Gold-shaped frame whose bars sit on the given trading sessions."""
+    # Trong biểu thức tạo stamps, day lần lượt nhận từng phần tử của sessions.
     stamps = [
         pd.Timestamp(
             year=day.year,
@@ -74,6 +76,7 @@ def _frame_from_sessions(sessions: list[date]) -> pd.DataFrame:
     )
 
 
+# Đổi reversed(days) sang danh sách rồi trả về.
 def _weekdays(count: int, end: date) -> list[date]:
     """The `count` weekdays ending on `end`, oldest first."""
     days: list[date] = []
@@ -85,9 +88,12 @@ def _weekdays(count: int, end: date) -> list[date]:
     return list(reversed(days))
 
 
+# Nhóm các bài kiểm thử của TestStalenessCounting. Công cụ pytest tìm và chạy các phương thức có tên bắt
+# đầu bằng test_.
 class TestStalenessCounting:
     """The lag is counted in trading sessions between the bar and the target."""
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, target) bằng 0.
     def test_current_data_has_no_staleness(self) -> None:
         """The newest bar is the session right before the target: lag 0."""
         sessions = _weekdays(200, date(2026, 6, 30))
@@ -96,6 +102,7 @@ class TestStalenessCounting:
 
         assert light_forecast.staleness_days(frame, target) == 0
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, target) bằng 1.
     def test_one_missing_session_is_counted(self) -> None:
         """A target two sessions after the newest bar: lag 1."""
         sessions = _weekdays(200, date(2026, 6, 30))
@@ -104,6 +111,7 @@ class TestStalenessCounting:
 
         assert light_forecast.staleness_days(frame, target) == 1
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, date(2026, 6, 29)) bằng 0.
     def test_weekend_gap_is_one_session_not_three_days(self) -> None:
         """Friday to Monday is one session, because the exchange was closed."""
         # 2026-06-26 is a Friday; 2026-06-29 is the next Monday.
@@ -112,6 +120,7 @@ class TestStalenessCounting:
 
         assert light_forecast.staleness_days(frame, date(2026, 6, 29)) == 0
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, target) bằng 5.
     def test_three_missing_sessions_are_counted(self) -> None:
         """A target far ahead of the newest bar: the gap is counted.
 
@@ -125,6 +134,7 @@ class TestStalenessCounting:
 
         assert light_forecast.staleness_days(frame, target) == 5
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, sessions[-1]) trỏ đến đúng đối tượng None.
     def test_target_not_ahead_of_data_is_not_measured(self) -> None:
         """A target inside the frame is not a forward forecast: None."""
         sessions = _weekdays(200, date(2026, 6, 30))
@@ -132,12 +142,15 @@ class TestStalenessCounting:
 
         assert light_forecast.staleness_days(frame, sessions[-1]) is None
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, date(2026, 6, 30)) trỏ đến đúng đối tượng
+    # None.
     def test_empty_frame_is_not_measured(self) -> None:
         """No data means no measurement, not zero."""
         frame = pd.DataFrame({"timestamp": [], "close": []})
 
         assert light_forecast.staleness_days(frame, date(2026, 6, 30)) is None
 
+    # Bài kiểm thử yêu cầu light_forecast.staleness_days(frame, None) trỏ đến đúng đối tượng None.
     def test_missing_target_is_not_measured(self) -> None:
         """No target means no measurement, not zero."""
         sessions = _weekdays(200, date(2026, 6, 30))
@@ -146,6 +159,7 @@ class TestStalenessCounting:
         assert light_forecast.staleness_days(frame, None) is None
 
 
+# Bài kiểm thử yêu cầu '3 phiên' nằm trong many.
 def test_staleness_reason_is_plain_vietnamese() -> None:
     one = light_forecast.describe_input_lag(1)
     many = light_forecast.describe_input_lag(3)
@@ -154,9 +168,12 @@ def test_staleness_reason_is_plain_vietnamese() -> None:
     assert "3 phiên" in many
 
 
+# Nhóm các bài kiểm thử của TestStalenessOnRealData. Công cụ pytest tìm và chạy các phương thức có tên bắt
+# đầu bằng test_.
 class TestStalenessOnRealData:
     """On real Gold data, a current symbol must report a lag of 0."""
 
+    # Bài kiểm thử yêu cầu lag bằng 0.
     def test_current_symbol_reports_zero(self) -> None:
         from app.lakehouse.gold import GoldLayer
 

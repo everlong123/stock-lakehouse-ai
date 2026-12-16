@@ -28,14 +28,17 @@ warnings = []
 oks = []
 
 
+# Trong thân hàm có lời gọi oks.append(msg).
 def ok(msg):
     oks.append(msg)
 
 
+# Trong thân hàm có lời gọi errors.append(msg).
 def err(msg):
     errors.append(msg)
 
 
+# Trong thân hàm có lời gọi warnings.append(msg).
 def warn(msg):
     warnings.append(msg)
 
@@ -59,8 +62,10 @@ REQUIRED_STRUCTURE = [
 ]
 
 
+# Vòng for lấy lần lượt từng phần tử trong REQUIRED_STRUCTURE và gán vào (need, label) để xử lý.
 def check_structure(doc):
     """Kiem tra cac muc bat buoc co trong tai lieu va dung thu tu."""
+    # Trong biểu thức tạo paras, p lần lượt nhận từng phần tử của doc.paragraphs.
     paras = [p.text.strip() for p in doc.paragraphs]
     upper = [t.upper() for t in paras]
 
@@ -100,6 +105,8 @@ def check_structure(doc):
     # Phai co it nhat 5 chuong (Mau-5: "Chia ra cac chuong")
     # Chi dem tieu de chuong THAT (viet hoa day du, nam trong phan noi dung),
     # khong dem muc luc hay dong trich dan trong tai lieu tham khao.
+    # Trong biểu thức tạo chapters, p lần lượt nhận từng phần tử của doc.paragraphs. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     chapters = [p for p in doc.paragraphs
                 if re.match(r"^CHƯƠNG\s+\d+\s*:", p.text.strip())
                 and p.text.strip() == p.text.strip().upper()]
@@ -119,6 +126,7 @@ def check_structure(doc):
 # =====================================================================
 #  2. HINH THUC TRINH BAY (Mau-5)
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong margins và gán vào (name, actual, want) để xử lý.
 def check_format(doc):
     s = doc.sections[0]
 
@@ -156,6 +164,7 @@ def check_format(doc):
         err("[HINH THUC] Footer chua duoc gan (khong co so trang)")
     else:
         ftxt = " ".join(p.text for p in footer.paragraphs)
+        # Python xét footer.paragraphs rồi chỉ tính nhánh được chọn để gán cho has_field.
         has_field = "PAGE" in footer.paragraphs[0]._p.xml if footer.paragraphs else False
         aligned = any(p.alignment is not None and int(p.alignment) == 1
                       for p in footer.paragraphs)
@@ -199,6 +208,7 @@ def check_font_table(doc):
     chapters = [p for p in doc.paragraphs
                 if re.match(r"^CHƯƠNG\s+\d+\s*:", p.text.strip())]
     if chapters:
+        # Trong biểu thức tạo sizes, p lần lượt nhận từng phần tử của chapters.
         sizes = {r.font.size.pt for p in chapters for r in p.runs if r.font.size}
         if sizes != {14.0}:
             err(f"[FONT] Ten chuong: co {sorted(sizes)}, chuan 14")
@@ -216,6 +226,8 @@ def check_font_table(doc):
     for label, pattern, want_size in (
             ("Ten bang", r"^Bảng\s+\d+\.", 11),
             ("Ten hinh", r"^Hình\s+\d+\.", 11)):
+        # Trong biểu thức tạo all_caps, p lần lượt nhận từng phần tử của doc.paragraphs. Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         all_caps = [p for p in doc.paragraphs if re.match(pattern, p.text.strip())]
         caps = [p for p in all_caps
                 if re.search(r'w:name="_(Fig|Tab)\d+"', p._p.xml)]
@@ -240,6 +252,7 @@ def check_font_table(doc):
             err(f"[FONT] {label}: {len(bad)}/{len(caps)} sai (can {want_size}pt dam canh giua) "
                 f"- vi du: {bad[0]}")
         else:
+            # Python xét skipped rồi chỉ tính nhánh được chọn để gán cho extra.
             extra = f", bo qua {skipped} muc danh muc" if skipped else ""
             ok(f"{label}: {len(caps)} caption that, {want_size}pt dam canh giua{extra}")
 
@@ -291,6 +304,8 @@ def check_font_table(doc):
     # Chu thich bang 10pt nghieng (Mau-5: "Chu thich bang | 10 | Nghieng | Giua, duoi bang")
     # Chi danh tinh cac dong "Nguon:" - cac muc a) b) c) la danh sach truong hop
     # trong noi dung, khong phai chu thich bang.
+    # Trong biểu thức tạo notes, p lần lượt nhận từng phần tử của doc.paragraphs. Phần if giữ lại các phần
+    # tử thỏa điều kiện.
     notes = [p for p in doc.paragraphs if p.text.strip().startswith("Nguồn:")]
     if notes:
         bad = []
@@ -313,8 +328,11 @@ def check_font_table(doc):
 # =====================================================================
 #  4. QUY UOC TRICH DAN TAI LIEU THAM KHAO
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong refs và gán vào t để xử lý.
 def check_refs_format(doc):
     """Mau-5: danh so tu dien; sach - tap chi - hoi nghi theo mau."""
+    # Trong biểu thức tạo refs, p lần lượt nhận từng phần tử của doc.paragraphs. Phần if giữ lại các phần
+    # tử thỏa điều kiện.
     refs = [p.text.strip() for p in doc.paragraphs
             if re.match(r"^\[\d+\]\s", p.text.strip())]
     if not refs:
@@ -322,6 +340,7 @@ def check_refs_format(doc):
         return
 
     # So tuoc tu: [n] tang dan
+    # Trong biểu thức tạo nums, t lần lượt nhận từng phần tử của refs.
     nums = [int(re.match(r"^\[(\d+)\]", t).group(1)) for t in refs]
     if nums != list(range(1, len(nums) + 1)):
         err(f"[TAI LIEU THAM KHAO] So thu tu khong lien tuc tu 1: {nums[:8]}...")
@@ -339,6 +358,8 @@ def check_refs_format(doc):
         ok("Moi muc tai lieu tham khao deu co nam xuat ban")
 
     # Cac muc phai co dau phan cach thanh phan ( dau phay hoac cham)
+    # Trong biểu thức tạo no_sep, t lần lượt nhận từng phần tử của refs. Phần if giữ lại các phần tử thỏa
+    # điều kiện.
     no_sep = [t for t in refs if "," not in t and "." not in t]
     if no_sep:
         warn(f"[TAI LIEU THAM KHAO] {len(no_sep)} muc it dau phay/cham")
@@ -349,6 +370,7 @@ def check_refs_format(doc):
 # =====================================================================
 #  5. SO TRANG NOI DUNG (50 <= p <= 100)
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong enumerate(pages) và gán vào (i, t) để xử lý.
 def check_pages(doc):
     pdf = os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.pdf")
     if not os.path.exists(pdf):
@@ -367,6 +389,7 @@ def check_pages(doc):
     try:
         import pymupdf
         d = pymupdf.open(pdf)
+        # Trong biểu thức tạo pages, i lần lượt nhận từng phần tử của range(d.page_count).
         pages = [d[i].get_text() for i in range(d.page_count)]
         d.close()
     except Exception:
@@ -376,6 +399,8 @@ def check_pages(doc):
         # Noi dung = tu trang bat dau "CHUONG 1:" that den "TAI LIEU THAM KHAO".
         # "CHUONG 1:" xuat hien o nhieu trang (muc luc, de cuong, danh muc) -
         # phai chon trang DAI NHAT de loai trang muc luc.
+        # Trong biểu thức tạo cand, (i, t) lần lượt nhận từng phần tử của enumerate(pages). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         cand = [i for i, t in enumerate(pages) if "CHƯƠNG 1:" in t.upper()]
         start = max(cand) if cand else None
         end = None
@@ -399,6 +424,7 @@ def check_pages(doc):
 # =====================================================================
 #  MAIN
 # =====================================================================
+# Điều kiện errors quyết định nhánh nào cung cấp giá trị trả về.
 def main():
     if not os.path.exists(DOCX):
         print(f"[LOI] Khong tim thay: {DOCX}")
@@ -433,5 +459,6 @@ def main():
     return 1 if errors else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

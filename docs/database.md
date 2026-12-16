@@ -116,3 +116,9 @@ python scripts\seed_database.py --reset
 mysql -h 127.0.0.1 -P 3307 -u root -p123456 -e "DROP DATABASE stock_lakehouse; CREATE DATABASE stock_lakehouse CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 python scripts\init_database.py
 ```
+
+## Đối chiếu sổ dự báo với Gold
+
+Bảng predictions lưu giá đã dùng tại lần chấm. API xác minh tra giá tham chiếu trong phiên bản Gold lúc công bố và kiểm tra nến đích trong Gold hiện hành. Khi hai giá thực tế khác nhau, truy vết theo ID dự báo, phiên bản và giờ nhận nến. Ví dụ FPT #56047 có giá chấm 47.500 đồng lúc 11:54, trước khi Gold nhận nến 48.700 đồng lúc 16:17 ngày 15/12. Khi tính tỷ lệ sau công bố, chỉ dùng các lượt đủ bằng chứng.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

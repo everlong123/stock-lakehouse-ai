@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { AlertTriangle, Loader2, Play } from "lucide-react";
+import { Details } from "@/components/common/Details";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -8,8 +9,7 @@ import { currencyForSymbol } from "@/utils/format";
 import {
   parameterHelp,
   parameterLabel,
-  strategyName,
-  strategySummary,
+
 } from "@/utils/backtestLabels";
 import { StrategyParameterSpec, StrategySpec } from "@/types/backtesting";
 
@@ -36,6 +36,8 @@ import { StrategyParameterSpec, StrategySpec } from "@/types/backtesting";
  * says which parameters belong to which strategy, so the form shows
  * exactly those.
  */
+// Kiểu BacktestParameterFormProps mô tả dữ liệu có các trường như strategy, values, onChange.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 export interface BacktestParameterFormProps {
   strategy: StrategySpec | undefined;
   /** The current value of every parameter, keyed by parameter name. */
@@ -63,6 +65,8 @@ export interface BacktestParameterFormProps {
   symbol: string;
 }
 
+// Kiểu FieldProblem mô tả dữ liệu có các trường như key, message. TypeScript dùng mô tả này để kiểm
+// tra cách truyền và đọc dữ liệu.
 interface FieldProblem {
   key: string;
   message: string;
@@ -155,6 +159,8 @@ export function parameterProblems(
  * strategy ID. An unknown ID falls back to the server's sentence, which
  * keeps a future third strategy readable instead of blank.
  */
+// React dùng phần JSX trả về để dựng giao diện của BacktestParameterForm. Phần tử ngoài cùng ở nhánh
+// này là <section>.
 export function BacktestParameterForm({
   strategy,
   values,
@@ -174,6 +180,7 @@ export function BacktestParameterForm({
   symbol,
 }: BacktestParameterFormProps) {
   const { locale } = useI18n();
+  // useMemo giữ lại kết quả tính problems giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const problems = useMemo(
     () => parameterProblems(strategy, values, locale),
     [strategy, values, locale],
@@ -194,26 +201,7 @@ export function BacktestParameterForm({
 
   return (
     <section className="rounded-lg border border-hairline bg-surface-2 p-4">
-      <div className="section-head">
-        <h2 className="section-title">{`${runLabel} · ${symbol}`}</h2>
-        {strategy ? (
-          <span className="font-mono text-label uppercase text-muted">{strategyName(strategy.id, strategy.label, locale)}</span>
-        ) : null}
-      </div>
-      {strategy?.summary ? (
-        <p className="mt-2 max-w-3xl text-small text-muted">
-          {/*
-            THE SUMMARY IS A SERVER-SIDE VIETNAMESE SENTENCE, SO THE PAGE
-            REBUILDS IT FROM THE STRATEGY ID when it knows the strategy.
-            "ma_crossover" and "rsi_strategy" are the two strategies the
-            catalog serves, so the mapping is complete - and if the server
-            ever adds a third one, the server's sentence is used instead.
-          */}
-          {strategySummary(strategy.id, strategy.summary, locale)}
-        </p>
-      ) : null}
-
-      <div className="mt-4 grid gap-4 md:grid-cols-4">
+      <div className="grid items-end gap-4 sm:grid-cols-2">
         <label className="block text-small">
           <span className="label mb-1 block">
             {t("backtest.capital", locale)} · {currency}
@@ -225,10 +213,21 @@ export function BacktestParameterForm({
             max={capitalBounds.max}
             onChange={(e) => onCapitalChange(Number(e.target.value))}
           />
-          <span className="mt-1 block text-label leading-snug text-muted">
-            {t("backtest.capital_hint", locale)}
-          </span>
+
         </label>
+        <div className="flex items-end">
+          <Button variant="primary" onClick={onRun} disabled={running || problems.length > 0} className="w-full">
+            {running ? <><Loader2 size={14} className="animate-spin" />{runningLabel}</> : <><Play size={14} />{runLabel} · {symbol}</>}
+          </Button>
+        </div>
+      </div>
+      <div className="mt-4">
+        <Details keepMounted title={
+          locale === "vi"
+            ? `Tùy chỉnh quy tắc và chi phí · Phí ${(fee * 100).toFixed(2)}% · Trượt giá ${(slippage * 100).toFixed(2)}%`
+            : `Rule and cost settings · Fee ${(fee * 100).toFixed(2)}% · Slippage ${(slippage * 100).toFixed(2)}%`
+        }>
+        <div className="grid gap-4 md:grid-cols-2">
         <label className="block text-small">
           <span className="label mb-1 block">
             {t("backtest.fee", locale)} · {t("backtest.unit_ratio", locale)}
@@ -276,26 +275,8 @@ export function BacktestParameterForm({
           />
         ))}
 
-        <div className="flex items-end md:col-span-2">
-          <Button
-            variant="primary"
-            onClick={onRun}
-            disabled={running || problems.length > 0}
-            className="w-full"
-          >
-            {running ? (
-              <>
-                <Loader2 size={14} className="animate-spin" />
-                {runningLabel}
-              </>
-            ) : (
-              <>
-                <Play size={14} />
-                {runLabel} · {symbol}
-              </>
-            )}
-          </Button>
         </div>
+        </Details>
       </div>
 
       {problems.length ? (

@@ -11,6 +11,7 @@ from app.indicators.rsi import rsi
 from app.indicators.sma import sma
 
 
+# assert yêu cầu điều kiện pd.isna(result.iloc[1]) đúng để phép kiểm tra này đạt.
 def test_sma_known_values() -> None:
     series = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0])
     result = sma(series, 3)
@@ -19,6 +20,7 @@ def test_sma_known_values() -> None:
     assert pd.isna(result.iloc[1])
 
 
+# Bài kiểm thử yêu cầu ema_values.notna().sum() lớn hơn 0.
 def test_ema_weights_recent_prices_more_than_sma() -> None:
     series = pd.Series([10.0] * 10 + [20.0] * 10)
     ema_values = ema(series, 5)
@@ -28,6 +30,7 @@ def test_ema_weights_recent_prices_more_than_sma() -> None:
     assert ema_values.notna().sum() > 0
 
 
+# Bài kiểm thử yêu cầu valid.iloc[-1] lớn hơn 50.
 def test_rsi_bounds() -> None:
     series = pd.Series(np.linspace(100, 140, 40))
     values = rsi(series, 14)
@@ -37,6 +40,7 @@ def test_rsi_bounds() -> None:
     assert valid.iloc[-1] > 50
 
 
+# Bài kiểm thử yêu cầu frame['macd_hist'].notna().sum() lớn hơn 0.
 def test_macd_columns() -> None:
     series = pd.Series(np.linspace(50, 80, 80))
     frame = macd(series)
@@ -44,6 +48,7 @@ def test_macd_columns() -> None:
     assert frame["macd_hist"].notna().sum() > 0
 
 
+# assert yêu cầu điều kiện (valid['bb_middle'] >= valid['bb_lower']).all() đúng để phép kiểm tra này đạt.
 def test_bollinger_envelope() -> None:
     series = pd.Series(np.linspace(20, 40, 40) + np.sin(np.arange(40)))
     bands = bollinger_bands(series, 20, 2)

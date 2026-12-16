@@ -47,6 +47,7 @@ import pandas as pd
 from app.backtesting.walk_forward import WalkForwardValidator
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(rows: int = 900) -> pd.DataFrame:
     """A deterministic series with a long history and clear swings."""
     import numpy as np
@@ -68,6 +69,7 @@ def _frame(rows: int = 900) -> pd.DataFrame:
     )
 
 
+# Chuyển kết quả của WalkForwardValidator về nơi gọi hàm.
 def _validator(**kwargs) -> WalkForwardValidator:
     defaults = dict(
         train_period_days=180,
@@ -80,6 +82,7 @@ def _validator(**kwargs) -> WalkForwardValidator:
     return WalkForwardValidator(**defaults)
 
 
+# Bài kiểm thử yêu cầu with_trades lớn hơn 0.
 def test_a_short_test_window_still_produces_trades() -> None:
     """The warmup context must let the strategy trade on a short window."""
     frame = _frame()
@@ -114,6 +117,7 @@ def test_a_short_test_window_still_produces_trades() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu without['number_of_trades'] bằng 0.
 def test_the_test_window_alone_cannot_trade() -> None:
     """Without the warmup the strategy is blind - that is the bug itself."""
     frame = _frame()
@@ -136,12 +140,14 @@ def test_the_test_window_alone_cannot_trade() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu max(lengths) nhỏ hơn min(lengths) * 2.
 def test_the_train_window_has_a_fixed_length() -> None:
     """The train window must not grow from window to window."""
     frame = _frame()
     validator = _validator()
     windows = validator._generate_windows(frame)
 
+    # Trong biểu thức tạo lengths, w lần lượt nhận từng phần tử của windows.
     lengths = [
         int(((frame["timestamp"] >= w.train_start) & (frame["timestamp"] <= w.train_end)).sum())
         for w in windows
@@ -156,6 +162,7 @@ def test_the_train_window_has_a_fixed_length() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu test_bars lớn hơn hoặc bằng validator.min_test_bars.
 def test_no_window_is_reported_as_a_failure_for_missing_bars() -> None:
     """A short test window must be skipped, never reported as a failure."""
     frame = _frame()
@@ -172,6 +179,7 @@ def test_no_window_is_reported_as_a_failure_for_missing_bars() -> None:
         )
 
 
+# Bài kiểm thử yêu cầu summary['failed_windows'] bằng 0.
 def test_sixty_calendar_train_days_still_scores_windows(monkeypatch) -> None:
     """UI minimum train=60 is calendar days; do not demand 60 trading bars."""
     frame = _frame()
@@ -191,6 +199,7 @@ def test_sixty_calendar_train_days_still_scores_windows(monkeypatch) -> None:
     assert summary["failed_windows"] == 0
 
 
+# Bài kiểm thử yêu cầu summary['failed_windows'] bằng 0.
 def test_the_full_run_produces_no_failed_windows(monkeypatch) -> None:
     """The end-to-end run must not report failed windows."""
     frame = _frame()
@@ -207,6 +216,7 @@ def test_the_full_run_produces_no_failed_windows(monkeypatch) -> None:
     )
 
 
+# Bài kiểm thử yêu cầu abs(ratio) nhỏ hơn 100.
 def test_the_overfitting_ratio_is_readable(monkeypatch) -> None:
     """The ratio must be a sane magnitude, not a value like 790."""
     frame = _frame()

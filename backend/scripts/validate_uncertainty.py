@@ -32,6 +32,7 @@ from app.core.logging_config import get_logger  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('AAPL', 'HPG', 'FPT') và gán vào symbol để xử lý.
 def main() -> None:
     import numpy as np
 
@@ -136,5 +137,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False, default=str))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

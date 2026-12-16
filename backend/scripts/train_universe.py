@@ -40,6 +40,7 @@ from app.core.logging_config import get_logger, setup_logging  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="linear_regression")
@@ -89,6 +90,7 @@ def main() -> int:
     started = time.perf_counter()
     last_report = started
 
+    # Trong thân hàm có lời gọi print trong khối xử lý.
     def progress(index: int, total: int, symbol: str) -> None:
         nonlocal last_report
         now = time.perf_counter()
@@ -96,6 +98,7 @@ def main() -> int:
             return
         last_report = now
         elapsed = now - started
+        # Python xét elapsed rồi chỉ tính nhánh được chọn để gán cho rate.
         rate = index / elapsed if elapsed else 0
         remaining = (total - index) / rate if rate else 0
         print(
@@ -117,5 +120,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -29,6 +29,7 @@ from app.lakehouse.storage_factory import get_storage_backend
 logger = get_logger(__name__)
 
 
+# Chuyển kết quả của parser.parse_args về nơi gọi hàm.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Build Gold features from existing Silver data.",
@@ -48,10 +49,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def discover_silver_symbols() -> list[str]:
     return sorted(partition_index(get_storage_backend(), "silver"))
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.quiet:
@@ -63,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     gold = GoldLayer()
 
     if args.symbols:
+        # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols.split(','). Phần if
+        # giữ lại các phần tử thỏa điều kiện.
         symbols = [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
     else:
         symbols = discover_silver_symbols()
@@ -91,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
                 failed += 1
                 continue
             result = gold.write(gold_frame)
+            # Tra 'records' trong result. Nếu thiếu khóa, rows nhận len(gold_frame).
             rows = result.get("records", len(gold_frame))
             total_rows += rows
             success += 1
@@ -117,5 +123,6 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

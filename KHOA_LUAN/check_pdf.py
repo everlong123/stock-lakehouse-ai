@@ -15,6 +15,7 @@ print("=" * 72)
 print(f"- So trang      : {doc.page_count}")
 print(f"- Kich thuoc    : {os.path.getsize(PDF) / 1024 / 1024:.2f} MB")
 
+# Trong biểu thức tạo pages, i lần lượt nhận từng phần tử của range(doc.page_count).
 pages = [doc[i].get_text() for i in range(doc.page_count)]
 
 # --- Tim trang muc luc

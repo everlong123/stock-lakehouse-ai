@@ -1,4 +1,7 @@
+import { GlobalBatchStatus } from "@/components/forecasting/GoldContext";
 import { useQuery } from "@tanstack/react-query";
+import { Details } from "@/components/common/Details";
+import { Link } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
@@ -58,6 +61,7 @@ function isHealthy(status?: string): boolean {
  * broken one stands out immediately because it is the only row with a red
  * dot.
  */
+// React dùng phần JSX trả về để dựng giao diện của ServiceRow. Phần tử ngoài cùng ở nhánh này là <li>.
 function ServiceRow({
   label,
   status,
@@ -111,6 +115,7 @@ function ServiceRow({
   );
 }
 
+// Hiển thị trạng thái các dịch vụ và dữ liệu để người dùng kiểm tra hệ thống.
 export function SystemStatusPage() {
   const { locale } = useI18n();
   // Tải trạng thái hệ thống và tự cập nhật sau mỗi 15 giây.
@@ -183,6 +188,7 @@ export function SystemStatusPage() {
 
   // Tổng hợp số lượng theo từng lớp dữ liệu lakehouse.
   const stats = (data.layer_stats ?? {}) as Record<string, Record<string, number>>;
+  // Chuyển số sang dạng hiển thị quen thuộc với ngôn ngữ người dùng đã chọn.
   const fmt = (value: number) => value.toLocaleString(vi ? "vi-VN" : "en-US");
   const layerCounts = [
     { key: "bronze", name: "Bronze", title: vi ? "Tiếp nhận" : "Ingest",
@@ -206,18 +212,19 @@ export function SystemStatusPage() {
         title={t("system.title", locale)}
         subtitle={
           locale === "vi"
-            ? "Trang đọc trạng thái mỗi 15 giây. Kết quả kiểm tra dữ liệu có thời điểm riêng. Xem phiên gần nhất của từng mã để biết độ mới của giá."
-            : "Status of all Anchor services. Auto-refresh every 15s."
+            ? "Anchor thu thập và kiểm tra dữ liệu thị trường. FastAPI cung cấp kết quả cho giao diện React."
+            : "Anchor collects and checks market data. FastAPI serves the results to the React interface."
         }
         aside={
           <span className="inline-flex items-center gap-2 font-mono text-label uppercase text-muted">
             <span className="dot dot-live" />
             {query.isFetching
               ? (locale === "vi" ? "Đang làm mới" : "Refreshing")
-              : (locale === "vi" ? "Tự cập nhật" : "Auto-refresh")}
+              : (vi ? "Trạng thái cập nhật mỗi 15 giây" : "Status refreshes every 15s")}
           </span>
         }
       />
+
 
       {/* ── The stale-data banner ─────────────────────────────────────
           This is the one banner on the page, and it only appears when
@@ -257,19 +264,19 @@ export function SystemStatusPage() {
             <li key={key} className="relative flex flex-col rounded-lg border border-hairline bg-surface p-4">
               <div className="flex items-center gap-3">
                 <span className="rounded bg-primary/10 px-2 py-1 font-mono text-small font-semibold text-primary">0{index + 1}</span>
-                <h3 className="font-semibold text-ink">{name} · {title}</h3>
+                <h3 className="font-semibold text-ink">{title} <span className="text-small text-muted">· {name}</span></h3>
               </div>
               <p className="my-3 flex-1 text-small leading-relaxed text-muted">{detail}</p>
               <div className="border-t border-hairline pt-3 text-small tabular-nums">
                 {stats[key] ? <>
-                  <div className="font-semibold text-ink">{fmt(stats[key].symbols)} {vi ? "mã" : "symbols"} · {fmt(stats[key].partitions)} {vi ? "phân vùng tháng" : "monthly partitions"}</div>
-                  <div className="my-1 text-muted">{fmt(Math.round(stats[key].bytes / 1e7) / 100)} GB · {vi ? "toàn tầng" : "entire layer"}</div>
+                    <div className="font-semibold tabular-nums text-ink">{fmt(stats[key].symbols)} {vi ? "mã" : "symbols"}</div>
                   {stats[key].missing > 0 && <p className="text-negative">{vi ? "Thiếu tệp được tham chiếu" : "Missing references"} · {stats[key].missing}</p>}
                 </> : <div>{data.counts_state === "ready"
                   ? (vi ? "Chưa có thống kê phân vùng" : "Partition statistics unavailable")
                   : (vi ? "Đang thống kê phân vùng" : "Counting partitions")}</div>}
                 <details className="mt-2 text-muted">
                   <summary className="cursor-pointer">{vi ? "Chi tiết lưu trữ" : "Storage details"}</summary>
+                  {stats[key] && <p>{fmt(stats[key].partitions)} {vi ? "phân vùng tháng" : "monthly partitions"} · {fmt(Math.round(stats[key].bytes / 1e7) / 100)} GB</p>}
                   <p className="mt-2">{data.counts_state === "pending" || !(counts[key] >= 0) ? "—" : fmt(counts[key])} {vi ? "tệp, gồm cả siêu dữ liệu" : "files including metadata"}</p>
                   {key === "gold" && <p className="mt-2">{vi
                     ? "Gold lưu cả tệp dữ liệu và các phiên bản của chúng. Danh sách tệp đang dùng cho từng mã giúp hệ thống đọc đúng phiên bản."
@@ -284,10 +291,17 @@ export function SystemStatusPage() {
         </ol>
         <p className="mt-3 text-small leading-relaxed text-muted">
           {data.counts_state === "stale" && (vi ? "Đang cập nhật số liệu từ lần đếm trước. " : "Refreshing previous counts. ")}
-          {vi ? "Mỗi phân vùng chứa dữ liệu một tháng của một mã đang hỗ trợ. Dung lượng bao gồm cả lịch sử và phiên bản lưu trữ." : "Each partition covers one month for one supported symbol. Storage includes archived data and versions."}
+          {vi ? "Số mã ở mỗi tầng cho biết phạm vi dữ liệu. Ngày có giá mới nhất có thể khác nhau giữa các mã." : "Counts indicate coverage. The latest trading date can vary by symbol."}
         </p>
       </section>
-
+      <section className="rounded-lg border border-hairline bg-surface-2 p-5">
+        <h2 className="section-title">{vi ? "Làm sao kiểm tra lại một dự báo?" : "How can a forecast be verified?"}</h2>
+        <p className="my-3 max-w-3xl text-body text-ink">
+          {vi ? "Trước phiên, Anchor lưu giá dự báo cùng nguồn dữ liệu và phiên bản mô hình. Khi có giá đóng cửa, hệ thống đối chiếu với bản đã lưu. Chạy thử lại không thay đổi bản công bố."
+            : "Anchor records the forecast, data source and model version before the session. Once a closing price is available, it checks the saved prediction. Replays leave that record intact."}
+        </p>
+        <Link to="/forecast" className="font-semibold text-primary hover:underline">{vi ? "Xem dự báo và nguồn dữ liệu →" : "View forecasts and sources →"}</Link>
+      </section>
       {data.orchestrator === "airflow" ? <PipelineStatus value={data.airflow} /> : (
         <p className="text-small text-muted">
           {vi ? "Cơ chế lập lịch" : "Scheduling mode"} · {String(data.orchestrator ?? "—")}
@@ -327,7 +341,9 @@ export function SystemStatusPage() {
           <QualityGatePanel latestRunId={(data.airflow as { run_id?: string } | undefined)?.run_id} />
         </aside>
       </div>
-
+      <Details title={vi ? "Lần xử lý dự báo nhiều mã" : "Batch forecasting status"}>
+        <GlobalBatchStatus />
+      </Details>
       {/* Last pipeline run */}
       {lastRun ? (
         <section>
@@ -343,6 +359,7 @@ export function SystemStatusPage() {
             </Badge>
           </div>
 
+        <Details title={vi ? "Xem nhật ký xử lý" : "View processing log"}>
           <div className="mt-4 grid gap-6 border-y border-hairline py-6 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <div className="label">{vi ? "Mã lần chạy" : "Run ID"}</div>
@@ -374,6 +391,7 @@ export function SystemStatusPage() {
               </div>
             </div>
           </div>
+        </Details>
         </section>
       ) : null}
     </div>

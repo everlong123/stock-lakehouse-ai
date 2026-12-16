@@ -18,11 +18,13 @@ from app.forecasting.evaluator import evaluate_forecast
 logger = get_logger(__name__)
 
 
+# Lớp ARIMAForecastModel gom các thao tác như fit, predict, extend vào cùng một kiểu đối tượng.
 class ARIMAForecastModel(BaseForecastModel):
     """Univariate ARIMA on the close series. Order is configurable."""
 
     model_name = "arima"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.order, self.result, self.history.
     def __init__(self, order: tuple[int, int, int] | None = None) -> None:
         super().__init__()
         self.order = order or settings.arima_order_tuple
@@ -46,6 +48,7 @@ class ARIMAForecastModel(BaseForecastModel):
         logger.info("ARIMA fitted with order=%s on %s observations", self.order, len(target))
         return self
 
+    # Chuyển kết quả của np.asarray về nơi gọi hàm.
     def predict(self, X: pd.DataFrame | np.ndarray | int) -> np.ndarray:
         """Forecast the next `horizon` sessions from the model's current state.
 
@@ -58,6 +61,7 @@ class ARIMAForecastModel(BaseForecastModel):
         """
         if not self.is_fitted or self.result is None:
             raise PredictionError("ARIMA model is not trained.")
+        # Python xét not isinstance(X, int) rồi chỉ tính nhánh được chọn để gán cho horizon.
         horizon = len(X) if not isinstance(X, int) else int(X)
         forecast = self.result.forecast(steps=horizon)
         return np.asarray(forecast, dtype=float)
@@ -100,6 +104,7 @@ class ARIMAForecastModel(BaseForecastModel):
         """
         if self.result is None:
             raise PredictionError("ARIMA model is not trained.")
+        # Python xét isinstance(X, pd.DataFrame) rồi chỉ tính nhánh được chọn để gán cho frame.
         frame = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
         if "close" not in frame.columns:
             raise PredictionError("ARIMA walk-forward needs a close column.")
@@ -126,6 +131,7 @@ class ARIMAForecastModel(BaseForecastModel):
             raise PredictionError("ARIMA model is not trained.")
         return np.asarray(self.result.fittedvalues, dtype=float)
 
+    # Chuyển kết quả của evaluate_forecast về nơi gọi hàm.
     def evaluate(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> dict[str, float]:
         """Score the model one step ahead on the hold-out sessions."""
         frame = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
@@ -154,6 +160,7 @@ class ARIMAForecastModel(BaseForecastModel):
             # BEFORE the one being predicted, so it is `close` shifted by
             # one. The first row has no predecessor inside the hold-out
             # frame, so it is dropped.
+            # Python xét len(self.history) rồi chỉ tính nhánh được chọn để gán cho predecessor.
             predecessor = float(self.history[-1]) if len(self.history) else np.nan
             shifted = np.concatenate([[predecessor], close[:-1]])
             usable = np.isfinite(shifted[:n])
@@ -176,6 +183,7 @@ class ARIMAForecastModel(BaseForecastModel):
         )
         return directory
 
+    # Biến instance giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def load(cls, directory: Path) -> "ARIMAForecastModel":
         payload = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))

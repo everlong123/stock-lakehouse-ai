@@ -20,6 +20,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import urlopen
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào symbol để xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000/api/v1")
@@ -32,6 +33,7 @@ def main() -> None:
     started = datetime.now(timezone.utc).isoformat()
     clock_start = time.monotonic()
 
+    # Ở nhánh có return, kết quả là từ điển với các khóa như http_status, seconds, response.
     def get(path: str) -> dict:
         before = time.monotonic()
         try:
@@ -59,9 +61,11 @@ def main() -> None:
     results: dict[str, dict] = {}
     if args.resume and args.output.is_file():
         previous = json.loads(args.output.read_text(encoding="utf-8"))
+        # Tra 'started_at_utc' trong previous. Nếu thiếu khóa, started nhận started.
         started = previous.get("started_at_utc", started)
         results = {r["symbol"]: r for r in previous.get("results", []) if r["symbol"] in symbols}
 
+    # Kết quả là từ điển với các khóa như symbol, latest, forecasts.
     def inspect(symbol: str) -> dict:
         escaped = quote(symbol, safe="")
         latest = get(f"/stocks/{escaped}/latest")
@@ -70,6 +74,7 @@ def main() -> None:
             forecasts[family] = get(f"/forecast/next-session/{escaped}?" + urlencode({"model_name": family, "horizon": 1}))
         return {"symbol": symbol, "latest": latest, "forecasts": forecasts}
 
+    # Kết quả là từ điển với các khóa như listed_symbols, completed_symbols, latest_status, source_layers.
     def summarize() -> dict:
         latest_status = Counter()
         layer_counts = Counter()
@@ -78,6 +83,7 @@ def main() -> None:
         latency = []
         for row in results.values():
             latest = row["latest"]
+            # Tra 'data' trong latest.get('response', {}). Nếu thiếu khóa, data nhận {}.
             data = latest.get("response", {}).get("data", {})
             if latest.get("http_status") == 200 and data.get("close") is not None:
                 latest_status["readable"] += 1
@@ -86,6 +92,7 @@ def main() -> None:
             else:
                 latest_status["failed"] += 1
             latency.append(latest["seconds"])
+            # items() lấy từng cặp khóa và giá trị của row['forecasts'] để gán vào (family, checked).
             for family, checked in row["forecasts"].items():
                 counts = forecast_status.setdefault(family, Counter())
                 payload = checked.get("response", {}).get("data", {})
@@ -114,6 +121,7 @@ def main() -> None:
             "latency_p95_seconds": latency[min(len(latency) - 1, int(len(latency) * .95))] if latency else None,
         }
 
+    # Trong thân hàm có lời gọi temporary.replace(args.output).
     def save(complete: bool) -> None:
         report = {
             "started_at_utc": started,
@@ -130,6 +138,8 @@ def main() -> None:
         temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         temporary.replace(args.output)
 
+    # Trong biểu thức tạo remaining, s lần lượt nhận từng phần tử của symbols. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     remaining = [s for s in symbols if s not in results]
     print(json.dumps({"listed": len(symbols), "remaining": len(remaining), "planned_forecast_checks": sum(len(v) for v in inventory.values()), "output": str(args.output)}), flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -143,5 +153,6 @@ def main() -> None:
     save(complete=True)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

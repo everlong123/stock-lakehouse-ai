@@ -10,6 +10,7 @@ from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
 # =====================================================================
 #  CHUONG 6
 # =====================================================================
+# Trong thân hàm có lời gọi T.table trong khối xử lý.
 def build_chapter6():
     T.chapter("CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ")
 
@@ -399,6 +400,7 @@ def build_chapter6():
 # =====================================================================
 #  KET LUAN
 # =====================================================================
+# Trong thân hàm có lời gọi T.p trong khối xử lý.
 def build_conclusion():
     T.chapter("PHẦN KẾT LUẬN")
 
@@ -523,6 +525,7 @@ def build_conclusion():
 # =====================================================================
 #  TAI LIEU THAM KHAO
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong enumerate(refs, 1) và gán vào (i, r) để xử lý.
 def build_references():
     T.chapter("TÀI LIỆU THAM KHẢO")
 
@@ -693,6 +696,7 @@ def build_references():
 # =====================================================================
 #  PHU LUC
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong enumerate(qa, 1) và gán vào (i, (q, a)) để xử lý.
 def build_appendix():
     T.chapter("PHỤ LỤC")
 

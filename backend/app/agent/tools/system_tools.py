@@ -45,16 +45,19 @@ PUBLIC_GUIDES = {
 }
 
 
+# Khai báo kiểu dữ liệu PublicGuideInput. Các thuộc tính như topic có kiểu ghi sau dấu hai chấm.
 class PublicGuideInput(BaseModel):
     topic: Literal["storage", "access", "forecast", "evaluation", "indicators", "scope",
                    "close", "session", "volume", "candle", "rsi", "averages", "macd", "bollinger",
                    "direction", "error", "drawdown", "backtest", "walk", "sharpe", "win", "lakehouse"]
 
 
+# Kết quả là từ điển với các khóa như topic, text.
 def get_public_guide(topic: str) -> dict[str, str]:
     return {"topic": topic, "text": PUBLIC_GUIDES[topic]}
 
 
+# Khai báo kiểu dữ liệu SymbolsInfoInput. Các thuộc tính như region có kiểu ghi sau dấu hai chấm.
 class SymbolsInfoInput(BaseModel):
     region: Literal["all", "us", "global", "vn", "crypto", "index"] = Field(
         default="all",
@@ -63,6 +66,7 @@ class SymbolsInfoInput(BaseModel):
     )
 
 
+# Khai báo kiểu dữ liệu TrainedModelsInput. Các thuộc tính như symbol có kiểu ghi sau dấu hai chấm.
 class TrainedModelsInput(BaseModel):
     symbol: str | None = Field(
         default=None,
@@ -70,6 +74,8 @@ class TrainedModelsInput(BaseModel):
     )
 
 
+# Khai báo kiểu dữ liệu SystemArchitectureInput. Các thuộc tính như detail_level có kiểu ghi sau dấu hai
+# chấm.
 class SystemArchitectureInput(BaseModel):
     detail_level: Literal["summary", "full"] = Field(
         default="summary",
@@ -77,6 +83,7 @@ class SystemArchitectureInput(BaseModel):
     )
 
 
+# Khai báo kiểu dữ liệu StorageStatsInput. Các thuộc tính như layer có kiểu ghi sau dấu hai chấm.
 class StorageStatsInput(BaseModel):
     layer: Literal["all", "bronze", "silver", "gold", "models", "backtests", "fundamentals", "silver_fundamentals"] = Field(
         default="all",
@@ -428,6 +435,7 @@ def get_storage_stats(layer: str = "all") -> dict[str, Any]:
     for name in target_layers:
         stats = _stats_for(name)
         payload["buckets"][name] = stats
+        # Tra 'count' trong stats. Nếu thiếu khóa, c nhận -1.
         c = stats.get("count", -1)
         if c and c > 0:
             payload["summary"]["total_objects"] += c

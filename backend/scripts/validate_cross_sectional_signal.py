@@ -82,6 +82,7 @@ FEATURES = (
 )
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def _panel(universe: list[str]) -> pd.DataFrame:
     layer = GoldLayer()
     frames: list[pd.DataFrame] = []
@@ -119,6 +120,7 @@ def _panel(universe: list[str]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True).dropna(subset=["forward_return"]).reset_index(drop=True)
 
 
+# Chuyển kết quả của sort_index về nơi gọi hàm.
 def _ic_series(panel: pd.DataFrame, score_col: str) -> pd.Series:
     """The per-session Spearman correlation, keyed by session."""
     records: dict[pd.Timestamp, float] = {}
@@ -137,10 +139,12 @@ def _ic_series(panel: pd.DataFrame, score_col: str) -> pd.Series:
     return pd.Series(records, dtype=float).sort_index()
 
 
+# Kết quả là từ điển với các khóa như sessions, ic_mean, ic_std, ic_t_stat.
 def _summarise(series: pd.Series) -> dict:
     if series.empty:
         return {"sessions": 0}
     values = series.to_numpy(dtype=float)
+    # Python xét values.size > 1 rồi chỉ tính nhánh được chọn để gán cho std.
     std = float(values.std(ddof=1)) if values.size > 1 else 0.0
     t_stat = float(values.mean() / (std / np.sqrt(values.size))) if std > 0 else 0.0
     return {
@@ -154,6 +158,7 @@ def _summarise(series: pd.Series) -> dict:
     }
 
 
+# Duyệt sorted(set(years)), lần lượt đặt mỗi phần tử vào year để tạo kết quả.
 def _yearly(series: pd.Series) -> dict:
     if series.empty:
         return {}
@@ -161,6 +166,7 @@ def _yearly(series: pd.Series) -> dict:
     return {str(year): _summarise(series[years == year]) for year in sorted(set(years))}
 
 
+# Vòng for lấy lần lượt từng phần tử trong HORIZONS và gán vào horizon để xử lý.
 def main() -> None:
     from app.forecasting.universe_training import list_gold_symbols
 
@@ -172,6 +178,8 @@ def main() -> None:
         return
 
     panel = panel.dropna(subset=[c for c in FEATURES if c in panel.columns]).reset_index(drop=True)
+    # Trong biểu thức tạo feature_cols, c lần lượt nhận từng phần tử của FEATURES. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     feature_cols = [c for c in FEATURES if c in panel.columns]
 
     report: dict = {
@@ -269,5 +277,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

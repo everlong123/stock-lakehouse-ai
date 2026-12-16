@@ -9,6 +9,7 @@ from app.forecasting.preprocessing import chronological_split
 from tests.conftest import make_ohlcv
 
 
+# Bài kiểm thử yêu cầu split.validation['timestamp'].max() nhỏ hơn split.test['timestamp'].min().
 def test_chronological_split_order() -> None:
     frame = make_ohlcv(100)
     split = chronological_split(frame)
@@ -16,6 +17,7 @@ def test_chronological_split_order() -> None:
     assert split.validation["timestamp"].max() < split.test["timestamp"].min()
 
 
+# Bài kiểm thử yêu cầu metrics['rmse'] lớn hơn hoặc bằng metrics['mae'].
 def test_linear_regression_fit_predict() -> None:
     gold = build_gold_features(make_ohlcv(220))
     features = ["close", "volume", "return", "sma_20", "rsi_14", "close_lag_1"]
@@ -30,6 +32,7 @@ def test_linear_regression_fit_predict() -> None:
     assert metrics["rmse"] >= metrics["mae"]
 
 
+# assert yêu cầu điều kiện 0.0 <= baseline['directional_accuracy'] <= 1.0 đúng để phép kiểm tra này đạt.
 def test_persistence_baseline_has_direction() -> None:
     from app.forecasting.predictor import _score_baseline
 

@@ -19,6 +19,7 @@ from app.database.models.prediction import Prediction
 from app.database.models.prediction_revision import PredictionRevision
 
 
+# Lớp PredictionRepository gom các thao tác như upsert, score, unscored vào cùng một kiểu đối tượng.
 class PredictionRepository:
     """CRUD operations for the ``predictions`` table.
 
@@ -42,6 +43,7 @@ class PredictionRepository:
     a forecast upsert leaves ``actual_close`` and its siblings untouched.
     """
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self, session: Session) -> None:
         self.session = session
 
@@ -73,6 +75,8 @@ class PredictionRepository:
         """
         # Forecast publication cannot supply an outcome or forge its issue
         # time. Normalize timestamps before comparing or persisting them.
+        # Trong biểu thức tạo payload, (key, value) lần lượt nhận từng phần tử của payload.items(). Phần
+        # if giữ lại các phần tử thỏa điều kiện.
         payload = {key: value for key, value in payload.items() if key in _FORECAST_FIELDS}
         symbol = str(payload["symbol"]).strip().upper()
         payload["symbol"] = symbol
@@ -129,6 +133,8 @@ class PredictionRepository:
             self.session.add(record)
         else:
             if changed:
+                # Trong biểu thức tạo snapshot, col lần lượt nhận từng phần tử của
+                # Prediction.__table__.columns. Phần if giữ lại các phần tử thỏa điều kiện.
                 snapshot = {
                     col.name: (value.isoformat() if isinstance(value, (date, datetime)) else value)
                     for col in Prediction.__table__.columns
@@ -143,6 +149,7 @@ class PredictionRepository:
             # The outcome columns are deliberately excluded: a forecast
             # re-run must not erase a score that was already computed for
             # a session that has since happened.
+            # items() lấy từng cặp khóa và giá trị của payload để gán vào (key, value).
             for key, value in payload.items():
                 setattr(record, key, value)
             # `created_at` is when THIS revision was published, so a
@@ -193,6 +200,7 @@ class PredictionRepository:
         from app.services.forecast_scoring import score_forecast
 
         outcome = score_forecast(record, float(payload["actual_close"]), payload.get("scored_at"))
+        # items() lấy từng cặp khóa và giá trị của outcome để gán vào (key, value).
         for key, value in outcome.items():
             setattr(record, key, value)
         self.session.flush()
@@ -212,6 +220,7 @@ class PredictionRepository:
         stmt = stmt.order_by(Prediction.target_session.asc()).limit(limit)
         return list(self.session.scalars(stmt).all())
 
+    # Đổi reversed(self.session.scalars(stmt).all()) sang danh sách rồi trả về.
     def scored_series(
         self,
         symbol: str | None = None,
@@ -328,6 +337,7 @@ class PredictionRepository:
             }
 
         verified = int(row[0] or 0)
+        # Python xét row[6] is not None rồi chỉ tính nhánh được chọn để gán cho total_abs_error.
         total_abs_error = float(row[6]) if row[6] is not None else None
         total_reference = float(row[7]) if row[7] is not None else None
         wape = None
@@ -368,6 +378,7 @@ class PredictionRepository:
             "max_staleness_days": int(row[10]) if row[10] is not None else None,
         }
 
+    # Đổi self.session.execute(stmt).scalar() or 0 sang số nguyên rồi trả về.
     def count_impossible(
         self,
         symbol: str | None = None,
@@ -442,6 +453,7 @@ class PredictionRepository:
         total, unknown, late = self.session.execute(stmt).one()
         return {"published_scored": int(total or 0), "timing_unknown": int(unknown or 0), "published_late": int(late or 0), "verified_before_target": int(total or 0) - int(unknown or 0) - int(late or 0)}
 
+    # Điều kiện middle quyết định nhánh nào cung cấp giá trị trả về.
     def median_error_pct(
         self,
         symbol: str | None = None,
@@ -501,6 +513,7 @@ class PredictionRepository:
         ).scalars().all()
         return sum(abs(float(value)) for value in middle) / len(middle) if middle else None
 
+    # Chuyển kết quả của first về nơi gọi hàm.
     def latest_for_symbol(self, symbol: str) -> Prediction | None:
         """The most recent forecast for a symbol, across all models."""
         stmt = (
@@ -511,6 +524,7 @@ class PredictionRepository:
         )
         return self.session.scalars(stmt).first()
 
+    # Đổi self.session.scalars(stmt).all() sang danh sách rồi trả về.
     def for_symbol_and_session(
         self, symbol: str, target_session: date, *, published_only: bool = False
     ) -> list[Prediction]:
@@ -540,6 +554,7 @@ class PredictionRepository:
             stmt = stmt.where(Prediction.source != "backfill_walk_forward")
         return list(self.session.scalars(stmt).all())
 
+    # Chuyển kết quả của first về nơi gọi hàm.
     def latest_session_for_symbol(self, symbol: str, *, published_only: bool = False) -> date | None:
         """The newest target session this symbol has a forecast for."""
         stmt = (
@@ -562,6 +577,7 @@ class PredictionRepository:
         )
         return list(self.session.scalars(stmt).all())
 
+    # Đổi self.session.scalars(stmt).all() sang danh sách rồi trả về.
     def recent(self, limit: int = 50) -> list[Prediction]:
         stmt = select(Prediction).order_by(Prediction.created_at.desc()).limit(limit)
         return list(self.session.scalars(stmt).all())
@@ -574,6 +590,7 @@ _FORECAST_FIELDS = (
 )
 
 
+# Chuyển kết quả của value.replace về nơi gọi hàm.
 def _utc_naive(value: datetime | str) -> datetime:
     if isinstance(value, str):
         value = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -582,6 +599,7 @@ def _utc_naive(value: datetime | str) -> datetime:
     return value.replace(tzinfo=None)
 
 
+# Chuyển kết quả của func.greatest về nơi gọi hàm.
 def _reference_ratio():
     """The ratio between the forecast and its reference, as a distance.
 
@@ -606,11 +624,13 @@ def _reference_ratio():
     )
 
 
+# Trả về đúng hoặc sai theo phép so sánh _reference_ratio() <= MAX_PREDICTION_REFERENCE_FACTOR.
 def _within_reference_factor():
     """The forecast sits close enough to its reference to be believable."""
     return _reference_ratio() <= MAX_PREDICTION_REFERENCE_FACTOR
 
 
+# Trả về đúng hoặc sai theo phép so sánh _reference_ratio() > MAX_PREDICTION_REFERENCE_FACTOR.
 def _beyond_reference_factor():
     """The forecast is so far from its reference that it cannot be trusted."""
     return _reference_ratio() > MAX_PREDICTION_REFERENCE_FACTOR

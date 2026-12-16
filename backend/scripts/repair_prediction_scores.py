@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+# Vòng for lấy lần lượt từng phần tử trong rows và gán vào row để xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
@@ -45,6 +46,8 @@ def main() -> None:
                 continue
             changes.append({"id": row.id, "symbol": row.symbol, "model": row.model_name, "target_session": row.target_session.isoformat(), "differences": differences})
             if args.apply:
+                # Trong biểu thức tạo snapshot, column lần lượt nhận từng phần tử của
+                # Prediction.__table__.columns. Phần if giữ lại các phần tử thỏa điều kiện.
                 snapshot = {
                     column.name: (value.isoformat() if isinstance(value, (date, datetime)) else value)
                     for column in Prediction.__table__.columns
@@ -62,5 +65,6 @@ def main() -> None:
     print(json.dumps({k: v for k, v in report.items() if k != "changes"}))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

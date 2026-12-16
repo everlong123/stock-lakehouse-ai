@@ -2,6 +2,8 @@
 import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+// Kiểu SubTab mô tả dữ liệu có các trường như id, label, hint. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 export interface SubTab {
   id: string;
   label: string;
@@ -9,6 +11,8 @@ export interface SubTab {
   hint?: string;
 }
 
+// Kiểu SubTabsProps mô tả dữ liệu có các trường như tabs, active, onChange. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface SubTabsProps<T extends string> {
   tabs: Array<SubTab & { id: T }>;
   active: T;
@@ -46,7 +50,7 @@ export function SubTabs<T extends string>({ tabs, active, onChange, aside, class
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden">
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
@@ -87,7 +91,7 @@ export function SubTabs<T extends string>({ tabs, active, onChange, aside, class
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute inset-x-2 bottom-[-1px] h-0.5 rounded-full bg-primary transition-transform duration-200 ease-out",
+                  "absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-transform duration-200 ease-out",
                   selected ? "scale-x-100" : "scale-x-0",
                 )}
               />

@@ -80,6 +80,8 @@ export interface ForecastBand {
 }
 
 /** One replayed path built from measured hold-out residuals. */
+// Kiểu ForecastScenario mô tả dữ liệu có các trường như name, label, source. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 export interface ForecastScenario {
   name: string;
   label: string;
@@ -203,8 +205,29 @@ export interface VerifiedForecast {
   scored_at?: string | null;
 }
 
+// Kiểu PublicationEvaluation mô tả dữ liệu có các trường như verified, session_count, first_session.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
+export interface PublicationEvaluation {
+  verified: number;
+  session_count: number;
+  first_session: string | null;
+  last_session: string | null;
+  mae: number | null;
+  baseline_mae: number | null;
+  mae_skill: number | null;
+  direction_hits: number;
+  direction_count: number;
+  directional_accuracy: number | null;
+  always_up_hits: number;
+  always_up_directional_accuracy: number | null;
+  median_error_pct: number | null;
+}
+
+// Kiểu VerifiedPublications mô tả dữ liệu có các trường như symbol, forecast_scope, gold_version.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 export interface VerifiedPublications {
   symbol: string;
+  forecast_scope: "next_session";
   gold_version: string | null;
   excluded: { timing: number; price: number; no_settled_close: number; issuer?: number; reference?: number };
   series: Array<VerifiedForecast & {
@@ -212,14 +235,15 @@ export interface VerifiedPublications {
     created_at: string;
     target_open_at: string;
     input_gold_version: string;
+    actual_received_at: string;
+    actual_cutoff_at: string;
+    actual_source: string;
+    baseline_abs_error: number;
+    model_version: string | null;
+    horizon: number | null;
   }>;
-  summary: {
-    verified: number;
-    direction_hits: number;
-    direction_count: number;
-    directional_accuracy: number | null;
-    median_error_pct: number | null;
-  };
+  summary: PublicationEvaluation;
+  per_model: Array<PublicationEvaluation & { model_name: string }>;
 }
 
 /** The aggregate over the verified forecasts. */
@@ -299,6 +323,8 @@ export interface PublishedForecast {
   horizon: number | null;
   source: string | null;
   source_layer: string | null;
+  model_version: string | null;
+  data_version: string | null;
   created_at: string | null;
   /** Present once the session has happened and the score was written. */
   actual_close?: number | null;
@@ -324,6 +350,7 @@ export interface TrainedModelMetric {
 // Dự báo công bố và danh sách mô hình đã huấn luyện cho một mã.
 export interface PublishedForecastResponse {
   symbol: string;
+  target_closed?: boolean | null;
   target_session: string | null;
   forecasts: PublishedForecast[];
   /**

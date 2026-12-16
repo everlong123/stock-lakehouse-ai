@@ -38,6 +38,7 @@ import pandas as pd  # noqa: E402
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -46,24 +47,30 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Lớp _FakeStorage gom các thao tác như list_objects, read_parquet vào cùng một kiểu đối tượng.
 class _FakeStorage:
     """A storage backend that serves one partition per symbol."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self._partitions.
     def __init__(self, partitions: dict[str, pd.DataFrame]) -> None:
         self._partitions = partitions
 
+    # Duyệt self._partitions, lần lượt đặt mỗi phần tử vào k để tạo kết quả.
     def list_objects(self, layer: str, prefix: str) -> list[str]:
         return [k for k in self._partitions if k.startswith(prefix)]
 
+    # Tra khóa key trong self._partitions. Nếu thiếu khóa, dùng pd.DataFrame().
     def read_parquet(self, layer: str, key: str) -> pd.DataFrame:
         return self._partitions.get(key, pd.DataFrame())
 
 
+# class tạo kiểu đối tượng _FakeBronze với các thuộc tính và thao tác được khai báo bên dưới.
 class _FakeBronze:
     """Just enough of BronzeLayer to exercise the watermark logic."""
 
     layer_name = "bronze"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.storage.
     def __init__(self, storage) -> None:
         self.storage = storage
 
@@ -73,6 +80,7 @@ class _FakeBronze:
     latest_settled_timestamp = _Bronze.latest_settled_timestamp
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(stamps: list[str]) -> pd.DataFrame:
     return pd.DataFrame(
         {
@@ -83,6 +91,7 @@ def _frame(stamps: list[str]) -> pd.DataFrame:
     )
 
 
+# Vòng for lấy lần lượt từng phần tử trong FAILURES và gán vào name để xử lý.
 def main() -> int:
     print("refresh watermark")
 
@@ -172,5 +181,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

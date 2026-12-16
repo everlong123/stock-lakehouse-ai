@@ -50,6 +50,7 @@ DEFAULT_FORWARDS = (
 DEFAULT_ENDPOINT_FILE = Path("/tmp/relay_endpoints.txt")
 
 
+# Vòng for lấy lần lượt từng phần tử trong out.stdout.split() và gán vào token để xử lý.
 def vm_ip() -> str | None:
     """Return the VM's primary IPv4 address, or None if it cannot be found."""
     try:
@@ -69,6 +70,7 @@ def vm_ip() -> str | None:
     return None
 
 
+# Thử kết nối TCP tới cổng trên máy hiện tại cho tới khi dịch vụ sẵn sàng hoặc hết thời gian chờ.
 def wait_for_port(port: int, timeout: float = 20.0) -> bool:
     """Wait until `port` accepts a TCP connection on the loopback interface."""
     deadline = time.monotonic() + timeout
@@ -81,6 +83,7 @@ def wait_for_port(port: int, timeout: float = 20.0) -> bool:
     return False
 
 
+# Biến forwards giữ kết quả được chuyển về nơi gọi.
 def parse_forwards(args: list[str]) -> list[tuple[int, int]]:
     forwards: list[tuple[int, int]] = []
     for arg in args:
@@ -89,6 +92,7 @@ def parse_forwards(args: list[str]) -> list[tuple[int, int]]:
     return forwards
 
 
+# Vòng for lấy lần lượt từng phần tử trong forwards và gán vào (host_port, guest_port) để xử lý.
 def write_endpoint_file(path: Path, forwards: list[tuple[int, int]], ip: str | None) -> None:
     """Record the reachable endpoint for each forwarded port."""
     host = ip or "127.0.0.1"
@@ -101,6 +105,7 @@ def write_endpoint_file(path: Path, forwards: list[tuple[int, int]], ip: str | N
         print(f"[start-relay]   {line}", flush=True)
 
 
+# Vòng for lấy lần lượt từng phần tử trong forwards và gán vào (host_port, _guest) để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("forwards", nargs="*", help="host_port:guest_port pairs")
@@ -116,6 +121,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    # Python xét args.forwards rồi chỉ tính nhánh được chọn để gán cho forwards.
     forwards = parse_forwards(args.forwards) if args.forwards else list(DEFAULT_FORWARDS)
 
     if not args.no_spawn:
@@ -146,5 +152,6 @@ def main() -> int:
         return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

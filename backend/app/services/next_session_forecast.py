@@ -307,6 +307,7 @@ def store_next_session_forecast(
                 pass
 
 
+# Biến forecast giữ kết quả được chuyển về nơi gọi.
 def predict_and_store(
     symbol: str,
     model_name: str | None = None,

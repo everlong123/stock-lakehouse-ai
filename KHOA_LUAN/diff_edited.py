@@ -15,7 +15,9 @@ ORIG = os.path.join(BASE, "_baseline.docx")                          # ban build
 
 # --- Doc file da sua
 d = Document(EDITED)
+# Trong biểu thức tạo ed, p lần lượt nhận từng phần tử của d.paragraphs.
 ed = [p.text.strip() for p in d.paragraphs]
+# Trong biểu thức tạo ed, t lần lượt nhận từng phần tử của ed. Phần if giữ lại các phần tử thỏa điều kiện.
 ed = [t for t in ed if t]
 
 if not os.path.exists(ORIG):
@@ -23,7 +25,10 @@ if not os.path.exists(ORIG):
     raise SystemExit(0)
 
 d2 = Document(ORIG)
+# Trong biểu thức tạo orv, p lần lượt nhận từng phần tử của d2.paragraphs.
 orv = [p.text.strip() for p in d2.paragraphs]
+# Trong biểu thức tạo orv, t lần lượt nhận từng phần tử của orv. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 orv = [t for t in orv if t]
 
 print("=" * 78)

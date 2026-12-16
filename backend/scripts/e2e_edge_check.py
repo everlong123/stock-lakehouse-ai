@@ -51,11 +51,13 @@ CRYPTO = "BTC-USD"
 FUNDAMENTAL_LITE = "AAPL"
 
 
+# Trong thân hàm có lời gọi print trong khối xử lý.
 def record(name: str, ok: bool, detail: str = "") -> None:
     results.append({"name": name, "ok": ok, "detail": str(detail)})
     print(f"  {'PASS' if ok else 'FAIL'}  {name:52} {detail}")
 
 
+# Trả về 3 giá trị theo thứ tự status, parsed, elapsed.
 def call(path: str, timeout: int = 90) -> tuple[int, Any, float]:
     req = urllib.request.Request(f"{BASE}{path}", headers={"Accept": "application/json"})
     started = time.perf_counter()
@@ -74,12 +76,14 @@ def call(path: str, timeout: int = 90) -> tuple[int, Any, float]:
     return status, parsed, elapsed
 
 
+# Biến payload giữ kết quả được chuyển về nơi gọi.
 def data_of(payload: Any) -> Any:
     if isinstance(payload, dict) and "success" in payload:
         return payload.get("data")
     return payload
 
 
+# Gọi các API bằng mã không có trong kho để kiểm tra cách hệ thống báo thiếu dữ liệu.
 def check_unknown_symbol() -> None:
     """A symbol that is not in the lakehouse must not produce numbers."""
     for label, path in (
@@ -116,6 +120,7 @@ def check_unknown_symbol() -> None:
         )
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('NaN', 'Infinity', '-Infinity') và gán vào bad để xử lý.
 def check_thin_history() -> None:
     """A symbol with almost no history must not produce NaN indicators."""
     status, payload, _ = call(f"/stocks/{THIN}/indicators")
@@ -142,6 +147,7 @@ def check_thin_history() -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_crypto_forming_bar() -> None:
     """A crypto pair's newest bar is forming - the app must say so, or
     simply not serve it as settled."""
@@ -158,6 +164,7 @@ def check_crypto_forming_bar() -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_fundamentals_missing() -> None:
     """Fundamentals that were never ingested must be an empty state."""
     status, payload, _ = call(f"/market/fundamental/{FUNDAMENTAL_LITE}/stored")
@@ -181,11 +188,13 @@ def check_fundamentals_missing() -> None:
     )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_huge_range() -> None:
     """A very large window must not hang or blow up."""
     status, payload, elapsed = call("/stocks/AAPL?days=100000")
     if status == 200:
         data = data_of(payload)
+        # Python xét isinstance(data, list) rồi chỉ tính nhánh được chọn để gán cho length.
         length = len(data) if isinstance(data, list) else 0
         record(
             "Edge: an oversized time range is handled",
@@ -200,6 +209,8 @@ def check_huge_range() -> None:
     )
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('VIC', 'BTC-USD', '7203.T', 'SAP.DE') và gán vào symbol để xử
+# lý.
 def check_exchange_suffixes() -> None:
     """Symbols from different exchanges must all resolve."""
     for symbol in ("VIC", "BTC-USD", "7203.T", "SAP.DE"):
@@ -208,11 +219,13 @@ def check_exchange_suffixes() -> None:
             record(f"Edge: {symbol} resolves", status != 500, f"HTTP {status}")
             continue
         data = data_of(payload)
+        # Python xét isinstance(data, dict) rồi chỉ tính nhánh được chọn để gán cho close.
         close = data.get("close") if isinstance(data, dict) else None
         ok = isinstance(close, (int, float)) and close > 0
         record(f"Edge: {symbol} resolves", ok, f"close={close}")
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('AAPL', 'VIC', 'BTC-USD') và gán vào symbol để xử lý.
 def check_price_sanity() -> None:
     """The served close must be a plausible price, not a placeholder."""
     for symbol in ("AAPL", "VIC", "BTC-USD"):
@@ -232,6 +245,7 @@ def check_price_sanity() -> None:
         )
 
 
+# Trong thân hàm có lời gọi record trong khối xử lý.
 def check_agent_grounding() -> None:
     """The agent must answer from the lakehouse, not from its imagination."""
     body = {
@@ -268,6 +282,8 @@ def check_agent_grounding() -> None:
     # The answer must contain a number, and it must be a plausible AAPL
     # price rather than something invented.
     numbers = [float(n.replace(",", "")) for n in __import__("re").findall(r"\d[\d,]*\.?\d*", message)]
+    # Trong biểu thức tạo plausible, n lần lượt nhận từng phần tử của numbers. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     plausible = [n for n in numbers if 50 <= n <= 1000]
     record(
         "Edge: the agent answers with a plausible price",
@@ -276,6 +292,7 @@ def check_agent_grounding() -> None:
     )
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     print(f"Target: {BASE}\n")
     print("Edge cases:")
@@ -291,6 +308,8 @@ def main() -> int:
 
     print()
     passed = sum(1 for r in results if r["ok"])
+    # Trong biểu thức tạo failed, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     failed = [r for r in results if not r["ok"]]
     print(f"{passed}/{len(results)} edge-case checks passed, {len(failed)} failed")
 
@@ -309,5 +328,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

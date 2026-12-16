@@ -78,6 +78,7 @@ MAX_SYMBOLS = int(__import__("os").getenv("IC_SYMBOLS", "120"))
 MIN_ROWS = 400
 
 
+# Chuyển kết quả của reset_index về nơi gọi hàm.
 def _panel(universe: list[str]) -> pd.DataFrame:
     """A long panel of features and realised forward returns."""
     layer = GoldLayer()
@@ -132,6 +133,7 @@ def _panel(universe: list[str]) -> pd.DataFrame:
     return panel.dropna(subset=["forward_return", "close"]).reset_index(drop=True)
 
 
+# Kết quả là từ điển với các khóa như sessions, ic_mean, ic_std, ic_t_stat.
 def _cross_sectional_ic(panel: pd.DataFrame, score_col: str = "score") -> dict:
     """The Information Coefficient, session by session."""
     ics: list[float] = []
@@ -156,6 +158,7 @@ def _cross_sectional_ic(panel: pd.DataFrame, score_col: str = "score") -> dict:
 
     values = np.array(ics, dtype=float)
     mean = float(values.mean())
+    # Python xét values.size > 1 rồi chỉ tính nhánh được chọn để gán cho std.
     std = float(values.std(ddof=1)) if values.size > 1 else 0.0
     t_stat = mean / (std / np.sqrt(values.size)) if std > 0 else 0.0
     return {
@@ -169,6 +172,7 @@ def _cross_sectional_ic(panel: pd.DataFrame, score_col: str = "score") -> dict:
     }
 
 
+# Vòng for lấy lần lượt từng phần tử trong factories.items() và gán vào (name, factory) để xử lý.
 def main() -> None:
     from app.forecasting.universe_training import list_gold_symbols
 
@@ -226,6 +230,7 @@ def main() -> None:
         ),
     }
 
+    # items() lấy từng cặp khóa và giá trị của factories để gán vào (name, factory).
     for name, factory in factories.items():
         model = factory()
         model.fit(train[feature_cols], train["forward_return"])
@@ -273,5 +278,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

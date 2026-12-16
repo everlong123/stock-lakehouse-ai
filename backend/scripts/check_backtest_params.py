@@ -61,6 +61,7 @@ CASES: list[tuple[str, dict]] = [
 ]
 
 
+# Ở nhánh có return, trả về 2 giá trị theo thứ tự exc.code, json.loads(raw).
 def call(payload: dict) -> tuple[int, dict | None]:
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -79,6 +80,7 @@ def call(payload: dict) -> tuple[int, dict | None]:
         return 0, {"error": str(exc)}
 
 
+# Vòng for lấy lần lượt từng phần tử trong CASES và gán vào (label, override) để xử lý.
 def main() -> int:
     print(f"Target: {BASE}\n")
     print("Parameter space:")
@@ -88,11 +90,13 @@ def main() -> int:
         payload = {**BASE_PAYLOAD, **override}
         status, body = call(payload)
         if status == 422:
+            # Python xét isinstance(body, dict) rồi chỉ tính nhánh được chọn để gán cho detail.
             detail = body.get("detail") if isinstance(body, dict) else None
             fields = []
             if isinstance(detail, list):
                 fields = [f"{d.get('loc', ['?'])[-1]}: {d.get('msg', '')}" for d in detail]
             elif isinstance(detail, dict):
+                # Trong biểu thức tạo fields, (k, v) lần lượt nhận từng phần tử của detail.items().
                 fields = [f"{k}: {v}" for k, v in detail.items()]
             refused.append((label, fields))
             print(f"  422  {label}")
@@ -117,6 +121,8 @@ def main() -> int:
     print(f"  clamps/normalises values before sending: {'min=' in ui_source or 'Math.max' in ui_source}")
 
     # Report which refused cases have no UI guard.
+    # Trong biểu thức tạo guarded, (label, _) lần lượt nhận từng phần tử của refused. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     guarded = [label for label, _ in refused if label.startswith("capital = 0")]
     print(f"  refused cases with a UI guard: {guarded or 'none'}")
 
@@ -129,5 +135,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

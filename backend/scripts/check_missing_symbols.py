@@ -31,6 +31,7 @@ MISSING = [
 ]
 
 
+# Vòng for lấy lần lượt từng phần tử trong MISSING và gán vào symbol để xử lý.
 def main() -> None:
     provider = YahooHttpProvider()
     alive = []
@@ -69,5 +70,6 @@ def main() -> None:
         print(f"  - {symbol:10s} {why}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

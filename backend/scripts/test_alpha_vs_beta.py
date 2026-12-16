@@ -45,6 +45,7 @@ US_SYMBOLS = ("AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "JPM")
 FEATURES = ["ret_1", "ret_5", "ret_20", "vol_20"]
 
 
+# Đọc dữ liệu Gold theo mã rồi sắp ngày tăng dần để chuẩn bị tập so sánh.
 def _prepare(symbol: str):
     import numpy as np
     import pandas as pd
@@ -68,6 +69,8 @@ def _prepare(symbol: str):
     return data[keep].reset_index(drop=True), x[keep], y[keep]
 
 
+# Vòng for lấy lần lượt từng phần tử trong (('vietnam', VN_SYMBOLS), ('us', US_SYMBOLS)) và gán vào
+# (group, symbols) để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -113,6 +116,7 @@ def main() -> None:
         market_down = market[market <= 0]
 
         group_rows = []
+        # items() lấy từng cặp khóa và giá trị của per_symbol để gán vào (symbol, frame).
         for symbol, frame in per_symbol.items():
             merged = frame.set_index("timestamp").join(market.rename("market"), how="inner")
             if merged.empty:
@@ -166,5 +170,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

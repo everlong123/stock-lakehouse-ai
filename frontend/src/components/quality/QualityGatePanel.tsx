@@ -1,4 +1,5 @@
 // Trình bày các phép kiểm tra chất lượng dữ liệu và trạng thái tổng hợp trên trang hệ thống.
+import { Details } from "@/components/common/Details";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { fetchQualityGate, runQualityGate, QualityCheck } from "@/api/quality";
@@ -13,9 +14,13 @@ import { relativeTime } from "@/utils/format";
  * see WHICH check failed. Six identical tiles in a grid make the reader
  * hunt for the broken one; six rows make it the only line with a red dot.
  */
+// React dùng phần JSX trả về để dựng giao diện của CheckRow. Phần tử ngoài cùng ở nhánh này là <li>.
 function CheckRow({ name, label, check }: { name: string; label: string; check: QualityCheck }) {
   const vi = useI18n().locale === "vi";
+  // Toán tử ?? dùng {} khi check.details có giá trị null hoặc undefined. Các giá trị như 0 vẫn được
+  // giữ.
   const d = check.details ?? {};
+  // Lấy số liệu theo tên khóa trong chi tiết kiểm tra, dùng 0 nếu trống rồi định dạng theo ngôn ngữ.
   const n = (key: string) => Number(d[key] ?? 0).toLocaleString(vi ? "vi-VN" : "en-US");
   const time = d.last_rejection_at ? new Date(String(d.last_rejection_at)).toLocaleDateString(vi ? "vi-VN" : "en-GB") : "";
   const newest = d.newest_session_in_lakehouse
@@ -134,6 +139,8 @@ export function QualityGatePanel({ latestRunId }: { latestRunId?: string }) {
           provider_agreement: "Matches live provider",
         };
 
+  const flagged = Object.entries(checks).filter(([, check]) => check.status !== "passed")
+    .map(([name]) => CHECK_LABELS[name] ?? name);
   const verdictLabel = {
     passed: vi ? "Đạt trong phạm vi kiểm tra" : "Passed within scope",
     warning: vi ? "Có cảnh báo" : "Warnings",
@@ -229,9 +236,7 @@ export function QualityGatePanel({ latestRunId }: { latestRunId?: string }) {
             </div>
           </div>
 
-          {data.airflow_run_id && <p className="break-all pt-4 text-small text-muted">
-            {vi ? "Lượt kiểm tra Airflow" : "Airflow audit run"} · <code>{data.airflow_run_id}</code>
-          </p>}
+
           {latestRunId && data.airflow_run_id !== latestRunId && (
             <p className="pt-2 text-small font-medium" role="status">
               {data.airflow_run_id
@@ -239,7 +244,14 @@ export function QualityGatePanel({ latestRunId }: { latestRunId?: string }) {
                 : (vi ? "Báo cáo chưa có mã lượt Airflow để đối chiếu." : "This report has no Airflow run ID to compare.")}
             </p>
           )}
-          {data.provider_batch_size != null && data.universe_size != null && (
+          {flagged.length > 0 && <p role="status" className="my-3 text-small text-ink">
+            <strong>{vi ? "Cần xem lại" : "Needs attention"}</strong> · {flagged.join(" · ")}
+          </p>}
+          <Details title={vi ? "Phạm vi và kết quả từng phép kiểm tra" : "Scope and individual checks"}>
+            {data.airflow_run_id && <p className="break-all pt-4 text-small text-muted">
+            {vi ? "Lượt kiểm tra Airflow" : "Airflow audit run"} · <code>{data.airflow_run_id}</code>
+          </p>}
+            {data.provider_batch_size != null && data.universe_size != null && (
             <p className="pt-4 text-small leading-relaxed text-muted">{vi
               ? 'Lượt này chọn ' + data.provider_batch_size + ' mã để đối chiếu với nhà cung cấp. Danh mục hiện có ' + data.universe_size + ' mã. Mẫu luân phiên có thể kèm mã cần kiểm tra lại.'
               : 'Selected ' + data.provider_batch_size + ' symbols for provider comparison. Current universe of ' + data.universe_size + ' symbols. The rotating sample can include retries.'}</p>
@@ -254,6 +266,7 @@ export function QualityGatePanel({ latestRunId }: { latestRunId?: string }) {
               />
             ))}
           </ul>
+          </Details>
         </>
       ) : null}
     </section>

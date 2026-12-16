@@ -11,6 +11,7 @@ from docx.shared import Cm, Pt
 # =====================================================================
 #  DE CUONG CHI TIET
 # =====================================================================
+# Trong thân hàm có lời gọi right('(Ký và ghi rõ họ tên)').
 def build_outline():
     T.page_break()
     center("ĐỀ CƯƠNG CHI TIẾT KHÓA LUẬN TỐT NGHIỆP", size=14, bold=True)
@@ -131,6 +132,7 @@ def build_outline():
 # =====================================================================
 #  MUC LUC
 # =====================================================================
+# Trong thân hàm có lời gọi add_complex_field trong khối xử lý.
 def build_toc():
     """Muc luc chuong: chi truong TOC Word theo Heading 1-4 (Mau-5)."""
     T.page_break()
@@ -149,6 +151,7 @@ def build_toc():
 # =====================================================================
 #  DANH MUC HINH / BANG  (sinh tu dong tu noi dung that)
 # =====================================================================
+# Trong thân hàm có lời gọi add_complex_field trong khối xử lý.
 def build_list_of_figures():
     """Tao trang danh muc hinh va bang. Noi dung duoc sinh tu dong.
 
@@ -180,6 +183,7 @@ def build_list_of_figures():
     )
 
 
+# Trong thân hàm có lời gọi _set_font trong khối xử lý.
 def _add_pageref(p):
     """Giu lai ham cu cho phong hop dong (khong dung trong ban moi)."""
     r = p.add_run()
@@ -195,6 +199,7 @@ def _add_pageref(p):
 # =====================================================================
 #  DANH MUC CHU VIET TAT
 # =====================================================================
+# Trong thân hàm có lời gọi T.table trong khối xử lý.
 def build_abbreviations():
     T.page_break()
     center("DANH MỤC CÁC TỪ VIẾT TẮT", size=14, bold=True)

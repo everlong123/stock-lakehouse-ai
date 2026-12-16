@@ -59,6 +59,7 @@ THIN_ROW_THRESHOLD = 2000
 HISTORY_START = datetime(2010, 1, 1, tzinfo=timezone.utc)
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def bronze_symbols() -> list[str]:
     """Every symbol that has rows in Bronze."""
     from app.lakehouse.storage_factory import get_storage_backend
@@ -76,6 +77,7 @@ def bronze_symbols() -> list[str]:
     return sorted(symbols)
 
 
+# Vòng for lấy lần lượt từng phần tử trong candidates và gán vào symbol để xử lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -111,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     from app.pipelines.orchestrator import build_gold_layer, transform_to_silver
 
     if args.symbols:
+        # Trong biểu thức tạo candidates, s lần lượt nhận từng phần tử của args.symbols. Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         candidates = [s.strip().upper() for s in args.symbols if s.strip()]
     else:
         candidates = bronze_symbols()
@@ -158,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {symbol:<12} no data from the provider - skipped")
                 continue
             result = bronze.append(frame, lineage={"source": "history_backfill", "symbol": symbol})
+            # Tra 'plausibility_rejected' trong result. Nếu thiếu khóa, rejected nhận 0.
             rejected = result.get("plausibility_rejected", 0)
             print(
                 f"  {symbol:<12} fetched={len(frame):<6} written={result['records_written']:<6} "
@@ -177,5 +182,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -1,7 +1,9 @@
 ﻿// Chuyển chuỗi chỉ báo thành các đường có thể xem cùng các mốc thời gian tương ứng.
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
-import { shortDate } from "@/utils/format";
+import { tradingDay } from "@/utils/format";
 
+// Kiểu IndicatorChartProps mô tả dữ liệu có các trường như data, lines, referenceLines. TypeScript
+// dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface IndicatorChartProps {
   data: Array<Record<string, string | number | null | undefined>>;
   lines: Array<{ key: string; color: string; name?: string }>;
@@ -26,14 +28,14 @@ export function IndicatorChart({ data, lines, referenceLines, height = 220 }: In
           <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
           <XAxis
             dataKey="timestamp"
-            tickFormatter={shortDate}
+            tickFormatter={tradingDay}
             minTickGap={32}
             stroke="hsl(var(--muted))"
             fontSize={13}
             tickLine={false}
           />
           <YAxis stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
+          <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => tradingDay(String(v))} />
           {referenceLines?.map((ref) => (
             <ReferenceLine
               key={ref.label}

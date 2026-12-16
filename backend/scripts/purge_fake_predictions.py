@@ -73,6 +73,8 @@ from sqlalchemy import select
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong storage.list_objects('gold', 'symbol=') và gán vào key để xử
+# lý.
 def _gold_symbols() -> set[str] | None:
     """Every symbol that has data in the Gold layer.
 
@@ -96,6 +98,7 @@ def _gold_symbols() -> set[str] | None:
         return None
 
 
+# Vòng for lấy lần lượt từng phần tử trong rows và gán vào row để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -205,5 +208,6 @@ def main() -> int:
         session.close()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

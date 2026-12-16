@@ -18,6 +18,7 @@ from app.lakehouse.session import as_utc_timestamp, inclusive_date_end
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi validate_parameters(strategy_name, parameters).
 def _validate_parameters(strategy_name: str, parameters: dict) -> None:
     """Reject the parameter values that make a strategy meaningless.
 
@@ -51,12 +52,14 @@ def _validate_parameters(strategy_name: str, parameters: dict) -> None:
     validate_parameters(strategy_name, parameters)
 
 
+# Lớp BacktestEngine gom các thao tác như run vào cùng một kiểu đối tượng.
 class BacktestEngine:
     """
     Signal on close of bar t, execute at open (fallback close) of bar t+1.
     This avoids look-ahead bias.
     """
 
+    # Biến result giữ kết quả được chuyển về nơi gọi.
     def run(
         self,
         symbol: str,
@@ -219,6 +222,7 @@ class BacktestEngine:
         )
         return result
 
+    # Kết quả là từ điển với các khóa như headline, headline_key, headline_params, rows.
     @staticmethod
     def _build_verdict(
         metrics: dict,
@@ -244,6 +248,7 @@ class BacktestEngine:
             in_market = sum(1 for point in equity if point.get("in_market"))
             exposure = in_market / len(equity)
 
+        # Kết quả là từ điển với các khóa như label, metric_key, strategy, benchmark.
         def row(label: str, key: str) -> dict | None:
             # Tạo một dòng so sánh; bỏ dòng khi thiếu một trong hai giá trị.
             value = metrics.get(key)
@@ -315,6 +320,7 @@ class BacktestEngine:
         # decimal that implies more precision than the data has.
         # Chọn câu kết luận theo chênh lệch lợi nhuận tính bằng điểm phần trăm.
         excess = metrics.get("total_return")
+        # Python xét bench_metrics rồi chỉ tính nhánh được chọn để gán cho baseline.
         baseline = bench_metrics.get("total_return") if bench_metrics else None
         if excess is None or baseline is None:
             headline = "Không đủ dữ liệu để so sánh với đường cơ sở mua và giữ."
@@ -392,6 +398,7 @@ class BacktestEngine:
             ),
         }
 
+    # Biến frame giữ kết quả được chuyển về nơi gọi.
     def _load_ohlcv(
         self,
         symbol: str,

@@ -8,6 +8,16 @@ from datetime import datetime
 import pandas as pd
 
 
+# Lấy phần ~flat | traded từ frame.loc làm kết quả.
+def exclude_flat_placeholders(frame: pd.DataFrame) -> pd.DataFrame:
+    """A single traded price is valid only when the feed reports real volume."""
+    prices = frame[["open", "high", "low", "close"]]
+    flat = prices.eq(prices.close, axis=0).all(axis=1)
+    volume = pd.to_numeric(frame.get("volume", pd.Series(index=frame.index, dtype=float)), errors="coerce")
+    traded = volume.between(0, float("inf"), inclusive="neither").fillna(False)
+    return frame.loc[~flat | traded]
+
+
 # Định nghĩa hợp đồng chung để pipeline gọi được các nguồn dữ liệu theo cùng cách.
 class StockDataProvider(ABC):
     """Contract for historical and latest OHLCV retrieval."""

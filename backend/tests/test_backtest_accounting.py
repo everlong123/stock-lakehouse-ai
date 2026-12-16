@@ -29,6 +29,7 @@ from app.backtesting.portfolio import Portfolio
 from tests.conftest import make_ohlcv
 
 
+# Chuyển kết quả của engine.run về nơi gọi hàm.
 def _run(frame: pd.DataFrame, **kwargs) -> dict:
     engine = BacktestEngine()
     engine._load_ohlcv = lambda symbol, start_date, end_date: frame  # type: ignore[method-assign]
@@ -42,6 +43,7 @@ def _run(frame: pd.DataFrame, **kwargs) -> dict:
     return engine.run("TEST", "ma_crossover", **params)
 
 
+# Bài kiểm thử yêu cầu result['profit_factor'] trỏ đến đúng đối tượng None.
 def test_single_winning_trade_matches_next_open_and_has_no_finite_profit_factor() -> None:
     frame = pd.DataFrame({
         "timestamp": pd.date_range("2024-01-01", periods=62, tz="UTC"),
@@ -57,6 +59,7 @@ def test_single_winning_trade_matches_next_open_and_has_no_finite_profit_factor(
     assert result["profit_factor"] is None
 
 
+# Bài kiểm thử yêu cầu small['beat_benchmark'] bằng large['beat_benchmark'].
 def test_capital_scales_dollars_not_the_verdict() -> None:
     """All-in + proportional fees: % metrics stay put, dollars scale with cash."""
     frame = make_ohlcv(400)
@@ -73,6 +76,7 @@ def test_capital_scales_dollars_not_the_verdict() -> None:
     assert small["trades"][0]["return_pct"] == pytest.approx(large["trades"][0]["return_pct"], rel=1e-9)
 
 
+# Bài kiểm thử yêu cầu abs(total_pnl - expected) nhỏ hơn 0.01.
 def test_trade_pnl_reconciles_with_final_capital() -> None:
     """sum(trade.pnl) must equal final_capital - initial_capital."""
     frame = make_ohlcv(400)
@@ -89,6 +93,7 @@ def test_trade_pnl_reconciles_with_final_capital() -> None:
     )
 
 
+# Bài kiểm thử yêu cầu trade['pnl'] nhỏ hơn gross.
 def test_trade_pnl_is_net_of_both_fees() -> None:
     """The PnL must be reduced by the entry fee as well as the exit fee."""
     frame = make_ohlcv(400)
@@ -101,6 +106,7 @@ def test_trade_pnl_is_net_of_both_fees() -> None:
         assert trade["pnl"] < gross, "the PnL ignores the fees and the slippage"
 
 
+# Bài kiểm thử yêu cầu abs(trade['pnl'] - expected) nhỏ hơn 1e-06.
 def test_zero_fee_trades_match_the_price_move() -> None:
     """With no fees and no slippage, the PnL is exactly the price move."""
     frame = make_ohlcv(400)
@@ -113,6 +119,8 @@ def test_zero_fee_trades_match_the_price_move() -> None:
         )
 
 
+# assert yêu cầu điều kiện abs(result['win_rate'] - len(wins) / len(result['trades'])) < 1e-09 đúng để
+# phép kiểm tra này đạt.
 def test_a_losing_trade_is_not_counted_as_a_win() -> None:
     """A trade that only lost money because of fees must not be a win."""
     frame = make_ohlcv(400)
@@ -124,10 +132,13 @@ def test_a_losing_trade_is_not_counted_as_a_win() -> None:
                 "a trade with a negative PnL must have a negative return"
             )
 
+    # Trong biểu thức tạo wins, trade lần lượt nhận từng phần tử của result['trades']. Phần if giữ lại các
+    # phần tử thỏa điều kiện.
     wins = [trade for trade in result["trades"] if trade["pnl"] > 0]
     assert abs(result["win_rate"] - len(wins) / len(result["trades"])) < 1e-9
 
 
+# Bài kiểm thử yêu cầu abs(trade.fees - expected_fees) nhỏ hơn 1e-06.
 def test_portfolio_accounting_is_internally_consistent() -> None:
     """The portfolio's cash and PnL must agree with each other."""
     portfolio = Portfolio(initial_capital=1000.0, cash=1000.0)
@@ -150,6 +161,7 @@ def test_portfolio_accounting_is_internally_consistent() -> None:
     assert abs(trade.fees - expected_fees) < 1e-6
 
 
+# Bài kiểm thử yêu cầu abs(last_equity - result['final_capital']) nhỏ hơn 1e-06.
 def test_equity_curve_matches_the_final_capital() -> None:
     """The last equity point is the final capital."""
     frame = make_ohlcv(400)
@@ -159,6 +171,7 @@ def test_equity_curve_matches_the_final_capital() -> None:
     assert abs(last_equity - result["final_capital"]) < 1e-6
 
 
+# Bài kiểm thử yêu cầu result['maximum_drawdown'] nhỏ hơn hoặc bằng 1e-09.
 def test_drawdown_is_never_positive() -> None:
     """A drawdown is a loss from the running peak, so it cannot be positive."""
     frame = make_ohlcv(400)
@@ -169,6 +182,7 @@ def test_drawdown_is_never_positive() -> None:
     assert result["maximum_drawdown"] <= 1e-9
 
 
+# Bài kiểm thử yêu cầu portfolio.position_qty lớn hơn 0.
 def test_a_rebuy_after_a_profitable_trade_is_allowed() -> None:
     """The portfolio must be able to trade again after closing a position.
 
@@ -205,6 +219,7 @@ def test_a_rebuy_after_a_profitable_trade_is_allowed() -> None:
     assert portfolio.position_qty > 0
 
 
+# Bài kiểm thử yêu cầu portfolio.cash lớn hơn hoặc bằng 0.0.
 def test_the_buy_order_is_never_rejected_on_float_noise() -> None:
     """A full-cash buy must succeed no matter what the cash happens to be."""
     # These cash values are the ones that actually broke: they are the
@@ -216,6 +231,7 @@ def test_the_buy_order_is_never_rejected_on_float_noise() -> None:
         assert portfolio.cash >= 0.0
 
 
+# Bài kiểm thử yêu cầu result['number_of_trades'] lớn hơn hoặc bằng signal_count // 4.
 def test_a_strategy_that_signals_repeatedly_produces_repeated_trades() -> None:
     """The engine must not silently stop trading after the first round trip.
 

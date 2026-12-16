@@ -35,6 +35,7 @@ class StooqProvider(StockDataProvider):
 
     BASE_URL = "https://stooq.com/q/d/l/"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -49,6 +50,7 @@ class StooqProvider(StockDataProvider):
         # VN symbols not supported by Stooq (only US/international)
         return symbol
 
+    # Hỏi nguồn về giá gần nhất của mã. Hàm trả về True khi nhận được bảng có ít nhất một dòng.
     def validate_symbol(self, symbol: str) -> bool:
         try:
             frame = self.get_latest_data(symbol)
@@ -123,6 +125,7 @@ class StooqProvider(StockDataProvider):
         logger.info("[stooq] returned %d rows for %s", len(df), symbol)
         return df
 
+    # Chuyển kết quả của tail về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         """Get just the latest daily bar."""
         end = datetime.now(timezone.utc)

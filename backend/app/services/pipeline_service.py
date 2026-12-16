@@ -15,6 +15,7 @@ from app.pipelines import run_symbol_pipeline
 logger = get_logger(__name__)
 
 
+# Lớp PipelineService gom các thao tác như run vào cùng một kiểu đối tượng.
 class PipelineService:
     # Khởi chạy pipeline theo cấu hình API và chuyển thông tin lần chạy cho lớp lưu trữ.
     def run(self, symbol: str, interval: str = "1d", source: str | None = None, db: Session | None = None) -> dict:

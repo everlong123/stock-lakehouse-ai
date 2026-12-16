@@ -1,6 +1,8 @@
 // Gom tiêu đề và các thao tác của trang thành bố cục dùng chung.
 import { ReactNode } from "react";
 
+// Kiểu PageHeaderProps mô tả dữ liệu có các trường như section, title, subtitle. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface PageHeaderProps {
   /** The section this page belongs to, e.g. "Dữ liệu", "Mô hình". */
   section?: string;

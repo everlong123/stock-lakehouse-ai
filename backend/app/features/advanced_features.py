@@ -131,6 +131,7 @@ def atr(
     return pd.DataFrame({"atr": atr, "atr_percent": atr / close * 100})
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def keltner_channel(
     high: pd.Series, 
     low: pd.Series, 
@@ -278,6 +279,7 @@ def mfi(
 # ─── Trend Detection ────────────────────────────────────────────────────────────
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def ichimoku(
     high: pd.Series, 
     low: pd.Series, 
@@ -307,6 +309,7 @@ def ichimoku(
     })
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def supertrend(
     high: pd.Series, 
     low: pd.Series, 
@@ -409,6 +412,7 @@ def detect_candlestick_patterns(
     })
 
 
+# Chuyển kết quả của pd.concat về nơi gọi hàm.
 def add_candlestick_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Add candlestick pattern features."""
     patterns = detect_candlestick_patterns(

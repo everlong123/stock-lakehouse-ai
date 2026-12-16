@@ -33,6 +33,8 @@ Xem [kiến trúc triển khai](docs/architecture.md) và [giải trình kỹ th
 
 Khi thay mã Python đóng gói trong image tác vụ, chạy `.\start-all.ps1 -RebuildBatch` để dựng lại image trước khi dùng lịch mới.
 
+Airflow dùng `LocalExecutor` với một slot và schema MySQL `airflow`. Khi nâng cấp từ SQLite, đợi DAG kết thúc rồi chạy `.\start-all.ps1 -RebuildBatch`. Dịch vụ `airflow-init` tạo schema, nhập lịch sử khi bảng `dag_run` còn trống và giữ bản SQLite tại `/var/lib/docker-data/airflow/airflow.db`. Kiểm tra scheduler ở [Airflow Health](http://127.0.0.1:8088/health) và thời điểm `heartbeat` trong `backend/logs/monitor/airflow.json`.
+
 Dừng bằng `stop-all.bat` hoặc `.\stop-all.ps1`: mặc định tắt backend, frontend,
 workers, tác vụ cập nhật, containers và WSL để giải phóng RAM, giữ nguyên dữ liệu.
 Không cần `-All`; dùng `-DevOnly` nếu muốn giữ Docker/WSL chạy.
@@ -40,7 +42,17 @@ Không cần `-All`; dùng `-DevOnly` nếu muốn giữ Docker/WSL chạy.
 Kiểm tra luồng dữ liệu một mã: `POST /api/v1/pipeline/run` với
 `{"symbols":["AAPL"],"interval":"1d","lookback_days":120}`. Kết quả
 phải có `status=success` và số bản ghi Bronze/Silver/Gold lớn hơn 0.
-Dự báo có thể xem qua `POST /api/v1/forecast/predict` và web `/forecast`.
+Trên `/screener`, chọn phiên Gold, lọc mã theo thị trường, ngành, biến động và khối lượng so với 20 phiên trước. Danh sách đánh dấu sao lưu trên trình duyệt. Mỗi phiên chỉ gồm các mã có quan sát trong phiên đó.
+
+Trang `/forecast` hiển thị bản công bố T+1 và kết quả đối chiếu với giữ nguyên giá. Hồi cứu 5 phiên và Global LSTM là các mục nghiên cứu riêng. Sổ `/verification` thống kê Global LSTM theo kỳ hạn, số lượt đã chấm và số ngày đích khác nhau. MAE lợi suất tính bằng điểm phần trăm.
+
+Để nghiên cứu, dùng `POST /api/v1/forecast/predict` với mô hình có sẵn. Huấn luyện qua `backend/scripts/train_models.py` hoặc quy trình định kỳ. Huấn luyện qua HTTP mặc định bị khóa (403). Khi cần, người vận hành cấu hình `FORECAST_TRAIN_TOKEN` ở backend và gửi giá trị trong header `X-Anchor-Train`. Giữ khóa ngoài mã frontend.
+
+Trên trang Dự báo, mở **Xem kết quả theo mô hình và phiên**, rồi chọn mã dự báo
+trong cột **Truy vết** để kiểm tra giờ công bố, ngưỡng chốt, nguồn và giờ nhận nến.
+Tỷ lệ đúng hướng tính theo lượt mô hình–phiên có đủ bằng chứng về giá tham chiếu
+và giá đóng cửa, loại các phiên đứng giá. [Kết quả đối chiếu từng mã và nhật ký Airflow](docs/audits/settlement_2026-12-16/README.md)
+
 Trang `/system` cho biết cảnh báo chất lượng dữ liệu và nguồn cập nhật.
 
 > **Máy này cần pagefile lớn hơn.** Pagefile gốc chỉ 2 GB và
@@ -331,9 +343,11 @@ npm run preview     # preview production build
 | GET | `/api/v1/stocks/{symbol}/latest` | Bar mới nhất |
 | GET | `/api/v1/stocks/{symbol}/indicators` | SMA/EMA/RSI/MACD/Bollinger |
 | GET | `/api/v1/dashboard/{symbol}` | Bundle data cho dashboard |
-| POST | `/api/v1/forecast/train` | Train model (LR/ARIMA/LSTM) |
+| POST | `/api/v1/forecast/train` | Huấn luyện LR/ARIMA/LSTM, cần quyền vận hành |
 | POST | `/api/v1/forecast/predict` | Predict N-day |
 | GET | `/api/v1/forecast/compare/{symbol}` | So sánh 3 model |
+| GET | `/api/v1/forecast/published/{symbol}` | Dự báo đã công bố cho phiên mục tiêu mới nhất |
+| GET | `/api/v1/forecast/verified/{symbol}` | Số lượt đúng hướng, mẫu số, lý do loại và nến Gold dùng để đối chiếu |
 | POST | `/api/v1/backtests/run` | Chạy 1 backtest |
 | GET | `/api/v1/backtests/history` | Lịch sử backtest |
 | POST | `/api/v1/agent/chat` | Chat với AI Agent |

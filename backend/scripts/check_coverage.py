@@ -38,6 +38,7 @@ logger = get_logger(__name__)
 LAYERS = ("bronze", "silver", "gold")
 
 
+# Biến found giữ kết quả được chuyển về nơi gọi.
 def symbols_in_layer(storage: MinioStorageBackend, layer: str) -> set[str]:
     """Distinct symbols that have at least one real (non-error) object."""
     found: set[str] = set()
@@ -52,6 +53,7 @@ def symbols_in_layer(storage: MinioStorageBackend, layer: str) -> set[str]:
     return found
 
 
+# Trong thân hàm có lời gọi logger.info('  %s (%d): %s', label, len(missing), ', '.join(shown)).
 def report_missing(label: str, missing: set[str], limit: int = 15) -> None:
     if not missing:
         return
@@ -61,8 +63,10 @@ def report_missing(label: str, missing: set[str], limit: int = 15) -> None:
         logger.info("  %s ... and %d more", label, len(missing) - limit)
 
 
+# Điều kiện len(complete) == len(expected) quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     storage = MinioStorageBackend()
+    # Trong biểu thức tạo expected, s lần lượt nhận từng phần tử của GLOBAL_SYMBOLS.
     expected = {s.upper() for s in GLOBAL_SYMBOLS}
     logger.info("expected symbols: %d", len(expected))
 
@@ -94,6 +98,8 @@ def main() -> int:
     # "bronze+silver" means Gold is missing, etc.
     buckets: dict[str, set[str]] = defaultdict(set)
     for symbol in expected - complete:
+        # Trong biểu thức tạo present, layer lần lượt nhận từng phần tử của LAYERS. Phần if giữ lại các
+        # phần tử thỏa điều kiện.
         present = [layer for layer in LAYERS if symbol in per_layer.get(layer, set())]
         buckets["+".join(present) or "none"].add(symbol)
 
@@ -114,5 +120,6 @@ def main() -> int:
     return 0 if len(complete) == len(expected) else 1
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

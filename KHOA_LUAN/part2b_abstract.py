@@ -12,6 +12,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 # =====================================================================
 #  TOM TAT
 # =====================================================================
+# Trả về 2 giá trị theo thứ tự paras, keywords.
 def _abstract_body(lang="vi"):
     """Noi dung tom tat. lang='vi' hoac 'en'."""
     if lang == "vi":
@@ -102,6 +103,8 @@ def _abstract_body(lang="vi"):
     return paras, keywords
 
 
+# Vòng for lấy lần lượt từng phần tử trong (('vi', 'TÓM TẮT'), ('en', 'ABSTRACT')) và gán vào (lang,
+# title) để xử lý.
 def build_abstract():
     """Trang TOM TAT (tieng Viet) + ABSTRACT (English) + tu khoa."""
     for lang, title in (("vi", "TÓM TẮT"), ("en", "ABSTRACT")):

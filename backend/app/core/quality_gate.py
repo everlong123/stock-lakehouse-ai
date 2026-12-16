@@ -165,6 +165,7 @@ class QualityGateReport:
         return json.dumps(self.to_dict(), indent=2, default=str)
 
 
+# Biến worst giữ kết quả được chuyển về nơi gọi.
 def _worst(statuses: Iterable[str]) -> str:
     """The most severe status among the given ones.
 
@@ -188,6 +189,7 @@ def _worst(statuses: Iterable[str]) -> str:
 # ---------------------------------------------------------------------------
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def lakehouse_symbols(storage) -> list[str]:
     """Every symbol that holds data in the Bronze layer.
 
@@ -259,6 +261,7 @@ def partition_index(storage, layer: str) -> dict[str, list[str]]:
     return index
 
 
+# Biến kept giữ kết quả được chuyển về nơi gọi.
 def _window_keys(keys: list[str], days: int) -> list[str]:
     """The partition keys that can hold rows inside the trailing window.
 
@@ -349,6 +352,7 @@ def check_plausibility(storage) -> CheckResult:
 # ---------------------------------------------------------------------------
 
 
+# Ở nhánh có return, trả về một từ điển để nơi gọi tra giá trị theo khóa.
 def _session_closes(frame: pd.DataFrame, symbol: str | None = None) -> dict[str, float]:
     """One close per trading session, keyed by the session's date.
 
@@ -401,6 +405,7 @@ def _session_closes(frame: pd.DataFrame, symbol: str | None = None) -> dict[str,
     }
 
 
+# Biến bars giữ kết quả được chuyển về nơi gọi.
 def _session_bars(frame: pd.DataFrame, symbol: str | None = None) -> dict[str, dict]:
     """One OHLCV bar per trading session, keyed by the session's date.
 
@@ -456,6 +461,7 @@ def _session_bars(frame: pd.DataFrame, symbol: str | None = None) -> dict[str, d
         for column in ("high", "low", "volume"):
             if column in row.index:
                 value = pd.to_numeric(pd.Series([row[column]]), errors="coerce").iloc[0]
+                # Python xét pd.isna(value) rồi chỉ tính nhánh được chọn để gán cho bar[column].
                 bar[column] = None if pd.isna(value) else float(value)
             else:
                 bar[column] = None
@@ -463,6 +469,7 @@ def _session_bars(frame: pd.DataFrame, symbol: str | None = None) -> dict[str, d
     return bars
 
 
+# Chuyển kết quả của _session_closes về nơi gọi hàm.
 def _layer_closes(
     storage, layer: str, index: dict[str, list[str]], symbol: str, days: int
 ) -> dict[str, float]:
@@ -491,6 +498,7 @@ def _layer_closes(
     return _session_closes(combined, symbol)
 
 
+# Ở nhánh có return, trả về 3 giá trị theo thứ tự indexes['bronze'], indexes['silver'], indexes['gold'].
 def _three_indexes(storage, indexes: dict | None) -> tuple[dict, dict, dict]:
     """The Bronze, Silver and Gold partition indexes.
 
@@ -543,6 +551,7 @@ def check_layer_agreement(
     # Lấy chỉ mục partition của ba lớp để so sánh cùng mã và cùng phiên.
     bronze_index, silver_index, gold_index = _three_indexes(storage, indexes)
 
+    # Trả về 4 giá trị theo thứ tự symbol, False, shared, True.
     def _one(symbol: str) -> tuple[str, bool, int, bool]:
         """Return (symbol, mismatched, shared_sessions, readable)."""
         try:
@@ -562,6 +571,7 @@ def check_layer_agreement(
         for closes in (silver, gold):
             if not closes:
                 continue
+            # items() lấy từng cặp khóa và giá trị của closes để gán vào (day, stored_close).
             for day, stored_close in closes.items():
                 source_close = bronze.get(day)
                 if source_close is None:
@@ -583,6 +593,7 @@ def check_layer_agreement(
     # well under one.
     # Chạy đọc từng mã đồng thời và thu kết quả theo thứ tự hoàn thành.
     with ThreadPoolExecutor(max_workers=_READ_WORKERS) as pool:
+        # Trong biểu thức tạo futures, symbol lần lượt nhận từng phần tử của symbols.
         futures = [pool.submit(_one, symbol) for symbol in symbols]
         for future in as_completed(futures):
             symbol, mismatched, shared, readable = future.result()
@@ -608,6 +619,7 @@ def check_layer_agreement(
         result.warned = unreadable
         result.reason = f"{unreadable} symbol(s) could not be read"
     else:
+        # Python xét offenders rồi chỉ tính nhánh được chọn để gán cho result.status.
         result.status = "failed" if offenders else "passed"
     return result
 
@@ -617,6 +629,7 @@ def check_layer_agreement(
 # ---------------------------------------------------------------------------
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def check_integrity(storage, symbols: list[str], indexes: dict | None = None) -> CheckResult:
     """Do the Silver rows satisfy the rules a real bar must satisfy?
 
@@ -656,6 +669,8 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
     if silver_index is None:
         silver_index = partition_index(storage, "silver")
 
+    # Vòng for lấy lần lượt từng phần tử trong ('open', 'high', 'low', 'close', 'volume') và gán vào
+    # column để xử lý.
     def _one(symbol: str) -> tuple[bool, bool]:
         """Return (readable, violated)."""
         # Lấy partition của mã; thiếu partition được xem là không đọc được.
@@ -709,6 +724,7 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
     return result
 
 
+# Biến reasons giữ kết quả được chuyển về nơi gọi.
 def _integrity_reasons(frame: pd.DataFrame) -> list[str]:
     """Which market rules this frame violates. Empty list = the frame is sane."""
     # Thu thập tên các quy tắc toàn vẹn bị vi phạm.
@@ -788,8 +804,10 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
     if gold_index is None:
         gold_index = partition_index(storage, "gold")
 
+    # Điều kiện day quyết định nhánh nào cung cấp giá trị trả về.
     def _one(symbol: str) -> str | None:
         """The symbol's newest session date, or None when it has none."""
+        # Tra symbol trong gold_index. Nếu thiếu khóa, keys nhận [].
         keys = gold_index.get(symbol, [])
         if not keys:
             return None
@@ -825,6 +843,7 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
     newest_session = max(newest_by_symbol.values())
     reference = datetime.fromisoformat(newest_session)
     stale: list[str] = []
+    # items() lấy từng cặp khóa và giá trị của newest_by_symbol để gán vào (symbol, day).
     for symbol, day in newest_by_symbol.items():
         try:
             # Tính khoảng cách ngày lịch giữa phiên của mã và phiên tham chiếu.
@@ -844,6 +863,7 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
         "stale_symbols": len(stale),
         "missing_symbols": len(missing),
     }
+    # Python xét result.warned rồi chỉ tính nhánh được chọn để gán cho result.status.
     result.status = "warning" if result.warned else "passed"
     return result
 
@@ -904,6 +924,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
     if bronze_index is None:
         bronze_index = partition_index(storage, "bronze")
 
+    # Trả về 4 giá trị theo thứ tự False, shared, 1, explained.
     def _one(symbol: str) -> tuple[bool, int, int, int]:
         """Return (disagrees, shared_sessions, has_multiple_sources, explained)."""
         # Giới hạn đọc Bronze trong cửa sổ 60 ngày gần đây.
@@ -920,6 +941,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
                 frames.append(frame)
         if not frames:
             return False, 0, 0, 0
+        # Python xét len(frames) == 1 rồi chỉ tính nhánh được chọn để gán cho frame.
         frame = frames[0] if len(frames) == 1 else pd.concat(frames, ignore_index=True)
         if "source" not in frame.columns:
             return False, 0, 0, 0
@@ -1002,6 +1024,7 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
     return result
 
 
+# Biến unexplained giữ kết quả được chuyển về nơi gọi.
 def _unexplained_disagreements(
     working: pd.DataFrame,
     first_source: str,
@@ -1095,6 +1118,7 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
     if bronze_index is None:
         bronze_index = partition_index(storage, "bronze")
 
+    # Trả về 2 giá trị theo thứ tự count, labels.
     def _one(symbol: str) -> tuple[int, list[str]]:
         """Return (snapshot_count, affected_session_labels)."""
         # Giới hạn đọc Bronze trong cửa sổ 60 ngày gần đây.
@@ -1162,6 +1186,7 @@ def check_forming_snapshots(storage, symbols: list[str], indexes: dict | None = 
     return result
 
 
+# Biến batch giữ kết quả được chuyển về nơi gọi.
 def _next_batch(symbols: list[str], rotation: dict, batch_size: int) -> list[str]:
     """The next slice of the universe for the provider comparison.
 
@@ -1236,6 +1261,7 @@ def check_against_provider(
 
         storage = get_storage_backend()
 
+    # Trả về 2 giá trị theo thứ tự symbol, tally.
     def _one(symbol: str) -> tuple[str, dict[str, int]]:
         """Compare every shared session of one symbol, and tally the verdicts."""
         # Thống kê kết quả cho từng mã trước khi gộp vào báo cáo chung.
@@ -1382,6 +1408,7 @@ def check_against_provider(
     return result, symbols
 
 
+# Ở nhánh có return, chuyển kết quả của _layer_closes về nơi gọi hàm.
 def _stored_closes(
     symbol: str,
     storage=None,
@@ -1407,6 +1434,7 @@ def _stored_closes(
         return {}
 
 
+# Ở nhánh có return, chuyển kết quả của forming_snapshot_reason về nơi gọi hàm.
 def _is_forming_snapshot(stored_bar: dict, provider_bar: dict) -> bool:
     """Is the stored bar a mid-session snapshot of the provider's bar?
 
@@ -1453,6 +1481,7 @@ def _is_forming_snapshot(stored_bar: dict, provider_bar: dict) -> bool:
         return False
 
 
+# Chuyển kết quả của _session_bars về nơi gọi hàm.
 def _stored_bars(
     symbol: str,
     storage=None,

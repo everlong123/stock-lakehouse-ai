@@ -69,12 +69,15 @@ def request_finished() -> None:
         _last_request_at = time.monotonic()
 
 
+# Ở nhánh có return, biến _in_flight giữ kết quả được chuyển về nơi gọi.
 def in_flight() -> int:
     """Number of user-facing requests currently being served."""
     with _lock:
         return _in_flight
 
 
+# Ở nhánh có return, trả về đúng hoặc sai theo phép so sánh time.monotonic() - _last_request_at <
+# grace_seconds.
 def user_active(grace_seconds: float = DEFAULT_GRACE_SECONDS) -> bool:
     """True while a request is running or just finished.
 

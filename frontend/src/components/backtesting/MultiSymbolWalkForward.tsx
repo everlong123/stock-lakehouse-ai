@@ -56,6 +56,8 @@ const tooltipStyle = {
  * shows that shape, and the medians below it quantify what the shape
  * already made visible.
  */
+// React dùng phần JSX trả về để dựng giao diện của MultiSymbolWalkForward. Phần tử ngoài cùng ở nhánh
+// này là <div>.
 export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   const { locale } = useI18n();
   // Tải báo cáo walk-forward tổng hợp theo chiến lược.
@@ -131,8 +133,16 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   );
 }
 
+// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
+// <section>.
+// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
+// <section>.
+// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
+// <section>.
 function SamplingLogic({ report }: { report: MultiSymbolReport }) {
   const { locale } = useI18n();
+  // Toán tử ?? dùng {} khi report.by_exchange có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const exchanges = report.by_exchange ?? {};
   const groups = Object.keys(exchanges).length;
   const inferredCap = Math.max(
@@ -142,6 +152,7 @@ function SamplingLogic({ report }: { report: MultiSymbolReport }) {
   const cap = report.config?.per_exchange || inferredCap || 8;
   const universe = String(report.config?.universe_size ?? "—");
   const tested = String(report.config?.symbols_tested ?? "—");
+  // Lấy câu theo ngôn ngữ rồi thay các vị trí trong ngoặc nhọn bằng số liệu của báo cáo.
   const fill = (key: string) =>
     t(key, locale)
       .replaceAll("{universe}", universe)
@@ -172,7 +183,11 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
   const strat = report.strategy_distribution;
   const bh = report.buy_and_hold_distribution;
   const head = report.head_to_head;
+  // Toán tử ?? dùng {} khi report.by_exchange có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const exchanges = report.by_exchange ?? {};
+  // Toán tử ?? dùng [] khi report.per_symbol có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const rows = report.per_symbol ?? [];
 
   // Chuyển thống kê theo sàn thành dữ liệu cho biểu đồ.

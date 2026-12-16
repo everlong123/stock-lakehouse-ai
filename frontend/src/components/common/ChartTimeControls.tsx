@@ -2,9 +2,11 @@
 import { BarIntervalSelector } from "@/components/common/BarIntervalSelector";
 import { TimeRangeSelector, type TimeRange } from "@/components/common/TimeRangeSelector";
 import { useI18n } from "@/lib/i18n";
-import { tradingDay } from "@/utils/format";
+
 import type { BarInterval } from "@/utils/resample";
 
+// Kiểu ChartTimeControlsProps mô tả dữ liệu có các trường như barInterval, onBarIntervalChange, range.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ChartTimeControlsProps {
   barInterval: BarInterval;
   onBarIntervalChange: (value: BarInterval) => void;
@@ -65,7 +67,7 @@ export function ChartTimeControls({
         className="w-full font-mono text-label text-muted sm:w-auto"
       >
         {first && last
-          ? `${tradingDay(first.timestamp)} → ${tradingDay(last.timestamp)} · ${dailyPoints.length.toLocaleString()} ${locale === "vi" ? "phiên" : "sessions"} · ${barCount.toLocaleString()} ${locale === "vi" ? "điểm" : "points"}`
+          ? `${dailyPoints.length.toLocaleString()} ${locale === "vi" ? "phiên" : "sessions"}` + (barCount === dailyPoints.length ? "" : ` · ${barCount.toLocaleString()} ${locale === "vi" ? "điểm" : "points"}`)
           : (locale === "vi" ? "Không có phiên trong khoảng xem." : "No sessions in this range.")}
       </p>
     </div>

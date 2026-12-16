@@ -41,6 +41,7 @@ TRAIN_SESSIONS = 504  # ~2 years
 RETRAIN_EVERY = 21  # ~1 month
 
 
+# Vòng for lấy lần lượt từng phần tử trong VN_SYMBOLS và gán vào symbol để xử lý.
 def main() -> None:
     import numpy as np
     import pandas as pd
@@ -126,6 +127,7 @@ def main() -> None:
             logger.warning("Failed for %s: %s", symbol, exc)
 
     if per_symbol:
+        # Trong biểu thức tạo excess, row lần lượt nhận từng phần tử của per_symbol.values().
         excess = [row["excess_annualised_pct"] for row in per_symbol.values()]
         accuracies = [row["direction_accuracy_pct"] for row in per_symbol.values()]
         report = {
@@ -144,5 +146,6 @@ def main() -> None:
         print(json.dumps({"error": "no symbol produced results"}, indent=2))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -1,10 +1,12 @@
+import { Details } from "@/components/common/Details";
+import { useI18n } from "@/lib/i18n";
 // Gom thông tin nhận diện mã, giá hiện tại và thay đổi giá vào vùng báo giá.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { Sparkline } from "@/components/common/Sparkline";
 import {
-  formatNumber,
+
   formatPercent,
   formatPrice,
   formatVolume,
@@ -12,6 +14,8 @@ import {
 } from "@/utils/format";
 import { cn } from "@/lib/utils";
 
+// Kiểu QuoteBar mô tả dữ liệu có các trường như open, high, low. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 export interface QuoteBar {
   open: number | null;
   high: number | null;
@@ -21,6 +25,8 @@ export interface QuoteBar {
   volume: number | null;
 }
 
+// Kiểu QuoteHeaderProps mô tả dữ liệu có các trường như symbol, currency, bar. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface QuoteHeaderProps {
   symbol: string;
   currency?: string | null;
@@ -85,24 +91,7 @@ export function QuoteHeader({
 }: QuoteHeaderProps) {
   const up = isUsableNumber(change) ? change > 0 : false;
   const down = isUsableNumber(change) ? change < 0 : false;
-
-  // The absolute move, derived from the two closes the page already holds.
-  //
-  // WHY IT IS DERIVED HERE AND NOT PASSED IN: "up 12.34" and "up 1.53%"
-  // are the same fact, and passing both would mean two callers could
-  // disagree about it. Deriving the absolute move from the closes keeps
-  // the pair consistent by construction.
-  const changeAbs =
-    isUsableNumber(bar.close) && isUsableNumber(bar.prevClose)
-      ? bar.close - bar.prevClose
-      : null;
-
-  // Where the price sits inside the day's range, as a percentage.
-  //
-  // WHY IT IS COMPUTED HERE AND NOT FETCHED: it is a pure function of
-  // three numbers the page already holds (low, high, close). Fetching it
-  // would be a second source for a derived fact, and two sources for one
-  // fact is how a page ends up disagreeing with itself.
+  const vi = useI18n().locale === "vi";
   // Tính vị trí giá trong khoảng thấp nhất đến cao nhất của phiên.
   const position = useMemo(() => {
     if (!isUsableNumber(range?.high) || !isUsableNumber(range?.low)) return null;
@@ -120,7 +109,7 @@ export function QuoteHeader({
   const DirectionIcon = up ? TrendingUp : down ? TrendingDown : null;
 
   return (
-    <header className="border-b border-hairline pb-6">
+    <header className="border-b border-hairline">
       {/* ── Identity + price ─────────────────────────────────────────── */}
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
@@ -133,7 +122,7 @@ export function QuoteHeader({
             ) : null}
             {stale ? (
               <span className="rounded border border-negative/30 bg-negative/10 px-2 py-1 font-mono text-label uppercase text-negative">
-                {session ? `Cũ · ${session}` : "Cũ"}
+                {vi ? "Dữ liệu cũ" : "Stale data"}
               </span>
             ) : null}
           </div>
@@ -165,7 +154,7 @@ export function QuoteHeader({
             {isUsableNumber(change) ? (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded px-2 py-1 font-mono text-body font-semibold tabular-nums",
+                  "inline-flex items-center gap-1.5 rounded px-2 py-1 text-small font-semibold tabular-nums",
                   up
                     ? "bg-up/10 text-up"
                     : down
@@ -174,27 +163,17 @@ export function QuoteHeader({
                 )}
               >
                 {DirectionIcon ? <DirectionIcon size={15} aria-hidden="true" /> : null}
-                {changeAbs !== null ? (
-                  <>
-                    {changeAbs > 0 ? "+" : ""}
-                    {formatNumber(changeAbs)}
-                  </>
-                ) : null}
-                <span>{formatPercent(change)}</span>
+                {change === 0 ? (vi ? "Không đổi" : "Unchanged") : (
+                  <>{up ? (vi ? "Tăng" : "Up") : (vi ? "Giảm" : "Down")} {formatPercent(Math.abs(change))}</>
+                )}
+                {vi ? " so với phiên trước" : " vs previous close"}
               </span>
-            ) : (
-              <span className="font-mono text-body text-muted">
-                {session ? `Phiên ${session}` : "—"}
-              </span>
-            )}
+            ) : null}
           </div>
 
-          {session ? (
-            <p className="mt-2 font-mono text-label uppercase text-muted">
-              {session}
-              {bar.volume !== null ? ` · ${formatVolume(bar.volume)}` : ""}
-            </p>
-          ) : null}
+          <p className="mt-2 text-small text-muted">
+            {vi ? "Giá đóng cửa" : "Closing price"}{session && " · " + session}
+          </p>
         </div>
 
         {/* The sparkline: direction at a glance, no chart library. */}
@@ -205,20 +184,21 @@ export function QuoteHeader({
         ) : null}
       </div>
 
-      {/* ── The session facts ─────────────────────────────────────────── */}
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
-        <Fact label="Mở cửa" value={formatPrice(bar.open, currency)} />
-        <Fact label="Cao nhất" value={formatPrice(bar.high, currency)} tone="up" />
-        <Fact label="Thấp nhất" value={formatPrice(bar.low, currency)} tone="down" />
-        <Fact label="Đóng cửa trước" value={formatPrice(bar.prevClose, currency)} />
-        <Fact label="Khối lượng" value={formatVolume(bar.volume)} />
+      <div className="mt-4">
+        <Details title={vi ? "Giá trong phiên và khối lượng giao dịch" : "Session prices and volume"}>
+      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+        <Fact label={vi ? "Mở cửa" : "Open"} value={formatPrice(bar.open, currency)} />
+        <Fact label={vi ? "Cao nhất" : "High"} value={formatPrice(bar.high, currency)} tone="up" />
+        <Fact label={vi ? "Thấp nhất" : "Low"} value={formatPrice(bar.low, currency)} tone="down" />
+        <Fact label={vi ? "Đóng cửa trước" : "Previous close"} value={formatPrice(bar.prevClose, currency)} />
+        <Fact label={vi ? "Khối lượng" : "Volume"} value={formatVolume(bar.volume)} />
       </dl>
 
       {/* ── The range bar ─────────────────────────────────────────────── */}
       {isUsableNumber(range?.low) && isUsableNumber(range?.high) ? (
         <div className="mt-6">
           <div className="flex items-baseline justify-between gap-4">
-            <span className="label">Khoảng trong phiên</span>
+            <span className="label">{vi ? "Khoảng giá trong phiên" : "Session range"}</span>
             <span className="font-mono text-label text-muted">
               {formatPrice(range?.low, currency)} — {formatPrice(range?.high, currency)}
             </span>
@@ -245,7 +225,8 @@ export function QuoteHeader({
           </div>
         </div>
       ) : null}
-
+        </Details>
+      </div>
       {links?.length ? (
         <div className="mt-6 flex flex-wrap items-center gap-4">
           {links.map((link) => (
@@ -334,7 +315,11 @@ function FlashNumber({
   direction: "up" | "down" | "flat";
   text: string;
 }) {
+  // useState trả về một cặp. flash là giá trị của lần hiển thị hiện tại, setFlash yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
+  // useRef giữ previous qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang
+  // giữ.
   const previous = useRef<number | null>(null);
 
   // So sánh giá hiện tại với giá trước đó để kích hoạt hiệu ứng đổi giá.

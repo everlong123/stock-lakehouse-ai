@@ -25,6 +25,8 @@ export function useStocks(
 ) {
   // Ưu tiên tham số truyền vào; nếu không có thì dùng lựa chọn trong context.
   const { symbol: ctxSymbol, interval: ctxInterval } = useMarket();
+  // Toán tử ?? dùng ctxSymbol khi symbolOverride có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const symbol = symbolOverride ?? ctxSymbol;
   const interval = intervalOverride ?? ctxInterval;
   // Đưa khoảng thời gian vào khóa cache vì dữ liệu trả về phụ thuộc vào start.

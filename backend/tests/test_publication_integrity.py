@@ -18,6 +18,7 @@ from app.forecasting.multistep import forecast_ahead, holdout_history
 from app.services.forecast_scoring import score_forecast
 
 
+# Trong thân hàm có lời gọi engine.dispose().
 @pytest.fixture
 def repository():
     engine = create_engine("sqlite:///:memory:")
@@ -32,16 +33,20 @@ def repository():
     engine.dispose()
 
 
+# Kết quả là từ điển với các khóa như symbol, model_name, target_session, reference_close.
 def payload(**changes):
     return {"symbol": "AAPL", "model_name": "linear_regression",
             "target_session": date(2099, 1, 5), "reference_close": 100.,
             "predicted_close": 110., "source": "manual_api", **changes}
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate([None, 'legacy', 'mixed', 'repaired']) và gán vào
+# (model, version) để xử lý.
 def test_publication_uses_original_issuer_even_after_gold_repair(repository, monkeypatch):
     from app.services import forecast_scoring as scoring
     from app.services.verified_publications import latest_publications
 
+    # Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
     def read_version(symbol, version):
         sources = ["ssi_vn"] if version == "repaired" else ["ssi_vn", "yfinance_python"]
         return pd.DataFrame({"symbol": symbol, "source": sources})
@@ -59,6 +64,7 @@ def test_publication_uses_original_issuer_even_after_gold_repair(repository, mon
         scoring._pxs_input_is_vietnamese.cache_clear()
 
 
+# Bài kiểm thử yêu cầu scoring.has_settled_reference(forecast) bằng expected.
 @pytest.mark.parametrize(("received", "published", "price", "expected"), [
     ("2026-12-15T18:00Z", "2026-12-15T22:00Z", 329.3, False),
     ("2026-12-15T21:20Z", "2026-12-15T21:19Z", 329.3, False),
@@ -80,6 +86,7 @@ def test_reference_is_the_close_available_when_published(monkeypatch, received, 
         scoring._input_reference.cache_clear()
 
 
+# Bài kiểm thử yêu cầu record.created_at bằng datetime(2026, 1, 1).
 def test_retry_does_not_rewrite_the_original_publication_time(repository):
     record = repository.upsert(payload())
     record.created_at = datetime(2026, 1, 1)
@@ -88,6 +95,8 @@ def test_retry_does_not_rewrite_the_original_publication_time(repository):
     assert record.created_at == datetime(2026, 1, 1)
 
 
+# assert yêu cầu điều kiện set(repository.session.scalars(select(Prediction.actual_close))) == {90} đúng
+# để phép kiểm tra này đạt.
 def test_dashboard_reconciles_all_forward_rows_before_limiting_details(repository, monkeypatch):
     from sqlalchemy.orm import sessionmaker
     from app.services import verified_publications as verification
@@ -117,9 +126,13 @@ def test_dashboard_reconciles_all_forward_rows_before_limiting_details(repositor
     assert summary["directional_accuracy"] == 0.5
     assert result["gold_version"] == "gold-v1" and result["excluded"]["timing"] == 1
     assert len(result["series"]) == 1 and result["series"][0]["actual_close"] == 105
+    assert result["series"][0]["actual_received_at"] == "2026-01-05T21:20:00+00:00"
+    assert result["series"][0]["actual_cutoff_at"] == "2026-01-05T21:15:00+00:00"
+    assert result["series"][0]["actual_source"] == "yahoo_http"
     assert set(repository.session.scalars(select(Prediction.actual_close))) == {90}
 
 
+# Bài kiểm thử yêu cầu result['summary']['directional_accuracy'] trỏ đến đúng đối tượng None.
 def test_asx_close_stamp_cannot_extend_the_publication_deadline(repository, monkeypatch):
     from app.forecasting import sessions
     from app.services import verified_publications as verification
@@ -141,6 +154,7 @@ def test_asx_close_stamp_cannot_extend_the_publication_deadline(repository, monk
     assert result["summary"]["directional_accuracy"] is None
 
 
+# Kiểm tra các mã Mỹ dễ nhầm với thị trường khác vẫn dùng giờ mở cửa và chốt phiên tại New York.
 @pytest.mark.parametrize("symbol", ["NET", "DBC", "FRT"])
 def test_overlapping_us_tickers_use_new_york_for_open_and_settlement(symbol):
     from app.lakehouse.market_hours import session_bounds
@@ -148,6 +162,7 @@ def test_overlapping_us_tickers_use_new_york_for_open_and_settlement(symbol):
         pd.Timestamp("2026-12-15T14:30Z"), pd.Timestamp("2026-12-15T21:15Z"))
 
 
+# Bài kiểm thử yêu cầu run()['scored'] bằng 0.
 @pytest.mark.parametrize("entry", ["individual", "batch"])
 def test_live_scoring_requires_a_post_close_observation(repository, monkeypatch, entry):
     from app.services import forecast_scoring
@@ -167,6 +182,7 @@ def test_live_scoring_requires_a_post_close_observation(repository, monkeypatch,
         pd.Timestamp("2026-12-14T02:00Z"), pd.Timestamp("2026-12-14T09:00Z"), row.reference_close))
     monkeypatch.setattr(forecast_scoring.pd.Timestamp, "now",
                         classmethod(lambda cls, tz=None: cls("2026-12-16", tz=tz)))
+    # Chuyển kết quả của forecast_scoring.score_all về nơi gọi hàm.
     def run():
         if entry == "individual":
             return forecast_scoring.score_symbol("FPT", db=repository.session)
@@ -180,6 +196,7 @@ def test_live_scoring_requires_a_post_close_observation(repository, monkeypatch,
     assert run()["scored"] == 0
 
 
+# Bài kiểm thử yêu cầu observation_cutoff('BHP.AX', day) bằng pd.Timestamp('2026-12-15T06:00Z').
 def test_cutoffs_cover_the_picker_and_follow_exchange_time():
     from app.core.constants import configured_universe
     from app.services.forecast_scoring import observation_cutoff
@@ -192,6 +209,7 @@ def test_cutoffs_cover_the_picker_and_follow_exchange_time():
     assert observation_cutoff("BHP.AX", day) == pd.Timestamp("2026-12-15T06:00Z")
 
 
+# Bài kiểm thử yêu cầu live.actual_close bằng 105.0.
 def test_replay_and_live_queries_and_scores_are_independent(repository):
     original = payload()
     live = repository.upsert(original)
@@ -204,6 +222,7 @@ def test_replay_and_live_queries_and_scores_are_independent(repository):
     assert live.actual_close == 105.
 
 
+# Bài kiểm thử yêu cầu original.actual_close trỏ đến đúng đối tượng None.
 def test_backfill_job_skips_a_colliding_unscored_publication(repository, monkeypatch):
     from app.forecasting import model_registry
     from app.lakehouse import gold as gold_module
@@ -214,6 +233,7 @@ def test_backfill_job_skips_a_colliding_unscored_publication(repository, monkeyp
     monkeypatch.setattr(forecast_backfill, "load_registry_record", lambda *args: {})
     monkeypatch.setattr(gold_module, "GoldLayer", lambda: SimpleNamespace(
         read=lambda s: pd.DataFrame({"symbol": [s]})))
+    # Trong biểu thức tạo points, day lần lượt nhận từng phần tử của (1, 2).
     points = [{"timestamp": f"2025-07-0{day}T13:30Z", "actual": 100., "predicted": 103.}
               for day in (1, 2)]
     monkeypatch.setattr(forecast_backfill, "holdout_history", lambda *args, **kwargs: points)
@@ -224,6 +244,7 @@ def test_backfill_job_skips_a_colliding_unscored_publication(repository, monkeyp
     assert replay.actual_close == 100. and replay.source == "backfill_walk_forward"
 
 
+# Bài kiểm thử yêu cầu revision.payload['model_version'] bằng 'first'.
 def test_provenance_change_is_archived_even_if_the_price_is_identical(repository):
     repository.upsert(payload(model_version="first"))
     repository.upsert(payload(model_version="second"))
@@ -231,6 +252,7 @@ def test_provenance_change_is_archived_even_if_the_price_is_identical(repository
     assert revision.payload["model_version"] == "first"
 
 
+# Bài kiểm thử yêu cầu current.data_version bằng 'gold-b'.
 def test_gold_version_change_archives_the_previous_input(repository):
     repository.upsert(payload(data_version="gold-a"))
     current = repository.upsert(payload(data_version="gold-b"))
@@ -240,6 +262,7 @@ def test_gold_version_change_archives_the_previous_input(repository):
     assert current.data_version == "gold-b"
 
 
+# Bài kiểm thử yêu cầu record.model_version bằng 'first'.
 def test_scored_publication_provenance_is_immutable(repository):
     record = repository.upsert(payload(model_version="first"))
     repository.score({"symbol": record.symbol, "model_name": record.model_name,
@@ -249,6 +272,7 @@ def test_scored_publication_provenance_is_immutable(repository):
     assert record.model_version == "first"
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi ValueError như dự kiến.
 def test_target_time_is_compared_in_utc(repository):
     # This wall-clock date is tomorrow, but the instant is already past.
     future_zone = timezone(timedelta(hours=14))
@@ -257,6 +281,7 @@ def test_target_time_is_compared_in_utc(repository):
         repository.upsert(payload(target_open_at=past))
 
 
+# Bài kiểm thử yêu cầu record.created_at.year lớn hơn hoặc bằng 2026.
 def test_forecast_insert_cannot_inject_a_score_or_backdate_publication(repository):
     record = repository.upsert(payload(actual_close=105., abs_error=0.,
                                       created_at=datetime(2000, 1, 1)))
@@ -265,6 +290,7 @@ def test_forecast_insert_cannot_inject_a_score_or_backdate_publication(repositor
     assert record.created_at.year >= 2026
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi ValueError như dự kiến.
 @pytest.mark.parametrize("actual", [float("nan"), float("inf"), -1., 0.])
 def test_invalid_actual_price_cannot_become_a_score(actual):
     forecast = SimpleNamespace(predicted_close=110., reference_close=100.)
@@ -272,27 +298,33 @@ def test_invalid_actual_price_cannot_become_a_score(actual):
         score_forecast(forecast, actual)
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def gap_frame():
     return pd.DataFrame({"symbol": "AAPL", "timestamp": pd.date_range("2026-01-05", periods=5, freq="B", tz="UTC"),
                          "close": [10., 20., 30., 40., 50.], "return": [0., 1., np.nan, 1/3, .25]})
 
 
+# Lớp NextCloseModel gom các thao tác như predict vào cùng một kiểu đối tượng.
 class NextCloseModel:
+    # Tính giá trị trả về bằng biểu thức frame.close.to_numpy() + 10.0.
     def predict(self, frame):
         return frame.close.to_numpy() + 10.
 
 
+# So từng cặp giá dự báo và giá thật để kiểm tra chúng thuộc đúng phiên kế tiếp.
 def test_history_predictions_target_the_immediately_following_session():
     points = holdout_history(NextCloseModel(), gap_frame(), "linear_regression")
     assert [(p["actual"], p["predicted"]) for p in points] == [(20., 20.), (30., 30.), (50., 50.)]
 
 
+# Bài kiểm thử yêu cầu points bằng [].
 def test_history_does_not_fall_back_to_training_rows_when_window_disappears():
     points = holdout_history(NextCloseModel(), gap_frame(), "linear_regression",
                              window=(pd.Timestamp("2099-01-01", tz="UTC"), None))
     assert points == []
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi PredictionError như dự kiến.
 def test_forecast_does_not_silently_anchor_on_an_older_complete_feature_row():
     gold = gap_frame()
     gold.loc[gold.index[-1], "return"] = np.nan
@@ -300,21 +332,27 @@ def test_forecast_does_not_silently_anchor_on_an_older_complete_feature_row():
         forecast_ahead(NextCloseModel(), gold, "linear_regression", 1)
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi PredictionError như dự kiến.
 def test_arima_update_failure_cannot_publish_a_forecast_from_old_state(monkeypatch):
     from app.forecasting import light_forecast
 
+    # Tạo lỗi có chủ đích khi cập nhật trạng thái để kiểm tra cách xử lý lần ghi thất bại.
     def broken_update(values):
         raise RuntimeError("state update failed")
     model = SimpleNamespace(extend=broken_update, predict=lambda rows: np.ones(len(rows)) * 50.)
     monkeypatch.setattr(light_forecast, "load_model", lambda *args: model)
     monkeypatch.setattr(light_forecast, "load_registry_record", lambda *args: {"fitted_through": "2026-01-05"})
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh PredictionError.
     with pytest.raises(PredictionError, match="ARIMA"):
         light_forecast.future_series("AAPL", "arima", gap_frame())
 
 
+# Bài kiểm thử yêu cầu [(p['actual'], p['predicted']) for p in points] bằng [(30.0, 30.0)].
 def test_sequence_history_never_joins_windows_across_a_feature_gap():
+    # Lớp SequenceModel gom các thao tác như predict vào cùng một kiểu đối tượng.
     class SequenceModel:
         sequence_length = 2
+        # assert yêu cầu điều kiện np.all(np.diff(frame.close) == 10.0) đúng để phép kiểm tra này đạt.
         def predict(self, frame):
             assert np.all(np.diff(frame.close) == 10.)
             return frame.close.to_numpy()[1:] + 10.
@@ -323,10 +361,13 @@ def test_sequence_history_never_joins_windows_across_a_feature_gap():
     assert [(p["actual"], p["predicted"]) for p in points] == [(30., 30.)]
 
 
+# Bài kiểm thử yêu cầu max(model.sizes) nhỏ hơn hoặc bằng 5 + model.sequence_length.
 def test_limited_sequence_history_preserves_predictions_and_bounds_work():
+    # Lớp SequenceModel gom các thao tác như predict vào cùng một kiểu đối tượng.
     class SequenceModel:
         sequence_length = 3
         sizes = []
+        # Tính giá trị trả về bằng biểu thức frame.close.to_numpy()[2:] + 10.0.
         def predict(self, frame):
             self.sizes.append(len(frame))
             return frame.close.to_numpy()[2:] + 10.
@@ -342,6 +383,7 @@ def test_limited_sequence_history_preserves_predictions_and_bounds_work():
     assert max(model.sizes) <= 5 + model.sequence_length
 
 
+# Bài kiểm thử yêu cầu _score_history(history)['directional_accuracy'] bằng 0.5.
 def test_chart_direction_uses_the_actual_reference_even_for_its_first_point():
     from app.forecasting.predictor import _score_history
 
@@ -350,6 +392,7 @@ def test_chart_direction_uses_the_actual_reference_even_for_its_first_point():
     assert _score_history(history)["directional_accuracy"] == .5
 
 
+# Bài kiểm thử yêu cầu _closes_by_session(frame) bằng {date(2026, 1, 5): 105.0}.
 def test_settled_close_selection_is_ordered_and_ignores_invalid_prices():
     from app.services.forecast_scoring import _closes_by_session
 
@@ -359,6 +402,7 @@ def test_settled_close_selection_is_ordered_and_ignores_invalid_prices():
     assert _closes_by_session(frame) == {date(2026, 1, 5): 105.}
 
 
+# assert yêu cầu điều kiện is_impossible_price(predicted, reference) đúng để phép kiểm tra này đạt.
 @pytest.mark.parametrize("predicted,reference", [(1e-300, 1e300), (1e300, 1e-300)])
 def test_extreme_finite_price_ratios_are_rejected_without_crashing(predicted, reference):
     from app.core.data_integrity import is_impossible_price
@@ -366,6 +410,7 @@ def test_extreme_finite_price_ratios_are_rejected_without_crashing(predicted, re
     assert is_impossible_price(predicted, reference)
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi NotFoundError như dự kiến.
 @pytest.mark.parametrize("symbol,model", [("../AAPL", "arima"), ("AAPL", "../../outside"),
                                          ("C:\\outside", "arima"), ("", "lstm")])
 def test_model_paths_reject_traversal_and_invalid_keys(symbol, model):
@@ -376,12 +421,14 @@ def test_model_paths_reject_traversal_and_invalid_keys(symbol, model):
         model_directory(symbol, model)
 
 
+# Bài kiểm thử yêu cầu len(model_registry.list_trained_models('aapl')) bằng 1.
 def test_registry_reads_do_not_create_directories_but_saves_do(monkeypatch, tmp_path):
     from app.core.exceptions import NotFoundError
     from app.forecasting import model_registry
 
     monkeypatch.setattr(model_registry, "settings", SimpleNamespace(model_dir_path=tmp_path))
     assert model_registry.list_trained_models("aapl") == []
+    # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh NotFoundError.
     with pytest.raises(NotFoundError):
         model_registry.load_registry_record("aapl", "arima")
     assert list(tmp_path.iterdir()) == []
@@ -391,6 +438,7 @@ def test_registry_reads_do_not_create_directories_but_saves_do(monkeypatch, tmp_
     assert len(model_registry.list_trained_models("aapl")) == 1
 
 
+# Bài kiểm thử yêu cầu repository.median_error_pct() bằng pytest.approx(expected).
 @pytest.mark.parametrize("count,expected", [(2, .15), (3, .2)])
 def test_repository_median_matches_the_mathematical_median(repository, count, expected):
     for i in range(count):
@@ -400,6 +448,7 @@ def test_repository_median_matches_the_mathematical_median(repository, count, ex
     assert repository.median_error_pct() == pytest.approx(expected)
 
 
+# Vòng for lấy lần lượt từng phần tử trong range(3) và gán vào i để xử lý.
 def test_verification_series_shows_the_latest_records_in_chronological_order(repository):
     for i in range(3):
         publication = payload(target_session=date(2099, 1, 5 + i), target_open_at=datetime(2099, 1, 5 + i))

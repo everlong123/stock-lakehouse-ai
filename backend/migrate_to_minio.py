@@ -65,6 +65,7 @@ def migrate(client: Minio, src_dir: Path, bucket: str, layer: str) -> tuple[int,
     return uploaded, skipped
 
 
+# Vòng for lấy lần lượt từng phần tử trong LAYER_TO_BUCKET.items() và gán vào (layer, bucket) để xử lý.
 def main() -> int:
     print("== Migrate local → MinIO ==")
     client = Minio(
@@ -74,6 +75,7 @@ def main() -> int:
         secure=False,
     )
 
+    # items() lấy từng cặp khóa và giá trị của LAYER_TO_BUCKET để gán vào (layer, bucket).
     for layer, bucket in LAYER_TO_BUCKET.items():
         src = DATA / layer
         if not src.exists():
@@ -86,5 +88,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

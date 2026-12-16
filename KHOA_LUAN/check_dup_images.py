@@ -23,6 +23,7 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 
 
+# Vòng for lấy lần lượt từng phần tử trong parent_elm.iterchildren() và gán vào child để xử lý.
 def iter_block_items(parent):
     if isinstance(parent, docx.document.Document):
         parent_elm = parent.element.body
@@ -75,6 +76,7 @@ print("=" * 78)
 print(f"- Tong so anh nhung: {len(imgs)}")
 print(f"- So anh duy nhat  : {len(by_hash)}")
 dup = 0
+# items() lấy từng cặp khóa và giá trị của by_hash để gán vào (k, caps).
 for k, caps in by_hash.items():
     if len(caps) > 1:
         dup += 1

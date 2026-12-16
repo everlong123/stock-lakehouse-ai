@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 
+# Chuyển kết quả của result.astype về nơi gọi hàm.
 def rsi(series: pd.Series, period: int = 14) -> pd.Series:
     """Return RSI values in [0, 100] for the given close series."""
     # Chu kỳ phải dương vì công thức làm mượt dùng hệ số 1 / period.

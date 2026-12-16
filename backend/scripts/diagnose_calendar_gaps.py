@@ -29,6 +29,7 @@ from app.lakehouse.bronze import symbol_prefix
 from app.lakehouse.minio_storage import MinioStorageBackend
 
 
+# Vòng for lấy lần lượt từng phần tử trong symbols và gán vào sym để xử lý.
 def main() -> None:
     storage = MinioStorageBackend()
     symbols = sys.argv[1:] or ["AAPL", "MSFT", "NVDA"]
@@ -107,5 +108,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

@@ -60,10 +60,16 @@ class StorageBackend(ABC):
     def list_objects(self, layer: str, prefix: str = "") -> list[str]:
         """List object keys under a prefix."""
 
+    # Điều kiện frames quyết định nhánh nào cung cấp giá trị trả về.
     def read_partitions(self, layer: str, keys: list[str]) -> pd.DataFrame:
         """Read every immutable object in a manifest or raise on failure."""
         frames = [self.read_parquet(layer, key) for key in keys]
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    # Khi gọi object_times, giá trị truyền vào được gắn với layer, prefix theo chữ ký hàm.
+    def object_times(self, layer: str, prefix: str) -> dict[str, pd.Timestamp]:
+        """UTC storage timestamps for selecting immutable inputs at a cutoff."""
+        raise NotImplementedError
 
     # Lấy dữ liệu từ tối đa hai khóa Parquet cuối theo thứ tự đường dẫn giảm dần.
     def read_newest_partition(self, layer: str, prefix: str) -> pd.DataFrame:

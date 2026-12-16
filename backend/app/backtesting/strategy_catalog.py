@@ -41,6 +41,8 @@ from typing import Any
 from app.core.exceptions import DataValidationError
 
 
+# Khai báo kiểu dữ liệu ParameterSpec. Các thuộc tính như key, label, minimum có kiểu ghi sau dấu hai
+# chấm.
 @dataclass(frozen=True)
 class ParameterSpec:
     """One tunable parameter of one strategy."""
@@ -56,6 +58,7 @@ class ParameterSpec:
     #: A one-line explanation shown next to the input.
     help: str = ""
 
+    # Kết quả là từ điển với các khóa như key, label, min, max.
     def to_dict(self) -> dict[str, Any]:
         # Chuyển thông số và giới hạn thành dữ liệu dễ tuần tự hóa.
         return {
@@ -70,6 +73,7 @@ class ParameterSpec:
         }
 
 
+# Khai báo kiểu dữ liệu StrategySpec. Các thuộc tính như id, label, summary có kiểu ghi sau dấu hai chấm.
 @dataclass(frozen=True)
 class StrategySpec:
     """A strategy, its parameters, and the rule that ties them together."""
@@ -83,6 +87,7 @@ class StrategySpec:
     #: validator. ``None`` when the parameters are independent.
     rule: str | None = None
 
+    # Kết quả là từ điển với các khóa như id, label, summary, rule.
     def to_dict(self) -> dict[str, Any]:
         # Đưa mô tả chiến lược và từng thông số về dạng từ điển.
         return {
@@ -176,6 +181,7 @@ STRATEGIES: dict[str, StrategySpec] = {
 STRATEGY_IDS: tuple[str, ...] = tuple(STRATEGIES)
 
 
+# Biến spec giữ kết quả được chuyển về nơi gọi.
 def get_strategy(strategy_id: str) -> StrategySpec:
     """The catalog entry of a strategy, or a refusal naming the valid ones."""
     # Bỏ khoảng trắng ở hai đầu mã; báo các mã hợp lệ khi không tìm thấy.
@@ -188,12 +194,14 @@ def get_strategy(strategy_id: str) -> StrategySpec:
     return spec
 
 
+# Chuyển kết quả của tuple về nơi gọi hàm.
 def parameter_keys(strategy_id: str) -> tuple[str, ...]:
     """The parameter keys that belong to a strategy."""
     # Chỉ lấy khóa của các thông số thuộc chiến lược đã chọn.
     return tuple(parameter.key for parameter in get_strategy(strategy_id).parameters)
 
 
+# Duyệt get_strategy(strategy_id).parameters, lần lượt đặt mỗi phần tử vào parameter để tạo kết quả.
 def default_parameters(strategy_id: str) -> dict[str, float]:
     """The default value of every parameter of a strategy."""
     # Tạo ánh xạ từ khóa thông số sang giá trị mặc định trong catalog.
@@ -203,6 +211,7 @@ def default_parameters(strategy_id: str) -> dict[str, float]:
     }
 
 
+# Biến collected giữ kết quả được chuyển về nơi gọi.
 def collect_parameters(strategy_id: str, payload: dict[str, Any] | None) -> dict[str, float]:
     """The parameters of ONE strategy, taken from a request payload.
 
@@ -220,6 +229,7 @@ def collect_parameters(strategy_id: str, payload: dict[str, Any] | None) -> dict
     payload = payload or {}
     collected: dict[str, float] = {}
     for parameter in spec.parameters:
+        # Tra parameter.key trong payload. Nếu thiếu khóa, raw nhận parameter.default.
         raw = payload.get(parameter.key, parameter.default)
         # ``None`` means "not supplied". It is how an optional request
         # field expresses the absence of a value, so it falls back to the
@@ -237,6 +247,7 @@ def collect_parameters(strategy_id: str, payload: dict[str, Any] | None) -> dict
     return collected
 
 
+# Biến normalised giữ kết quả được chuyển về nơi gọi.
 def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> dict[str, float]:
     """Check the parameters of ONE strategy and return them normalised.
 
@@ -254,6 +265,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
 
     normalised: dict[str, float] = {}
     for parameter in spec.parameters:
+        # Tra parameter.key trong values. Nếu thiếu khóa, raw nhận parameter.default.
         raw = values.get(parameter.key, parameter.default)
         # ``None`` means "not supplied": the request field is optional,
         # so the catalog default applies.
@@ -289,6 +301,7 @@ def validate_parameters(strategy_id: str, parameters: dict[str, Any] | None) -> 
     return normalised
 
 
+# Kiểm tra quan hệ giữa tham số của cùng một chiến lược, ví dụ cửa sổ ngắn phải nhỏ hơn cửa sổ dài.
 def _check_cross_field_rule(spec: StrategySpec, values: dict[str, float]) -> None:
     """The rule that ties two parameters of the same strategy together."""
     # MA yêu cầu cửa sổ ngắn nhỏ hơn cửa sổ dài.
@@ -313,6 +326,7 @@ def _check_cross_field_rule(spec: StrategySpec, values: dict[str, float]) -> Non
             )
 
 
+# Kết quả là từ điển với khóa strategies.
 def catalog_payload() -> dict[str, Any]:
     """The catalog, serialised for the frontend."""
     # Xuất danh sách theo thứ tự mã trong catalog để phía giao diện sử dụng.

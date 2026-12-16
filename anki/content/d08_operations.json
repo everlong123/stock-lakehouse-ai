@@ -126,6 +126,12 @@
       "answer": "```powershell\ncd frontend\nnpm install\nnpm run dev\n```\n\nFrontend chạy tại http://127.0.0.1:5173.\n\nĐiểm thiết kế quan trọng: Vite được cấu hình **proxy** `/api/v1` -> `http://127.0.0.1:8000`. Nhờ vậy browser có thể gọi API trực tiếp qua `/api/v1/...` mà **không cần CORS**.\n\nĐây là lý do tên gọi `frontend/src/api/client.ts` dùng base URL tương đối.\n\nLệnh khác:\n\n- `npm run build` - build production (tsc + vite build).\n- `npm run preview` - xem bản build.\n\nBiến môi trường: `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1` trong `frontend/.env`.\n\n> Proxy tầng dev là một quyết định nhỏ nhưng tiết kiệm hàng giờ debug CORS - và nó giải thích vì sao môi trường dev và production có thể dùng cùng một cách gọi.",
       "code": "frontend/vite.config.ts, frontend/src/api/client.ts",
       "tags": "frontend vite proxy cors npm dev setup"
+    },
+    {
+      "term": "Vì sao Airflow dùng LocalExecutor với một slot?",
+      "answer": "Scheduler duy trì heartbeat khi tác vụ dự báo chạy lâu. Một slot giới hạn tải máy. MySQL lưu siêu dữ liệu trong schema airflow. Khi Start All gặp tác vụ đang chạy, kiểm tra heartbeat và trạng thái DAG.",
+      "code": "docs/audits/settlement_2026-12-16/README.md",
+      "tags": "forecast verification"
     }
   ]
 }

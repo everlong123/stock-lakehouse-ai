@@ -181,6 +181,7 @@ _pools: dict[str, ProcessPoolExecutor] = {}
 _pool_lock = threading.Lock()
 
 
+# Chuyển kết quả của ProcessPoolExecutor về nơi gọi hàm.
 def _build_pool(size: int) -> ProcessPoolExecutor:
     # The "spawn" context is required on Windows: a forked child would
     # inherit the parent's threads, including the MinIO connection pool and
@@ -227,6 +228,7 @@ def get_pool(name: str = "interactive") -> ProcessPoolExecutor:
         return pool
 
 
+# Gỡ nhóm tiến trình bị lỗi để lần gọi kế tiếp có thể tạo nhóm mới.
 def _discard_pool(name: str) -> None:
     """Drop a broken pool so the next call builds a fresh one."""
     # Bỏ pool khỏi bảng dưới khóa để lần gọi sau có thể tạo pool mới.
@@ -243,6 +245,7 @@ def _discard_pool(name: str) -> None:
         pass
 
 
+# Vòng for lấy lần lượt từng phần tử trong list(_pools.items()) và gán vào (name, pool) để xử lý.
 def shutdown_pool() -> None:
     """Tear every pool down (used on application shutdown)."""
     # Khóa bảng trong lúc yêu cầu dừng từng pool và xóa các mục đã lưu.

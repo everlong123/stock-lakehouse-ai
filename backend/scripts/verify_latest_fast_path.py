@@ -37,11 +37,13 @@ from app.services.market_service import (  # noqa: E402
 )
 
 
+# Kết quả là từ điển với các khóa như timestamp, open, high, low.
 def _quote(frame) -> dict:
     """The comparable fields of the newest bar of a frame."""
     if frame.empty:
         return {}
     last = frame.iloc[-1]
+    # Python xét len(frame) > 1 rồi chỉ tính nhánh được chọn để gán cho prev_close.
     prev_close = float(frame.iloc[-2]["close"]) if len(frame) > 1 else float(last["close"])
     change_pct = (float(last["close"]) - prev_close) / prev_close if prev_close else 0.0
     return {
@@ -55,6 +57,7 @@ def _quote(frame) -> dict:
     }
 
 
+# Vòng for lấy lần lượt từng phần tử trong layer.storage.list_objects('gold') và gán vào key để xử lý.
 def main() -> int:
     layer = GoldLayer()
     symbols: list[str] = []
@@ -90,6 +93,7 @@ def main() -> int:
         fast = _quote(fast_frame)
         compared += 1
 
+        # items() lấy từng cặp khóa và giá trị của full để gán vào (field, expected).
         for field, expected in full.items():
             actual = fast.get(field)
             if field == "timestamp":
@@ -118,5 +122,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

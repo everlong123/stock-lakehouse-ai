@@ -23,6 +23,7 @@ from app.lakehouse import BronzeLayer, SilverLayer
 from app.lakehouse.spark_session import spark_enabled, get_spark_session
 
 
+# Biến df giữ kết quả được chuyển về nơi gọi.
 def add_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
     """Add technical indicators to OHLCV data."""
     df = df.copy()
@@ -84,6 +85,7 @@ def add_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# Kết quả là từ điển với các khóa như symbol, status, engine, records.
 def transform_symbol_spark(symbol: str, interval: str = "1d", lookback_days: int = 1825) -> dict:
     """Transform using PySpark for feature engineering."""
     bronze = BronzeLayer()
@@ -120,11 +122,13 @@ def transform_symbol_spark(symbol: str, interval: str = "1d", lookback_days: int
     }
 
 
+# Chuyển kết quả của transform_symbol_spark về nơi gọi hàm.
 def transform_symbol(symbol: str, interval: str = "1d", lookback_days: int = 1825) -> dict:
     """Transform bronze data for a single symbol."""
     return transform_symbol_spark(symbol, interval, lookback_days)
 
 
+# Vòng for lấy lần lượt từng phần tử trong objects và gán vào obj để xử lý.
 def main():
     parser = argparse.ArgumentParser(description="Transform Bronze to Silver layer (with PySpark)")
     parser.add_argument("--symbols", nargs="+", default=None, help="Symbols to transform (default: all in bronze)")
@@ -147,6 +151,7 @@ def main():
                     symbols.add(symbol)
         args.symbols = sorted(symbols)
     
+    # Python xét spark_enabled() rồi chỉ tính nhánh được chọn để gán cho engine.
     engine = "PySpark" if spark_enabled() else "Pandas"
     
     print("=" * 60)
@@ -171,6 +176,8 @@ def main():
     print("\n" + "=" * 60)
     print("SUMMARY")
     print("=" * 60)
+    # Trong biểu thức tạo successful, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần
+    # tử thỏa điều kiện.
     successful = [r for r in results if r["status"] == "success"]
     print(f"Engine: {engine}")
     print(f"Successful: {len(successful)}/{len(results)}")
@@ -178,5 +185,6 @@ def main():
     print(f"Total records: {total_records}")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

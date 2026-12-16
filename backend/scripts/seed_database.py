@@ -20,6 +20,7 @@ from app.database.session import get_session_factory, require_database
 logger = get_logger(__name__)
 
 
+# Trong thân hàm có lời gọi require_database().
 def main() -> None:
     require_database()
     session = get_session_factory()()
@@ -42,5 +43,6 @@ def main() -> None:
         session.close()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

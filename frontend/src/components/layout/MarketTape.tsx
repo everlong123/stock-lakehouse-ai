@@ -69,6 +69,8 @@ export function MarketTape() {
     ),
   ];
 
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const tape = useQuery({
     queryKey: ["tape", tapeSymbols.join(",")],
     queryFn: () => fetchTape(tapeSymbols),
@@ -83,6 +85,8 @@ export function MarketTape() {
   // The newest session the lakehouse holds for the selected symbol.
   // It is the DATA's own timestamp, so the clock in the band reports a
   // fact about the stored bars instead of a guess about the wall clock.
+  // useMemo giữ lại kết quả tính latestSession giữa các lần hiển thị khi các giá trị phụ thuộc còn như
+  // cũ.
   const latestSession = useMemo(() => {
     const row = quotes.find((quote) => quote.symbol === symbol);
     const stamp = row?.timestamp?.slice(0, 10);
@@ -152,6 +156,8 @@ export function MarketTape() {
  * cheapest honest way to say "this just landed" — and it is the same
  * flash the quote page uses, so the two speak the same language.
  */
+// React dùng phần JSX trả về để dựng giao diện của TapeRow. Phần tử ngoài cùng ở nhánh này là
+// <button>.
 function TapeRow({
   quote,
   active,
@@ -226,9 +232,15 @@ function TapeRow({
 // Theo dõi thay đổi giá để hiển thị hiệu ứng theo chiều tăng hoặc giảm.
 // Theo dõi thay đổi của giá để đánh dấu cập nhật trong thời gian ngắn.
 function usePriceFlash(value: number, direction: "up" | "down" | "flat"): "up" | "down" | null {
+  // useState trả về một cặp. flash là giá trị của lần hiển thị hiện tại, setFlash yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
+  // useRef giữ previous qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang
+  // giữ.
   const previous = useRef<number | null>(null);
 
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     if (previous.current !== null && previous.current !== value) {
       setFlash(direction === "flat" ? null : direction);

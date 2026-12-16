@@ -24,11 +24,14 @@ from app.forecasting.lstm_network import LSTMNetwork
 logger = get_logger(__name__)
 
 
+# Lớp LSTMForecastModel gom các thao tác như fit, predict, evaluate vào cùng một kiểu đối tượng.
 class LSTMForecastModel(BaseForecastModel):
     """Sequence model predicting next close from lagged Gold features."""
 
     model_name = "lstm"
 
+    # Khi tạo đối tượng, __init__ khởi tạo các thuộc tính của riêng đối tượng đó, gồm
+    # self.sequence_length, self.hidden_size, self.num_layers.
     def __init__(
         self,
         sequence_length: int | None = None,
@@ -45,6 +48,7 @@ class LSTMForecastModel(BaseForecastModel):
         self.sequence_length = sequence_length or settings.lstm_sequence_length
         self.hidden_size = hidden_size or settings.lstm_hidden_size
         self.num_layers = num_layers or settings.lstm_num_layers
+        # Python xét dropout is not None rồi chỉ tính nhánh được chọn để gán cho self.dropout.
         self.dropout = dropout if dropout is not None else settings.lstm_dropout
         self.learning_rate = learning_rate or settings.lstm_learning_rate
         self.batch_size = batch_size or settings.lstm_batch_size
@@ -62,6 +66,7 @@ class LSTMForecastModel(BaseForecastModel):
         self.network: LSTMNetwork | None = None
         self.train_loss_history: list[float] = []
 
+    # Biến self giữ kết quả được chuyển về nơi gọi.
     def fit(
         self,
         X: pd.DataFrame | np.ndarray,
@@ -164,6 +169,7 @@ class LSTMForecastModel(BaseForecastModel):
         }
         return self
 
+    # Chuyển kết quả của ravel về nơi gọi hàm.
     def _fit_targets(
         self,
         features: pd.DataFrame,
@@ -207,6 +213,7 @@ class LSTMForecastModel(BaseForecastModel):
         ratios = targets.reshape(-1) / base
         return self.target_scaler.fit_transform(ratios.reshape(-1, 1)).ravel()
 
+    # Chuyển kết quả của ravel về nơi gọi hàm.
     def _transform_targets(
         self,
         features: pd.DataFrame,
@@ -225,6 +232,7 @@ class LSTMForecastModel(BaseForecastModel):
                 return self.target_scaler.transform(ratios.reshape(-1, 1)).ravel()
         return self.target_scaler.transform(targets).ravel()
 
+    # Biến close giữ kết quả được chuyển về nơi gọi.
     def _base_prices(self, features: pd.DataFrame) -> np.ndarray | None:
         """The close of each row, used as the base of the predicted ratio."""
         if "close" not in features.columns:
@@ -234,6 +242,7 @@ class LSTMForecastModel(BaseForecastModel):
             return None
         return close
 
+    # Tính giá trị trả về bằng biểu thức values * window.
     def _unscale_targets(self, scaled: np.ndarray, features: pd.DataFrame) -> np.ndarray:
         """Invert the target scaling, restoring the price level if needed.
 
@@ -259,6 +268,7 @@ class LSTMForecastModel(BaseForecastModel):
         # Nếu mục tiêu là tỷ lệ giữa hai mức giá, nhân tỷ lệ dự báo với giá đóng cửa ở cuối từng chuỗi đầu vào.
         return values * window
 
+    # Chuyển kết quả của self._unscale_targets về nơi gọi hàm.
     def predict(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         if not self.is_fitted or self.network is None:
             raise PredictionError("LSTM model is not trained.")
@@ -283,6 +293,7 @@ class LSTMForecastModel(BaseForecastModel):
                 preds.extend(scaled_pred.tolist())
         return self._unscale_targets(np.asarray(preds), features)
 
+    # Chuyển kết quả của evaluate_forecast về nơi gọi hàm.
     def evaluate(self, X: pd.DataFrame | np.ndarray, y: pd.Series | np.ndarray) -> dict[str, float]:
         frame = pd.DataFrame(X)
         frame = frame.loc[:, ~frame.columns.duplicated()]
@@ -300,6 +311,7 @@ class LSTMForecastModel(BaseForecastModel):
             previous = close[self.sequence_length - 1 : self.sequence_length - 1 + n]
         return evaluate_forecast(y_true, y_pred, previous)
 
+    # Biến directory giữ kết quả được chuyển về nơi gọi.
     def save(self, directory: Path) -> Path:
         if self.network is None:
             raise ModelTrainingError("Cannot save an unfitted LSTM model.")
@@ -331,6 +343,7 @@ class LSTMForecastModel(BaseForecastModel):
         )
         return directory
 
+    # Biến instance giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def load(cls, directory: Path) -> "LSTMForecastModel":
         import joblib
@@ -346,6 +359,7 @@ class LSTMForecastModel(BaseForecastModel):
         scalers = joblib.load(directory / "scalers.joblib")
         instance.feature_scaler = scalers["feature_scaler"]
         instance.target_scaler = scalers["target_scaler"]
+        # Tra 'feature_names' trong payload. Nếu thiếu khóa, instance.feature_names nhận [].
         instance.feature_names = payload.get("feature_names", [])
         # A model saved before the relative-target change used the absolute
         # target; keep loading it in absolute mode so its predictions stay
@@ -360,10 +374,12 @@ class LSTMForecastModel(BaseForecastModel):
         # Nạp trọng số lên CPU và chuyển sang chế độ suy luận để tắt dropout.
         instance.network.load_state_dict(torch.load(directory / "lstm.pt", map_location="cpu", weights_only=True))
         instance.network.eval()
+        # Tra 'metadata' trong payload. Nếu thiếu khóa, instance.metadata nhận {}.
         instance.metadata = payload.get("metadata", {})
         instance.is_fitted = True
         return instance
 
+    # Điều kiện assert yêu cầu self.network là đối tượng khác với None.
     def _average_loss(self, loader: DataLoader, loss_fn: nn.Module) -> float:
         assert self.network is not None
         self.network.eval()

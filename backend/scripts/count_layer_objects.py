@@ -36,6 +36,7 @@ from app.lakehouse.gold import GoldLayer  # noqa: E402
 from app.lakehouse.silver import SilverLayer  # noqa: E402
 
 
+# Trả về 2 giá trị theo thứ tự total, stats.
 def inventory(storage, layer):
     from app.core.constants import configured_universe
 
@@ -60,6 +61,7 @@ def inventory(storage, layer):
     stats = {"bytes": size, "symbols": len(symbols), "partitions": partitions}
     if layer == "gold" and pointers:
         from concurrent.futures import ThreadPoolExecutor
+        # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
         with ThreadPoolExecutor(4) as pool:
             for manifest in pool.map(lambda key: storage.read_json(layer, key), pointers):
                 current.update(manifest["partitions"].values())
@@ -68,6 +70,7 @@ def inventory(storage, layer):
     return total, stats
 
 
+# Vòng for lấy lần lượt từng phần tử trong layers và gán vào (name, cls) để xử lý.
 def main() -> int:
     layers = (
         ("bronze", BronzeLayer),
@@ -91,5 +94,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

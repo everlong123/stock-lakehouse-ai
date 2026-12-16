@@ -1,13 +1,19 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Dấu | liệt kê các giá trị hợp lệ của SortDirection. Mỗi lần dùng chỉ chọn một giá trị trong danh
+// sách.
 export type SortDirection = "asc" | "desc";
 
+// Kiểu SortState mô tả dữ liệu có các trường như key, direction. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 export interface SortState<K extends string> {
   key: K;
   direction: SortDirection;
 }
 
+// Kiểu Column mô tả dữ liệu có các trường như key, label, sortValue. TypeScript dùng mô tả này để kiểm
+// tra cách truyền và đọc dữ liệu.
 export interface Column<Row> {
   key: string;
   label: string;
@@ -177,6 +183,7 @@ export function sortRows<Row extends object>(
   const column = columns.find((c) => c.key === sort.key);
   if (!column) return rows;
 
+  // return chuyển giá trị của biểu thức null về chỗ gọi valueOf.
   const valueOf = (row: Row): number | string | null => {
     if (column.sortValue) return column.sortValue(row);
     const raw = (row as Record<string, unknown>)[column.key];

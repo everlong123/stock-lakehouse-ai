@@ -13,9 +13,11 @@ from app.indicators.rsi import rsi
 from app.indicators.sma import sma
 
 
+# Biến number giữ kết quả được chuyển về nơi gọi.
 def _scalar(value) -> float | None:
     # Nếu đầu vào là một chuỗi thì dùng phần tử cuối làm giá trị của phiên mới nhất.
     if isinstance(value, pd.Series):
+        # Python xét len(value) rồi chỉ tính nhánh được chọn để gán cho value.
         value = value.iloc[-1] if len(value) else None
     # Quy các dạng dữ liệu thiếu về None để API có thể trả null trong JSON.
     if value is None or (isinstance(value, float) and pd.isna(value)):
@@ -30,6 +32,8 @@ def _scalar(value) -> float | None:
     return number
 
 
+# Khai báo kiểu dữ liệu IndicatorConfig. Các thuộc tính như sma_windows, ema_windows, rsi_period có kiểu
+# ghi sau dấu hai chấm.
 @dataclass
 # Gom chu kỳ và hệ số mặc định để API và tầng Gold dùng chung cách tính.
 class IndicatorConfig:
@@ -57,6 +61,7 @@ RESERVED_COLUMNS = {
 }
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None) -> pd.DataFrame:
     """Attach SMA, EMA, RSI, MACD, and Bollinger columns to an OHLCV frame."""
     # Mọi chỉ báo bên dưới đều cần cột giá đóng cửa.
@@ -102,6 +107,7 @@ def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None) -
 # `{"trend": {"code": ..., "width": ...}, ...}`.
 
 
+# Kết quả là từ điển với các khóa như trend, momentum, volatility.
 def describe_indicators(latest: pd.Series) -> dict[str, dict]:
     """Return the descriptive (non-advisory) facts about the latest snapshot.
 

@@ -37,8 +37,12 @@ import type { ReactNode } from "react";
  */
 // Phân biệt lựa chọn lưu trữ với giao diện sáng hoặc tối thực tế.
 export type ThemePreference = "light" | "dark" | "system";
+// Dấu | liệt kê các giá trị hợp lệ của ResolvedTheme. Mỗi lần dùng chỉ chọn một giá trị trong danh
+// sách.
 export type ResolvedTheme = "light" | "dark";
 
+// Kiểu ThemeContextValue mô tả dữ liệu có các trường như preference, theme, setPreference. TypeScript
+// dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ThemeContextValue {
   /** What the reader chose. */
   preference: ThemePreference;
@@ -97,6 +101,8 @@ function applyTheme(theme: ResolvedTheme) {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   // Khởi tạo lựa chọn đã lưu và xác định giao diện thực tế tương ứng.
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
+  // useState trả về một cặp. theme là giá trị của lần hiển thị hiện tại, setTheme yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [theme, setTheme] = useState<ResolvedTheme>(() =>
     preference === "system" ? systemTheme() : preference,
   );
@@ -114,9 +120,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // Theo dõi thay đổi hệ điều hành khi chọn system và hủy đăng ký khi dọn dẹp.
   // Follow the OS while the preference is "system".
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => {
     if (preference !== "system") return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
+    // Khi hệ điều hành đổi chế độ sáng hoặc tối, cập nhật giao diện theo lựa chọn mới.
     const onChange = () => {
       const resolved = systemTheme();
       setTheme(resolved);
@@ -147,6 +156,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+// return chuyển giá trị của biểu thức ctx về chỗ gọi useTheme.
 export function useTheme(): ThemeContextValue {
   // Trả về giá trị dự phòng khi hook được dùng ngoài ThemeProvider.
   const ctx = useContext(ThemeContext);

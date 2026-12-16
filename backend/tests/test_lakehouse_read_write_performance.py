@@ -49,6 +49,7 @@ from app.lakehouse.session import slice_window  # noqa: E402
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
 
+# Biến frame giữ kết quả được chuyển về nơi gọi.
 def _real_frame(start: str = "2024-01-01", sessions: int = 400) -> pd.DataFrame:
     """A deterministic OHLCV frame used as the INPUT of the assertions.
 
@@ -84,15 +85,18 @@ def _real_frame(start: str = "2024-01-01", sessions: int = 400) -> pd.DataFrame:
 # ─── The partition helpers ────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu partition_month(key) bằng (2026, 9).
 def test_partition_month_reads_the_year_and_month():
     key = "symbol=AAPL/year=2026/month=09/part-001.parquet"
     assert partition_month(key) == (2026, 9)
 
 
+# Bài kiểm thử yêu cầu partition_month('symbol=AAPL/_quality.json') trỏ đến đúng đối tượng None.
 def test_partition_month_returns_none_for_an_unpartitioned_key():
     assert partition_month("symbol=AAPL/_quality.json") is None
 
 
+# Kiểm tra khi đọc một khoảng ngày, hệ thống chọn đúng những phân vùng có thể chứa ngày cần tìm.
 def test_a_window_keeps_only_the_partitions_that_can_hold_it():
     keys = [
         "symbol=AAPL/year=2025/month=12/part-001.parquet",
@@ -107,6 +111,7 @@ def test_a_window_keeps_only_the_partitions_that_can_hold_it():
     ]
 
 
+# Bài kiểm thử yêu cầu 'symbol=AAPL/_quality.json' nằm trong kept.
 def test_a_key_without_a_partition_is_kept_rather_than_dropped():
     """A key the filter cannot place is a reason to READ it, not to skip it."""
     keys = ["symbol=AAPL/_quality.json", "symbol=AAPL/year=2026/month=01/part-001.parquet"]
@@ -114,6 +119,7 @@ def test_a_key_without_a_partition_is_kept_rather_than_dropped():
     assert "symbol=AAPL/_quality.json" in kept
 
 
+# Bài kiểm thử yêu cầu filter_keys_by_window(keys) bằng keys.
 def test_an_empty_window_keeps_every_partition():
     keys = ["symbol=AAPL/year=2020/month=01/part-001.parquet"]
     assert filter_keys_by_window(keys) == keys
@@ -122,6 +128,7 @@ def test_an_empty_window_keeps_every_partition():
 # ─── The windowed read ────────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu windowed['timestamp'].tolist() bằng expected['timestamp'].tolist().
 def test_a_windowed_read_returns_the_same_rows_as_a_full_read():
     """The fast path must return the SAME data, not a subset of its own.
 
@@ -144,6 +151,7 @@ def test_a_windowed_read_returns_the_same_rows_as_a_full_read():
     assert windowed["timestamp"].tolist() == expected["timestamp"].tolist()
 
 
+# Bài kiểm thử yêu cầu set(windowed['source']) bằng {'unit_test_fixture'}.
 def test_a_windowed_read_keeps_the_source_of_every_row():
     """A row must stay traceable to the source that produced it."""
     frame = _real_frame()
@@ -152,12 +160,14 @@ def test_a_windowed_read_keeps_the_source_of_every_row():
     assert set(windowed["source"]) == {"unit_test_fixture"}
 
 
+# assert yêu cầu điều kiện windowed.empty đúng để phép kiểm tra này đạt.
 def test_a_windowed_read_outside_the_data_is_empty_not_an_error():
     frame = _real_frame()
     windowed = slice_window(frame, since=date(2030, 1, 1))
     assert windowed.empty
 
 
+# Bài kiểm thử yêu cầu windowed['close'].tolist() bằng [1.0, 2.0, 3.0].
 def test_a_window_keeps_the_last_session_of_its_final_day():
     """THE REGRESSION THIS PINS
     ----------------------------
@@ -192,6 +202,7 @@ def test_a_window_keeps_the_last_session_of_its_final_day():
     assert windowed["close"].tolist() == [1.0, 2.0, 3.0]
 
 
+# Bài kiểm thử yêu cầu windowed['close'].tolist() bằng [1.0, 2.0].
 def test_a_window_keeps_every_session_of_its_final_day():
     """Two sessions on the same day - both belong to the window."""
     stamps = pd.to_datetime(["2026-03-12", "2026-03-12"], utc=True) + pd.to_timedelta(
@@ -212,6 +223,7 @@ def test_a_window_keeps_every_session_of_its_final_day():
     assert windowed["close"].tolist() == [1.0, 2.0]
 
 
+# Bài kiểm thử yêu cầu float(windowed['close'].iloc[0]) bằng 1.0.
 def test_a_window_still_excludes_the_days_after_it():
     """Widening the `until` bound must not let later sessions in."""
     stamps = pd.to_datetime(["2026-03-12", "2026-03-13"], utc=True) + pd.Timedelta(
@@ -235,6 +247,7 @@ def test_a_window_still_excludes_the_days_after_it():
 # ─── The incremental write ────────────────────────────────────────────────────
 
 
+# Bài kiểm thử yêu cầu (year, month) lớn hơn hoặc bằng (cut.year, cut.month).
 def test_an_incremental_write_selects_the_partitions_from_the_change_onward():
     from app.lakehouse.parquet_manager import split_by_partition
 
@@ -251,6 +264,7 @@ def test_an_incremental_write_selects_the_partitions_from_the_change_onward():
         assert (year, month) >= (cut.year, cut.month)
 
 
+# Bài kiểm thử yêu cầu partitions_from(parts, None) bằng parts.
 def test_an_incremental_write_without_a_change_date_writes_everything():
     from app.lakehouse.parquet_manager import split_by_partition
 
@@ -259,6 +273,7 @@ def test_an_incremental_write_without_a_change_date_writes_everything():
     assert partitions_from(parts, None) == parts
 
 
+# assert yêu cầu điều kiện ((left - right).abs().fillna(0) < 1e-09).all() đúng để phép kiểm tra này đạt.
 def test_the_incremental_write_leaves_the_earlier_partitions_untouched():
     """The partitions BEFORE the cut must keep their stored content.
 
@@ -295,6 +310,7 @@ def test_the_incremental_write_leaves_the_earlier_partitions_untouched():
         )
 
 
+# Bài kiểm thử yêu cầu sum((len(part) for part in parts.values())) bằng len(frame).
 def test_a_partition_split_keeps_every_row():
     from app.lakehouse.parquet_manager import split_by_partition
 

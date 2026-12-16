@@ -50,6 +50,7 @@ logger = get_logger(__name__)
 LAYER = "bronze"
 
 
+# Ở nhánh có return, chuyển kết quả của pd.Series về nơi gọi hàm.
 def violated(frame: pd.DataFrame) -> pd.Series:
     """Boolean mask of rows breaking the OHLC ordering invariant."""
     if frame.empty:
@@ -61,6 +62,7 @@ def violated(frame: pd.DataFrame) -> pd.Series:
     )
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(keys, start=1) và gán vào (index, key) để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="report only, write nothing")
@@ -139,5 +141,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

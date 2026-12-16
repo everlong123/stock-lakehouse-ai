@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 
 
+# Chuyển kết quả của mean về nơi gọi hàm.
 def ema(series: pd.Series, window: int) -> pd.Series:
     """Return the exponential moving average of `series` using span=`window`."""
     # EMA cần số phiên dương để xác định trọng số của dữ liệu mới.

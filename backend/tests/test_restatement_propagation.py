@@ -45,6 +45,7 @@ from app.lakehouse.bronze import _count_restated_rows  # noqa: E402
 FAILURES: list[str] = []
 
 
+# In kết quả của điều kiện đang kiểm tra và ghi tên bước lỗi vào danh sách để tổng kết.
 def check(name: str, condition: bool) -> None:
     if condition:
         print(f"  [ OK ] {name}")
@@ -53,9 +54,11 @@ def check(name: str, condition: bool) -> None:
         FAILURES.append(name)
 
 
+# Kết quả là từ điển với các khóa như symbol, timestamp, open, high.
 def _bar(day: str, close: float, open_: float | None = None,
          high: float | None = None, low: float | None = None,
          volume: float = 1000.0) -> dict:
+    # Python xét open_ is None rồi chỉ tính nhánh được chọn để gán cho open_.
     open_ = close if open_ is None else open_
     high = max(close, open_) if high is None else high
     low = min(close, open_) if low is None else low
@@ -70,10 +73,12 @@ def _bar(day: str, close: float, open_: float | None = None,
     }
 
 
+# Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
 def _frame(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Trong thân hàm có lời gọi print('all checks passed').
 def main() -> int:
     print("restatement propagation")
 
@@ -181,5 +186,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

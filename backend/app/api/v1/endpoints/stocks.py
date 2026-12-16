@@ -38,6 +38,7 @@ _symbols_lock = threading.Lock()
 _symbols_cache: dict = {"value": None, "expires_at": 0.0}
 
 
+# Chuyển kết quả của lakehouse_symbols về nơi gọi hàm.
 def _available_symbols() -> list[str]:
     from app.core.quality_gate import lakehouse_symbols
 
@@ -125,6 +126,7 @@ def get_tape(
     requested = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))
     rows: list[dict | None] = [None] * len(requested)
 
+    # Ở nhánh có return, trả về 2 giá trị theo thứ tự index, None.
     def _quote(index: int, sym: str) -> tuple[int, dict | None]:
         try:
             latest = service.get_latest(sym, interval="1d")
@@ -147,6 +149,7 @@ def get_tape(
         # Six workers: enough to overlap the round-trips without overloading
         # MinIO, which resets connections when it is pushed hard.
         workers = max(1, min(6, len(requested)))
+        # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for index, row in pool.map(
                 lambda pair: _quote(*pair), list(enumerate(requested))
@@ -193,6 +196,8 @@ def compare_symbols(
     zero-filled, so the comparison never shows a flat line for a symbol
     that simply is not there.
     """
+    # Trong biểu thức tạo requested, s lần lượt nhận từng phần tử của symbols.split(','). Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     requested = [s.strip().upper() for s in symbols.split(",") if s.strip()]
     # Anchor the window on the LATEST bar of the most recent ticker, so every
     # series is aligned to the same calendar days rather than to each
@@ -215,6 +220,7 @@ def compare_symbols(
     anchor: pd.Timestamp | None = None
     requested_set = list(requested)
 
+    # Chuyển kết quả của pd.to_datetime về nơi gọi hàm.
     def _anchor_of(sym: str) -> pd.Timestamp | None:
         """The newest bar of one symbol, or None when it has no data."""
         try:
@@ -233,6 +239,8 @@ def compare_symbols(
             for last in pool.map(_anchor_of, requested_set):
                 if last is None:
                     continue
+                # Python xét anchor is None or last > anchor rồi chỉ tính nhánh được chọn để gán cho
+                # anchor.
                 anchor = last if anchor is None or last > anchor else anchor
 
     if anchor is None:
@@ -241,6 +249,7 @@ def compare_symbols(
     start = anchor - pd.Timedelta(days=days)
     out: list[dict] = []
 
+    # Kết quả là từ điển với các khóa như symbol, currency, base_close, base_timestamp.
     def _series_for(sym: str) -> dict | None:
         """The rebased series of one symbol inside the window."""
         try:
@@ -367,6 +376,7 @@ def symbol_stats(
         raise NotFoundError(f"{sym} has no usable close in the last {days} days.")
 
     log_returns = np.log(closes / closes.shift(1)).dropna()
+    # Python xét len(log_returns) > 1 rồi chỉ tính nhánh được chọn để gán cho volatility.
     volatility = float(log_returns.std(ddof=1) * np.sqrt(252) * 100) if len(log_returns) > 1 else None
 
     running_max = closes.cummax()

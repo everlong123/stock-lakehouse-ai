@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.database.models.pipeline_run import PipelineRun
 
 
+# Lớp PipelineRepository gom các thao tác như create, list_recent, latest vào cùng một kiểu đối tượng.
 class PipelineRepository:
     """CRUD operations for pipeline_runs."""
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self, session: Session) -> None:
         self.session = session
 

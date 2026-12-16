@@ -22,6 +22,7 @@ from app.lakehouse.minio_storage import MinioStorageBackend
 DATE_CANDIDATES = ("date", "trade_date", "datetime", "timestamp", "time")
 
 
+# Vòng for lấy lần lượt từng phần tử trong df.columns và gán vào c để xử lý.
 def pick_date_col(df: pd.DataFrame) -> str | None:
     for c in df.columns:
         if c.lower() in DATE_CANDIDATES:
@@ -29,10 +30,13 @@ def pick_date_col(df: pd.DataFrame) -> str | None:
     return None
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('bronze', 'silver', 'gold') và gán vào layer để xử lý.
 def main() -> None:
     st = MinioStorageBackend()
 
     for layer in ("bronze", "silver", "gold"):
+        # Trong biểu thức tạo keys, k lần lượt nhận từng phần tử của st.list_objects(layer). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         keys = [k for k in st.list_objects(layer)
                 if "_errors/" not in k and not k.startswith("_errors/")]
 
@@ -94,10 +98,13 @@ def main() -> None:
             print(f"  symbols whose newest row == {latest}: "
                   f"{sum(1 for v in sym_days.values() if max(v) == latest)}"
                   f"/{len(allsyms)}")
+            # Trong biểu thức tạo stale, (s, v) lần lượt nhận từng phần tử của sym_days.items(). Phần if
+            # giữ lại các phần tử thỏa điều kiện.
             stale = [s for s, v in sym_days.items() if max(v) < latest]
             print(f"  symbols NOT at latest day: {len(stale)} -> {sorted(stale)[:12]}")
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

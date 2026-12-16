@@ -19,6 +19,7 @@ from app.lakehouse.minio_storage import MinioStorageBackend
 LAYERS = ("bronze", "silver", "gold")
 
 
+# Vòng for lấy lần lượt từng phần tử trong LAYERS và gán vào layer để xử lý.
 def main() -> None:
     st = MinioStorageBackend()
     for layer in LAYERS:
@@ -53,5 +54,6 @@ def main() -> None:
                   + ", ".join(f"{m}={counts[m]}" for m in all_months[-6:]))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

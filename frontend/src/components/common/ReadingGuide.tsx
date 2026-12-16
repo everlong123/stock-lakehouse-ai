@@ -2,6 +2,7 @@ import { useLocation } from "react-router-dom";
 import { useI18n } from "@/lib/i18n";
 import { Explainer } from "./Explainer";
 
+// Hiển thị phần hướng dẫn đọc số liệu để người xem có thể tra ý nghĩa ngay trên trang.
 export function ReadingGuide() {
   const { pathname } = useLocation();
   const vi = useI18n().locale === "vi";
@@ -30,11 +31,11 @@ export function ReadingGuide() {
     ["Volume", "The number of units traded during the interval, such as shares of a stock."],
   ]);
   return (
-    <div className="mb-6">
+    <div className="my-6">
       <Explainer
         title={technical
-          ? (vi ? "Cách đọc SMA, EMA, RSI, MACD và dải Bollinger" : "How to read the indicators")
-          : (vi ? "Cách đọc giá, biểu đồ nến và khối lượng" : "How to read prices, candles and volume")}
+          ? (vi ? "Cách đọc biểu đồ xu hướng" : "How to read the indicators")
+          : (vi ? "Cách đọc giá và biểu đồ" : "How to read prices, candles and volume")}
         intro={technical
           ? (vi ? "Bắt đầu với SMA và RSI. Bật từng chỉ báo khác để xem chúng thay đổi theo giá như thế nào." : "Start with SMA and RSI. Add one indicator at a time.")
           : (vi ? "Chọn mã ở đầu trang, kiểm tra đơn vị giá và xem diễn biến qua nhiều phiên." : "Select a symbol above, check its price unit and compare several sessions.")}

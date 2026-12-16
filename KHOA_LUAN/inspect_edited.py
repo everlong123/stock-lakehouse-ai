@@ -31,12 +31,15 @@ for p in paras:
         tabs.append((int(mt.group(1)), mt.group(2)))
 
 # Loai danh muc (co PAGEREF) - giu lai body
+# Vòng for lấy lần lượt từng phần tử trong p._p.findall('.//' + qn('w:instrText')) và gán vào it để xử lý.
 def has_pageref(p):
     for it in p._p.findall('.//' + qn('w:instrText')):
         if (it.text or '').strip().startswith('PAGEREF'):
             return True
     return False
 
+# Trong biểu thức tạo body_figs, f lần lượt nhận từng phần tử của figs. Phần if giữ lại các phần tử thỏa
+# điều kiện.
 body_figs = [f for f in figs if f not in []]
 print(f"\n- Caption hinh (tat ca): {len(figs)}")
 print(f"- Caption bang (tat all): {len(tabs)}")

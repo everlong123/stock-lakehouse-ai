@@ -55,12 +55,14 @@ $word.Quit()
 '''
 
 
+# Trả về 2 giá trị theo thứ tự dt, size.
 def run(mode, label):
     tmp = tempfile.mkdtemp(prefix="bench_")
     src = os.path.join(tmp, "t.docx")
     out = os.path.join(tmp, "t.pdf")
     shutil.copy2(SRC, src)
     ps_path = os.path.join(tmp, "b.ps1")
+    # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
     with open(ps_path, "w", encoding="utf-8") as f:
         f.write(PS)
     t0 = time.time()
@@ -68,6 +70,7 @@ def run(mode, label):
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_path, src, out, mode],
         capture_output=True, text=True, timeout=900)
     dt = time.time() - t0
+    # Python xét os.path.exists(out) rồi chỉ tính nhánh được chọn để gán cho size.
     size = os.path.getsize(out) if os.path.exists(out) else 0
     print(f"=== {label} ({mode}) ===")
     print(f"  time   : {dt:.1f}s")
@@ -85,6 +88,7 @@ def run(mode, label):
     return dt, size
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "exportPlain"
     label = sys.argv[2] if len(sys.argv) > 2 else mode

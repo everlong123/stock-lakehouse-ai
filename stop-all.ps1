@@ -70,6 +70,7 @@ function Stop-Dev {
     }
 }
 
+# Chuyển lệnh sang môi trường Linux của dự án qua hàm gọi WSL dùng chung.
 function Invoke-Wsl {
     # Runs a command inside the distro with a hard timeout.
     #

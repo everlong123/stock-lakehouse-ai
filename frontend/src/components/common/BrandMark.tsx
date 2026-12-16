@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
  *   y 13–17  stem
  *   y 17.5   baseline (the session floor)
  */
+// React dùng phần JSX trả về để dựng giao diện của BrandMark. Phần tử ngoài cùng ở nhánh này là <svg>.
 export function BrandMark({
   className,
   strokeWidth = 1.9,

@@ -756,6 +756,7 @@ CRYPTO_SYMBOLS: list[str] = [
 CRYPTO_PAIRS = frozenset(symbol for symbol in CRYPTO_SYMBOLS if symbol.endswith("-USD"))
 
 
+# Đổi merged sang danh sách rồi trả về.
 def configured_universe() -> list[str]:
     """Deduped tickers the product supports, in canonical order.
 
@@ -763,6 +764,7 @@ def configured_universe() -> list[str]:
     VN / crypto / indexes are merged on top so HOSE names and the three
     benchmarks are not dropped from refresh or the symbol picker.
     """
+    # Trong biểu thức tạo merged, s lần lượt nhận từng phần tử của GLOBAL_SYMBOLS.
     merged: dict[str, None] = {s: None for s in GLOBAL_SYMBOLS}
     for group in (VN_SYMBOLS, CRYPTO_SYMBOLS, MARKET_INDEXES):
         for symbol in group:
@@ -775,6 +777,7 @@ ALL_SYMBOLS: list[str] = configured_universe()
 SUPPORTED_UNIVERSE: frozenset[str] = frozenset(ALL_SYMBOLS)
 
 
+# Biến canonical giữ kết quả được chuyển về nơi gọi.
 def require_supported_symbol(symbol: str) -> str:
     """Return the canonical ticker, or refuse symbols outside the 966 list.
 
@@ -902,6 +905,7 @@ def currency_for_symbol(symbol: str) -> str:
     return "USD"
 
 
+# Biến sym giữ kết quả được chuyển về nơi gọi.
 def yahoo_ticker(symbol: str) -> str:
     """Resolve the dataset identity before querying a Yahoo endpoint."""
     sym = symbol.strip().upper()

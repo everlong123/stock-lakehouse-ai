@@ -7,6 +7,8 @@ import { useI18n } from "@/lib/i18n";
 import { MODELS } from "@/utils/constants";
 import { cn } from "@/lib/utils";
 
+// Kiểu NextSessionForecast mô tả dữ liệu có các trường như symbol, model_name, target_session.
+// TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 export interface NextSessionForecast {
   symbol: string;
   model_name: string;
@@ -21,30 +23,22 @@ export interface NextSessionForecast {
   created_at: string | null;
 }
 
+// Kiểu NextSessionCardProps mô tả dữ liệu có các trường như forecast, currency, modelCount. TypeScript
+// dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface NextSessionCardProps {
   forecast: NextSessionForecast | null;
   currency?: string | null;
   modelCount?: number;
-  historicalMae?: number | null;
-  historicalDirectionalAccuracy?: number | null;
 }
 
-/**
- * The next-session forecast.
- *
- * WHY IT IS A RAISED PANEL
- * ------------------------
- * It is the one card on the quote page that carries a CLAIM about the
- * future, and it is the thing a reader opens the page to find. So it is
- * lifted off the canvas with a shadow, and the predicted price is set in
- * the direction colour of its own return — the reader sees "down" before
- * they read the number.
- */
-// Trình bày dự báo phiên tiếp theo cùng thông tin và độ chính xác mô hình.
-export function NextSessionCard({ forecast, currency, modelCount, historicalMae, historicalDirectionalAccuracy }: NextSessionCardProps) {
+// React dùng phần JSX trả về để dựng giao diện của NextSessionCard. Phần tử ngoài cùng ở nhánh này là
+// <section>.
+export function NextSessionCard({ forecast, currency, modelCount }: NextSessionCardProps) {
   const { locale } = useI18n();
   const vi = locale === "vi";
-  const [open, setOpen] = useState(true);
+  // useState trả về một cặp. open là giá trị của lần hiển thị hiện tại, setOpen yêu cầu React cập nhật
+  // giá trị và vẽ lại giao diện.
+  const [open, setOpen] = useState(false);
 
   const direction = isUsableNumber(forecast?.predicted_return)
     ? forecast.predicted_return > 0
@@ -59,7 +53,7 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
     <section className="rounded-lg border border-hairline bg-surface p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-display text-heading font-semibold text-ink">{vi ? "Giá kỳ vọng phiên sau" : "Expected next close"}</h2>
+          <h2 className="font-display text-heading font-semibold text-ink">{vi ? "Dự báo cho phiên kế tiếp" : "Published forecast · T+1"}</h2>
           <p className="mt-1.5 font-mono text-label text-muted">
             {forecast?.target_session?.slice(0, 10) ?? (vi ? "Chưa có phiên dự báo" : "No forecast session")}
           </p>
@@ -111,7 +105,7 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
             aria-expanded={open}
             className="mt-5 flex w-full items-center justify-between border-t border-hairline pt-3 text-small font-medium text-muted transition-colors hover:text-ink"
           >
-            {vi ? "Độ chính xác về hướng và nguồn dữ liệu" : "Direction match and source"}
+            {vi ? "Giá tham chiếu và nguồn dữ liệu" : "Reference close and source"}
             <ChevronDown size={15} className={cn("transition-transform duration-200", open && "rotate-180")} />
           </button>
           {open ? (
@@ -119,18 +113,6 @@ export function NextSessionCard({ forecast, currency, modelCount, historicalMae,
               <div>
                 <dt className="text-muted">{vi ? "Giá tham chiếu" : "Reference close"}</dt>
                 <dd className="mt-0.5 text-right font-mono text-body text-ink">{formatPrice(forecast.reference_close, currency)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">{vi ? "Lệch trung bình lịch sử" : "Typical historical miss"}</dt>
-                <dd className="mt-0.5 text-right font-mono text-body text-ink">
-                  {isUsableNumber(historicalMae) ? Number(historicalMae).toFixed(2) : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">{vi ? "Đúng hướng trên tập kiểm tra lịch sử" : "Historical holdout direction match"}</dt>
-                <dd className="mt-0.5 text-right font-mono text-body text-ink">
-                  {isUsableNumber(historicalDirectionalAccuracy) ? formatPercent(historicalDirectionalAccuracy) : "—"}
-                </dd>
               </div>
               <div>
                 <dt className="text-muted">{vi ? "Nguồn" : "Source"}</dt>

@@ -52,6 +52,8 @@ def system_status() -> dict:
     # A cached client identifies the configured store, not its current health.
     storage_status = "local_storage_mode"
     if minio_mode:
+        # Python xét storage.health().get('available') rồi chỉ tính nhánh được chọn để gán cho
+        # storage_status.
         storage_status = "connected" if storage.health().get("available") else "disconnected"
 
     # Detect LLM provider
@@ -119,6 +121,8 @@ def system_status() -> dict:
     # It is read from the STORED SNAPSHOT, not recomputed here: the gate
     # costs a provider round-trip per symbol, and the System Status page is
     # polled every 15 seconds.
+    # Python xét storage_status != 'disconnected' rồi chỉ tính nhánh được chọn để gán cho
+    # payload['data_quality'].
     payload["data_quality"] = (
         _quality_gate_status() if storage_status != "disconnected"
         else {"label": "Data Quality", "status": "unknown", "verdict": "unknown"}
@@ -126,6 +130,7 @@ def system_status() -> dict:
     return ok(payload)
 
 
+# Kết quả là từ điển với khóa scheduler.
 def _airflow_status() -> dict:
     from datetime import datetime
     path = Path(__file__).resolve().parents[4] / "logs/monitor/airflow.json"
@@ -138,6 +143,7 @@ def _airflow_status() -> dict:
     return {"scheduler": "unknown"}
 
 
+# Kết quả là từ điển với các khóa như label, status, verdict, checked_at.
 def _quality_gate_status() -> dict:
     """The quality gate's verdict, in the shape the status page renders.
 
@@ -202,6 +208,7 @@ def _compute_layer_counts() -> dict[str, int]:
     return _compute_layer_counts_inprocess()
 
 
+# Biến counts giữ kết quả được chuyển về nơi gọi.
 def _compute_layer_counts_subprocess(script: Path) -> dict[str, int]:
     """Run the counting script in a separate process and parse its output."""
     import subprocess
@@ -218,6 +225,7 @@ def _compute_layer_counts_subprocess(script: Path) -> dict[str, int]:
     line = (completed.stdout or "").strip().splitlines()[-1]
     payload = json.loads(line)
     stats = payload.pop("stats", {})
+    # Trong biểu thức tạo counts, (k, v) lần lượt nhận từng phần tử của payload.items().
     counts = {k: int(v) for k, v in payload.items()}
     if set(counts) != {"bronze", "silver", "gold"}:
         raise RuntimeError(f"unexpected count payload: {payload}")
@@ -226,6 +234,7 @@ def _compute_layer_counts_subprocess(script: Path) -> dict[str, int]:
     return counts
 
 
+# Biến counts giữ kết quả được chuyển về nơi gọi.
 def _compute_layer_counts_inprocess() -> dict[str, int]:
     """Count the layers inside this process (fallback for the subprocess path).
 
@@ -239,6 +248,8 @@ def _compute_layer_counts_inprocess() -> dict[str, int]:
     )
     counts: dict[str, int] = {}
 
+    # Đếm số bản ghi của một tầng. Khi đọc lỗi, ghi cảnh báo và dùng -1 để phân biệt với tầng có 0 bản
+    # ghi.
     def _one(name: str, cls) -> None:
         try:
             counts[name] = int(cls().record_count())
@@ -250,6 +261,7 @@ def _compute_layer_counts_inprocess() -> dict[str, int]:
     # (87k+ objects) and would otherwise dominate the System Status page
     # latency. Serial execution measured ~25s/30s/20s on the demo data;
     # parallel shaves that to max(t_i) instead of sum(t_i).
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=3, thread_name_prefix="layer-count") as pool:
         futures = [pool.submit(_one, name, cls) for name, cls in layers]
         for fut in futures:
@@ -257,6 +269,7 @@ def _compute_layer_counts_inprocess() -> dict[str, int]:
     return counts
 
 
+# Trong thân hàm có lời gọi thread.start().
 def _schedule_refresh() -> None:
     """Run a fresh count in the background if the cached value is missing or
     about to expire, without blocking the current request.
@@ -279,6 +292,8 @@ def _schedule_refresh() -> None:
             return
         _refresh_running = True
 
+    # Tính lại số bản ghi rồi cập nhật bộ nhớ đệm dưới khóa để các yêu cầu đồng thời đọc kết quả nhất
+    # quán.
     def _job() -> None:
         global _refresh_running
         try:
@@ -297,10 +312,12 @@ def _schedule_refresh() -> None:
     thread.start()
 
 
+# Lấy phần 0 từ _layer_counts_snapshot() làm kết quả.
 def _layer_counts() -> dict[str, int]:
     return _layer_counts_snapshot()[0]
 
 
+# Trong thân hàm có lời gọi _schedule_refresh().
 def _layer_counts_snapshot() -> tuple[dict[str, int], str]:
     """Return the cached layer counts, never blocking the request.
 
@@ -342,6 +359,7 @@ def _layer_counts_snapshot() -> tuple[dict[str, int], str]:
     return {"bronze": 0, "silver": 0, "gold": 0}, "pending"
 
 
+# Trong thân hàm có lời gọi _layer_counts_snapshot().
 def warm_layer_counts() -> None:
     """Share the on-demand refresh lock with the first dashboard request."""
     _layer_counts_snapshot()
@@ -361,6 +379,7 @@ def warm_layer_counts() -> None:
 _COUNTS_FILE = Path(settings.data_root_path) / "layer_counts.json"
 
 
+# Lưu kết quả đếm xuống đĩa để lần khởi động sau có thể dùng lại.
 def _persist_counts(counts: dict[str, int]) -> None:
     """Write the counts to disk so a restart does not have to recompute them."""
     try:
@@ -370,6 +389,7 @@ def _persist_counts(counts: dict[str, int]) -> None:
         logger.warning("layer-count persistence failed: %s", exc)
 
 
+# Đọc và kiểm tra kết quả đếm đã lưu từ lần chạy trước, nếu có.
 def _load_persisted_counts() -> dict[str, int] | None:
     """Read the counts saved by a previous run, if any."""
     try:
@@ -381,6 +401,7 @@ def _load_persisted_counts() -> dict[str, int] | None:
         payload = json.loads(_COUNTS_FILE.read_text(encoding="utf-8-sig"))
         if not isinstance(payload, dict):
             return None
+        # Tra 'stats' trong payload. Nếu thiếu khóa, _counts_cache['stats'] nhận {}.
         _counts_cache["stats"] = payload.get("stats", {})
         counts = {k: int(v) for k, v in payload.items() if isinstance(v, (int, float))}
         return counts or None
@@ -436,6 +457,7 @@ def _last_pipeline_run() -> dict | None:
                     latest = (mtime, path)
         if not latest:
             return None
+        # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
         with latest[1].open("r", encoding="utf-8") as fh:
             return json.load(fh)
     except Exception:

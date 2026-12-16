@@ -8,6 +8,7 @@ from app.main import app
 client = TestClient(app)
 
 
+# Bài kiểm thử yêu cầu payload['data']['status'] bằng 'ok'.
 def test_health_ok() -> None:
     response = client.get("/api/v1/health")
     assert response.status_code == 200
@@ -16,6 +17,7 @@ def test_health_ok() -> None:
     assert payload["data"]["status"] == "ok"
 
 
+# Bài kiểm thử yêu cầu response.json()['success'] trỏ đến đúng đối tượng True.
 def test_root() -> None:
     response = client.get("/")
     assert response.status_code == 200

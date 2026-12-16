@@ -135,6 +135,7 @@ class BacktestRequest(BaseModel):
         validate_parameters(self.strategy, self.strategy_parameters())
         return self
 
+    # Duyệt spec.parameters, lần lượt đặt mỗi phần tử vào parameter để tạo kết quả.
     def strategy_parameters(self) -> dict[str, Any]:
         """The parameters that belong to the requested strategy.
 
@@ -202,6 +203,7 @@ class WalkForwardRequest(BaseModel):
         validate_parameters(self.strategy, self.strategy_parameters())
         return self
 
+    # Duyệt spec.parameters, lần lượt đặt mỗi phần tử vào parameter để tạo kết quả.
     def strategy_parameters(self) -> dict[str, Any]:
         spec = get_strategy(self.strategy)
         values = {

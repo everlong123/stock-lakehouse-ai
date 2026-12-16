@@ -83,6 +83,8 @@ def invalidate_cache(symbols: Optional[str] = Query(default=None)) -> dict:
     from app.services.market_service import clear_symbol_cache, invalidate_symbol_cache
 
     if symbols:
+        # Trong biểu thức tạo targets, s lần lượt nhận từng phần tử của symbols.split(','). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         targets = [s.strip().upper() for s in symbols.split(",") if s.strip()]
         for symbol in targets:
             invalidate_symbol_cache(symbol)

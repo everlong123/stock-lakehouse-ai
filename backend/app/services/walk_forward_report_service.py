@@ -143,6 +143,7 @@ _SUFFIX_TO_EXCHANGE: dict[str, str] = {
 }
 
 
+# Tra khóa suffix trong _SUFFIX_TO_EXCHANGE. Nếu thiếu khóa, dùng f'OTHER({suffix})'.
 def classify_exchange(symbol: str) -> str:
     """Map a symbol to the exchange it trades on."""
     from app.core.constants import VN_SYMBOLS
@@ -164,6 +165,7 @@ def classify_exchange(symbol: str) -> str:
 
 # ── Symbol selection ───────────────────────────────────────────────────────
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def universe_symbols() -> list[str]:
     """Every symbol present in the Bronze bucket, i.e. with real history."""
     from app.lakehouse.bronze import BronzeLayer
@@ -180,7 +182,7 @@ def universe_symbols() -> list[str]:
 
 
 # Chọn mã đem đánh giá theo phạm vi yêu cầu của báo cáo.
-def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
+def select_symbols(limit: int = 0, per_exchange: int = 0, *, universe: list[str] | None = None) -> list[str]:
     """Pick the symbols to test.
 
     Two modes:
@@ -193,7 +195,8 @@ def select_symbols(limit: int = 0, per_exchange: int = 0) -> list[str]:
       Used for quick runs.
     """
     # Lấy tập mã có dữ liệu trước khi áp dụng giới hạn lấy mẫu.
-    universe = universe_symbols()
+    if universe is None:
+        universe = universe_symbols()
     if not universe:
         return []
 
@@ -231,6 +234,7 @@ def _median(values) -> float | None:
     return float(pd.Series(clean, dtype=float).median())
 
 
+# Đổi pd.Series(clean, dtype=float).mean() sang số thực rồi trả về.
 def _mean(values) -> float | None:
     clean = [v for v in values if v is not None]
     if not clean:
@@ -238,6 +242,7 @@ def _mean(values) -> float | None:
     return float(pd.Series(clean, dtype=float).mean())
 
 
+# Chuyển kết quả của float về nơi gọi hàm.
 def _pct_positive(values) -> float | None:
     clean = [v for v in values if v is not None]
     if not clean:
@@ -255,6 +260,8 @@ def _by_exchange(rows: list[dict]) -> dict:
 
     summary: dict[str, dict] = {}
     for exchange, group in sorted(grouped.items()):
+        # Trong biểu thức tạo strat_returns, r lần lượt nhận từng phần tử của group. Phần if giữ lại các
+        # phần tử thỏa điều kiện.
         strat_returns = [r["avg_test_return"] for r in group if r["avg_test_return"] is not None]
         strat_sharpes = [r["avg_test_sharpe"] for r in group if r["avg_test_sharpe"] is not None]
         bh_returns = [r["buy_hold_return"] for r in group if r["buy_hold_return"] is not None]
@@ -288,6 +295,7 @@ def run_report(
     transaction_fee: float = 0.001,
     slippage: float = 0.0005,
     progress: Callable[[str], None] | None = None,
+    universe: list[str] | None = None,
 ) -> dict[str, Any]:
     """Run the walk-forward validation across the sample and build the report.
 
@@ -298,21 +306,15 @@ def run_report(
     """
     from app.backtesting.walk_forward import WalkForwardValidator
 
+    # Gửi thông báo tiến độ nếu nơi gọi đã truyền vào một hàm nhận thông báo.
     def say(message: str) -> None:
         if progress is not None:
             progress(message)
 
     # Chọn mẫu và xác định kích thước toàn bộ tập mã để ghi vào báo cáo.
-    symbols = select_symbols(limit, per_exchange)
-    # The universe size is reported in the config block, so the reader can
-    # see the sample size against the population. When the sample IS the
-    # whole universe (no limit, no per-exchange cap) the two are the same
-    # list, and listing Bronze a second time would double the storage
-    # round-trips of the pass for no new information.
-    if not per_exchange and not limit:
-        universe_size = len(symbols)
-    else:
-        universe_size = len(universe_symbols())
+    universe = universe_symbols() if universe is None else sorted(set(universe))
+    symbols = select_symbols(limit, per_exchange, universe=universe)
+    universe_size = len(universe)
 
     say(
         f"walk-forward strategy={strategy} symbols={len(symbols)} "
@@ -354,6 +356,7 @@ def run_report(
             logger.warning("%s failed: %s", symbol, exc)
             continue
 
+        # Tra 'summary' trong result. Nếu thiếu khóa, summary nhận {}.
         summary = result.get("summary", {})
         windows = result.get("windows", [])
 
@@ -374,6 +377,8 @@ def run_report(
         # Chênh lệch ghép cặp so sánh lợi nhuận trên cùng cửa sổ kiểm tra.
         mean_diff = summary.get("avg_excess_return")
         median_diff = None
+        # Trong biểu thức tạo diffs, w lần lượt nhận từng phần tử của windows. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         diffs = [
             w["test_excess_return"]
             for w in windows
@@ -532,6 +537,7 @@ def run_report(
 
 # ── Persistence ────────────────────────────────────────────────────────────
 
+# Chuyển kết quả của REPORT_KEY_TEMPLATE.format về nơi gọi hàm.
 def report_key(strategy: str) -> str:
     """The object key the report for a strategy lives under."""
     return REPORT_KEY_TEMPLATE.format(strategy=strategy)
@@ -575,6 +581,7 @@ def persist_report(strategy: str, payload: dict[str, Any]) -> str:
     return key
 
 
+# Biến payload giữ kết quả được chuyển về nơi gọi.
 def _annotate_live_universe(payload: dict[str, Any]) -> dict[str, Any]:
     """Keep the stored 102-symbol snapshot; label today's 966 list beside it."""
     from app.core.constants import ALL_SYMBOLS
@@ -642,18 +649,21 @@ def _fmt(value) -> str:
     return f"{value * 100:6.2f}%"
 
 
+# Khi gọi _fmt_sharpe, giá trị truyền vào được gắn với value theo chữ ký hàm.
 def _fmt_sharpe(value) -> str:
     if value is None:
         return "   n/a"
     return f"{value:6.3f}"
 
 
+# Khi gọi _fmt_pct, giá trị truyền vào được gắn với value theo chữ ký hàm.
 def _fmt_pct(value) -> str:
     if value is None:
         return "   n/a"
     return f"{value:6.1f}%"
 
 
+# Chuyển kết quả của join về nơi gọi hàm.
 def format_summary(payload: dict[str, Any]) -> str:
     """Render the report's headline numbers as text."""
     # Lấy các nhóm thống kê và ghép thành từng dòng văn bản dễ đọc.
@@ -694,6 +704,7 @@ def format_summary(payload: dict[str, Any]) -> str:
         "",
         "  BY EXCHANGE",
     ]
+    # items() lấy từng cặp khóa và giá trị của payload['by_exchange'] để gán vào (exchange, row).
     for exchange, row in payload["by_exchange"].items():
         lines.append(
             f"    {exchange:14} n={row['symbols']:3} "

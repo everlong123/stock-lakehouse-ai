@@ -46,6 +46,8 @@ def _safe_yfinance_import() -> Any:
     return yf
 
 
+# Lớp YFinancePythonProvider gom các thao tác như yf, validate_symbol, get_historical_data vào cùng một
+# kiểu đối tượng.
 class YFinancePythonProvider(StockDataProvider):
     """High-level Yahoo Finance provider using the ``yfinance`` package.
 
@@ -57,10 +59,12 @@ class YFinancePythonProvider(StockDataProvider):
 
     source_name = "yfinance_python"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.timeout, self._yf.
     def __init__(self, timeout: int | None = None) -> None:
         self.timeout = timeout or settings.yfinance_timeout or 30
         self._yf: Any | None = None
 
+    # Lấy giá trị self._yf làm kết quả.
     @property
     def yf(self) -> Any:
         if self._yf is None:
@@ -81,6 +85,7 @@ class YFinancePythonProvider(StockDataProvider):
 
         # Flatten multi-index (yfinance >=0.2.40 returns columns as MultiIndex)
         if isinstance(frame.columns, pd.MultiIndex):
+            # Trong biểu thức tạo frame.columns, col lần lượt nhận từng phần tử của frame.columns.
             frame.columns = [str(col[0]) for col in frame.columns]
 
         # Strip timezone if present
@@ -123,6 +128,7 @@ class YFinancePythonProvider(StockDataProvider):
 
     # -------------------------------------------------------------- public API
 
+    # Hỏi nguồn về giá gần nhất của mã. Hàm trả về True khi nhận được bảng có ít nhất một dòng.
     def validate_symbol(self, symbol: str) -> bool:
         try:
             frame = self.get_latest_data(symbol)
@@ -142,6 +148,7 @@ class YFinancePythonProvider(StockDataProvider):
         if interval not in SUPPORTED_INTERVALS and interval not in _INTERVAL_MAP:
             raise DataValidationError(f"Unsupported interval: {interval}")
 
+        # Tra interval trong _INTERVAL_MAP. Nếu thiếu khóa, yf_interval nhận interval.
         yf_interval = _INTERVAL_MAP.get(interval, interval)
 
         # Yahoo Finance does not accept periods > range limits.
@@ -157,6 +164,7 @@ class YFinancePythonProvider(StockDataProvider):
             period = self._days_to_period(days, interval)
             # 1m / intraday only supports a 30 day window.
             if yf_interval in {"1m", "2m", "5m", "15m", "30m", "60m", "90m"}:
+                # Python xét days > 60 rồi chỉ tính nhánh được chọn để gán cho period.
                 period = "60d" if days > 60 else "1mo"
                 start_arg = start.strftime("%Y-%m-%d")
                 end_arg = end.strftime("%Y-%m-%d")
@@ -193,11 +201,14 @@ class YFinancePythonProvider(StockDataProvider):
             # Yahoo labels daily bars at local midnight. Preserve the local session date.
             raw = raw.copy()
             raw.index = pd.DatetimeIndex(raw.index.date, tz="Asia/Ho_Chi_Minh") + pd.Timedelta(hours=9)
+        # Python xét listed.endswith('.VN') rồi chỉ tính nhánh được chọn để gán cho source.
         source = "yfinance_python_vn" if listed.endswith(".VN") else self.source_name
         frame = self._normalize(raw, symbol, source)
 
         # Apply optional filters explicitly (yfinance may return extra history)
         if start is not None:
+            # Python xét pd.Timestamp(start).tzinfo is None rồi chỉ tính nhánh được chọn để gán cho
+            # start_ts.
             start_ts = pd.Timestamp(start, tz="UTC") if pd.Timestamp(start).tzinfo is None else pd.Timestamp(start).tz_convert("UTC")
             frame = frame[frame["timestamp"] >= start_ts]
         if end is not None:
@@ -216,6 +227,7 @@ class YFinancePythonProvider(StockDataProvider):
         )
         return frame
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc)
         start = end - timedelta(days=14)
@@ -249,6 +261,7 @@ class YFinancePythonProvider(StockDataProvider):
 
     # ----------------------------------------------------------- extras
 
+    # Duyệt keys, lần lượt đặt mỗi phần tử vào key để tạo kết quả.
     def get_company_info(self, symbol: str) -> dict[str, Any]:
         """Return the static company profile (sector, market cap, ...)."""
 

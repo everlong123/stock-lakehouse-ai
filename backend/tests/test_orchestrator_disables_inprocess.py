@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 
+# Bài kiểm thử yêu cầu svc._thread trỏ đến đúng đối tượng None.
 def test_airflow_orchestrator_disables_refresh_thread(monkeypatch):
     monkeypatch.setenv("ORCHESTRATOR", "airflow")
     monkeypatch.setenv("AUTO_REFRESH_ENABLED", "true")
@@ -16,6 +17,7 @@ def test_airflow_orchestrator_disables_refresh_thread(monkeypatch):
     assert svc._thread is None
 
 
+# Bài kiểm thử yêu cầu svc._enabled trỏ đến đúng đối tượng True.
 def test_inprocess_keeps_refresh_when_enabled(monkeypatch):
     monkeypatch.setenv("ORCHESTRATOR", "inprocess")
     monkeypatch.setenv("AUTO_REFRESH_ENABLED", "true")

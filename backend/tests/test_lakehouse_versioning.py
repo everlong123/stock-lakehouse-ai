@@ -13,10 +13,12 @@ from app.features.macro_features import add_market_asof_features
 from tests.conftest import make_ohlcv
 
 
+# Chuyển kết quả của BronzeLayer về nơi gọi hàm.
 def _bronze(tmp_path: Path) -> BronzeLayer:
     return BronzeLayer(storage=LocalStorageBackend(root=tmp_path))
 
 
+# assert yêu cầu điều kiện any((k.endswith('.json') for k in manifests)) đúng để phép kiểm tra này đạt.
 def test_restatement_keeps_previous_partition(tmp_path: Path) -> None:
     layer = _bronze(tmp_path)
     first = make_ohlcv(5)
@@ -38,6 +40,7 @@ def test_restatement_keeps_previous_partition(tmp_path: Path) -> None:
     assert any(k.endswith(".json") for k in manifests)
 
 
+# Bài kiểm thử yêu cầu 'market_return' nằm trong gold.columns.
 def test_market_asof_uses_same_session_not_next() -> None:
     stock = make_ohlcv(10)
     index = stock.copy()
@@ -52,6 +55,7 @@ def test_market_asof_uses_same_session_not_next() -> None:
     assert "market_return" in gold.columns
 
 
+# Bài kiểm thử yêu cầu 'excess_return' nằm trong gold.columns.
 def test_gold_features_include_market_columns() -> None:
     gold = build_gold_features(make_ohlcv(80), include_macro=False)
     assert "market_return" in gold.columns

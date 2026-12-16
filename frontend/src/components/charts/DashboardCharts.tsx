@@ -63,6 +63,12 @@ const tooltipStyle = {
 } as React.CSSProperties;
 
 // ── Price area chart ─────────────────────────────────────────────────────────
+// React dùng phần JSX trả về để dựng giao diện của PriceAreaChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
+// React dùng phần JSX trả về để dựng giao diện của PriceAreaChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
+// React dùng phần JSX trả về để dựng giao diện của PriceAreaChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
 export function PriceAreaChart({ data, barInterval = "1d", currency }: {
   data: Array<{ timestamp: string; price: number }>;
   barInterval?: BarInterval;
@@ -132,6 +138,12 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
 }
 
 // ── Volume bar chart ─────────────────────────────────────────────────────────
+// React dùng phần JSX trả về để dựng giao diện của VolumeChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
+// React dùng phần JSX trả về để dựng giao diện của VolumeChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
+// React dùng phần JSX trả về để dựng giao diện của VolumeChart. Phần tử ngoài cùng ở nhánh này là
+// <ResponsiveContainer>.
 export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; barInterval?: BarInterval }) {
   const { locale } = useI18n();
   // Coerce here rather than trusting the caller: `entry.close >= entry.open`

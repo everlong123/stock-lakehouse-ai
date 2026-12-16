@@ -39,11 +39,13 @@ DOC = (
 text = DOC.read_text(encoding="utf-8")
 
 
+# Chuyển kết quả của replace về nơi gọi hàm.
 def _fmt_thousands(value: int) -> str:
     """46334 -> "46.505" (the Vietnamese thousands separator)."""
     return f"{value:,}".replace(",", ".")
 
 
+# Chuyển kết quả của replace về nơi gọi hàm.
 def _fmt_decimal(value: float, places: int = 2) -> str:
     """335.949 -> "336,04" (comma as the decimal separator)."""
     return f"{value:.{places}f}".replace(".", ",")
@@ -107,6 +109,7 @@ cur.execute(
 dir_ok = cur.fetchone()[0]
 cur.execute("select count(*) from predictions where direction_correct is not null")
 dir_n = cur.fetchone()[0]
+# Python xét dir_n rồi chỉ tính nhánh được chọn để gán cho da.
 da = dir_ok / dir_n if dir_n else 0.0
 checks.append((f"{_fmt_decimal(da * 100)}%", "directional accuracy", "50,60%"))
 

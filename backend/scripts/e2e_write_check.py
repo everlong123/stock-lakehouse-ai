@@ -30,6 +30,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -44,12 +45,15 @@ TIMEOUT = 300
 results: list[tuple[str, str, str]] = []
 
 
+# Trả về 3 giá trị theo thứ tự status, parsed, elapsed.
 def call(
     path: str, method: str = "GET", body: dict | None = None
 ) -> tuple[int, Any, float]:
     url = f"{BASE}{path}"
     data = None
     headers = {"Accept": "application/json"}
+    if path == "/forecast/train" and os.getenv("FORECAST_TRAIN_TOKEN"):
+        headers["X-Anchor-Train"] = os.environ["FORECAST_TRAIN_TOKEN"]
     if path.startswith("/agent/"):
         headers["X-Anchor-Chat"] = CHAT_TOKEN
     if body is not None:
@@ -72,12 +76,14 @@ def call(
     return status, parsed, elapsed
 
 
+# Trong thân hàm có lời gọi print(f'  {marker}  {name:44} {detail}').
 def record(name: str, ok: bool, detail: str = "") -> None:
     results.append((name, "PASS" if ok else "FAIL", detail))
     marker = "PASS" if ok else "FAIL"
     print(f"  {marker}  {name:44} {detail}")
 
 
+# Biến payload giữ kết quả được chuyển về nơi gọi.
 def data_of(payload: Any) -> Any:
     """Unwrap the {success, data, message} envelope."""
     if isinstance(payload, dict) and "success" in payload:
@@ -85,6 +91,7 @@ def data_of(payload: Any) -> Any:
     return payload
 
 
+# Vòng for lấy lần lượt từng phần tử trong layers.items() và gán vào (layer, info) để xử lý.
 def check_pipeline_run() -> None:
     """The 'Run pipeline' button."""
     body = {"symbols": ["AAPL"], "interval": "1d", "lookback_days": 120}
@@ -112,6 +119,7 @@ def check_pipeline_run() -> None:
     layers = data.get("layers") or data.get("results") or {}
     counts = []
     if isinstance(layers, dict):
+        # items() lấy từng cặp khóa và giá trị của layers để gán vào (layer, info).
         for layer, info in layers.items():
             if isinstance(info, dict):
                 for key in ("record_count", "rows", "written", "count"):
@@ -142,6 +150,7 @@ def check_pipeline_run() -> None:
         record("pipeline run: layers readable after", False, str(exc))
 
 
+# Trong thân hàm có lời gọi record('forecast predict', True, f'200 in {elapsed:.1f}s').
 def check_forecast_predict() -> None:
     """The 'Predict' button on the Forecast page."""
     body = {"symbol": "AAPL", "model_name": "linear_regression", "horizon": 5}
@@ -170,8 +179,10 @@ def check_forecast_predict() -> None:
     record("forecast predict", True, f"200 in {elapsed:.1f}s")
 
 
+# Trong thân hàm có lời gọi record('forecast train', 'error' not in text.lower()[:200], f'200 in
+# {elapsed:.1f}s').
 def check_forecast_train() -> None:
-    """The 'Train model' button."""
+    """Check the operator-only API. Ordinary runs must leave models untouched."""
     body = {"symbol": "AAPL", "model_name": "linear_regression", "horizon": 1}
     try:
         status, payload, elapsed = call("/forecast/train", "POST", body)
@@ -179,6 +190,9 @@ def check_forecast_train() -> None:
         record("forecast train", False, f"{type(exc).__name__}: {exc}")
         return
 
+    if not os.getenv("FORECAST_TRAIN_TOKEN"):
+        record("forecast train access", status == 403, f"HTTP {status}")
+        return
     if status != 200:
         record("forecast train", False, f"HTTP {status}")
         return
@@ -192,6 +206,8 @@ def check_forecast_train() -> None:
     )
 
 
+# Trong thân hàm có lời gọi record('data ingest', 'error' not in text.lower()[:200], f'200 in
+# {elapsed:.1f}s').
 def check_data_ingest() -> None:
     """The 'Ingest' button on the Market page.
 
@@ -218,6 +234,7 @@ def check_data_ingest() -> None:
     )
 
 
+# Trong thân hàm có lời gọi record('quality gate run', data is not None, f'200 in {elapsed:.1f}s').
 def check_quality_gate_run() -> None:
     """The 'Run quality gate' button."""
     try:
@@ -238,6 +255,7 @@ def check_quality_gate_run() -> None:
     )
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('stockvision', 'finsight') và gán vào wrong để xử lý.
 def check_agent_chat() -> None:
     """The AI Agent - the one feature that calls an LLM.
 
@@ -315,6 +333,7 @@ def check_agent_chat() -> None:
         record("agent session delete", False, str(exc))
 
 
+# Trong thân hàm có lời gọi record('admin cache invalidate', data is not None, f'200 in {elapsed:.1f}s').
 def check_admin_cache_invalidate() -> None:
     """The 'Invalidate cache' button on the System page."""
     try:
@@ -331,6 +350,8 @@ def check_admin_cache_invalidate() -> None:
     record("admin cache invalidate", data is not None, f"200 in {elapsed:.1f}s")
 
 
+# Trong thân hàm có lời gọi record('data ingest all', 'error' not in text.lower()[:200], f'200 in
+# {elapsed:.1f}s').
 def check_market_ingest() -> None:
     """The 'Ingest market data' action."""
     try:
@@ -352,6 +373,7 @@ def check_market_ingest() -> None:
     )
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     print(f"Target: {BASE}\n")
     print("Write paths:")
@@ -368,6 +390,8 @@ def main() -> int:
 
     print()
     passed = sum(1 for _, s, _ in results if s == "PASS")
+    # Trong biểu thức tạo failed, r lần lượt nhận từng phần tử của results. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     failed = [r for r in results if r[1] == "FAIL"]
     print(f"{passed}/{len(results)} passed, {len(failed)} failed")
 
@@ -392,6 +416,7 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())
 

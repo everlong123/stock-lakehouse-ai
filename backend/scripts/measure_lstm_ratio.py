@@ -41,10 +41,13 @@ from app.forecasting.predictor import predict_symbol  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(holdout) và gán vào (index, point) để xử lý.
 def main() -> None:
     result = predict_symbol("AAPL", "lstm", horizon=5)
     points = result.get("predictions") or []
 
+    # Trong biểu thức tạo holdout, p lần lượt nhận từng phần tử của points. Phần if giữ lại các phần tử
+    # thỏa điều kiện.
     holdout = [p for p in points if p.get("actual") is not None]
     future = [p for p in points if p.get("actual") is None]
 
@@ -55,6 +58,7 @@ def main() -> None:
     for index, point in enumerate(holdout):
         reference = point.get("reference_close")
         if reference is None:
+            # Python xét index rồi chỉ tính nhánh được chọn để gán cho reference.
             reference = holdout[index - 1]["actual"] if index else point["actual"]
         ratios.append(float(point["predicted"]) / float(reference))
 
@@ -111,5 +115,6 @@ def main() -> None:
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

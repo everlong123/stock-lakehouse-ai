@@ -42,6 +42,7 @@ from app.backtesting.metrics import compute_metrics
 from app.backtesting.simulator import simulate
 
 
+# Biến signals giữ kết quả được chuyển về nơi gọi.
 def buy_and_hold_signal(frame: pd.DataFrame) -> pd.Series:
     """Signal series that buys on the first bar and sells on the last.
 
@@ -65,6 +66,7 @@ def buy_and_hold_signal(frame: pd.DataFrame) -> pd.Series:
     return signals
 
 
+# Trả về 3 giá trị theo thứ tự metrics, equity_curve, drawdown.
 def run_buy_and_hold(
     frame: pd.DataFrame,
     initial_capital: float = 10_000.0,

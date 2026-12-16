@@ -22,6 +22,8 @@ from app.lakehouse.fundamentals_silver import FundamentalsSilverLayer
 logger = get_logger(__name__)
 
 
+# Lớp DataIngestionService gom các thao tác như ingest_us_stocks, ingest_all_stocks, ingest_fundamental
+# vào cùng một kiểu đối tượng.
 class DataIngestionService:
     """Centralized service for ingesting data from all sources."""
 
@@ -68,6 +70,7 @@ class DataIngestionService:
         
         return results
     
+    # Chuyển kết quả của self.ingest_us_stocks về nơi gọi hàm.
     def ingest_all_stocks(self) -> dict[str, int]:
         """Ingest all supported US stocks."""
         # Tái sử dụng quy trình theo mã với toàn bộ danh sách cấu hình.
@@ -157,6 +160,8 @@ class DataIngestionService:
                         },
                         dataset=dataset,
                     )
+                    # Tra 'records_written' trong statement_metadata. Nếu thiếu khóa, written[dataset]
+                    # nhận 0.
                     written[dataset] = statement_metadata.get("records_written", 0)
 
                 # records_written đếm chỉ số; written phân tách từng bộ dữ liệu.
@@ -293,6 +298,7 @@ class DataIngestionService:
     # Full Pipeline
     # =====================
     
+    # Biến summary giữ kết quả được chuyển về nơi gọi.
     def ingest_all(self) -> dict[str, Any]:
         """Run full data ingestion for all sources."""
         logger.info("Starting full data ingestion...")
@@ -338,6 +344,7 @@ class DataIngestionService:
 _ingestion_service: DataIngestionService | None = None
 
 
+# Biến _ingestion_service giữ kết quả được chuyển về nơi gọi.
 def get_ingestion_service() -> DataIngestionService:
     """Get or create the ingestion service singleton."""
     # Khởi tạo khi gọi lần đầu; global cho phép gán lại biến cấp mô-đun.

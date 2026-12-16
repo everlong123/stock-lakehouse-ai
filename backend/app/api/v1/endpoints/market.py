@@ -228,6 +228,8 @@ def get_stored_fundamentals(symbol: str):
         "cashflow": layer.read_history(symbol, years=10, dataset=FundamentalsSilverLayer.CASHFLOW_DIR),
     }
 
+    # Trong biểu thức tạo available, (name, frame) lần lượt nhận từng phần tử của datasets.items(). Phần
+    # if giữ lại các phần tử thỏa điều kiện.
     available = {name: len(frame) for name, frame in datasets.items() if not frame.empty}
     if not available:
         return {
@@ -267,6 +269,7 @@ def _jsonable(records: list[dict]) -> list[dict]:
 
     from pandas import Timestamp
 
+    # Đổi value sang chuỗi rồi trả về.
     def convert(value: Any) -> Any:
         if isinstance(value, Timestamp):
             return value.isoformat()

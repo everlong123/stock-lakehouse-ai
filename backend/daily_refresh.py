@@ -44,11 +44,13 @@ LOG_FILE = Path(
 )
 
 
+# Ghi thông báo có dấu thời gian vào nhật ký để tra lại quá trình cập nhật dữ liệu.
 def _log(message: str) -> None:
     """Write to the log file and, when attached to a console, to stdout."""
     line = f"[{datetime.now().isoformat()}] {message}"
     try:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
         with LOG_FILE.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
     except OSError:
@@ -97,6 +99,7 @@ def trigger_run(symbols: list[str] | None) -> dict:
     return r.json()
 
 
+# Kết quả là từ điển với các khóa như error, last_summary.
 def wait_for_finish(timeout_seconds: int = 1800) -> dict:
     """Poll /admin/auto-refresh/status until last_run_at >= started_at."""
     started = datetime.utcnow()
@@ -121,6 +124,7 @@ def wait_for_finish(timeout_seconds: int = 1800) -> dict:
     return {"error": "timeout", "last_summary": {}}
 
 
+# Trong thân hàm có lời gọi _log(f'done: {summary}').
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -157,5 +161,6 @@ def main() -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

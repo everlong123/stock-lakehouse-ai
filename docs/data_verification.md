@@ -1719,3 +1719,9 @@ phép đo trên dữ liệu thật cho thấy phương án "nhắm phiên bị b
 nhỏ hơn, nhưng **100%** dự báo của nó có phiên đích **đã nằm trong quá khứ** tại
 thời điểm publish — tức là *retrofitting*, không phải dự báo. Chi tiết và bảng
 so sánh: mục **6.12.9.3** của `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
+
+## Cách tái kiểm tra tỷ lệ đúng hướng sau công bố
+
+Đọc verified_after_airflow.csv theo từng mã. Cộng cột direction_hits rồi chia cho tổng direction_count. Lần đo lúc 07:20 ngày 16/12/2026 có 1.448 lượt, gồm 38 lượt đứng giá. Phép tính là 704 / (1.448 − 38) = 49,93%. Mã có nhiều dự báo đóng góp nhiều lượt. Khi kiểm tra một dự báo, cần đối chiếu giờ công bố với giờ mở phiên, giá tham chiếu với bản Gold đầu vào và giờ nhận giá thực tế với ngưỡng chốt phiên mục tiêu.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

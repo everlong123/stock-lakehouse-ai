@@ -18,6 +18,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 TABLE_CALL = re.compile(r'T\.table\(')
 
 
+# Ở nhánh có return, biến i giữ kết quả được chuyển về nơi gọi.
 def fix_call(src, call_start):
     """Tim dau ket thuc cua mot lenh T.table(...) va sua tham so size=."""
     depth = 0
@@ -35,6 +36,8 @@ def fix_call(src, call_start):
     return -1
 
 
+# Vòng for lấy lần lượt từng phần tử trong sorted(glob.glob(os.path.join(BASE, 'part*.py'))) và gán vào f
+# để xử lý.
 def main():
     total = 0
     for f in sorted(glob.glob(os.path.join(BASE, 'part*.py'))):
@@ -69,5 +72,6 @@ def main():
     print('Tong so bang doi sang 12pt: %d' % total)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == '__main__':
     main()

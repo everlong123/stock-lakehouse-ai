@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +21,7 @@ LOG_DIR = ROOT / "logs"
 SCHEDULED_LOG = LOG_DIR / "scheduled_jobs.log"
 
 
+# Ghi nối tiếp một dòng có dấu thời gian vào nhật ký của tác vụ chạy theo lịch.
 def _log_line(message: str) -> None:
     """Append a dated line to the scheduled-job log.
 
@@ -31,18 +32,33 @@ def _log_line(message: str) -> None:
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).isoformat()
+        # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
         with SCHEDULED_LOG.open("a", encoding="utf-8") as handle:
             handle.write(f"{stamp} {message}\n")
     except Exception:  # noqa: BLE001 - logging must never break the job
         pass
 
 
+# Biến summary giữ kết quả được chuyển về nơi gọi.
 def run_eod(args: argparse.Namespace) -> dict:
     """Refresh the layers. Only legacy configurations may also predict here."""
-    from app.services.auto_refresh import AutoRefreshService
+    from app.features.universe_snapshot import RECHECK_DAYS
+    from app.services.auto_refresh import AutoRefreshService, refresh_symbols
+    from app.services.session_repair import repair_sessions
 
     service = AutoRefreshService()
     summary = service.run_once()
+    if not summary.get("skipped"):
+        today = datetime.now(timezone.utc).date()
+        repair = repair_sessions(refresh_symbols(), today - timedelta(days=RECHECK_DAYS - 1),
+                                 today, apply=True)
+        summary["session_repair"] = repair
+        summary.setdefault("errors", []).extend(repair["errors"])
+        _log_line(f"eod: checked={repair['checked']} missing={repair['missing']} "
+                  f"repaired={sum(map(len, repair['repaired'].values()))} "
+                  f"unresolved={repair['unresolved']} "
+                  f"markets_without_data={repair['unconfirmed_market_dates']} "
+                  f"provider_issues={list(repair['source_errors'])}")
     _log_line(
         f"eod: symbols={summary.get('symbols_total')} "
         f"silver={summary.get('silver_rebuilt')} gold={summary.get('gold_rebuilt')} "
@@ -52,6 +68,7 @@ def run_eod(args: argparse.Namespace) -> dict:
     return summary
 
 
+# Biến payload giữ kết quả được chuyển về nơi gọi.
 def run_universe_forecast(args: argparse.Namespace) -> dict:
     """Publish eligible forecasts, then score past targets. Airflow passes --no-train."""
     from app.services.auto_refresh import refresh_symbols
@@ -59,6 +76,8 @@ def run_universe_forecast(args: argparse.Namespace) -> dict:
 
     # `--model` accepts a comma-separated list so the batch can publish
     # one forecast per model for the same target session.
+    # Trong biểu thức tạo models, name lần lượt nhận từng phần tử của str(args.model).split(','). Phần if
+    # giữ lại các phần tử thỏa điều kiện.
     models = [name.strip() for name in str(args.model).split(",") if name.strip()]
     if not models:
         models = ["linear_regression"]
@@ -79,6 +98,7 @@ def run_universe_forecast(args: argparse.Namespace) -> dict:
     return payload
 
 
+# Biến payload giữ kết quả được chuyển về nơi gọi.
 def run_quality_gate(args: argparse.Namespace) -> dict:
     """Audit the lakehouse and compare a rotating sample with the provider."""
     from app.services.quality_gate_service import run_and_persist
@@ -92,8 +112,10 @@ def run_quality_gate(args: argparse.Namespace) -> dict:
     return payload
 
 
+# Kết quả là từ điển với khóa reports.
 def run_walk_forward(args: argparse.Namespace) -> dict:
     """Compare strategies with buy and hold on paired windows."""
+    from app.services.auto_refresh import refresh_symbols
     from app.services.walk_forward_report_service import (
         format_summary,
         persist_report,
@@ -106,10 +128,13 @@ def run_walk_forward(args: argparse.Namespace) -> dict:
         if name.strip()
     ] or ["ma_crossover"]
 
+    # Both strategies sample the same EOD universe, excluding archived Bronze partitions.
+    universe = list(refresh_symbols())
     results: list[dict] = []
     for strategy in strategies:
         payload = run_report(
             strategy=strategy,
+            universe=universe,
             per_exchange=args.per_exchange,
             limit=args.limit,
             train_days=args.train_days,
@@ -145,7 +170,37 @@ def run_walk_forward(args: argparse.Namespace) -> dict:
     return {"reports": results}
 
 
+# Chuyển kết quả của run_daily về nơi gọi hàm.
+def run_global_forecast(args: argparse.Namespace) -> dict:
+    from app.services.global_publication import run_daily
+    return run_daily()
+
+
+# Kết quả là từ điển với khóa active.
+def run_global_retrain(args: argparse.Namespace) -> dict:
+    from datetime import timedelta
+    from build_global_training_panel import export
+    from train_global_lstm import evaluate
+    import torch
+    from app.forecasting.global_lstm import GlobalLSTM
+    from app.services.global_publication import activate_version
+    from app.core.config import settings
+
+    root = settings.model_dir_path / "_global_lstm"
+    today = datetime.now(timezone.utc).date()
+    candidate = export(today - timedelta(days=730), today, root)
+    evaluate(candidate, epochs=4)
+    net = GlobalLSTM()
+    net.load_state_dict(torch.load(candidate / "global_lstm.pt", map_location="cpu", weights_only=True))
+    if not all(torch.isfinite(param).all() for param in net.parameters()):
+        raise ValueError("Nonfinite checkpoint")
+    activate_version(candidate)
+    return {"active": candidate.name}
+
+
 JOBS = {
+    "global-retrain": run_global_retrain,
+    "global-forecast": run_global_forecast,
     "eod": run_eod,
     "universe-forecast": run_universe_forecast,
     "quality-gate": run_quality_gate,
@@ -153,6 +208,7 @@ JOBS = {
 }
 
 
+# Điều kiện ok quyết định nhánh nào cung cấp giá trị trả về.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -261,5 +317,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if ok else 1
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

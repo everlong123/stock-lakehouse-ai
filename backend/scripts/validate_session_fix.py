@@ -35,6 +35,7 @@ SECRET = "minioadmin"
 TARGETS = ["AAPL", "VCB", "ABX.TO", "BIDU", "BBD"]
 
 
+# Lấy phần (:, ~df.columns.duplicated()) từ df.loc làm kết quả.
 def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     keys = [
         o.object_name
@@ -59,6 +60,7 @@ def load(client: Minio, bucket: str, symbol: str) -> pd.DataFrame:
     return df.loc[:, ~df.columns.duplicated()]
 
 
+# Vòng for lấy lần lượt từng phần tử trong TARGETS và gán vào symbol để xử lý.
 def main() -> None:
     client = Minio(ENDPOINT, access_key=ACCESS, secret_key=SECRET, secure=False)
     for symbol in TARGETS:
@@ -84,5 +86,6 @@ def main() -> None:
         print()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

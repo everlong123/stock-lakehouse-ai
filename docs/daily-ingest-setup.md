@@ -85,3 +85,9 @@ ngrok http 9000 --domain=<your-domain>.ngrok-free.app
 - **Lỗi 502/403 từ MinIO**: kiểm tra ngrok còn chạy không
 - **AWS4-HMAC error**: đảm bảo `MINIO_SECURE=true` trong env (vì ngrok dùng HTTPS)
 - **Connection timeout**: MinIO docker chưa start, chạy `docker start stock-lakehouse-minio`
+
+## Kiểm tra khi Start All gặp tác vụ dài
+
+Airflow dùng LocalExecutor với một tác vụ đồng thời và lưu siêu dữ liệu trong schema airflow của MySQL. Khi chạy Start All, kiểm tra heartbeat của scheduler tại http://127.0.0.1:8088/health và trạng thái tác vụ đang chạy. Một tác vụ kéo dài có thể giữ slot duy nhất trong khi scheduler vẫn cập nhật heartbeat. Đối chiếu cả bốn tác vụ trong lakehouse_daily với số dự báo và số điểm mới. Lượt kết thúc lúc 07:19 ngày 16/12/2026 thành công cả bốn tác vụ và ghi thêm 0 điểm.
+
+[Đối chiếu ngày 16/12/2026](audits/settlement_2026-12-16/README.md)

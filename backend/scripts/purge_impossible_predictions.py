@@ -80,6 +80,7 @@ from sqlalchemy import select
 logger = get_logger(__name__)
 
 
+# Vòng for lấy lần lượt từng phần tử trong victims và gán vào row để xử lý.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -117,6 +118,8 @@ def main() -> int:
         print(f"rows in the table: {len(rows)}")
         print()
 
+        # Trong biểu thức tạo victims, row lần lượt nhận từng phần tử của rows. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         victims = [
             row
             for row in rows
@@ -136,6 +139,7 @@ def main() -> int:
         print(f"{'symbol':<14} {'session':<12} {'reference':>14} {'predicted':>18} {'scored':>7}")
         print("-" * 78)
         for row in sorted(victims, key=lambda r: (r.symbol, r.target_session)):
+            # Python xét row.reference_close is None rồi chỉ tính nhánh được chọn để gán cho reference.
             reference = "n/a" if row.reference_close is None else f"{row.reference_close:,.4f}"
             print(
                 f"{row.symbol:<14} {str(row.target_session):<12} {reference:>14} "
@@ -166,5 +170,6 @@ def main() -> int:
         session.close()
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

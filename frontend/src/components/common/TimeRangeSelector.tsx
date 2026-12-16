@@ -2,6 +2,7 @@
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
+// Dấu | liệt kê các giá trị hợp lệ của TimeRange. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 export type TimeRange = "1M" | "3M" | "6M" | "1Y" | "ALL";
 
 const RANGES: TimeRange[] = ["1M", "3M", "6M", "1Y", "ALL"];

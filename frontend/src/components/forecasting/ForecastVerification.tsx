@@ -1,106 +1,154 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchVerifiedPublications } from "@/api/forecasting";
+import { compareForecasts } from "@/utils/forecastComparison";
+import { Details } from "@/components/common/Details";
 import { errorMessage } from "@/api/client";
 import { VerifiedForecastChart } from "@/components/charts/VerifiedForecastChart";
 import { ErrorState } from "@/components/common/ErrorState";
 import { MetricCard } from "@/components/dashboard/MetricCard";
+import { useI18n } from "@/lib/i18n";
+import { MODELS } from "@/utils/constants";
 import { formatNumber, formatPercent, formatPrice } from "@/utils/format";
 
 const vietnamTime = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  dateStyle: "short",
-  timeStyle: "medium",
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "medium",
 });
 
+// Chuyển tên mô hình dùng trong dữ liệu sang nhãn hiển thị cho người đọc.
+function modelLabel(name: string) {
+  return MODELS.find((item) => item.id === name)?.label ?? name;
+}
+
+// Kiểu ForecastVerificationProps mô tả dữ liệu có các trường như symbol, currency, compact. TypeScript
+// dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ForecastVerificationProps {
   symbol: string;
   currency?: string | null;
   compact?: boolean;
 }
 
+// Hiển thị kết quả đối chiếu dự báo đã công bố với giá thật của cùng mã.
 export function ForecastVerification({ symbol, currency, compact }: ForecastVerificationProps) {
+  const vi = useI18n().locale === "vi";
+  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
+  // được gọi để lấy dữ liệu.
   const query = useQuery({
     queryKey: ["verified-publications", symbol],
-    queryFn: () => fetchVerifiedPublications(symbol),
-    retry: 1,
-    staleTime: 60_000,
+    queryFn: () => fetchVerifiedPublications(symbol), retry: 1, staleTime: 60_000,
   });
 
-  if (query.isError) {
-    return <ErrorState message={errorMessage(query.error, "Không đọc được dữ liệu đối chiếu.")} onRetry={() => query.refetch()} />;
-  }
-  if (!query.data) {
-    return <p className="text-small text-muted">Đang đối chiếu dự báo của {symbol}…</p>;
-  }
+  if (query.isError) return <ErrorState message={errorMessage(query.error, vi ? "Không đọc được dữ liệu đối chiếu." : "Could not load verification.")} onRetry={() => query.refetch()} />;
+  if (!query.data) return <p className="text-small text-muted">{vi ? `Đang đối chiếu dự báo của ${symbol}…` : `Verifying ${symbol} forecasts…`}</p>;
 
-  const { summary, series, excluded, gold_version } = query.data;
-  const direction = (
-    <MetricCard
-      label={`Đúng hướng sau công bố · ${symbol}`}
-      value={formatPercent(summary.directional_accuracy)}
-      hint={`${summary.direction_hits}/${summary.direction_count} dự báo đúng hướng · loại phiên có giá đóng cửa bằng giá tham chiếu`}
-    />
-  );
-  if (compact) return direction;
+  const { summary, series, excluded, gold_version, per_model } = query.data;
+  const sessionCount = summary.session_count;
+  const singleSession = sessionCount === 1;
+  const directionCount = `${summary.direction_hits}/${summary.direction_count}`;
+  if (compact) return <MetricCard
+    label={vi ? `Đối chiếu sau công bố · ${symbol}` : `Published results · ${symbol}`}
+    value={sessionCount < 2 ? (vi ? "Chưa đủ dữ liệu" : "Insufficient data") : formatPercent(summary.directional_accuracy)}
+    hint={vi ? `${sessionCount} phiên · ${directionCount} lượt đúng hướng. Không phải xác suất phiên tới.` : `${sessionCount} sessions · ${directionCount} direction hits. Not next-session probability.`}
+  />;
 
+  const excludedCount = Object.values(excluded).reduce((total, count) => total + (count ?? 0), 0);
+  const { closer, compared } = compareForecasts(per_model ?? []);
   return (
-    <section className="space-y-4">
-      <div className="metric-grid grid-cols-1 sm:grid-cols-3">
-        {direction}
-        <MetricCard label="Đã đối chiếu" value={formatNumber(summary.verified)}
-          hint="Mỗi mô hình được tính một lần cho mỗi phiên mục tiêu" />
-        <MetricCard label="Sai số tương đối trung vị" value={formatPercent(summary.median_error_pct)}
-          hint="Trị tuyệt đối của chênh lệch dự báo và thực tế, chia cho giá tham chiếu" />
+    <div className="space-y-5">
+      <div className="rounded border border-hairline bg-surface-2 p-4">
+        <h3 className="font-medium text-ink">{sessionCount < 2 || !compared
+          ? (vi ? "Chưa đủ dữ liệu để đánh giá" : "Too little data to assess accuracy")
+          : (vi ? `${closer}/${compared} mô hình có sai số trung bình thấp hơn cách lấy giá phiên trước làm dự báo.`
+            : `${closer} of ${compared} models had lower mean absolute error than using the previous close.`)}</h3>
+        <p className="mt-2 max-w-3xl text-small text-muted">{sessionCount === 0
+          ? (vi ? "Chưa có dự báo đủ điều kiện đối chiếu với giá thật." : "No forecasts can be matched to a verified close yet.")
+          : singleSession
+            ? (vi ? `Chỉ có một phiên đã đối chiếu (${summary.first_session}). Cần thêm phiên để đánh giá độ ổn định.` : `Only one session (${summary.first_session}) has verified results. More sessions are needed.`)
+            : (vi ? `Đã đối chiếu ${sessionCount} phiên. Mỗi mô hình được so với giá phiên trước trên cùng các ngày có dự báo, tối thiểu hai phiên. Kết quả có thể thay đổi.` : `${sessionCount} verified sessions. Each model needs at least two matched sessions. Results may change as more data arrives.`)}</p>
       </div>
-      <p className="text-small text-muted">
-        Chỉ tính dự báo đã lưu trước giờ mở phiên và có giá Gold nhận sau giờ chốt của thị trường.
-        {" "}Loại {excluded.timing} dự báo thiếu bằng chứng công bố trước phiên, {excluded.price} có giá đầu vào không hợp lệ
-        và {excluded.no_settled_close} chưa có giá Gold đủ điều kiện.
-        {Boolean(excluded.reference) && ` Có ${excluded.reference} dự báo chưa xác nhận được giá tham chiếu từ phiên bản Gold lúc công bố.`}
-        {Boolean(excluded.issuer) && ` Có ${excluded.issuer} dự báo dùng dữ liệu của mã trùng tên ở sàn khác.`}
-      </p>
-      {series.length > 0 && (
-        <details className="rounded border border-hairline bg-surface p-3">
-          <summary className="cursor-pointer text-small font-medium text-ink">Xem kết quả theo mô hình và phiên</summary>
-          <p className="my-3 break-all text-small text-muted">Phiên bản Gold đối chiếu · {gold_version}</p>
-          {series.length < summary.verified && (
-            <p className="mb-3 text-small text-muted">
-              Đang hiển thị {series.length} trong {summary.verified} lượt. Chỉ số tổng hợp dùng toàn bộ lượt đủ điều kiện.
-            </p>
-          )}
-          {[...new Set(series.map((row) => row.model_name))].map((model) => (
-            <div key={model}>
-              <h3 className="text-small font-medium">{model}</h3>
-              <VerifiedForecastChart data={series.filter((row) => row.model_name === model)} currency={currency} />
-            </div>
-          ))}
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead><tr>
-                {["Phiên", "Mô hình", "Tham chiếu", "Dự báo", "Gold", "Hướng", "Truy vết"].map((column) => <th key={column}>{column}</th>)}
-              </tr></thead>
-              <tbody>{[...series].reverse().map((row) => (
-                <tr key={row.prediction_id}>
-                  <td>{row.target_session}</td><td>{row.model_name}</td>
-                  <td>{formatPrice(row.reference_close, currency)}</td><td>{formatPrice(row.predicted_close, currency)}</td>
-                  <td>{formatPrice(row.actual_close, currency)}</td>
-                  <td>{row.direction_correct === null ? "—" : row.direction_correct ? "Đúng" : "Sai"}</td>
-                  <td>
-                    <details>
-                      <summary className="cursor-pointer">#{row.prediction_id}</summary>
-                      <div className="mt-2 w-56 whitespace-normal text-small">
-                        <p>Công bố lúc {vietnamTime.format(new Date(row.created_at))} (UTC+7)</p>
-                        <p>Mở phiên lúc {vietnamTime.format(new Date(row.target_open_at))} (UTC+7)</p>
-                        <p className="break-all">Gold đầu vào · {row.input_gold_version}</p>
-                      </div>
-                    </details>
-                  </td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        </details>
-      )}
-    </section>
+
+      {(per_model?.length ?? 0) > 0 && <Details title={vi ? "Cách tính sai số và kết quả từng mô hình" : "Error calculations and model results"}>
+        <p className="text-small text-muted">{vi ? "MAE là mức chênh lệch tuyệt đối trung bình giữa dự báo và giá thật. Số càng nhỏ, dự báo càng sát. Mốc so sánh là giá đóng cửa phiên trước." : "MAE is the average absolute difference between predicted and actual closes. Lower is better. The benchmark uses the previous close."}</p>
+        <div className="overflow-x-auto rounded border border-hairline bg-surface">
+          <table className="table">
+            <caption className="px-4 py-3 text-left text-small text-muted">{vi ? "Giá trị bổ sung so với giữ nguyên giá tham chiếu" : "Added value versus the unchanged reference close"}</caption>
+            <thead><tr>{[vi ? "Mô hình" : "Model", vi ? "Phiên" : "Sessions", "MAE",
+              vi ? "MAE giữ nguyên giá" : "Unchanged-price MAE", vi ? "Cải thiện MAE" : "MAE improvement",
+              vi ? "Đúng hướng" : "Direction hits", vi ? "Luôn dự báo tăng" : "Always-up benchmark"]
+              .map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{per_model.map((row) => <tr key={row.model_name}>
+              <th scope="row" className="font-medium">
+                {modelLabel(row.model_name)}
+                <span className="mt-1 block whitespace-nowrap text-label font-normal text-muted">{row.first_session} – {row.last_session}</span>
+              </th>
+              <td className="tabular-nums">{row.session_count}</td>
+              <td className="tabular-nums">{formatPrice(row.mae, currency)}</td>
+              <td className="tabular-nums">{formatPrice(row.baseline_mae, currency)}</td>
+              <td className="tabular-nums">{row.mae_skill == null ? "—" : `${row.mae_skill > 0 ? "+" : ""}${formatPercent(row.mae_skill)}`}</td>
+              <td className="whitespace-nowrap tabular-nums">{row.direction_hits}/{row.direction_count} ({formatPercent(row.directional_accuracy)})</td>
+              <td className="whitespace-nowrap tabular-nums">{row.always_up_hits}/{row.direction_count} ({formatPercent(row.always_up_directional_accuracy)})</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="max-w-3xl space-y-2 text-small text-muted">
+          <p>{vi ? "Cải thiện MAE = 1 − MAE mô hình / MAE giữ nguyên giá. Dương là sai số thấp hơn; âm là kém hơn. Không tính khi MAE giữ nguyên giá bằng 0. Số liệu ít phiên chưa chứng minh lợi thế ổn định." : "MAE improvement = 1 − model MAE / unchanged-price MAE. Positive means lower error; negative means worse. Undefined when baseline MAE is zero. Few sessions do not establish a stable edge."}</p>
+          <p>{vi ? "Đúng hướng bỏ qua phiên có giá thực tế bằng tham chiếu; dự báo đứng giá trong phiên tăng/giảm được tính sai. Benchmark luôn tăng dùng cùng mẫu số, không mặc định 50%. Các mô hình có thể có tập phiên khác nhau: không dùng bảng này để xếp hạng trực tiếp." : "Direction excludes unchanged actual closes; flat forecasts on moving sessions count as misses. The always-up benchmark uses the same denominator, not an assumed 50%. Models may cover different sessions: this is not a direct ranking."}</p>
+        </div>
+      </Details>}
+
+      <details className="rounded border border-hairline bg-surface p-4">
+        <summary className="cursor-pointer font-medium text-ink">{vi ? `Lịch sử đối chiếu (${formatNumber(summary.verified, 0)} dự báo)` : `Verified history (${formatNumber(summary.verified, 0)} forecasts)`}</summary>
+        {series.length === 0 ? <p className="mt-3 text-small text-muted">{vi ? "Chưa có kết quả đủ điều kiện." : "No eligible results yet."}</p> : <>
+          {series.length < summary.verified && <p className="mt-3 text-small text-muted">{vi ? `Đang hiển thị ${series.length}/${summary.verified} lượt. Thống kê dùng toàn bộ lượt đủ điều kiện, không chỉ các dòng bên dưới.` : `Showing ${series.length}/${summary.verified} rows. Statistics use all eligible rows, not just the displayed detail.`}</p>}
+          <div className="mt-3 overflow-x-auto"><table className="table">
+            <thead><tr>{[vi ? "Phiên" : "Session", vi ? "Mô hình" : "Model", vi ? "Tham chiếu" : "Reference",
+              vi ? "Dự báo" : "Forecast", vi ? "Đóng cửa" : "Actual close", vi ? "Sai số mô hình" : "Model error",
+              vi ? "Sai số giữ nguyên" : "Baseline error", vi ? "Hướng" : "Direction", vi ? "Truy vết" : "Lineage"]
+              .map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+            <tbody>{[...series].reverse().map((row) => <tr key={row.prediction_id}>
+              <td>{row.target_session}</td><td>{modelLabel(row.model_name)}</td>
+              <td>{formatPrice(row.reference_close, currency)}</td><td>{formatPrice(row.predicted_close, currency)}</td>
+              <td>{formatPrice(row.actual_close, currency)}</td><td>{formatPrice(row.abs_error, currency)}</td>
+              <td>{formatPrice(row.baseline_abs_error, currency)}</td>
+              <td>{row.direction_correct == null ? (vi ? "Giá thực tế đứng" : "Actual flat") : row.direction_correct ? (vi ? "Đúng" : "Hit") : (vi ? "Sai" : "Miss")}</td>
+              <td><details><summary className="cursor-pointer">#{row.prediction_id}</summary>
+                <div className="mt-2 w-56 whitespace-normal break-words text-small">
+                  <p>{vi ? "Công bố" : "Published"}: {vietnamTime.format(new Date(row.created_at))} (UTC+7)</p>
+                  <p>{vi ? "Mở phiên" : "Session open"}: {vietnamTime.format(new Date(row.target_open_at))} (UTC+7)</p>
+                  <p>{vi ? "Ngưỡng chốt" : "Settlement cutoff"}: {vietnamTime.format(new Date(row.actual_cutoff_at))} (UTC+7)</p>
+                  <p>{vi ? "Nhận nến" : "Received"}: {vietnamTime.format(new Date(row.actual_received_at))} (UTC+7) · {row.actual_source}</p>
+                  <p className="break-all">{vi ? "Mô hình lúc công bố" : "Published model"}: {row.model_version ?? "—"}</p>
+                  <p className="break-all">Gold: {row.input_gold_version}</p>
+                </div>
+              </details></td>
+            </tr>)}</tbody>
+          </table></div>
+          {[...new Set(series.map((row) => row.model_name))].map((model) => {
+            const rows = series.filter((row) => row.model_name === model);
+            const sessions = new Set(rows.map((row) => row.target_session)).size;
+            return sessions < 2 ? null : <div key={model} className="mt-5">
+              <h3 className="text-small font-medium">{modelLabel(model)} · {sessions} {vi ? "phiên hiển thị" : "displayed sessions"}</h3>
+              <VerifiedForecastChart data={rows} currency={currency} />
+            </div>;
+          })}
+        </>}
+      </details>
+
+      <details className="text-small text-muted">
+        <summary className="cursor-pointer font-medium text-primary">{vi ? `Nguồn dữ liệu và điều kiện đối chiếu (${excludedCount} lượt chưa đủ điều kiện)` : `Data and eligibility (${excludedCount} ineligible rows)`}</summary>
+        <div className="mt-2 max-w-3xl space-y-2">
+          <p>{vi ? "Chỉ tính dự báo ghi trước giờ mở phiên, có giá tham chiếu xác thực từ Gold lúc công bố và giá thực tế nhận sau ngưỡng chốt. Dòng thiếu bằng chứng không đồng nghĩa dự báo sai." : "Only forecasts recorded before open, with a verified publication-time Gold reference and an actual close received after settlement, are scored. Missing evidence is not a forecast miss."}</p>
+          <ul className="list-inside list-disc">
+            <li>{vi ? "Thiếu bằng chứng thời điểm công bố" : "Publication timing"}: {excluded.timing}</li>
+            <li>{vi ? "Giá đầu vào không hợp lệ" : "Invalid prices"}: {excluded.price}</li>
+            <li>{vi ? "Chưa có giá Gold đủ điều kiện" : "No settled Gold close"}: {excluded.no_settled_close}</li>
+            <li>{vi ? "Chưa xác thực giá tham chiếu" : "Unverified reference"}: {excluded.reference ?? 0}</li>
+            <li>{vi ? "Không khớp doanh nghiệp/sàn" : "Issuer mismatch"}: {excluded.issuer ?? 0}</li>
+          </ul>
+          <p>{vi ? "Mỗi dòng được đếm theo lý do đầu tiên không đạt." : "Each row is counted under its first failing condition."}</p>
+          <p>{vi ? "Sai số tương đối trung vị" : "Median relative error"}: {formatPercent(summary.median_error_pct)}. {vi ? "Sai số tuyệt đối chia cho giá tham chiếu, không phải MAPE." : "Absolute error divided by reference close, not MAPE."}</p>
+          <p className="break-all">Gold {vi ? "đối chiếu" : "verification"}: {gold_version ?? "—"}</p>
+        </div>
+      </details>
+    </div>
   );
 }

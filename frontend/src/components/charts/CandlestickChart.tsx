@@ -5,6 +5,8 @@ import { isUsableNumber, formatPrice, formatVolume, tradingDay } from "@/utils/f
 import { barPeriodLabel, type BarInterval } from "@/utils/resample";
 import { useI18n } from "@/lib/i18n";
 
+// Kiểu CandleProps mô tả dữ liệu có các trường như points, height, barInterval. TypeScript dùng mô tả
+// này để kiểm tra cách truyền và đọc dữ liệu.
 interface CandleProps {
   points: OHLCVPoint[];
   height?: number;
@@ -18,6 +20,8 @@ interface CandleProps {
   currency?: string | null;
 }
 
+// Kiểu HoverInfo mô tả dữ liệu có các trường như index, x, y. TypeScript dùng mô tả này để kiểm tra
+// cách truyền và đọc dữ liệu.
 interface HoverInfo {
   index: number;
   x: number;
@@ -35,14 +39,26 @@ interface HoverInfo {
 /** A bar whose four prices are all finite numbers - safe to draw. */
 type ValidBar = OHLCVPoint & { open: number; high: number; low: number; close: number };
 
+// React dùng phần JSX trả về để dựng giao diện của CandlestickChart. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của CandlestickChart. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của CandlestickChart. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function CandlestickChart({ points, height = 320, currency, barInterval = "1d" }: CandleProps) {
   const { locale } = useI18n();
+  // useState trả về một cặp. hover là giá trị của lần hiển thị hiện tại, setHover yêu cầu React cập
+  // nhật giá trị và vẽ lại giao diện.
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  // useRef giữ containerRef qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang
+  // giữ.
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(640);
 
   // A position from the old series must never label a new candle after a
   // range or aggregation change.
+  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
+  // nào hiệu ứng cần chạy lại.
   useEffect(() => setHover(null), [points]);
 
   // Drop bars whose prices aren't finite, and de-duplicate by symbol+timestamp,
@@ -91,6 +107,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // Đọc chiều rộng thật của khung biểu đồ trên trang rồi lưu lại để tính vị trí các điểm.
     const measure = () => setContainerWidth(Math.floor(container.getBoundingClientRect().width));
     measure();
     const observer = new ResizeObserver(measure);
@@ -115,6 +132,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     const chartH = height - pad - 42;
     const candleW = Math.max(4, Math.min(12, width / bars.length - 2));
 
+    // return chuyển giá trị của biểu thức pad + ((max - price) / span) * chartH về chỗ gọi y.
     const y = (price: number) => pad + ((max - price) / span) * chartH;
     const gridLines = 5;
     const gridYs = Array.from(
@@ -168,6 +186,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     setHover({ index, x: cx, y: cy });
   };
 
+  // Xóa điểm đang được trỏ tới để ẩn thông tin khi con trỏ rời biểu đồ.
   const handleLeave = () => setHover(null);
 
   const active = hover ? bars[hover.index] : null;
@@ -325,6 +344,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
   );
 }
 
+// React dùng phần JSX trả về để dựng giao diện của OHLCVRow. Phần tử ngoài cùng ở nhánh này là <div>.
 function OHLCVRow({
   label,
   value,

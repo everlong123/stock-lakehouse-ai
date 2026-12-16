@@ -28,6 +28,7 @@ LAYERS = ("bronze", "silver", "gold")
 DATE_CANDIDATES = ("date", "trade_date", "datetime", "timestamp", "time")
 
 
+# Vòng for lấy lần lượt từng phần tử trong df.columns và gán vào c để xử lý.
 def pick_date_col(df: pd.DataFrame) -> str | None:
     for c in df.columns:
         if c.lower() in DATE_CANDIDATES:
@@ -35,10 +36,13 @@ def pick_date_col(df: pd.DataFrame) -> str | None:
     return None
 
 
+# Vòng for lấy lần lượt từng phần tử trong LAYERS và gán vào layer để xử lý.
 def main() -> None:
     st = MinioStorageBackend()
 
     for layer in LAYERS:
+        # Trong biểu thức tạo keys, k lần lượt nhận từng phần tử của st.list_objects(layer). Phần if giữ
+        # lại các phần tử thỏa điều kiện.
         keys = [k for k in st.list_objects(layer)
                 if "_errors/" not in k and not k.startswith("_errors/")]
 
@@ -99,5 +103,6 @@ def main() -> None:
             print("    no parsable date column found")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

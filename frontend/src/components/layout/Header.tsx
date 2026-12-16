@@ -51,6 +51,8 @@ import { cn } from "@/lib/utils";
 export function Header() {
   const { symbol, setSymbol } = useMarket();
   const { locale, setLocale } = useI18n();
+  // useState trả về một cặp. busy là giá trị của lần hiển thị hiện tại, setBusy yêu cầu React cập nhật
+  // giá trị và vẽ lại giao diện.
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
 
@@ -60,6 +62,8 @@ export function Header() {
     queryFn: fetchSymbols,
     staleTime: 5 * 60 * 1000,
   });
+  // Toán tử ?? dùng [] khi symbolsQuery.data?.symbols có giá trị null hoặc undefined. Các giá trị như
+  // 0 vẫn được giữ.
   const symbols = symbolsQuery.data?.symbols ?? [];
 
   // Chạy pipeline và cập nhật lại dữ liệu được lưu trong bộ nhớ đệm.

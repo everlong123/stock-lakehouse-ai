@@ -39,6 +39,7 @@ BRONZE_SCHEMA = {
 }
 
 
+# Tạo tiền tố đường dẫn cho một mã. Dấu / ở cuối giúp tìm riêng M mà không lấy nhầm các mã như MA.
 def symbol_prefix(symbol: str) -> str:
     """Return the exact object prefix for one symbol's partitions.
 
@@ -51,14 +52,17 @@ def symbol_prefix(symbol: str) -> str:
     return f"symbol={symbol.upper()}/"
 
 
+# Lớp BronzeLayer gom các thao tác như validate_schema, append, read vào cùng một kiểu đối tượng.
 class BronzeLayer:
     """Append-only raw lakehouse zone with partition, lineage, and duplicate checks."""
 
     layer_name = "bronze"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.storage.
     def __init__(self, storage: StorageBackend | None = None) -> None:
         self.storage = storage or get_storage_backend()
 
+    # Kiểm tra tên cột bắt buộc và kiểu dữ liệu trước khi cho phép ghi vào Bronze.
     def validate_schema(self, frame: pd.DataFrame) -> pd.DataFrame:
         """Ensure required columns exist and types are coercible."""
         # Kiểm tra các cột bắt buộc ngay lúc nhận dữ liệu để báo rõ cột nào còn thiếu.
@@ -79,6 +83,7 @@ class BronzeLayer:
         result["source"] = result["source"].astype(str)
         return result
 
+    # Đọc mức giá gần đây của từng mã để có căn cứ phát hiện giá mới lệch bất thường.
     def _reference_prices(self, frame: pd.DataFrame) -> dict[str, dict[str, float]]:
         """Recent price LEVEL per symbol, read from the newest stored partitions.
 
@@ -170,6 +175,7 @@ class BronzeLayer:
             }
         return references
 
+    # Ghi thêm dữ liệu nguồn vào các tệp Parquet theo phân vùng, đồng thời theo dõi những dòng bị trùng.
     def append(self, frame: pd.DataFrame, lineage: dict | None = None) -> dict:
         """Append rows to partitioned Parquet files. Duplicates are counted, not silently ignored."""
         if frame.empty:
@@ -223,6 +229,7 @@ class BronzeLayer:
         new_records = 0
         updated_records = 0
         duplicate_count = 0
+        # items() lấy từng cặp khóa và giá trị của partitions để gán vào (relative_path, group).
         for relative_path, group in partitions.items():
             existing = pd.DataFrame()
             if self.storage.exists(self.layer_name, relative_path):
@@ -327,6 +334,8 @@ class BronzeLayer:
         symbols = sorted(clean["symbol"].unique().tolist())
         # Every visible version has its immutable manifest even if a later PUT fails.
         self.storage.write_json(self.layer_name, manifest, {**metadata, "symbols": symbols})
+        # Trong biểu thức tạo metadata['paths'], (key, rows) lần lượt nhận từng phần tử của
+        # pending.items().
         metadata["paths"] = [self.storage.write_parquet(self.layer_name, key, rows)
                              for key, rows in pending.items()]
         for symbol in symbols:
@@ -343,6 +352,7 @@ class BronzeLayer:
         )
         return metadata
 
+    # Đọc các phân vùng chứa dữ liệu gốc của một mã và ghép thành bảng.
     def read(self, symbol: str) -> pd.DataFrame:
         """Read all Bronze partitions for a symbol."""
         frame = self.storage.read_prefix(self.layer_name, symbol_prefix(symbol))
@@ -353,6 +363,7 @@ class BronzeLayer:
             validated["bronze_version"] = frame["bronze_version"]
         return validated.sort_values("timestamp").reset_index(drop=True)
 
+    # Chọn các phân vùng Bronze có thể chứa dữ liệu trong khoảng ngày yêu cầu rồi đọc các dòng phù hợp.
     def read_window(
         self,
         symbol: str,
@@ -380,6 +391,7 @@ class BronzeLayer:
         frame = self.validate_schema(frame)
         return slice_window(frame, since, until)
 
+    # Lấy các dòng Bronze mới nhất của mã từ phần dữ liệu gần đây.
     def read_newest(self, symbol: str) -> pd.DataFrame:
         """The symbol's NEWEST stored Bronze rows, without reading its history.
 
@@ -398,6 +410,7 @@ class BronzeLayer:
             return frame
         return self.validate_schema(frame).sort_values("timestamp").reset_index(drop=True)
 
+    # Lấy các ngày giao dịch gần nhất và tra được giá đóng cửa theo từng ngày trong kết quả.
     def recent_session_closes(self, symbol: str, limit: int = 5) -> dict[object, float]:
         """Return the newest ``limit`` Bronze sessions as ``{session_date: close}``.
 
@@ -421,6 +434,8 @@ class BronzeLayer:
         sides and the real disagreement underneath it becomes visible.
         """
         keys = self.storage.list_objects(self.layer_name, symbol_prefix(symbol))
+        # Trong biểu thức tạo data_keys, k lần lượt nhận từng phần tử của keys. Phần if giữ lại các phần
+        # tử thỏa điều kiện.
         data_keys = [k for k in keys if k.endswith(".parquet")]
         if not data_keys:
             return {}
@@ -458,6 +473,7 @@ class BronzeLayer:
         # Newest first, so the caller can slice.
         return dict(sorted(closes.items(), key=lambda item: str(item[0]), reverse=True)[:limit])
 
+    # Trả ngày giao dịch cùng giá đóng cửa của phiên mới nhất có trong bảng.
     def newest_session_close(self, symbol: str) -> tuple[object, float | None]:
         """Return ``(session_date, close)`` of the newest Bronze bar.
 
@@ -490,6 +506,7 @@ class BronzeLayer:
                 return result
         return None, None
 
+    # Tìm dấu thời gian mới nhất đã lưu của mã qua các phân vùng gần đây.
     def latest_timestamp(self, symbol: str) -> pd.Timestamp | None:
         """Return the newest stored timestamp for ``symbol`` without a full read.
 
@@ -517,6 +534,7 @@ class BronzeLayer:
                 return stamps.max()
         return None
 
+    # Lấy mốc thời gian mới nhất của phiên đã chốt để lần cập nhật sau biết cần đọc tiếp từ đâu.
     def latest_settled_timestamp(
         self,
         symbol: str,
@@ -582,6 +600,7 @@ class BronzeLayer:
             continue
         return None
 
+    # Đếm đối tượng đã lưu trong kho. Một tệp Parquet có thể chứa nhiều dòng giá của cùng một mã.
     def record_count(self, symbol: str | None = None) -> int:
         """Count stored objects without downloading/parsing parquet payloads.
 
@@ -597,6 +616,7 @@ _RESTATEMENT_KEY_COLUMNS = ("symbol", "timestamp")
 _RESTATEMENT_VALUE_COLUMNS = ("open", "high", "low", "close", "adj_close", "volume")
 
 
+# Đếm những dòng đầu vào sửa lại một phiên đã có trong kho.
 def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
     """Count incoming rows that RESTATE a bar already held in storage.
 
@@ -625,6 +645,8 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
     if not all(col in incoming.columns for col in _RESTATEMENT_KEY_COLUMNS):
         return 0
 
+    # Trong biểu thức tạo value_columns, col lần lượt nhận từng phần tử của _RESTATEMENT_VALUE_COLUMNS.
+    # Phần if giữ lại các phần tử thỏa điều kiện.
     value_columns = [
         col for col in _RESTATEMENT_VALUE_COLUMNS
         if col in existing.columns and col in incoming.columns
@@ -644,6 +666,7 @@ def _count_restated_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> int:
     # A merge on the key pairs every combination of matching rows, so
     # duplicated keys would inflate the count. Storage is deduped already, but
     # the incoming batch can legitimately carry two copies of the same bar.
+    # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào old.
     old = old.drop_duplicates(subset=list(_RESTATEMENT_KEY_COLUMNS), keep="last")
     new = new.drop_duplicates(subset=list(_RESTATEMENT_KEY_COLUMNS), keep="last")
 

@@ -33,6 +33,7 @@ def chronological_split(
     """Split a time-sorted frame into train/validation/test without shuffling."""
     # Dùng tỷ lệ được truyền vào; nếu thiếu thì lấy tỷ lệ cấu hình.
     train_ratio = train_ratio if train_ratio is not None else settings.train_ratio
+    # Python xét validation_ratio is not None rồi chỉ tính nhánh được chọn để gán cho validation_ratio.
     validation_ratio = validation_ratio if validation_ratio is not None else settings.validation_ratio
     test_ratio = test_ratio if test_ratio is not None else settings.test_ratio
     # Tổng ba tỷ lệ phải xấp xỉ 1; sai số nhỏ được chấp nhận do số thực.

@@ -27,6 +27,8 @@ import { formatNumber } from "@/utils/format";
  * price path was simulated, no distribution was assumed. The band is
  * the empirical quantile of real mistakes the model has already made.
  */
+// React dùng phần JSX trả về để dựng giao diện của ForecastUncertaintyPanel. Phần tử ngoài cùng ở
+// nhánh này là <div>.
 export function ForecastUncertaintyPanel({
   uncertainty,
 }: {

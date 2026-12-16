@@ -3,6 +3,7 @@
 name: Cloud ingest smoke
 
 on:
+  # Cho phép bấm chạy thủ công từ GitHub Actions để thử nguồn giá bên ngoài.
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,8 @@ jobs:
         run: pip install "yfinance>=1.0" "pandas>=2.0" "curl_cffi>=0.15"
 
       - name: Fetch AAPL 7 daily bars
+        # Dấu | giữ nguyên xuống dòng cho đoạn lệnh. Bước này tải giá AAPL và báo lỗi nếu nguồn trả bảng
+        # rỗng.
         run: |
           python - <<'PY'
           import yfinance as yf

@@ -15,6 +15,7 @@ d = Document(os.path.join(BASE, "KHOA_LUAN_TOT_NGHIEP_HCMUTE.docx"))
 paras = d.paragraphs
 
 
+# Nhận diện tiêu đề chương qua đoạn chữ đầu tiên in đậm và có cỡ chữ 14 điểm.
 def is_chapter_heading(p):
     """Tieu de muc cap 1: 14pt, dam, canh giua (theo Mau-5)."""
     if not p.runs:
@@ -62,9 +63,13 @@ print("\nHinh thuc trich dan khac trong noi dung:")
 print("   (Ten, nam) :", len(pat_paren.findall(allbody)))
 print("   Ten (nam)  :", len(pat_name.findall(allbody)))
 
+# Trong biểu thức tạo refs, p lần lượt nhận từng phần tử của paras. Phần if giữ lại các phần tử thỏa điều
+# kiện.
 refs = [p.text for p in paras if re.match(r"^\[\d+\]\t", p.text)]
 print(f"\nMuc trong 'TAI LIEU THAM KHAO': {len(refs)}")
 print(f"=> So muc duoc trich dan trong noi dung: {len(set(h[1] for h in hits))}")
+# Trong biểu thức tạo never, i lần lượt nhận từng phần tử của range(1, len(refs) + 1). Phần if giữ lại các
+# phần tử thỏa điều kiện.
 never = [i for i in range(1, len(refs) + 1) if i not in {h[1] for h in hits}]
 print(f"=> Muc chua duoc trich dan lan nao: {len(never)}")
 if never:

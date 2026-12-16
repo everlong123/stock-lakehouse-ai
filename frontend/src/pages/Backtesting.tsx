@@ -10,6 +10,7 @@ import { useI18n, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { strategyName, strategySummary } from "@/utils/backtestLabels";
 
+// Dấu | liệt kê các giá trị hợp lệ của TabId. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
 type TabId = "single" | "windows" | "population";
 
 /**
@@ -32,27 +33,21 @@ export function BacktestingPage() {
     staleTime: 30 * 60 * 1000,
     retry: 0,
   });
+  // Toán tử ?? dùng null khi limitsQuery.data có giá trị null hoặc undefined. Các giá trị như 0 vẫn
+  // được giữ.
   const limits = limitsQuery.data ?? null;
   // Tìm thông số của chiến lược đang chọn trong danh mục đã tải.
-  const strategySpec = limits?.strategies.find((item) => item.id === strategy);
+
 
   // Khai báo nhãn và mô tả cho từng phạm vi kiểm thử.
-  const tabs: Array<{ id: TabId; label: string; hint: string }> = [
-    { id: "single", label: t("backtest.tab_single", locale), hint: t("backtest.tab_single_hint", locale) },
-    {
-      id: "windows",
-      label: t("backtest.tab_windows", locale),
-      hint: t("backtest.tab_windows_hint", locale),
-    },
-    {
-      id: "population",
-      label: t("backtest.tab_population", locale),
-      hint: t("backtest.tab_population_hint", locale),
-    },
+  const tabs: Array<{ id: TabId; label: string }> = [
+    { id: "single", label: t("backtest.tab_single", locale) },
+    { id: "windows", label: t("backtest.tab_windows", locale) },
+    { id: "population", label: t("backtest.tab_population", locale) },
   ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/* Hiển thị tiêu đề và mô tả trang theo ngôn ngữ đang dùng. */}
       <PageHeader
         section={t("nav.models", locale)}
@@ -82,7 +77,7 @@ export function BacktestingPage() {
             <span className={cn("text-small", tab === item.id && "font-semibold")}>
               {item.label}
             </span>
-            <span className="font-mono text-label uppercase text-muted">{item.hint}</span>
+
           </button>
         ))}
       </div>
@@ -91,9 +86,7 @@ export function BacktestingPage() {
       <section>
         <div className="section-head">
           <h2 className="section-title">{t("backtest.strategy_title", locale)}</h2>
-          <span className="font-mono text-label uppercase text-muted">
-            {strategyName(strategy, strategySpec?.label ?? strategy, locale)}
-          </span>
+
         </div>
         <div className="pt-4">
           <div
@@ -143,6 +136,7 @@ export function BacktestingPage() {
       {/* Chỉ dựng nội dung của tab đang mở và truyền vào chiến lược đã chọn. */}
       {tab === "single" ? (
         <>
+          <SingleSymbolBacktest strategy={strategy} limits={limits} />
           <Explainer
             title={t("backtest.explainer_title", locale)}
             intro={t("backtest.explainer_intro", locale)}
@@ -196,7 +190,7 @@ export function BacktestingPage() {
               t("backtest.step_5", locale),
             ]}
           />
-          <SingleSymbolBacktest strategy={strategy} limits={limits} />
+
         </>
       ) : tab === "windows" ? (
         <SingleSymbolWalkForward strategy={strategy} limits={limits} />

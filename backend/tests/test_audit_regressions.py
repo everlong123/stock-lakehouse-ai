@@ -24,6 +24,7 @@ from app.forecasting.multistep import forecast_ahead
 from tests.conftest import make_ohlcv
 
 
+# Kiểm tra đoạn lệnh trong khối có báo lỗi PredictionError như dự kiến.
 @pytest.mark.parametrize("predicted", [-39.35, -277_289_577., 279_013.54, float("inf")])
 def test_read_forecast_rejects_prices_that_cannot_be_stored(monkeypatch, predicted):
     gold = make_ohlcv(80)
@@ -33,6 +34,7 @@ def test_read_forecast_rejects_prices_that_cannot_be_stored(monkeypatch, predict
         light_forecast.future_series("AAPL", "linear_regression", gold)
 
 
+# Bài kiểm thử yêu cầu result['data_staleness_days'] lớn hơn 0.
 def test_next_session_forecast_does_not_publish_stale_inputs(monkeypatch):
     gold = make_ohlcv(180)
     target = pd.Timestamp(gold.timestamp.iloc[-1]) + pd.Timedelta(days=10)
@@ -42,12 +44,15 @@ def test_next_session_forecast_does_not_publish_stale_inputs(monkeypatch):
     assert result["data_staleness_days"] > 0
 
 
+# Bài kiểm thử yêu cầu inputs[1].close_lag_1.iloc[-1] bằng pytest.approx(gold.close.iloc[-1]).
 def test_recursive_features_use_the_full_history(monkeypatch):
     gold = build_gold_features(make_ohlcv(220))
     monkeypatch.setattr(sessions, "_today", lambda: gold.timestamp.iloc[-1].date())
     inputs = []
 
+    # Lớp Model gom các thao tác như predict vào cùng một kiểu đối tượng.
     class Model:
+        # Tính giá trị trả về bằng biểu thức frame.close.to_numpy() * 1.1.
         def predict(self, frame):
             inputs.append(frame.copy())
             return frame.close.to_numpy() * 1.1
@@ -58,6 +63,8 @@ def test_recursive_features_use_the_full_history(monkeypatch):
     assert inputs[1].close_lag_1.iloc[-1] == pytest.approx(gold.close.iloc[-1])
 
 
+# assert yêu cầu điều kiện all((np.isfinite(point['predicted']) for point in points)) đúng để phép kiểm
+# tra này đạt.
 def test_real_tabular_model_returns_every_requested_recursive_step(monkeypatch):
     from app.core.constants import LINEAR_REGRESSION_FEATURES
 
@@ -70,6 +77,7 @@ def test_real_tabular_model_returns_every_requested_recursive_step(monkeypatch):
     assert all(np.isfinite(point["predicted"]) for point in points)
 
 
+# Bài kiểm thử yêu cầu targets[-1] lớn hơn targets[0] + pd.Timedelta(days=45).
 def test_supported_sixty_session_horizon_is_not_truncated(monkeypatch):
     gold = make_ohlcv(240)
     monkeypatch.setattr(sessions, "_today", lambda: gold.timestamp.iloc[-1].date())
@@ -78,6 +86,8 @@ def test_supported_sixty_session_horizon_is_not_truncated(monkeypatch):
     assert targets[-1] > targets[0] + pd.Timedelta(days=45)
 
 
+# Trong thân hàm có lời gọi pd.testing.assert_series_equal(original.regime_numeric.iloc[:100],
+# after.regime_numeric.iloc[:100]).
 def test_future_prices_cannot_change_past_regimes():
     gold = make_ohlcv(220)
     changed = gold.copy()
@@ -87,6 +97,7 @@ def test_future_prices_cannot_change_past_regimes():
     pd.testing.assert_series_equal(original.regime_numeric.iloc[:100], after.regime_numeric.iloc[:100])
 
 
+# Bài kiểm thử yêu cầu target.item() bằng 4.
 def test_training_windows_include_the_last_valid_sequence():
     data = SequenceDataset(np.ones((5, 2)), np.arange(5), 3)
     assert len(data) == 3
@@ -94,6 +105,8 @@ def test_training_windows_include_the_last_valid_sequence():
     assert target.item() == 4
 
 
+# assert yêu cầu điều kiện (tmp_path / 'evaluation' / 'model.joblib').exists() đúng để phép kiểm tra này
+# đạt.
 def test_full_fit_evaluates_before_refit_and_cannot_see_beyond_cutoff(monkeypatch, tmp_path):
     frame = make_ohlcv(220)
     frame.attrs["data_version"] = "test-gold-version"
@@ -101,12 +114,15 @@ def test_full_fit_evaluates_before_refit_and_cannot_see_beyond_cutoff(monkeypatc
     boundary = frame.timestamp.iloc[160]
     traces = []
 
+    # Lớp ObservedModel gom các thao tác như fit, evaluate vào cùng một kiểu đối tượng.
     class ObservedModel(LinearRegressionForecastModel):
+        # Chuyển kết quả của fit về nơi gọi hàm.
         def fit(self, X, y):
             self.fit_indexes = set(X.index)
             traces.append(("fit", len(X), float(y.iloc[-1])))
             return super().fit(X, y)
 
+        # assert yêu cầu điều kiện not set(X.index) & self.fit_indexes đúng để phép kiểm tra này đạt.
         def evaluate(self, X, y):
             assert not (set(X.index) & self.fit_indexes)
             traces.append(("evaluate", len(X), None))
@@ -124,6 +140,7 @@ def test_full_fit_evaluates_before_refit_and_cannot_see_beyond_cutoff(monkeypatc
     assert (tmp_path / "evaluation" / "model.joblib").exists()
 
 
+# Trong thân hàm có lời gọi engine.dispose().
 @pytest.fixture
 def repository():
     engine = create_engine("sqlite:///:memory:")
@@ -134,11 +151,13 @@ def repository():
     engine.dispose()
 
 
+# Kết quả là từ điển với các khóa như symbol, model_name, target_session, reference_close.
 def forecast_payload(**changes):
     return {"symbol": "AAPL", "model_name": "linear_regression", "target_session": date(2026, 11, 20),
             "reference_close": 100., "predicted_close": 110., "source": "manual_api", **changes}
 
 
+# Bài kiểm thử yêu cầu record.abs_error bằng 5.0.
 def test_scored_forecast_cannot_be_replaced_with_a_different_price(repository):
     record = repository.upsert(forecast_payload())
     repository.score({"symbol": "AAPL", "model_name": "linear_regression", "target_session": record.target_session,
@@ -150,6 +169,7 @@ def test_scored_forecast_cannot_be_replaced_with_a_different_price(repository):
     assert record.abs_error == 5.
 
 
+# Bài kiểm thử yêu cầu record.predicted_close bằng 120.0.
 def test_unscored_revision_keeps_the_previous_publication(repository):
     record = repository.upsert(forecast_payload())
     repository.upsert(forecast_payload(predicted_close=120.))
@@ -158,6 +178,7 @@ def test_unscored_revision_keeps_the_previous_publication(repository):
     assert record.predicted_close == 120.
 
 
+# Bài kiểm thử yêu cầu record.source bằng 'manual_api'.
 def test_backfill_cannot_overwrite_a_published_forecast(repository):
     record = repository.upsert(forecast_payload())
     repository.upsert(forecast_payload(predicted_close=120., source="backfill_walk_forward"))
@@ -165,6 +186,7 @@ def test_backfill_cannot_overwrite_a_published_forecast(repository):
     assert record.source == "manual_api"
 
 
+# Bài kiểm thử yêu cầu targets[0].date() bằng date(2026, 11, 19).
 def test_a_forecast_cannot_target_a_session_that_already_opened(monkeypatch):
     frame = make_ohlcv(220)
     anchor = pd.Timestamp("2026-11-17 14:30:00Z")
@@ -173,12 +195,14 @@ def test_a_forecast_cannot_target_a_session_that_already_opened(monkeypatch):
     assert targets[0].date() == date(2026, 11, 19)
 
 
+# Bài kiểm thử yêu cầu classify_exchange(symbol) bằng expected.
 @pytest.mark.parametrize("symbol,expected", [("BHP.AX", "ASX"), ("ENI.MI", "Milan"), ("ABEV3.SA", "B3")])
 def test_sample_strata_use_the_correct_exchange(symbol, expected):
     from scripts.run_multi_symbol_walkforward import classify_exchange
     assert classify_exchange(symbol) == expected
 
 
+# Bài kiểm thử yêu cầu service.run_once(['AAPL'])['reason'] bằng 'refresh_already_running'.
 def test_refresh_passes_cannot_overlap(monkeypatch):
     from app.services.auto_refresh import AutoRefreshService
 
@@ -193,6 +217,7 @@ def test_refresh_passes_cannot_overlap(monkeypatch):
         service._run_lock.release()
 
 
+# Bài kiểm thử yêu cầu len(jobs) bằng 2.
 def test_refresh_recovers_gold_watermark_without_new_provider_rows(monkeypatch):
     from app.services import auto_refresh
 
@@ -218,6 +243,7 @@ def test_refresh_recovers_gold_watermark_without_new_provider_rows(monkeypatch):
     assert len(jobs) == 2
 
 
+# Bài kiểm thử yêu cầu score_forecast(forecast, 105.0)['direction_correct'] bằng 0.
 def test_a_flat_prediction_of_a_moving_price_counts_as_a_direction_miss():
     from app.services.forecast_scoring import score_forecast
 
@@ -225,6 +251,7 @@ def test_a_flat_prediction_of_a_moving_price_counts_as_a_direction_miss():
     assert score_forecast(forecast, 105.)["direction_correct"] == 0
 
 
+# Bài kiểm thử yêu cầu repository.publication_timing_counts()['timing_unknown'] bằng 1.
 def test_unverified_publication_timing_is_not_claimed_as_forward_evidence(repository):
     record = repository.upsert(forecast_payload())
     repository.score({"symbol": "AAPL", "model_name": "linear_regression", "target_session": record.target_session, "actual_close": 105.})
@@ -232,12 +259,14 @@ def test_unverified_publication_timing_is_not_claimed_as_forward_evidence(reposi
     assert repository.publication_timing_counts()["timing_unknown"] == 1
 
 
+# Bài kiểm thử yêu cầu baseline['mae'] lớn hơn 0.
 def test_common_comparison_uses_the_same_target_dates_and_a_naive_baseline(monkeypatch, tmp_path):
     from app.services import forecasting_service
 
     gold = make_ohlcv(180)
     dates = gold.timestamp.iloc[-5:].tolist()
     actual = gold.close.iloc[-5:].tolist()
+    # Trong biểu thức tạo records, name lần lượt nhận từng phần tử của ('linear_regression', 'arima').
     records = [{"model_name": name, "metrics_source": "independent_chronological_holdout"} for name in ("linear_regression", "arima")]
     for index, record in enumerate(records):
         folder = tmp_path / record["model_name"]
@@ -251,6 +280,7 @@ def test_common_comparison_uses_the_same_target_dates_and_a_naive_baseline(monke
     assert baseline["mae"] > 0
 
 
+# Bài kiểm thử yêu cầu result.bronze_records bằng 10.
 def test_pipeline_history_reads_an_actual_persisted_result(monkeypatch, tmp_path):
     from app.api.v1.endpoints import pipeline
     from app.lakehouse.local_storage import LocalStorageBackend
@@ -265,6 +295,7 @@ def test_pipeline_history_reads_an_actual_persisted_result(monkeypatch, tmp_path
     assert result.bronze_records == 10
 
 
+# Bài kiểm thử yêu cầu stocks._available_symbols() bằng ['AAPL'].
 def test_symbol_enumeration_only_returns_stored_unique_tickers(monkeypatch, tmp_path):
     from app.api.v1.endpoints import stocks
     from app.lakehouse.local_storage import LocalStorageBackend
@@ -276,6 +307,7 @@ def test_symbol_enumeration_only_returns_stored_unique_tickers(monkeypatch, tmp_
     assert stocks._available_symbols() == ["AAPL"]
 
 
+# Bài kiểm thử yêu cầu info['gold']['objects'] bằng 2.
 def test_pipeline_counts_rows_separately_from_partition_objects():
     from app.lakehouse.pipeline import LakehousePipeline
 
@@ -288,6 +320,7 @@ def test_pipeline_counts_rows_separately_from_partition_objects():
     assert info["gold"]["objects"] == 2
 
 
+# Bài kiểm thử yêu cầu light_forecast.staleness_days(gold, date(2026, 11, 19)) bằng 0.
 def test_australian_forecast_uses_the_exchange_session_date(monkeypatch):
     stamps = pd.date_range(end="2026-11-17", periods=220, freq="B", tz="UTC") + pd.Timedelta(hours=23)
     gold = pd.DataFrame({"symbol": "BHP.AX", "timestamp": stamps, "close": np.linspace(30, 40, len(stamps))})
@@ -298,6 +331,7 @@ def test_australian_forecast_uses_the_exchange_session_date(monkeypatch):
     assert light_forecast.staleness_days(gold, date(2026, 11, 19)) == 0
 
 
+# Bài kiểm thử yêu cầu _closes_by_session(gold) bằng {date(2026, 11, 18): 40.0}.
 def test_australian_scoring_uses_the_same_local_session_as_forecasting():
     from app.services.forecast_scoring import _closes_by_session
 
@@ -305,12 +339,14 @@ def test_australian_scoring_uses_the_same_local_session_as_forecasting():
     assert _closes_by_session(gold) == {date(2026, 11, 18): 40.}
 
 
+# Bài kiểm thử yêu cầu reads bằng {'AAPL': 1, 'MSFT': 1, 'FPT': 1}.
 def test_forecast_batch_keeps_inputs_when_the_shared_cache_is_cleared():
     from collections import Counter
     from app.services.universe_forecast import _forecast_frames
     from app.lakehouse.frame_cache import GLOBAL_CACHE
 
     reads = Counter()
+    # Chuyển kết quả của pd.DataFrame về nơi gọi hàm.
     def read(symbol):
         reads[symbol] += 1
         return pd.DataFrame({"symbol": [symbol], "close": [reads[symbol]]})
@@ -323,10 +359,12 @@ def test_forecast_batch_keeps_inputs_when_the_shared_cache_is_cleared():
     assert reads == {"AAPL": 1, "MSFT": 1, "FPT": 1}
 
 
+# Bài kiểm thử yêu cầu result['scored'] bằng 0.
 def test_scoring_does_not_download_prices_for_future_targets(monkeypatch, repository):
     from app.services import forecast_scoring
 
     repository.upsert(forecast_payload(target_session=date(2099, 1, 1)))
+    # Làm bài kiểm tra thất bại ngay nếu mã xử lý cố đọc giá thật cho một phiên tương lai.
     def unexpected_read(*args):
         raise AssertionError("No price read should be needed for a future target")
     monkeypatch.setattr(forecast_scoring, "GoldLayer", lambda: SimpleNamespace(read=unexpected_read))
@@ -334,10 +372,12 @@ def test_scoring_does_not_download_prices_for_future_targets(monkeypatch, reposi
     assert result["scored"] == 0
 
 
+# Trong thân hàm có lời gọi universe_forecast.run_universe_forecast trong khối xử lý.
 def test_optional_batch_training_does_not_expand_heavy_families_to_every_stock(monkeypatch):
     from app.services import universe_forecast, forecast_scoring
 
     calls = []
+    # Chuyển kết quả của SimpleNamespace về nơi gọi hàm.
     def train(symbols, model_name):
         calls.append((model_name, symbols))
         return SimpleNamespace(trained=[], skipped={}, failed={})

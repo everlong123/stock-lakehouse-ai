@@ -30,6 +30,7 @@ from app.pipelines.orchestrator import (
 logger = get_logger(__name__)
 
 
+# Biến symbols giữ kết quả được chuyển về nơi gọi.
 def _symbols_in_layer(layer: str) -> set[str]:
     """Symbols that have at least one object under `layer`."""
     try:
@@ -46,16 +47,19 @@ def _symbols_in_layer(layer: str) -> set[str]:
     return symbols
 
 
+# Chuyển kết quả của _symbols_in_layer về nơi gọi hàm.
 def _symbols_with_bronze() -> set[str]:
     """Symbols that have at least one Bronze object."""
     return _symbols_in_layer("bronze")
 
 
+# Chuyển kết quả của _symbols_in_layer về nơi gọi hàm.
 def _symbols_with_gold() -> set[str]:
     """Symbols that already have Gold data (i.e. nothing to backfill)."""
     return _symbols_in_layer("gold")
 
 
+# Trả về 3 giá trị theo thứ tự symbol, False, last.
 def process(symbol: str, retries: int = 2) -> tuple[str, bool, str]:
     """Run Silver -> quality gate -> Gold for one symbol. Idempotent.
 
@@ -78,6 +82,7 @@ def process(symbol: str, retries: int = 2) -> tuple[str, bool, str]:
     return symbol, False, last
 
 
+# Điều kiện failed quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -122,6 +127,7 @@ def main() -> int:
     # --retry-failed without redoing work (transforms are idempotent but slow).
     checkpoint = Path("logs/backfill_checkpoint.json")
     checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {
             pool.submit(process, sym, args.retries): sym for sym in todo
@@ -151,5 +157,6 @@ def main() -> int:
     return 1 if failed else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

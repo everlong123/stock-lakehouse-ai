@@ -57,11 +57,14 @@ class FinancialMetrics:
     dps: float | None  # Dividend per share
 
 
+# Lớp EnhancedFundamentalProvider gom các thao tác như get_comprehensive_metrics, get_income_statement,
+# get_balance_sheet vào cùng một kiểu đối tượng.
 class EnhancedFundamentalProvider:
     """Enhanced fundamental data provider with comprehensive financial metrics."""
 
     source_name = "fundamental_enhanced"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.session.
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -100,6 +103,7 @@ class EnhancedFundamentalProvider:
 
         return metrics
 
+    # Ở nhánh có return, biến metrics giữ kết quả được chuyển về nơi gọi.
     def _fetch_vietstock_metrics(self, symbol: str) -> FinancialMetrics | None:
         """Fetch from VietStock."""
         try:
@@ -147,6 +151,7 @@ class EnhancedFundamentalProvider:
             logger.debug(f"VietStock fetch failed for {symbol}: {exc}")
             return None
 
+    # Chuyển kết quả của self._fetch_yahoo_http_metrics về nơi gọi hàm.
     def _fetch_yahoo_finance_metrics(self, symbol: str) -> FinancialMetrics | None:
         """Fetch from Yahoo Finance summary.
 
@@ -173,6 +178,7 @@ class EnhancedFundamentalProvider:
             return metrics
         return self._fetch_yahoo_http_metrics(symbol)
 
+    # Ở nhánh có return, chuyển kết quả của FinancialMetrics về nơi gọi hàm.
     def _fetch_yfinance_metrics(self, symbol: str) -> FinancialMetrics | None:
         """Fetch metrics via the `yfinance` package (cookie/crumb aware)."""
         try:
@@ -183,6 +189,7 @@ class EnhancedFundamentalProvider:
             if not info:
                 return None
 
+            # Vòng for lấy lần lượt từng phần tử trong names và gán vào name để xử lý.
             def pick(*names: str) -> float | None:
                 for name in names:
                     value = info.get(name)
@@ -220,12 +227,14 @@ class EnhancedFundamentalProvider:
             logger.debug(f"yfinance fundamentals fetch failed for {symbol}: {exc}")
             return None
 
+    # Chuyển kết quả của yahoo_ticker về nơi gọi hàm.
     @staticmethod
     def _yfinance_ticker(symbol: str) -> str:
         from app.core.constants import yahoo_ticker
 
         return yahoo_ticker(symbol)
 
+    # Ở nhánh có return, chuyển kết quả của FinancialMetrics về nơi gọi hàm.
     def _fetch_yahoo_http_metrics(self, symbol: str) -> FinancialMetrics | None:
         """Fetch from the raw Yahoo quoteSummary endpoint (fallback path)."""
         try:
@@ -238,11 +247,13 @@ class EnhancedFundamentalProvider:
                 return None
 
             data = response.json()
+            # Tra 'result' trong data.get('quoteSummary', {}). Nếu thiếu khóa, result nhận [{}].
             result = data.get("quoteSummary", {}).get("result", [{}])
 
             if not result:
                 return None
 
+            # Tra 'summaryDetail' trong result[0]. Nếu thiếu khóa, summary nhận {}.
             summary = result[0].get("summaryDetail", {})
             key_stats = result[0].get("defaultKeyStatistics", {})
             financial = result[0].get("financialData", {})
@@ -278,6 +289,7 @@ class EnhancedFundamentalProvider:
             logger.debug(f"Yahoo Finance fetch failed for {symbol}: {exc}")
             return None
 
+    # Chuyển kết quả của self._statement_frame về nơi gọi hàm.
     def get_income_statement(self, symbol: str, years: int = 4) -> pd.DataFrame:
         """Get historical income statement data.
 
@@ -306,6 +318,7 @@ class EnhancedFundamentalProvider:
             failure_label="Income statement",
         )
 
+    # Chuyển kết quả của self._statement_frame về nơi gọi hàm.
     def get_balance_sheet(self, symbol: str, years: int = 4) -> pd.DataFrame:
         """Get historical balance sheet data."""
         return self._statement_frame(
@@ -323,6 +336,7 @@ class EnhancedFundamentalProvider:
             failure_label="Balance sheet",
         )
 
+    # Chuyển kết quả của self._statement_frame về nơi gọi hàm.
     def get_cash_flow(self, symbol: str, years: int = 4) -> pd.DataFrame:
         """Get historical cash flow data."""
         return self._statement_frame(
@@ -382,6 +396,7 @@ class EnhancedFundamentalProvider:
                     "period": period_ts.strftime("%Y-%m-%d"),
                     "timestamp": period_ts.to_pydatetime(),
                 }
+                # items() lấy từng cặp khóa và giá trị của columns để gán vào (target, source_row).
                 for target, source_row in columns.items():
                     record[target] = None
                     if source_row not in table.index:
@@ -419,6 +434,7 @@ class EnhancedFundamentalProvider:
 
         return frame
 
+    # Biến result giữ kết quả được chuyển về nơi gọi.
     def metrics_to_dict(self, metrics: FinancialMetrics) -> dict[str, Any]:
         """Convert FinancialMetrics to dictionary."""
         result = {
@@ -471,6 +487,7 @@ class EnhancedFundamentalProvider:
         # NaN and the infinities are not valid JSON. A provider that returns
         # NaN for one metric would otherwise turn the whole response into
         # HTTP 500, hiding every metric that WAS available.
+        # items() lấy từng cặp khóa và giá trị của result để gán vào (key, value).
         for key, value in result.items():
             if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
                 result[key] = None

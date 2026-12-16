@@ -15,12 +15,15 @@ const MarketContext = createContext<MarketSelection | null>(null);
 export function MarketProvider({ children }: { children: ReactNode }) {
   // Lưu mã và khung thời gian; giá trị mặc định là AAPL và một ngày.
   const [symbol, setSymbol] = useState("AAPL");
+  // useState trả về một cặp. interval là giá trị của lần hiển thị hiện tại, setInterval yêu cầu React
+  // cập nhật giá trị và vẽ lại giao diện.
   const [interval, setInterval] = useState("1d");
   // Giữ ổn định đối tượng context khi lựa chọn không thay đổi.
   const value = useMemo(() => ({ symbol, interval, setSymbol, setInterval }), [symbol, interval]);
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;
 }
 
+// return chuyển giá trị của biểu thức ctx về chỗ gọi useMarket.
 export function useMarket(): MarketSelection {
   // Đọc lựa chọn dùng chung và báo lỗi khi thiếu provider.
   const ctx = useContext(MarketContext);

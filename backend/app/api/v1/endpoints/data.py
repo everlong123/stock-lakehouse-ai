@@ -43,8 +43,10 @@ def ingest_stocks(
     HTTP connection open for it is not useful to the caller.
     """
     service = get_ingestion_service()
+    # Python xét symbols rồi chỉ tính nhánh được chọn để gán cho targets.
     targets = list(symbols) if symbols else None
 
+    # Chạy tác vụ nhập dữ liệu ở nền. Nếu xảy ra lỗi, ghi chi tiết vào nhật ký của tác vụ.
     def _job() -> None:
         try:
             service.ingest_us_stocks(targets)
@@ -112,6 +114,7 @@ def ingest_fundamental(
     service = get_ingestion_service()
     targets = list(symbols)
 
+    # Chạy tác vụ nhập dữ liệu ở nền. Nếu xảy ra lỗi, ghi chi tiết vào nhật ký của tác vụ.
     def _job() -> None:
         try:
             service.ingest_fundamental(targets)
@@ -236,6 +239,7 @@ def ingest_all(background_tasks: BackgroundTasks) -> dict:
     """
     service = get_ingestion_service()
 
+    # Chạy tác vụ nhập dữ liệu ở nền. Nếu xảy ra lỗi, ghi chi tiết vào nhật ký của tác vụ.
     def _job() -> None:
         try:
             service.ingest_all()

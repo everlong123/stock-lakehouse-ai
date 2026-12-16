@@ -3,6 +3,8 @@ import { AlertCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+// Kiểu ErrorStateProps mô tả dữ liệu có các trường như message, onRetry, className. TypeScript dùng mô
+// tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface ErrorStateProps {
   message: string;
   onRetry?: () => void;

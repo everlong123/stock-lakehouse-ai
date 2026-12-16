@@ -68,6 +68,7 @@ logger = get_logger(__name__)
 BRONZE_PREFIX = "symbol="
 
 
+# Chuyển kết quả của sorted về nơi gọi hàm.
 def bronze_symbols() -> list[str]:
     """Every symbol that exists in the Bronze bucket.
 
@@ -89,6 +90,7 @@ def bronze_symbols() -> list[str]:
     return sorted(symbols)
 
 
+# Chuyển kết quả của session_date về nơi gọi hàm.
 def _session_date(ts: pd.Timestamp | None) -> date | None:
     """Reduce a stored timestamp to the calendar day it belongs to.
 
@@ -100,6 +102,7 @@ def _session_date(ts: pd.Timestamp | None) -> date | None:
     return session_date(ts)
 
 
+# Biến stale giữ kết quả được chuyển về nơi gọi.
 def stale_symbols(symbols: list[str], gold: GoldLayer, bronze: BronzeLayer) -> list[str]:
     """Return the symbols whose Gold watermark is behind (or missing vs) Bronze.
 
@@ -129,6 +132,7 @@ def stale_symbols(symbols: list[str], gold: GoldLayer, bronze: BronzeLayer) -> l
     return stale
 
 
+# Biến result giữ kết quả được chuyển về nơi gọi.
 def rebuild_one(symbol: str) -> dict:
     """Rebuild Silver then Gold for one symbol. Never raises."""
     started = time.monotonic()
@@ -155,6 +159,7 @@ def rebuild_one(symbol: str) -> dict:
     return result
 
 
+# Vòng for lấy lần lượt từng phần tử trong stale và gán vào symbol để xử lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -199,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print("Reading the Bronze symbol set ...")
     if args.symbols:
+        # Trong biểu thức tạo candidates, s lần lượt nhận từng phần tử của args.symbols. Phần if giữ lại
+        # các phần tử thỏa điều kiện.
         candidates = [s.strip().upper() for s in args.symbols if s.strip()]
         print(f"  using {len(candidates)} symbol(s) from --symbols")
     else:
@@ -236,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     failed: list[dict] = []
     progress_every = max(1, min(25, len(stale) // 10 or 1))
 
+    # Tạo nhóm luồng để xử lý song song. Khi rời khối with, Python chờ các tác vụ của nhóm hoàn tất.
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         futures = {pool.submit(rebuild_one, symbol): symbol for symbol in stale}
         for done, future in enumerate(as_completed(futures), start=1):
@@ -247,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
                 rebuilt += 1
             if done % progress_every == 0 or done == len(stale):
                 elapsed = (datetime.now(timezone.utc) - started_at).total_seconds()
+                # Python xét elapsed > 0 rồi chỉ tính nhánh được chọn để gán cho rate.
                 rate = done / elapsed if elapsed > 0 else 0.0
                 remaining = len(stale) - done
                 eta = remaining / rate if rate > 0 else 0.0
@@ -268,5 +277,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

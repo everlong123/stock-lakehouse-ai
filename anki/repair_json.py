@@ -84,6 +84,7 @@ def repair_file(path: Path) -> tuple[bool, str]:
     return True, f"repaired (original error at line {first_error.lineno})"
 
 
+# Điều kiện failures quyết định nhánh nào cung cấp giá trị trả về.
 def main() -> int:
     failures = 0
     for path in sorted(CONTENT_DIR.glob("*.json")):
@@ -95,5 +96,6 @@ def main() -> int:
     return 1 if failures else 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     sys.exit(main())

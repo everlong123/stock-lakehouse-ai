@@ -34,6 +34,7 @@ INK = "#1A2E44"
 GRID = "#DCE3EA"
 
 
+# Trong thân hàm có lời gọi print('saved', os.path.basename(p)).
 def save(fig, name, dpi=220):
     p = os.path.join(OUT, name)
     fig.savefig(p, dpi=dpi, bbox_inches="tight", facecolor="white", pad_inches=0.12)
@@ -41,6 +42,7 @@ def save(fig, name, dpi=220):
     print("saved", os.path.basename(p))
 
 
+# Vòng for lấy lần lượt từng phần tử trong ('top', 'right') và gán vào s để xử lý.
 def style_ax(ax, ygrid=True, xgrid=False):
     ax.set_axisbelow(True)
     ax.grid(True, axis="y", alpha=0.55, linestyle="-", linewidth=0.6, color=GRID)
@@ -54,16 +56,19 @@ def style_ax(ax, ygrid=True, xgrid=False):
     ax.tick_params(colors="#44515C", labelsize=9, length=3, color="#B7C0C9")
 
 
+# Trong thân hàm có lời gọi ax.yaxis.set_major_formatter trong khối xử lý.
 def pct(ax, decimals=0, suffix="%"):
     ax.yaxis.set_major_formatter(
         FuncFormatter(lambda v, p: f"{v:.{decimals}f}{suffix}"))
 
 
+# Trong thân hàm có lời gọi ax.xaxis.set_major_formatter trong khối xử lý.
 def pct_x(ax, decimals=0):
     ax.xaxis.set_major_formatter(
         FuncFormatter(lambda v, p: f"{v:.{decimals}f}%"))
 
 
+# Trong thân hàm có lời gọi fig.suptitle trong khối xử lý.
 def supertitle(fig, text, y=0.985, fs=12.5):
     fig.suptitle(text, fontsize=fs, fontweight="bold", color=INK, y=y)
 
@@ -76,6 +81,7 @@ def model_metrics(model_name):
             "da": r["directional_accuracy"] * 100, "n": r["test_points"]}
 
 
+# Kết quả là từ điển với các khóa như ma, rsi, cfg, n_symbols.
 def wf_summary():
     """Doc ket qua kiem dinh da ma that tu hai tep JSON."""
     ma = json.load(open(os.path.join(DD, "multi_symbol_walkforward.json"), encoding="utf8"))
@@ -88,6 +94,7 @@ def wf_summary():
             "n_windows": n_win}
 
 
+# Trong thân hàm có lời gọi fig.text trong khối xử lý.
 def footnote(fig, text, y=-0.035):
     fig.text(0.5, y, text, ha="center", va="top", fontsize=8.6, color=GRAY,
              wrap=True)
@@ -95,10 +102,12 @@ def footnote(fig, text, y=-0.035):
 
 # ============================================================ Hinh 7
 # Duong gia tri danh muc + drawdown: MA Crossover vs mua & giu (AAPL)
+# Vòng for lấy lần lượt từng phần tử trong enumerate(eq) và gán vào (i, v) để xử lý.
 def fig_equity():
     d = json.load(open(os.path.join(BT, "AAPL_ma_crossover_latest.json"), encoding="utf8"))
     ec = d["equity_curve"]
     bench = d["benchmark"]["equity_curve"]
+    # Trong biểu thức tạo ts, e lần lượt nhận từng phần tử của ec.
     ts = [e["timestamp"][:10] for e in ec]
     eq = np.array([e["equity"] for e in ec], dtype=float)
     bh = np.array([b["equity"] for b in bench], dtype=float)
@@ -169,6 +178,7 @@ def fig_equity():
 
 # ============================================================ Hinh 8
 # Phan bo ket qua da ma: chien luoc vs mua & giu (101 ma / 13 san)
+# Vòng for lấy lần lượt từng phần tử trong zip(bars, vals) và gán vào (b, v) để xử lý.
 def fig_multisymbol():
     ma = json.load(open(os.path.join(DD, "multi_symbol_walkforward.json"), encoding="utf8"))
     rsi = json.load(open(os.path.join(DD, "multi_symbol_walkforward_rsi.json"), encoding="utf8"))
@@ -253,6 +263,7 @@ def fig_multisymbol():
 
 # ============================================================ Hinh 9
 # So sanh 3 mo hinh du bao tren tap hold-out
+# Vòng for lấy lần lượt từng phần tử trong (b1, b2) và gán vào bs để xử lý.
 def fig_models():
     lr = model_metrics("linear_regression")
     ar = model_metrics("arima")
@@ -331,10 +342,12 @@ def fig_models():
 
 # ============================================================ Hinh 10
 # Phan bo chi so theo 13 san
+# Trong thân hàm có lời gọi save(fig, 'fig10_phan_bo_theo_san.png').
 def fig_by_exchange():
     ma = json.load(open(os.path.join(DD, "multi_symbol_walkforward.json"), encoding="utf8"))
     rsi = json.load(open(os.path.join(DD, "multi_symbol_walkforward_rsi.json"), encoding="utf8"))
     ex = sorted(ma["by_exchange"].keys())
+    # Trong biểu thức tạo ma_r, e lần lượt nhận từng phần tử của ex.
     ma_r = [ma["by_exchange"][e]["strategy_median_return"] * 100 for e in ex]
     rsi_r = [rsi["by_exchange"][e]["strategy_median_return"] * 100 for e in ex]
     bh_r = [ma["by_exchange"][e]["buy_hold_median_return"] * 100 for e in ex]
@@ -371,6 +384,7 @@ def fig_by_exchange():
 
 # ============================================================ Hinh 11
 # So sanh backtest 2 chien luoc vs mua & giu + walkforward
+# Vòng for lấy lần lượt từng phần tử trong zip(bars, ret, sh) và gán vào (b, v, s) để xử lý.
 def fig_strategy_compare():
     ma = json.load(open(os.path.join(BT, "AAPL_ma_crossover_latest.json"), encoding="utf8"))
     rsi = json.load(open(os.path.join(BT, "AAPL_rsi_strategy_latest.json"), encoding="utf8"))
@@ -433,6 +447,7 @@ def fig_strategy_compare():
     save(fig, "fig11_so_sanh_backtest_vs_walkforward.png")
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     fig_equity()
     fig_multisymbol()

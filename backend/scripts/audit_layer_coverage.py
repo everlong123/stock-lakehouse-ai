@@ -37,6 +37,7 @@ from app.core.logging_config import get_logger, setup_logging  # noqa: E402
 logger = get_logger(__name__)
 
 
+# Biến months giữ kết quả được chuyển về nơi gọi.
 def partition_months(storage, layer: str, symbol: str) -> set[str]:
     """The set of ``YYYY-MM`` months a symbol occupies in a layer."""
     months: set[str] = set()
@@ -51,6 +52,7 @@ def partition_months(storage, layer: str, symbol: str) -> set[str]:
     return months
 
 
+# Biến total giữ kết quả được chuyển về nơi gọi.
 def row_count(storage, layer: str, symbol: str) -> int:
     """The number of rows a symbol holds in a layer."""
     total = 0
@@ -62,6 +64,8 @@ def row_count(storage, layer: str, symbol: str) -> int:
     return total
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(symbols, start=1) và gán vào (index, symbol) để xử
+# lý.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -86,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     storage = get_storage_backend()
 
     if args.symbols:
+        # Trong biểu thức tạo symbols, s lần lượt nhận từng phần tử của args.symbols. Phần if giữ lại các
+        # phần tử thỏa điều kiện.
         symbols = [s.strip().upper() for s in args.symbols if s.strip()]
     else:
         symbols = sorted(
@@ -151,5 +157,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     raise SystemExit(main())

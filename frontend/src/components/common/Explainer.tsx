@@ -4,11 +4,15 @@ import { useState } from "react";
 import { ChevronDown, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Kiểu ExplainerItem mô tả dữ liệu có các trường như term, meaning. TypeScript dùng mô tả này để kiểm
+// tra cách truyền và đọc dữ liệu.
 export interface ExplainerItem {
   term: string;
   meaning: string;
 }
 
+// Kiểu ExplainerProps mô tả dữ liệu có các trường như title, intro, items. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 export interface ExplainerProps {
   title: string;
   intro: string;
@@ -41,6 +45,8 @@ export function Explainer({
   className,
 }: ExplainerProps) {
   const { locale } = useI18n();
+  // useState trả về một cặp. open là giá trị của lần hiển thị hiện tại, setOpen yêu cầu React cập nhật
+  // giá trị và vẽ lại giao diện.
   const [open, setOpen] = useState(false);
 
   return (

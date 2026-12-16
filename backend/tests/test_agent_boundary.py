@@ -20,12 +20,14 @@ from app.api.v1.endpoints.agent import router
 from app.services import agent_service
 
 
+# assert yêu cầu điều kiện gate.acquire(timeout=2) đúng để phép kiểm tra này đạt.
 def test_timeout_keeps_worker_slot_until_completion(monkeypatch):
     gate = BoundedSemaphore(1)
     release = Event()
     started = Event()
     service = agent_service.AgentService()
 
+    # Kết quả là từ điển với khóa assistant_message.
     def wait_for_release(*args, **kwargs):
         started.set()
         release.wait(5)
@@ -36,6 +38,8 @@ def test_timeout_keeps_worker_slot_until_completion(monkeypatch):
     monkeypatch.setattr(agent_service, "_dump_agent_threads", lambda: None)
     monkeypatch.setattr(agent_service.settings, "agent_request_timeout_seconds", 0.2)
     try:
+        # Khối with đạt yêu cầu kiểm thử khi đoạn code bên trong phát sinh
+        # agent_service.AgentTimeoutError.
         with pytest.raises(agent_service.AgentTimeoutError):
             service._reply_with_deadline("first", None)
         assert started.is_set()
@@ -47,9 +51,11 @@ def test_timeout_keeps_worker_slot_until_completion(monkeypatch):
     gate.release()
 
 
+# Bài kiểm thử yêu cầu len(calls) bằng 1.
 def test_registry_rejects_invalid_inputs_and_masks_internal_errors(monkeypatch):
     calls = []
 
+    # Trong thân hàm có lời gọi calls.append(kwargs).
     def fail(**kwargs):
         calls.append(kwargs)
         raise RuntimeError("internal-test-marker")
@@ -62,6 +68,7 @@ def test_registry_rejects_invalid_inputs_and_masks_internal_errors(monkeypatch):
     assert len(calls) == 1
 
 
+# Bài kiểm thử yêu cầu 'unsupported-test-claim' nằm ngoài str(result).
 def test_model_can_select_public_evidence_only(monkeypatch):
     instance = agent.StockAnalysisAgent()
     monkeypatch.setattr(agent, "stored_symbols", lambda: set())
@@ -74,6 +81,7 @@ def test_model_can_select_public_evidence_only(monkeypatch):
     assert "unsupported-test-claim" not in str(result)
 
 
+# Bài kiểm thử yêu cầu [t['tool_result']['topic'] for t in result['tools']] bằng topics[:5].
 def test_planner_budget_and_unknown_tool(monkeypatch):
     topics = ["scope", "storage", "access", "forecast", "evaluation", "indicators"]
     calls = [{"name": "unregistered", "arguments": "{}"}]
@@ -85,6 +93,7 @@ def test_planner_budget_and_unknown_tool(monkeypatch):
     assert [t["tool_result"]["topic"] for t in result["tools"]] == topics[:5]
 
 
+# Bài kiểm thử yêu cầu writes bằng [].
 def test_chat_backtests_do_not_publish_results(monkeypatch):
     from app.services import backtest_service
 
@@ -101,6 +110,7 @@ def test_chat_backtests_do_not_publish_results(monkeypatch):
     assert writes == []
 
 
+# Bài kiểm thử yêu cầu [r['user_message'] for r in rows] bằng ['message 0'].
 def test_session_api_scopes_all_operations_and_preserves_legacy_rows(monkeypatch):
     app = FastAPI()
     app.include_router(router)
@@ -117,6 +127,8 @@ def test_session_api_scopes_all_operations_and_preserves_legacy_rows(monkeypatch
             run_path(str(migration))["upgrade"]()
             run_path(str(migration))["upgrade"]()
 
+    # Mở phiên cơ sở dữ liệu thử nghiệm. yield đưa phiên cho bài kiểm tra, khi tiếp tục sẽ xác nhận
+    # giao dịch.
     def database():
         with Session(engine) as db:
             yield db
@@ -128,6 +140,7 @@ def test_session_api_scopes_all_operations_and_preserves_legacy_rows(monkeypatch
                         lambda *args: {"assistant_message": "ok", "tools": []})
     browser = TestClient(app)
     assert browser.get("/agent/sessions").status_code == 401
+    # Trong biểu thức tạo owners, _ lần lượt nhận từng phần tử của range(2).
     owners = [{"X-Anchor-Chat": str(uuid4())} for _ in range(2)]
     for index, headers in enumerate(owners):
         assert browser.post("/agent/chat", headers=headers, json={

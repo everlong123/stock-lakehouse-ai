@@ -29,6 +29,7 @@ class AlphaVantageProvider(StockDataProvider):
 
     source_name = "alpha_vantage"
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.api_key, self.base_url.
     def __init__(self):
         self.api_key = settings.alpha_vantage_api_key
         if not self.api_key:
@@ -58,6 +59,7 @@ class AlphaVantageProvider(StockDataProvider):
         # Alpha Vantage only supports Daily (1d) and intraday (60min, 15min, 5min)
         # Note: TIME_SERIES_DAILY_ADJUSTED is a premium endpoint.  Free tier uses
         # TIME_SERIES_DAILY which returns the same OHLCV columns minus "adjusted close".
+        # Python xét interval == '1d' rồi chỉ tính nhánh được chọn để gán cho alpha_function.
         alpha_function = "TIME_SERIES_DAILY" if interval == "1d" else f"TIME_SERIES_INTRADAY&interval={interval}"
 
         end = end or datetime.now(timezone.utc)
@@ -94,6 +96,7 @@ class AlphaVantageProvider(StockDataProvider):
         time_series = data[time_series_key]
         records = []
         
+        # items() lấy từng cặp khóa và giá trị của time_series để gán vào (date_str, values).
         for date_str, values in time_series.items():
             dt = datetime.fromisoformat(date_str)
             if dt.tzinfo is None:
@@ -125,6 +128,7 @@ class AlphaVantageProvider(StockDataProvider):
         logger.info("Fetched %s Alpha Vantage rows for %s", len(frame), symbol)
         return frame
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc)
         start = end - timedelta(days=14)

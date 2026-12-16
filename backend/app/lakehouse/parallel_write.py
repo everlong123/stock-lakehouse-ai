@@ -101,6 +101,7 @@ def write_partitions_concurrently(
     # Báo lỗi tổng hợp thay vì coi dữ liệu chỉ được ghi một phần là thành công.
     if failures:
         detail = "; ".join(f"{path}: {exc}" for path, exc in failures[:5])
+        # Python xét len(failures) > 5 rồi chỉ tính nhánh được chọn để gán cho more.
         more = f" (+{len(failures) - 5} more)" if len(failures) > 5 else ""
         raise StorageError(
             f"Failed to write {len(failures)} of {len(items)} {layer} partitions: "

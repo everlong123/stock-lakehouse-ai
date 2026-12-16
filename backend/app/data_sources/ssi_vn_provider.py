@@ -63,6 +63,8 @@ class SSIVNProvider(StockDataProvider):
     DEFAULT_URL = "https://iboard-api.ssi.com.vn/statistics/charts/history"
     DEFAULT_TIMEOUT = 20
 
+    # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.timeout, self.rate_limit_sleep,
+    # self.session.
     def __init__(self, timeout: int | None = None, rate_limit_sleep: float = 0.5) -> None:
         self.timeout = timeout or self.DEFAULT_TIMEOUT
         self.rate_limit_sleep = rate_limit_sleep
@@ -89,6 +91,7 @@ class SSIVNProvider(StockDataProvider):
             dt = dt.replace(tzinfo=timezone.utc)
         return int(dt.timestamp())
 
+    # Biến data giữ kết quả được chuyển về nơi gọi.
     def _request(self, symbol: str, resolution: str, start_ts: int, end_ts: int) -> dict:
         params = {
             "symbol": symbol.upper(),
@@ -137,6 +140,8 @@ class SSIVNProvider(StockDataProvider):
                 high_p = float(h[i]) * 1000.0
                 low_p = float(l[i]) * 1000.0
                 close_p = float(c[i]) * 1000.0
+                # Python xét i < len(v) and v[i] is not None rồi chỉ tính nhánh được chọn để gán cho
+                # volume.
                 volume = float(v[i]) if i < len(v) and v[i] is not None else 0.0
             except (TypeError, ValueError):
                 # Skip rows with malformed numbers
@@ -170,6 +175,7 @@ class SSIVNProvider(StockDataProvider):
 
     # -------------------------------------------------------------- public API
 
+    # Ở nhánh có return, đổi data.get('t') sang giá trị đúng/sai rồi trả về.
     def validate_symbol(self, symbol: str) -> bool:
         """Return True if SSI has any data for the symbol (cheap probe)."""
         try:
@@ -234,6 +240,7 @@ class SSIVNProvider(StockDataProvider):
         )
         return frame
 
+    # Chuyển kết quả của reset_index về nơi gọi hàm.
     def get_latest_data(self, symbol: str, interval: str = "1d") -> pd.DataFrame:
         end = datetime.now(timezone.utc)
         start = end - pd.Timedelta(days=30)

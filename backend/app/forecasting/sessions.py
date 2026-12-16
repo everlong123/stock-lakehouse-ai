@@ -141,6 +141,7 @@ MAX_SEARCH_DAYS = 45
 LAST_OCCURRENCE = -1
 
 
+# Chuyển kết quả của stamp.date về nơi gọi hàm.
 def _as_date(value: Any) -> date | None:
     """The calendar day of a timestamp."""
     if value is None:
@@ -156,17 +157,20 @@ def _as_date(value: Any) -> date | None:
     return stamp.date()
 
 
+# Tính giá trị trả về bằng biểu thức (day.day - 1) // 7 + 1.
 def _occurrence_index(day: date) -> int:
     """Which occurrence of its weekday within its month this day is."""
     return (day.day - 1) // 7 + 1
 
 
+# Trả về đúng hoặc sai theo phép so sánh following.month != day.month.
 def _is_last_occurrence(day: date) -> bool:
     """True when `day` is the last such weekday of its month."""
     following = day + timedelta(days=7)
     return following.month != day.month
 
 
+# Điều kiện candidate.month == month quyết định nhánh nào cung cấp giá trị trả về.
 def _nth_weekday(year: int, month: int, weekday: int, index: int) -> date | None:
     """The n-th ``weekday`` (0 = Monday) of a month; -1 means the last."""
     if index == LAST_OCCURRENCE:
@@ -210,6 +214,8 @@ def _candidate_rules(day: date) -> list[tuple[int, int, int]]:
     return rules
 
 
+# Khai báo kiểu dữ liệu TradingCalendar. Các thuộc tính như weekdays, fixed_holidays, weekday_holidays có
+# kiểu ghi sau dấu hai chấm.
 @dataclass(frozen=True)
 class TradingCalendar:
     """When a symbol trades, read off its own history."""
@@ -249,12 +255,15 @@ class TradingCalendar:
             return cls(frozenset(), frozenset(), frozenset(), {}, ())
 
         observed = set(days)
+        # Trong biểu thức tạo weekdays, day lần lượt nhận từng phần tử của days.
         weekdays = {day.weekday() for day in days}
 
         # The years that hold enough sessions to be a real year of trading.
         per_year: dict[int, int] = {}
         for day in days:
             per_year[day.year] = per_year.get(day.year, 0) + 1
+        # Trong biểu thức tạo usable_years, (year, count) lần lượt nhận từng phần tử của per_year.items().
+        # Phần if giữ lại các phần tử thỏa điều kiện.
         usable_years = {
             year for year, count in per_year.items() if count >= MIN_SESSIONS_PER_FULL_YEAR
         }
@@ -293,6 +302,7 @@ class TradingCalendar:
             sessions=tuple(days),
         )
 
+    # Biến accepted giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def _sandwich_holidays(
         cls,
@@ -350,12 +360,14 @@ class TradingCalendar:
                     candidates.setdefault((day.month, day.day), []).append(day)
 
         accepted: set[tuple[int, int]] = set()
+        # items() lấy từng cặp khóa và giá trị của candidates để gán vào (pair, days).
         for pair, days in candidates.items():
             if all(day in absences for day in days):
                 accepted.add(pair)
 
         return accepted
 
+    # Biến closed giữ kết quả được chuyển về nơi gọi.
     @staticmethod
     def _closed_days_of_year(
         year: int,
@@ -386,6 +398,7 @@ class TradingCalendar:
 
     # ------------------------------------------------------------- detection
 
+    # Biến offsets giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def _weekend_offsets(
         cls,
@@ -423,6 +436,7 @@ class TradingCalendar:
                 offsets.append(offset)
         return offsets
 
+    # Trả về 2 giá trị theo thứ tự holidays, shifts.
     @classmethod
     def _fixed_holidays(
         cls,
@@ -524,6 +538,8 @@ class TradingCalendar:
                 # has been seen more than once; a single occurrence is a
                 # coincidence and must not become a rule.
                 recorded: dict[int, int] = {}
+                # items() lấy từng cặp khóa và giá trị của observed_shifts để gán vào (weekend_weekday,
+                # offsets).
                 for weekend_weekday, offsets in observed_shifts.items():
                     if len(offsets) < MIN_OCCURRENCES_FOR_SHIFT:
                         continue
@@ -533,6 +549,7 @@ class TradingCalendar:
 
         return holidays, shifts
 
+    # Biến holidays giữ kết quả được chuyển về nơi gọi.
     @classmethod
     def _movable_holidays(
         cls,
@@ -601,6 +618,7 @@ class TradingCalendar:
 
     # --------------------------------------------------------------- queries
 
+    # Biến out giữ kết quả được chuyển về nơi gọi.
     @property
     def weekend_shifts(self) -> dict[tuple[int, int], int]:
         """The observance of each weekend holiday, as one offset per holiday.
@@ -612,6 +630,7 @@ class TradingCalendar:
         where one offset covers the holiday.
         """
         out: dict[tuple[int, int], int] = {}
+        # items() lấy từng cặp khóa và giá trị của self.holiday_shifts để gán vào (holiday, by_weekday).
         for holiday, by_weekday in self.holiday_shifts.items():
             offsets = [offset for _weekday, offset in by_weekday.items()]
             if offsets:
@@ -643,6 +662,8 @@ class TradingCalendar:
             return False
         return True
 
+    # Kiểm tra ngày đang xét có nằm ngay giữa hai ngày nghỉ theo quy tắc lịch giao dịch Nhật Bản hay
+    # không.
     def is_sandwiched(self, day: date) -> bool:
         """True when `day` sits directly between two closed days.
 
@@ -662,6 +683,7 @@ class TradingCalendar:
         closed = self.closed_dates(day.year)
         return (day - timedelta(days=1)) in closed and (day + timedelta(days=1)) in closed
 
+    # Biến closed giữ kết quả được chuyển về nơi gọi.
     def closed_dates(self, year: int) -> set[date]:
         """Every day the exchange is closed in a year.
 
@@ -689,6 +711,8 @@ class TradingCalendar:
 
         return closed
 
+    # Vòng for lấy lần lượt từng phần tử trong by_weekday.items() và gán vào (weekend_weekday, offset) để
+    # xử lý.
     def observed_holiday(self, day: date) -> date | None:
         """The holiday `day` is the observed closure of, if any.
 
@@ -698,6 +722,7 @@ class TradingCalendar:
         observed closure of, or None when `day` is an ordinary session.
         """
         for (month, day_number), by_weekday in self.holiday_shifts.items():
+            # items() lấy từng cặp khóa và giá trị của by_weekday để gán vào (weekend_weekday, offset).
             for weekend_weekday, offset in by_weekday.items():
                 holiday = day - timedelta(days=offset)
                 if (
@@ -740,6 +765,7 @@ class TradingCalendar:
         return found
 
 
+# Vòng for lấy lần lượt từng phần tử trong values và gán vào value để xử lý.
 def _modal(values: Sequence[int]) -> int:
     """The most common value; ties break towards the smaller offset."""
     counts: dict[int, int] = {}
@@ -748,6 +774,7 @@ def _modal(values: Sequence[int]) -> int:
     return max(counts.items(), key=lambda item: (item[1], -item[0]))[0]
 
 
+# Biến out giữ kết quả được chuyển về nơi gọi.
 def _weekdays_of(years: Iterable[int], weekdays: set[int]) -> set[date]:
     """Every trading weekday inside the given years."""
     out: set[date] = set()
@@ -760,10 +787,12 @@ def _weekdays_of(years: Iterable[int], weekdays: set[int]) -> set[date]:
     return out
 
 
+# Chuyển kết quả của TradingCalendar.from_history về nơi gọi hàm.
 def build_calendar(gold: pd.DataFrame) -> TradingCalendar:
     """The trading calendar of a symbol, read from its Gold frame."""
     if gold is None or gold.empty or "timestamp" not in gold.columns:
         return TradingCalendar(frozenset(), frozenset(), frozenset(), {}, ())
+    # Python xét 'symbol' in gold.columns rồi chỉ tính nhánh được chọn để gán cho symbol.
     symbol = str(gold["symbol"].iloc[-1]) if "symbol" in gold.columns else ""
     zone = exchange_timezone(symbol)
     stamps = pd.to_datetime(gold["timestamp"], utc=True)
@@ -799,6 +828,7 @@ def future_session_timestamps(
     calendar = build_calendar(gold)
     anchor_day = anchor_stamp.date()
 
+    # Điều kiện bounds quyết định nhánh nào cung cấp giá trị trả về.
     def opening(day: date) -> pd.Timestamp:
         bounds = session_bounds(symbol or "", day)
         return bounds[0] if bounds else _combine(anchor_stamp, day)
@@ -818,15 +848,18 @@ def future_session_timestamps(
     return [opening(day).tz_convert(original_tz) for day in days]
 
 
+# Chuyển kết quả của date về nơi gọi hàm.
 def _today() -> date:
     """The current UTC day - the earliest session a forecast may target."""
     return _now().date()
 
 
+# Chuyển kết quả của datetime.now về nơi gọi hàm.
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# Chuyển kết quả của pd.Timestamp về nơi gọi hàm.
 def _combine(anchor: pd.Timestamp, day: date) -> pd.Timestamp:
     """The anchor's time of day on another calendar day."""
     return pd.Timestamp(

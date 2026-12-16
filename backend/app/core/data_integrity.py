@@ -186,6 +186,8 @@ def is_impossible_price(
     return ratio > MAX_PREDICTION_REFERENCE_FACTOR
 
 
+# Khi gọi describe_impossible_price, giá trị truyền vào được gắn với predicted_close, reference_close theo
+# chữ ký hàm.
 def describe_impossible_price(
     predicted_close: float | None,
     reference_close: float | None = None,

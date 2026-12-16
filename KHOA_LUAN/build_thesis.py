@@ -40,6 +40,7 @@ doc = T.doc
 # =====================================================================
 #  BIEN SO TANG
 # =====================================================================
+# Biến r1 giữ kết quả được chuyển về nơi gọi.
 def field(p, instr, placeholder="1", size=13, bold=False):
     r1 = p.add_run()
     _set_font(r1, size=size, bold=bold)
@@ -63,6 +64,7 @@ def field(p, instr, placeholder="1", size=13, bold=False):
     return r1
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def center(text, size=13, bold=False, italic=False, before=0, after=0, caps=False, line=1.5, indent=None):
     p = doc.add_paragraph()
     _spacing(p, line=line, before=before, after=after, align=WD_ALIGN_PARAGRAPH.CENTER,
@@ -72,6 +74,7 @@ def center(text, size=13, bold=False, italic=False, before=0, after=0, caps=Fals
     return p
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def left(text, size=13, bold=False, italic=False, before=0, after=0, line=1.5, indent=None):
     p = doc.add_paragraph()
     _spacing(p, line=line, before=before, after=after, align=WD_ALIGN_PARAGRAPH.LEFT,
@@ -81,6 +84,7 @@ def left(text, size=13, bold=False, italic=False, before=0, after=0, line=1.5, i
     return p
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def right(text, size=13, bold=False, italic=False, before=0, after=0, line=1.5, indent=None):
     p = doc.add_paragraph()
     _spacing(p, line=line, before=before, after=after, align=WD_ALIGN_PARAGRAPH.RIGHT,
@@ -90,6 +94,7 @@ def right(text, size=13, bold=False, italic=False, before=0, after=0, line=1.5, 
     return p
 
 
+# Vòng for lấy lần lượt từng phần tử trong range(n) và gán vào _ để xử lý.
 def blank(n=1, size=13):
     for _ in range(n):
         p = doc.add_paragraph()
@@ -99,6 +104,7 @@ def blank(n=1, size=13):
 LOGO = os.path.join(FIG, "logo_truong.png")
 
 
+# Biến p giữ kết quả được chuyển về nơi gọi.
 def _cover_logo(width_cm=3.2):
     """Logo truong canh giua, dung tren bia chinh va bia phu (theo bai mau)."""
     p = doc.add_paragraph()
@@ -149,6 +155,7 @@ def _cover_date_bottom():
     tblPr.append(borders)
 
 
+# Vòng for lấy lần lượt từng phần tử trong SV và gán vào (name, mssv) để xử lý.
 def build_cover():
     T.set_page_border(on=True)
     center(TRUONG, size=13, bold=True, before=6)
@@ -167,6 +174,7 @@ def build_cover():
 # =====================================================================
 #  TRANG BIA PHU
 # =====================================================================
+# Vòng for lấy lần lượt từng phần tử trong SV và gán vào (name, mssv) để xử lý.
 def build_cover_sub():
     T.page_break()
     center(TRUONG, size=13, bold=True, before=6)
@@ -185,8 +193,10 @@ def build_cover_sub():
 # =====================================================================
 #  PHIEU NHAN XET
 # =====================================================================
+# Trong thân hàm có lời gọi right('(Ký & ghi rõ họ tên)').
 def build_review_form(kind="Giáo viên hướng dẫn"):
     T.page_break()
+    # Python xét 'phản biện' in kind.lower() rồi chỉ tính nhánh được chọn để gán cho teacher.
     teacher = GVPB if "phản biện" in kind.lower() else GVHD
     center(TRUONG, size=12, bold=True)
     center("KHOA CNTT", size=12, bold=True)
@@ -239,6 +249,7 @@ def build_review_form(kind="Giáo viên hướng dẫn"):
 # =====================================================================
 #  LOI CAM ON
 # =====================================================================
+# Trong thân hàm có lời gọi right(SV[0][0]).
 def build_acknowledgement():
     T.page_break()
     center("LỜI CẢM ƠN", size=14, bold=True)

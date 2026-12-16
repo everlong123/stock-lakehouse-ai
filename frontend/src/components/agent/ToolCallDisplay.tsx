@@ -5,6 +5,12 @@ import { ToolCallTrace } from "@/types/agent";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
+// React dùng phần JSX trả về để dựng giao diện của ToolCallDisplay. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của ToolCallDisplay. Phần tử ngoài cùng ở nhánh này là
+// <div>.
+// React dùng phần JSX trả về để dựng giao diện của ToolCallDisplay. Phần tử ngoài cùng ở nhánh này là
+// <div>.
 export function ToolCallDisplay({ tools }: { tools: ToolCallTrace[] }) {
   if (!tools.length) return null;
   return (
@@ -16,6 +22,7 @@ export function ToolCallDisplay({ tools }: { tools: ToolCallTrace[] }) {
   );
 }
 
+// React dùng phần JSX trả về để dựng giao diện của ToolItem. Phần tử ngoài cùng ở nhánh này là <div>.
 function ToolItem({ tool }: { tool: ToolCallTrace }) {
   // Lưu trạng thái mở chi tiết của từng lần gọi công cụ.
   const [open, setOpen] = useState(false);

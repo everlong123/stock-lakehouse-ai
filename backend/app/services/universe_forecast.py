@@ -118,6 +118,8 @@ def run_universe_forecast(
     model_names: list[str] = (
         [model_name] if isinstance(model_name, str) else list(model_name)
     )
+    # Trong biểu thức tạo model_names, name lần lượt nhận từng phần tử của model_names. Phần if giữ lại
+    # các phần tử thỏa điều kiện.
     model_names = [name.strip().lower() for name in model_names if name and name.strip()]
     # Danh sách rỗng dùng mô hình hồi quy tuyến tính mặc định.
     if not model_names:
@@ -139,6 +141,8 @@ def run_universe_forecast(
         for name in model_names:
             training_symbols = symbols
             if symbols is None and name != "linear_regression":
+                # Trong biểu thức tạo training_symbols, symbol lần lượt nhận từng phần tử của
+                # list_gold_symbols(). Phần if giữ lại các phần tử thỏa điều kiện.
                 training_symbols = [symbol for symbol in list_gold_symbols() if _has_model(symbol, name)]
             training = train_universe(symbols=training_symbols, model_name=name)
             # Cộng kết quả của từng mô hình và ghi tối đa 20 lỗi huấn luyện mỗi mô hình.
@@ -171,6 +175,7 @@ def run_universe_forecast(
 
     # Repository chỉ tồn tại khi đã tạo được phiên cơ sở dữ liệu.
     layer = GoldLayer()
+    # Python xét session is not None rồi chỉ tính nhánh được chọn để gán cho repository.
     repository = PredictionRepository(session) if session is not None else None
 
     # Hold a bounded group of frames directly. Cache TTL expiry must not
@@ -189,6 +194,8 @@ def run_universe_forecast(
             # Every model this symbol actually has. A symbol without a
             # trained model for a family gets NO row for that family -
             # it never receives a substitute forecast.
+            # Trong biểu thức tạo available, name lần lượt nhận từng phần tử của model_names. Phần if giữ
+            # lại các phần tử thỏa điều kiện.
             available = [name for name in model_names if _has_model(symbol, name)]
             if not available:
                 summary.forecast_failed += 1

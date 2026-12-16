@@ -35,12 +35,14 @@ DETAIL = ("id", "symbol", "source", "model", "target", "scored_at_utc", "stored_
           "current_gold", "settled_gold", "stored_direction", "settled_direction", "flags")
 
 
+# Trả về 2 giá trị theo thứ tự summary, details.
 def audit_one(symbol, rows, configured, gold, now):
     since = min((r.target_session for r in rows), default=now.date())
     until = max((r.target_session for r in rows), default=now.date())
     error = ""
     try:
         frame = gold.read_window(symbol, since - timedelta(days=1), until + timedelta(days=1))
+        # Python xét 'symbol' in frame rồi chỉ tính nhánh được chọn để gán cho current.
         current = _closes_by_session(frame.loc[frame.symbol.eq(symbol)]) if "symbol" in frame else {}
         confirmed = settled_closes(frame, symbol, now)
         version = frame.attrs.get("data_version", "legacy" if current else "")
@@ -60,7 +62,9 @@ def audit_one(symbol, rows, configured, gold, now):
     counts = Counter()
     details = []
     for r in rows:
+        # Python xét r.source == 'backfill_walk_forward' rồi chỉ tính nhánh được chọn để gán cho group.
         group = "backfill" if r.source == "backfill_walk_forward" else "live"
+        # Khi gọi count, giá trị truyền vào được gắn với key theo chữ ký hàm.
         def count(key):
             counts[f"{group}_{key}"] += 1
         count("rows")
@@ -117,6 +121,8 @@ def audit_one(symbol, rows, configured, gold, now):
     return summary, details
 
 
+# Vòng for lấy lần lượt từng phần tử trong enumerate(tasks) và gán vào (index, (summary, details)) để xử
+# lý.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -135,6 +141,7 @@ def main():
                                                prefix="symbol=", recursive=False) if p.is_dir}
     symbols = sorted(configured | grouped.keys() | bronze)
     args.output.mkdir(parents=True, exist_ok=True)
+    # with quản lý tài nguyên vừa mở và đóng lại khi rời khối, kể cả khi có lỗi.
     with (args.output / "symbols.csv").open("w", encoding="utf-8-sig", newline="") as matrix, (
         args.output / "observations.csv"
     ).open("w", encoding="utf-8-sig", newline="") as obs, ThreadPoolExecutor(max_workers=4) as pool:
@@ -152,5 +159,6 @@ def main():
     print(f"{len(configured)} selectable, {len(symbols)} total", flush=True)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

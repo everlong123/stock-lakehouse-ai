@@ -9,63 +9,71 @@ both the live Gemini client and the keyword router fallback.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import re
+from collections.abc import Callable
 from typing import Any
+
 from pydantic import ValidationError
-from app.core.constants import ALL_SYMBOLS
-from app.core.logging_config import get_logger
-from app.services.symbol_catalog import stored_symbols
+
+from app.agent.retrieval import SearchInput, search_documents
 
 # Nhập hàm thực thi cùng model kiểm tra đầu vào theo từng nhóm công cụ.
 from app.agent.tools.fundamental_tools import (
     BalanceSheetInput,
     CashFlowInput,
     FundamentalMetricsInput,
+    IncomeStatementInput,
+    MarketIndexInput,
+    OrderBookInput,
     get_balance_sheet,
     get_cash_flow,
     get_fundamental_metrics,
     get_income_statement,
     get_market_index,
     get_orderbook,
-    IncomeStatementInput,
-    MarketIndexInput,
-    OrderBookInput,
 )
+from app.agent.tools.global_tools import GLOBAL_TOOLS
 from app.agent.tools.stock_tools import (
     BacktestInput,
-    calculate_indicators,
     CompareInput,
-    compare_models,
-    compare_five_session_paths,
-    forecast_stock,
     ForecastInput,
+    HistoricalQuoteInput,
     IndicatorInput,
     MarketSummaryInput,
-    run_backtest,
     StockQueryInput,
+    calculate_indicators,
+    compare_five_session_paths,
+    compare_models,
+    forecast_stock,
     get_market_summary,
+    query_historical_price,
     query_stock_data,
+    run_backtest,
 )
 from app.agent.tools.system_tools import (
     PublicGuideInput,
+    StorageStatsInput,
+    SymbolsInfoInput,
+    SystemArchitectureInput,
+    TrainedModelsInput,
     get_public_guide,
     get_storage_stats,
     get_symbols_info,
     get_system_architecture,
     get_trained_models,
-    StorageStatsInput,
-    SymbolsInfoInput,
-    SystemArchitectureInput,
-    TrainedModelsInput,
 )
 from app.agent.tools.walkforward_tools import WalkForwardInput, run_walk_forward
+from app.core.constants import ALL_SYMBOLS
+from app.core.logging_config import get_logger
+from app.services.symbol_catalog import stored_symbols
 
 # Ánh xạ tên công cụ do mô hình chọn sang hàm Python thực tế.
 TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
+    "search_documents": search_documents,
     "get_public_guide": get_public_guide,
     # Stock data
     "query_stock_data": query_stock_data,
+    "query_historical_price": query_historical_price,
     "get_market_summary": get_market_summary,
     # Technical indicators
     "calculate_indicators": calculate_indicators,
@@ -95,6 +103,8 @@ TOOL_FUNCTIONS: dict[str, Callable[..., dict[str, Any]]] = {
 TOOL_MODELS = {
     "get_public_guide": PublicGuideInput,
     "query_stock_data": StockQueryInput,
+    "search_documents": SearchInput,
+    "query_historical_price": HistoricalQuoteInput,
     "get_market_summary": MarketSummaryInput,
     "calculate_indicators": IndicatorInput,
     "forecast_stock": ForecastInput,
@@ -119,6 +129,8 @@ TOOL_MODELS = {
 TOOL_DESCRIPTIONS = {
     "get_public_guide": "Kiến thức đã duyệt về lưu trữ, quyền truy cập, dự báo, chỉ báo, đánh giá mô hình và khả năng của Anchor. Dùng cho câu hỏi khái niệm hoặc hướng dẫn.",
     "query_stock_data": "Lấy dữ liệu OHLCV thật từ lakehouse, không được bịa giá.",
+    "search_documents": "Tìm kiếm kết hợp từ khóa và vector. kind=news cho tin tức, report cho báo cáo, guide cho kiến thức. Dùng symbol khi hỏi doanh nghiệp.",
+    "query_historical_price": "Tra giá đóng cửa tại hoặc trước ngày được hỏi. Chỉ dùng sessions_ago khi đếm lùi theo phiên.",
     "get_market_summary": "Tóm tắt giá, biến động và RSI hiện tại từ dữ liệu lakehouse.",
     "calculate_indicators": "Tính SMA, EMA, RSI, MACD, Bollinger từ dữ liệu thật.",
     "forecast_stock": "Chạy dự báo mean close bằng mô hình đã train. Trả giá kỳ vọng, lệch so với đóng cửa mốc, khoảng không bất ngờ, đúng chiều. Không phải lệnh mua. Báo lỗi nếu chưa train.",
@@ -141,10 +153,18 @@ TOOL_DESCRIPTIONS = {
 
 
 # Đóng gói tên, mô tả và schema đầu vào để mô hình biết cách chọn công cụ.
+for name, (schema, function, description) in GLOBAL_TOOLS.items():
+    TOOL_MODELS[name] = schema
+    TOOL_FUNCTIONS[name] = function
+    TOOL_DESCRIPTIONS[name] = description
+
+
+# Biến specs giữ kết quả được chuyển về nơi gọi.
 def openai_tools() -> list[dict[str, Any]]:
     """Return JSON schemas for OpenAI function calling."""
     # Duyệt mô tả theo thứ tự đăng ký và lấy JSON Schema từ model tương ứng.
     specs = []
+    # items() lấy từng cặp khóa và giá trị của TOOL_DESCRIPTIONS để gán vào (name, description).
     for name, description in TOOL_DESCRIPTIONS.items():
         model = TOOL_MODELS.get(name)
         schema = {"type": "object", "properties": {}, "required": []}

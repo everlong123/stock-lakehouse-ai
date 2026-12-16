@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { isUsableNumber } from "@/utils/format";
 
+// Kiểu MetricCardProps mô tả dữ liệu có các trường như label, value, delta. TypeScript dùng mô tả này
+// để kiểm tra cách truyền và đọc dữ liệu.
 interface MetricCardProps {
   label: string;
   value: string;
@@ -55,7 +57,11 @@ interface MetricCardProps {
  */
 // Hiển thị một chỉ số, chiều biến động và hiệu ứng khi giá trị đổi.
 export function MetricCard({ label, value, delta, hint }: MetricCardProps) {
+  // useState trả về một cặp. flashing là giá trị của lần hiển thị hiện tại, setFlashing yêu cầu React
+  // cập nhật giá trị và vẽ lại giao diện.
   const [flashing, setFlashing] = useState(false);
+  // useRef giữ prevValue qua nhiều lần hiển thị. Đọc hoặc gán .current để lấy hoặc đổi giá trị đang
+  // giữ.
   const prevValue = useRef<string>(value);
 
   // A delta that is not a usable number (null, undefined, NaN, Infinity)

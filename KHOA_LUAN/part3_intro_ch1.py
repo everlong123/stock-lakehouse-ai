@@ -10,6 +10,7 @@ from shared import (T, doc, center, left, right, blank, field, SV, GVHD, BOMON,
 # =====================================================================
 #  PHAN MO DAU
 # =====================================================================
+# Trong thân hàm có lời gọi T.p trong khối xử lý.
 def build_introduction():
     T.part_title("PHẦN MỞ ĐẦU")
 
@@ -156,6 +157,7 @@ def build_introduction():
 # =====================================================================
 #  CHUONG 1
 # =====================================================================
+# Trong thân hàm có lời gọi T.figure trong khối xử lý.
 def build_chapter1():
     T.part_title("PHẦN NỘI DUNG")
     T.chapter("CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU", page_break=False)

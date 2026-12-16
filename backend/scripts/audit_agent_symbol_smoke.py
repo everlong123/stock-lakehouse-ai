@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
+# Trong thân hàm có lời gọi parser.add_argument trong khối xử lý.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000/api/v1")
@@ -42,6 +43,7 @@ def main() -> None:
                 row["http_status"] = response.status
                 row["response"] = json.load(response)
             data = row["response"]["data"]
+            # Tra 'tools' trong data. Nếu thiếu khóa, tools nhận [].
             tools = data.get("tools", [])
             symbol_tools = [t for t in tools if "symbol" in t.get("tool_arguments", {})]
             row["passed"] = (
@@ -68,5 +70,6 @@ def main() -> None:
         print(json.dumps({k: v for k, v in row.items() if k != "response"}), flush=True)
 
 
+# Python chạy khối này khi mở tệp như chương trình chính. Khi tệp được import, phần khởi chạy được bỏ qua.
 if __name__ == "__main__":
     main()

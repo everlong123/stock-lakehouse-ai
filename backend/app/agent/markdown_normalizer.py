@@ -67,6 +67,8 @@ def _table_to_bullets(lines: list[str]) -> list[str]:
         if _TABLE_SEPARATOR.match(line):
             continue  # the "---" separator row carries no data
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        # Trong biểu thức tạo cells, c lần lượt nhận từng phần tử của cells. Phần if giữ lại các phần tử
+        # thỏa điều kiện.
         cells = [c for c in cells if c]
         if not cells:
             continue
@@ -142,6 +144,7 @@ def normalize_markdown(text: str) -> str:
             # Giữ số đầu tiên, đánh lại các mục tiếp theo theo vị trí và chuẩn hóa in đậm.
             base_indent = len(indent)
             for idx, (ind, num, item_body) in enumerate(items):
+                # Python xét idx == 0 rồi chỉ tính nhánh được chọn để gán cho marker.
                 marker = f"{num}." if idx == 0 else f"{idx + 1}."
                 out.append(f"{' ' * base_indent}{marker} {_fix_bold_spacing(item_body)}")
             continue
