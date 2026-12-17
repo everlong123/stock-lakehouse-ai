@@ -21,8 +21,8 @@ from app.services.publication_quality import bar_mismatches, session_bars
 
 # Đọc Gold trong khoảng ngày được hỏi. Hai tập ngày trả về lần lượt cho biết phiên đã thấy và phiên đã có
 # giá chốt tại thời điểm cutoff.
-def _coverage(symbol, first, last, cutoff):
-    frame = GoldLayer().read_window(symbol, since=first - timedelta(days=1), until=last)
+def _coverage(symbol, first, last, cutoff, layer=None):
+    frame = (layer or GoldLayer()).read_window(symbol, since=first - timedelta(days=1), until=last)
     if frame.empty:
         return set(), set()
     days = set(session_days(frame).dropna())
@@ -151,7 +151,7 @@ def _probe_empty_dates(coverage, first, last, cutoff):
 
 # Đối chiếu giá theo từng mã trong khoảng first đến last. apply=False trả kết quả kiểm tra, apply=True ghi
 # các giá tìm lại được và kiểm tra Gold sau khi dựng lại.
-def repair_sessions(symbols, first: date, last: date, *, apply=False):
+def repair_sessions(symbols, first: date, last: date, *, apply=False, silver_only=False, run_id=None):
     """Read the specified Gold window, then re-fetch only missing confirmed days."""
     if first > last:
         raise ValueError("Invalid date range")
@@ -162,6 +162,9 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False):
     # mã khác.
     def inspect(symbol):
         try:
+            if silver_only:
+                from app.lakehouse.silver import SilverLayer
+                return symbol, _coverage(symbol, first, last, cutoff, SilverLayer())
             return symbol, _coverage(symbol, first, last, cutoff)
         except Exception as exc:
             return symbol, str(exc)
@@ -175,7 +178,7 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False):
                 coverage[symbol] = status
     extra, unknown, failures = _probe_empty_dates(coverage, first, last, cutoff)
     gaps = missing_by_venue(coverage, extra)
-    run_id = new_run_id()
+    run_id = run_id or new_run_id()
     result = {"run_id": run_id, "checked": len(coverage), "missing": sum(map(len, gaps.values())),
               "repaired": {}, "available": {}, "unresolved": {}, "source_errors": failures,
               "unconfirmed_market_dates": unknown, "errors": errors}
@@ -198,8 +201,13 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False):
                                                      "symbol": symbol, "interval": "1d"})
                 since = min(found) - timedelta(days=1)
                 rebuild_silver_job(symbol, "1d", since)
-                rebuild_gold_job(symbol, since, run_id)
-                gold = GoldLayer().read_window(symbol, since=since, until=max(found))
+                if silver_only:
+                    from app.lakehouse.silver import SilverLayer
+                    layer = SilverLayer()
+                else:
+                    rebuild_gold_job(symbol, since, run_id)
+                    layer = GoldLayer()
+                gold = layer.read_window(symbol, since=since, until=max(found))
                 confirmed = set(settled_bars(gold, symbol).index)
                 if not found <= confirmed:
                     raise ValueError(f"Unconfirmed after rebuild: {sorted(found - confirmed)}")

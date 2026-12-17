@@ -1,0 +1,10 @@
+{
+  "scope": "MinIO last six Silver partitions per symbol, confirmed to Gold, in-memory Parquet checksum",
+  "cutoff": "2026-12-17T15:47:06.839612+00:00",
+  "symbols": 966,
+  "benchmark": "4abfed2bdab75e728c4b93afeb3e1462533c2d77bd1492e39204fc289d0e2018",
+  "rows": 113890,
+  "errors": {},
+  "passed": 966,
+  "seconds": 158.765
+}

@@ -15,7 +15,8 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
-from app.agent.finance_guide import fold_text
+from app.agent import semantic
+from app.agent.finance_guide import CLOSING_PRICE, fold_text
 from app.agent.tools.fundamental_tools import get_income_statement
 from app.agent.tools.global_tools import market_news
 from app.agent.tools.system_tools import PUBLIC_GUIDES
@@ -38,7 +39,7 @@ STOP = set("la cua co va trong cho hay toi nay mot gi sao ve thi the nao ma do n
 # liệu được bỏ qua.
 def terms(value):
     text = fold_text(value)
-    text = re.sub(r"\b(gia dong cua|closing price)\b", "closingprice", text)
+    text = re.sub(rf"\b(?:{CLOSING_PRICE})\b", "closingprice", text)
     text = re.sub(r"\b(tra cuu|tai lieu|kien thuc)\b", " ", text)
     return [t for t in re.findall(r"[a-z0-9]+", text) if t not in STOP and len(t) > 1]
 
@@ -49,6 +50,7 @@ class HybridIndex:
     # hai bảng có cùng mã dòng.
     def __init__(self, docs):
         self.docs = docs
+        self.embeddings = semantic.encode([d["text"] for d in docs])
         self.lock = threading.Lock()
         # Trong biểu thức tạo texts, d lần lượt nhận từng phần tử của docs.
         texts = [" ".join(terms(d["text"])) for d in docs]
@@ -75,12 +77,14 @@ class HybridIndex:
 
     # Tra từ khóa trong bảng words và tìm vector gần câu hỏi trong bảng vectors. Tài liệu đứng cao trong
     # cả hai danh sách nhận điểm cộng từ cả hai.
-    def search(self, query, limit):
+    def search(self, query, limit, *, original=None, mode="hybrid"):
         tokens = list(dict.fromkeys(terms(query)))[:32]
         if not tokens:
             return []
         sparse = self.encoder.transform([" ".join(tokens)])
-        if not sparse.nnz:
+        vector_query = (semantic.encode([original or query], query=True)
+                        if mode == "hybrid" and self.embeddings is not None else None)
+        if not sparse.nnz and vector_query is None:
             return []
         # Python xét self.svd rồi chỉ tính nhánh được chọn để gán cho dense.
         dense = self.svd.transform(sparse) if self.svd else sparse.toarray()
@@ -88,10 +92,18 @@ class HybridIndex:
         with self.lock:
             lexical = self.db.execute("SELECT rowid FROM words WHERE words MATCH ? ORDER BY rank LIMIT 12",
                                       (" OR ".join(f'"{t}"' for t in tokens),)).fetchall()
-            semantic = self.db.execute("SELECT rowid,distance FROM vectors WHERE v MATCH ? AND k=12 ORDER BY distance",
+            latent = self.db.execute("SELECT rowid,distance FROM vectors WHERE v MATCH ? AND k=12 ORDER BY distance",
                                        (vector,)).fetchall()
+        if mode == "bm25":
+            return [self.docs[i-1] for i, in lexical[:limit]]
         scores = {}
-        for ranking in ([i for i, in lexical], [i for i, dist in semantic if dist < 1.25]):
+        rankings = [[i for i, in lexical], [i for i, dist in latent if dist < 1.25]]
+        similarities = None
+        if vector_query is not None:
+            # Các chỉ mục chỉ có tối đa 60 dòng. Tích vô hướng hai vector chuẩn hóa là cosine.
+            similarities = self.embeddings @ vector_query[0]
+            rankings.append([int(i)+1 for i in similarities.argsort()[::-1][:8] if similarities[i] >= 0.82])
+        for ranking in rankings:
             # enumerate ghép mỗi mã tài liệu với vị trí đếm từ 0. Hạng đầu cộng 1/10 điểm, hạng kế
             # cộng 1/11. Tài liệu có mặt ở cả hai danh sách được cộng hai lần.
             for rank, key in enumerate(ranking):
@@ -111,6 +123,10 @@ class HybridIndex:
             definitions = [i for i in ranked if anchors.intersection(terms(self.docs[i-1]["text"])[:2])]
             if definitions and len(anchors) == 1 and self.docs[definitions[0]-1]["source"].startswith("Anchor ·"):
                 ranked = definitions
+        if original is not None:
+            # Với tài liệu hướng dẫn, tránh chọn đoạn chỉ khớp từ đệm hoặc vector yếu.
+            ranked = [i for i in ranked if set(tokens).intersection(terms(self.docs[i-1]["text"]))
+                      or (similarities is not None and similarities[i-1] >= 0.85)]
         return [self.docs[i-1] for i in ranked[:limit]]
 
 
@@ -151,10 +167,15 @@ def _index(kind, symbol, bucket):
 
 
 # Chọn bộ tài liệu theo câu hỏi và mã. Lát cắt hits[:limit] giới hạn số kết quả đưa về cho trợ lý.
-def search_documents(query, kind, symbol=None, limit=3):
+def search_documents(query, kind, symbol=None, limit=3, *, mode="hybrid"):
     if kind == "report" and not symbol:
         return {"error": "Cần mã cổ phiếu để tra báo cáo."}
     ttl = {"guide": 0, "news": 300, "report": 3600}[kind]
+    original = query if kind == "guide" else None
+    if kind == "guide":
+        # Loại lời dẫn trước khi tìm. Ví dụ "nghĩ" và "nghỉ" đều thành "nghi" khi bỏ dấu.
+        query = re.sub(r"\b(?:ban|minh|anh|em|nghi|nhan xet|nhan dinh|danh gia|quan diem|"
+                       r"cho biet|giup|hieu|noi|muon|hoi|what|think|about|you)\b", " ", fold_text(query))
     index = _index(kind, symbol if kind == "report" else None, int(time.time() / ttl) if ttl else 0)
     if kind == "news" and symbol:
         query = f"{symbol} {ALIASES.get(symbol,'')} {query}"
@@ -166,7 +187,7 @@ def search_documents(query, kind, symbol=None, limit=3):
         hits = sorted(index.docs, key=lambda d: d["published"], reverse=True)
     else:
         # Python xét index rồi chỉ tính nhánh được chọn để gán cho hits.
-        hits = index.search(query, 12 if kind == "news" else 5) if index else []
+        hits = index.search(query, 12 if kind == "news" else 5, original=original, mode=mode) if index else []
     if kind == "news" and symbol:
         names = [symbol, ALIASES.get(symbol, symbol)]
         hits = [d for d in hits if any(re.search(rf"\b{re.escape(n)}\b", d["text"], re.I) for n in names)]

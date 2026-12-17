@@ -1,5 +1,7 @@
 # Daily Ingest Setup (GitHub Actions + Ngrok)
 
+> **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md). Hướng dẫn GitHub Actions bên dưới dành cho chế độ cũ. Không bật cùng DAG quản lý snapshot.
+
 Tự động chạy ingest dữ liệu mỗi ngày lúc 18:00 (UTC+7) — tắt máy vẫn chạy.
 
 ## Kiến trúc

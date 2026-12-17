@@ -11,14 +11,14 @@ from app.core.exceptions import DataValidationError
 from app.core.logging_config import get_logger
 from app.features.feature_engineering import build_gold_features
 from app.lakehouse.bronze import symbol_prefix
-from app.lakehouse import frame_cache
+from app.lakehouse import catalog, frame_cache, gold_schema
 from app.lakehouse.parquet_manager import filter_keys_by_window, partitions_from, split_by_partition
 from app.lakehouse.parallel_write import write_partitions_concurrently as _write_partitions_concurrently
 from app.lakehouse.spark_session import get_spark_session, spark_enabled
 from app.lakehouse.session import slice_window
 from app.lakehouse.storage_base import StorageBackend
 from app.lakehouse.storage_factory import get_storage_backend
-from app.lakehouse.versioning import new_run_id, source_versions
+from app.lakehouse.versioning import input_ranges, new_run_id, source_versions
 
 logger = get_logger(__name__)
 
@@ -33,6 +33,7 @@ class GoldLayer:
     def __init__(self, storage: StorageBackend | None = None) -> None:
         # Cho phép truyền kho dữ liệu riêng. Mặc định dùng kho đã cấu hình cho ứng dụng.
         self.storage = storage or get_storage_backend()
+        self.snapshot, self.versions = catalog.pin()
 
     # Điều kiện bench is not None and (not bench.empty) quyết định nhánh nào cung cấp giá trị trả về.
     def _benchmark_frame(self) -> pd.DataFrame | None:
@@ -61,6 +62,7 @@ class GoldLayer:
             result = self._transform_spark(silver_frame, spark, benchmark)
         else:
             result = build_gold_features(silver_frame, market_index=benchmark)
+        result.attrs["input_ranges"] = input_ranges(silver_frame)
         result.attrs["silver_inputs"] = source_versions(silver_frame, "silver_manifest")
         if benchmark is not None:
             result.attrs["benchmark_inputs"] = source_versions(benchmark, "silver_manifest")
@@ -68,7 +70,7 @@ class GoldLayer:
 
     # Ghi dữ liệu Gold theo mã và phân vùng để những lần đọc sau tìm được đúng phần dữ liệu cần dùng.
     def write(self, gold_frame: pd.DataFrame, changed_since: date | None = None,
-              run_id: str | None = None) -> dict:
+              run_id: str | None = None, *, candidate=False) -> dict:
         """Write Gold partitions for the symbols present in the frame.
 
         The partitions are written CONCURRENTLY - a 10-year daily symbol has
@@ -86,11 +88,13 @@ class GoldLayer:
         the stored data has just changed, so the cached copy is stale.
         """
         # Tách bảng theo phân vùng rồi chọn các phân vùng cần ghi từ mốc thay đổi.
+        if self.snapshot and not candidate:
+            raise DataValidationError("Managed Gold requires a candidate and an approved batch.")
         paths = []
         version = new_run_id()
         for symbol, group in gold_frame.groupby("symbol"):
             current = f"{symbol_prefix(symbol)}_published.json"
-            previous = self._published(symbol)
+            previous = {} if candidate and changed_since is None else self._published(symbol)
             partitions = split_by_partition(group)
             # Tra 'partitions' trong previous. Nếu thiếu khóa, previous_keys nhận {}.
             previous_keys = previous.get("partitions", {})
@@ -115,12 +119,24 @@ class GoldLayer:
                 keys[key] = f"_versions/{version}/{key}"
                 archive[keys[key]] = rows
             _write_partitions_concurrently(self.storage, "gold", archive)
-            paths.extend(_write_partitions_concurrently(self.storage, "gold", selected))
-            manifest = {"version": version, "run_id": run_id or version, "partitions": keys,
-                        "silver_inputs": gold_frame.attrs.get("silver_inputs"),
-                        "benchmark_inputs": gold_frame.attrs.get("benchmark_inputs")}
+            if candidate:
+                paths.extend(archive)
+            else:
+                paths.extend(_write_partitions_concurrently(self.storage, "gold", selected))
+            manifest = {
+                "wilder": gold_frame.attrs.get("wilder"),
+                "contract": gold_frame.attrs.get("contract"),
+                "version": version,
+                "run_id": run_id or version,
+                "partitions": keys,
+                "input_ranges": gold_frame.attrs.get("input_ranges", {}).get(symbol, []),
+                "silver_inputs": gold_frame.attrs.get("silver_inputs"),
+                "benchmark_inputs": gold_frame.attrs.get("benchmark_inputs"),
+            }
             self.storage.write_json("gold", f"_manifests/{version}/{symbol}.json", manifest)
-            self.storage.write_json("gold", current, manifest)
+            if not candidate:
+                self.storage.write_json("gold", current, manifest)
+                self.storage.write_json("gold", f"_committed/{version}/{symbol}.json", manifest)
         # Bỏ bản sao trong bộ nhớ sau khi ghi để lần đọc tiếp theo lấy kết quả mới.
         self._invalidate_written(gold_frame)
         return {"paths": paths, "records": int(len(gold_frame)), "data_version": version}
@@ -136,6 +152,11 @@ class GoldLayer:
 
     # Đọc tệp ghi phiên bản Gold đang được công bố cho mã. Cặp ngoặc {} tạo từ điển rỗng nếu chưa có tệp.
     def _published(self, symbol: str) -> dict:
+        if self.snapshot:
+            version = self.versions.get(symbol.upper())
+            if not version:
+                raise DataValidationError(f"{symbol}: outside approved snapshot {self.snapshot}")
+            return self.storage.read_json("gold", f"_manifests/{version}/{symbol.upper()}.json")
         key = f"{symbol_prefix(symbol)}_published.json"
         return self.storage.read_json("gold", key) if self.storage.exists("gold", key) else {}
 
@@ -157,7 +178,15 @@ class GoldLayer:
         partitions = manifest["partitions"]
         frame = self.storage.read_partitions("gold", [partitions[key] for key in keys])
         frame = self._ordered(frame)
+        frame.attrs.pop("contract", None)
+        frame.attrs.pop("wilder", None)
+        if not frame.empty and manifest.get("contract"):
+            gold_schema.verify(frame, manifest["contract"])
+            frame.attrs["contract"] = manifest["contract"]
+            frame.attrs["wilder"] = manifest.get("wilder") if len(keys) == len(partitions) else None
         frame.attrs["data_version"] = manifest["version"]
+        if self.snapshot and manifest["version"] in self.versions.values():
+            frame.attrs["snapshot_id"] = self.snapshot
         return frame
 
     # Bỏ cột trùng tên, đổi dấu thời gian về UTC rồi sắp xếp các dòng theo thời gian và đánh lại số thứ
@@ -177,7 +206,10 @@ class GoldLayer:
         manifest = self.storage.read_json("gold", f"_manifests/{version}/{symbol.upper()}.json")
         keys = filter_keys_by_window(sorted(manifest["partitions"]), since, until)
         frame = self._read_manifest(manifest, keys[-1:] if last_partition_only else keys)
-        return slice_window(frame, since, until) if since or until else frame
+        if since or until:
+            frame.attrs.pop("wilder", None)
+            return slice_window(frame, since, until)
+        return frame
 
     # Chuẩn hóa thứ tự dòng của bảng cũ và cập nhật đặc trưng thị trường khi bảng có cột market_return.
     def _legacy_frame(self, frame: pd.DataFrame) -> pd.DataFrame:
@@ -194,7 +226,7 @@ class GoldLayer:
         if not manifest:
             return self._legacy_frame(self.storage.read_prefix("gold", symbol_prefix(symbol)))
         cached = frame_cache.get_cached("gold", symbol)
-        if cached is not None and cached.attrs.get("data_version") == manifest["version"]:
+        if cached is not None and cached.attrs.get("data_version") == manifest["version"] and cached.attrs.get("snapshot_id") == self.snapshot:
             return cached
         frame = self._read_manifest(manifest, sorted(manifest["partitions"]))
         frame_cache.put_cached("gold", symbol, frame)

@@ -85,6 +85,7 @@ def run_universe_forecast(
     train: bool = False,
     retrain_stale: bool = True,
     store: bool = True,
+    score: bool = True,
 ) -> UniverseForecastSummary:
     """Produce and store the next-session forecast for the whole universe.
 
@@ -203,7 +204,11 @@ def run_universe_forecast(
 
             # Dùng cùng dữ liệu Gold cho từng mô hình có sẵn của mã.
             try:
-                validate_publication_input(symbol, gold, layer.storage)
+                if not gold.attrs.get("snapshot_id"):
+                    validate_publication_input(symbol, gold, layer.storage)
+                else:
+                    from app.lakehouse.contracts import inference_features
+                    gold = inference_features(gold)
             except Exception as exc:
                 summary.errors.append(f"quality {symbol}: {exc}")
                 summary.forecast_failed += 1
@@ -240,7 +245,14 @@ def run_universe_forecast(
                         try:
                             # Giao dịch lồng nhau cô lập lỗi của từng bản ghi; upsert thêm mới hoặc cập nhật.
                             with session.begin_nested():
-                                repository.upsert(payload)
+                                row = repository.upsert(payload)
+                                if gold.attrs.get("snapshot_id"):
+                                    from app.lakehouse.catalog import record_evidence
+                                    record_evidence(session, row, "forecast", gold.attrs["snapshot_id"],
+                                                    gold.attrs["data_version"], model=row.model_version,
+                                                    published=row.created_at.isoformat(),
+                                                    reference=row.reference_close,
+                                                    price=row.predicted_close)
                             # Phiên do hàm tạo được commit sau mỗi bản ghi lưu thành công.
                             if owns_session:
                                 session.commit()
@@ -291,7 +303,7 @@ def run_universe_forecast(
         from app.services.forecast_scoring import score_all
 
         # Chấm các dự báo đến hạn chưa được chấm và thu thập lỗi theo mã.
-        scored = score_all()
+        scored = score_all() if score else {}
         summary.scored = int(scored.get("scored") or 0)
         if scored.get("reason") and scored["reason"] != "Nothing to score.":
             summary.errors.append(f"score: {scored['reason']}")

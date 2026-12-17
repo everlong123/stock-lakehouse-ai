@@ -201,6 +201,31 @@ def _publication(**changes):
             "predicted_close": 110., "source": "manual_api", **changes}
 
 
+def test_identical_retry_preserves_outcome_offline(isolated_repository):
+    repo = isolated_repository
+    payload = _publication()
+    row = repo.upsert(payload)
+    repo.score({**payload, "actual_close": 105.})
+    before = row.scored_at
+    repo.session.commit()
+    repo.upsert(payload)
+    repo.session.commit()
+    assert before is not None and row.scored_at == before
+    assert row.actual_close == 105.
+
+
+def test_published_queries_exclude_unrecognized_sources(isolated_repository):
+    from datetime import date
+
+    repo = isolated_repository
+    official = repo.upsert(_publication())
+    repo.upsert(_publication(model_name="offline", source="experiment"))
+    repo.upsert(_publication(target_session=date(2099, 1, 6), source="experiment"))
+    assert repo.latest_session_for_symbol("AAPL", published_only=True) == official.target_session
+    assert repo.for_symbol_and_session("AAPL", official.target_session, published_only=True) == [official]
+    assert len(repo.for_symbol_and_session("AAPL", official.target_session)) == 2
+
+
 # Bài kiểm thử yêu cầu row.actual_close bằng 105.0.
 def test_staleness_survives_a_forecast_rerun(isolated_repository) -> None:
     """Scored publication metadata cannot be rewritten by a retried batch."""

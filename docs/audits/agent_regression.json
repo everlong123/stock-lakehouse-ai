@@ -1,0 +1,28 @@
+{
+  "sha256": "6138cc338fbe234a1b55d29fa8c2200816f684605c4fc6686659d87e26062ef0",
+  "e5": true,
+  "groups": {
+    "knowledge": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    },
+    "continuation": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    },
+    "interpretation": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    },
+    "controls": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    }
+  },
+  "passed": 40,
+  "total": 40
+}

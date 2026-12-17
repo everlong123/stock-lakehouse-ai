@@ -14,7 +14,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_agent_service, get_db
-from app.schemas.agent import ChatRequest
+from app.database.repositories.conversation_repository import ConversationRepository
+from app.schemas.agent import ChatRequest, FeedbackRequest
 from app.schemas.common import ok
 from app.services.agent_service import AgentService
 
@@ -119,6 +120,18 @@ def delete_agent_session(
     """Delete one chat session and all of its turns."""
     removed = service.delete_session(session_id, db=db, owner=owner)
     return ok({"session_id": session_id, "deleted": removed})
+
+
+@router.put("/messages/{message_id}/feedback")
+def rate_message(message_id: int, payload: FeedbackRequest, owner: str = Depends(chat_owner),
+                 db: Session | None = Depends(get_db)) -> dict:
+    """Cập nhật phiếu của chính trình duyệt đã gửi câu hỏi. Không gọi mô hình."""
+    if db is None:
+        raise HTTPException(503, "Chưa kết nối được kho hội thoại.")
+    row = ConversationRepository(db, owner).rate(message_id, payload.feedback, payload.reason)
+    if row is None:
+        raise HTTPException(404, "Không tìm thấy câu trả lời.")
+    return ok({"id": row.id, "feedback": row.feedback, "feedback_reason": row.feedback_reason})
 
 
 # Xóa một tin nhắn theo mã định danh.

@@ -1,5 +1,7 @@
 # Tài liệu Anchor — đọc gì trước
 
+> **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md).
+
 Cập nhật: 16/12/2026. Prototype khóa luận: giá → Bronze/Silver/Gold (Parquet + MinIO) → mô hình → backtest → web. Không Iceberg, không Kafka, không tin tức.
 
 ## Đọc kết quả dự báo ngày 16/12/2026

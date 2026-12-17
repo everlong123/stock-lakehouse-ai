@@ -607,11 +607,12 @@ def check_layer_agreement(
     result.checked = len(symbols)
     result.failed = len(offenders)
     # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
-    result.offenders = offenders[:50]
+    result.offenders = sorted(offenders)[:50]
     result.details = {
         "compared_sessions": compared_sessions,
         "unreadable_symbols": unreadable,
         "window_days": days,
+        "mismatched_symbols": sorted(offenders),
     }
     # Không đọc được dữ liệu tạo cảnh báo khi chưa phát hiện mã vi phạm.
     if unreadable and not offenders:
@@ -712,8 +713,9 @@ def check_integrity(storage, symbols: list[str], indexes: dict | None = None) ->
     result.checked = checked
     result.failed = len(offenders)
     # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
-    result.offenders = offenders[:50]
-    result.details = {"unreadable_symbols": unreadable}
+    result.offenders = sorted(offenders)[:50]
+    result.details = {"unreadable_symbols": unreadable,
+                      "mismatched_symbols": sorted(offenders)}
     # Không đọc được dữ liệu tạo cảnh báo khi chưa phát hiện mã vi phạm.
     if unreadable and not offenders:
         result.status = "warning"
@@ -862,6 +864,8 @@ def check_freshness(storage, symbols: list[str], indexes: dict | None = None) ->
         "stale_after_days": STALE_AFTER_DAYS,
         "stale_symbols": len(stale),
         "missing_symbols": len(missing),
+        "stale_symbol_names": sorted(stale),
+        "missing_symbol_names": missing,
     }
     # Python xét result.warned rồi chỉ tính nhánh được chọn để gán cho result.status.
     result.status = "warning" if result.warned else "passed"
@@ -1013,8 +1017,9 @@ def check_source_agreement(storage, symbols: list[str], indexes: dict | None = N
     result.checked = len(symbols)
     result.failed = len(offenders)
     # Giới hạn danh sách mã trong báo cáo, nhưng vẫn giữ tổng số đầy đủ.
-    result.offenders = offenders[:50]
+    result.offenders = sorted(offenders)[:50]
     result.details = {
+        "mismatched_symbols": sorted(offenders),
         "multi_source_symbols": multi_source_symbols,
         "compared_sessions": compared_sessions,
         "explained_by_mid_session_snapshot": explained_sessions,

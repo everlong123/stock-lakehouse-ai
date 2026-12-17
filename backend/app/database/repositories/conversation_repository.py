@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.database.models.agent_conversation import AgentConversation
@@ -66,10 +67,26 @@ class ConversationRepository:
         stmt = (
             select(AgentConversation)
             .where(AgentConversation.owner_hash == self.owner, AgentConversation.session_id == session_id)
-            .order_by(AgentConversation.created_at.asc())
+            .order_by(AgentConversation.created_at.desc(), AgentConversation.id.desc())
             .limit(limit)
         )
-        return list(self.session.scalars(stmt).all())
+        # Giữ các lượt mới nhất khi cuộc trò chuyện dài, hiển thị theo thứ tự hỏi.
+        return list(reversed(self.session.scalars(stmt).all()))
+
+    def rate(self, message_id: int, feedback: str | None, reason: str | None):
+        """Khóa đúng hàng của trình duyệt này để đổi phiếu mà không đếm hai lần."""
+        row = self.session.scalar(select(AgentConversation).where(
+            AgentConversation.id == message_id, AgentConversation.owner_hash == self.owner,
+            AgentConversation.assistant_message.is_not(None),
+        ).with_for_update())
+        if row is None:
+            return None
+        if (row.feedback, row.feedback_reason) != (feedback, reason):
+            row.feedback = feedback
+            row.feedback_reason = reason
+            row.feedback_at = datetime.now(UTC).replace(tzinfo=None) if feedback else None
+            self.session.flush()
+        return row
 
     # Chuyển kết quả của limit về nơi gọi hàm.
     def _recent(self, session_id, *columns):
@@ -82,14 +99,29 @@ class ConversationRepository:
 
     # Chuyển kết quả của list về nơi gọi hàm.
     def recent_ids(self, session_id):
-        return list(self.session.scalars(self._recent(session_id, AgentConversation.id)))
+        # Trạng thái của phiếu nằm trong khóa cache để không đọc lại câu đã bị chê.
+        return self.session.execute(self._recent(session_id, AgentConversation.id, AgentConversation.feedback)).all()
 
     # Chuyển kết quả của all về nơi gọi hàm.
     def recent_tools(self, session_id, ids=None):
+        # Chỉ tải kết quả nhỏ của mô phỏng. Không lấy lịch sử giá dài hay toàn bộ tài liệu.
+        run = case((AgentConversation.tool_name == "run_backtest", AgentConversation.tool_result))
         stmt = self._recent(session_id, AgentConversation.id, AgentConversation.tool_name,
-                            AgentConversation.tool_arguments)
+                            AgentConversation.tool_arguments, AgentConversation.user_message,
+                            AgentConversation.assistant_message, AgentConversation.feedback, run.label("tool_result"))
         if ids is not None:
             stmt = stmt.where(AgentConversation.id.in_(ids))
+        return self.session.execute(stmt).all()
+
+    def learned_arguments(self):
+        """Chỉ đọc tham số của lượt đã học, không tải giá hay nội dung chat của các phiên khác."""
+        args = AgentConversation.tool_arguments
+        rejected = AgentConversation.feedback == "down"
+        stmt = (select(args, rejected)
+                .where(AgentConversation.owner_hash == self.owner,
+                       args.startswith('[{"_anchor_learning_v1":', autoescape=True)
+                       | (rejected & args.startswith('[{"_anchor_applied_v1":', autoescape=True)))
+                .order_by(AgentConversation.id.desc()).limit(100))
         return self.session.execute(stmt).all()
 
     # Gom các mục trò chuyện thành danh sách phiên.

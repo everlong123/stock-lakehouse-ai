@@ -1,0 +1,42 @@
+{
+  "scope": "Synthetic OHLCV, local files, warm cache, I/O timings exclude generation and equality",
+  "pyarrow": "17.0.0",
+  "runs": [
+    {
+      "rows_verified": 1000000,
+      "block": 100000,
+      "cumulative_bytes": 24404994,
+      "write_seconds": 0.4811,
+      "read_seconds": 0.1184,
+      "write_rows_sec": 2078590,
+      "read_rows_sec": 8443720
+    },
+    {
+      "rows_verified": 5000000,
+      "block": 100000,
+      "cumulative_bytes": 122080706,
+      "write_seconds": 2.0952,
+      "read_seconds": 0.4972,
+      "write_rows_sec": 2386439,
+      "read_rows_sec": 10055955
+    },
+    {
+      "rows_verified": 10000000,
+      "block": 100000,
+      "cumulative_bytes": 244173045,
+      "write_seconds": 3.4721,
+      "read_seconds": 0.8784,
+      "write_rows_sec": 2880117,
+      "read_rows_sec": 11384028
+    },
+    {
+      "rows_verified": 50000000,
+      "block": 100000,
+      "cumulative_bytes": 1220913701,
+      "write_seconds": 20.9939,
+      "read_seconds": 4.8849,
+      "write_rows_sec": 2381642,
+      "read_rows_sec": 10235528
+    }
+  ]
+}

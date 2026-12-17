@@ -134,6 +134,7 @@ services:
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       # Batch is owned by Airflow (profile app/all). The API must not also refresh.
       ORCHESTRATOR: "${ORCHESTRATOR:-airflow}"
+      ANCHOR_CATALOG: "1"
       AUTO_REFRESH_ENABLED: "${AUTO_REFRESH_ENABLED:-false}"
     env_file:
       - path: ./backend/.env

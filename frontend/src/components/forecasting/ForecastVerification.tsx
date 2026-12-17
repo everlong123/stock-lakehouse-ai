@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchVerifiedPublications } from "@/api/forecasting";
-import { compareForecasts } from "@/utils/forecastComparison";
+import { compareForecasts, MIN_FORECAST_DATES, showForecastRate } from "@/utils/forecastComparison";
 import { Details } from "@/components/common/Details";
 import { errorMessage } from "@/api/client";
 import { VerifiedForecastChart } from "@/components/charts/VerifiedForecastChart";
@@ -46,7 +46,7 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
   const directionCount = `${summary.direction_hits}/${summary.direction_count}`;
   if (compact) return <MetricCard
     label={vi ? `Đối chiếu sau công bố · ${symbol}` : `Published results · ${symbol}`}
-    value={sessionCount < 2 ? (vi ? "Chưa đủ dữ liệu" : "Insufficient data") : formatPercent(summary.directional_accuracy)}
+    value={showForecastRate(summary.direction_sessions) ? formatPercent(summary.directional_accuracy) : (vi ? "Chưa đủ dữ liệu" : "Insufficient data")}
     hint={vi ? `${sessionCount} phiên · ${directionCount} lượt đúng hướng. Không phải xác suất phiên tới.` : `${sessionCount} sessions · ${directionCount} direction hits. Not next-session probability.`}
   />;
 
@@ -55,7 +55,7 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
   return (
     <div className="space-y-5">
       <div className="rounded border border-hairline bg-surface-2 p-4">
-        <h3 className="font-medium text-ink">{sessionCount < 2 || !compared
+        <h3 className="font-medium text-ink">{!compared
           ? (vi ? "Chưa đủ dữ liệu để đánh giá" : "Too little data to assess accuracy")
           : (vi ? `${closer}/${compared} mô hình có sai số trung bình thấp hơn cách lấy giá phiên trước làm dự báo.`
             : `${closer} of ${compared} models had lower mean absolute error than using the previous close.`)}</h3>
@@ -63,7 +63,10 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
           ? (vi ? "Chưa có dự báo đủ điều kiện đối chiếu với giá thật." : "No forecasts can be matched to a verified close yet.")
           : singleSession
             ? (vi ? `Chỉ có một phiên đã đối chiếu (${summary.first_session}). Cần thêm phiên để đánh giá độ ổn định.` : `Only one session (${summary.first_session}) has verified results. More sessions are needed.`)
-            : (vi ? `Đã đối chiếu ${sessionCount} phiên. Mỗi mô hình được so với giá phiên trước trên cùng các ngày có dự báo, tối thiểu hai phiên. Kết quả có thể thay đổi.` : `${sessionCount} verified sessions. Each model needs at least two matched sessions. Results may change as more data arrives.`)}</p>
+            : (vi ? `Đã đối chiếu ${summary.verified} dự báo trên ${sessionCount} phiên. Có ${summary.direction_sessions} phiên biến động giá.` : `${summary.verified} forecasts verified across ${sessionCount} sessions. Prices moved on ${summary.direction_sessions} dates.`)}</p>
+        <p className="mt-2 max-w-3xl text-small text-muted">{vi
+          ? `Mỗi mô hình cần ${MIN_FORECAST_DATES} phiên để hiện mức cải thiện MAE và ${MIN_FORECAST_DATES} phiên có biến động để hiện tỷ lệ đúng hướng. Nhiều dự báo cùng ngày chỉ tính một phiên. Các tỷ lệ ban đầu có thể thay đổi mạnh.`
+          : `Each model needs ${MIN_FORECAST_DATES} dates for MAE skill and ${MIN_FORECAST_DATES} moving dates for direction rates. Multiple forecasts on one date count as one session. Early rates may vary widely.`}</p>
       </div>
 
       {(per_model?.length ?? 0) > 0 && <Details title={vi ? "Cách tính sai số và kết quả từng mô hình" : "Error calculations and model results"}>
@@ -83,9 +86,9 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
               <td className="tabular-nums">{row.session_count}</td>
               <td className="tabular-nums">{formatPrice(row.mae, currency)}</td>
               <td className="tabular-nums">{formatPrice(row.baseline_mae, currency)}</td>
-              <td className="tabular-nums">{row.mae_skill == null ? "—" : `${row.mae_skill > 0 ? "+" : ""}${formatPercent(row.mae_skill)}`}</td>
-              <td className="whitespace-nowrap tabular-nums">{row.direction_hits}/{row.direction_count} ({formatPercent(row.directional_accuracy)})</td>
-              <td className="whitespace-nowrap tabular-nums">{row.always_up_hits}/{row.direction_count} ({formatPercent(row.always_up_directional_accuracy)})</td>
+              <td className="tabular-nums">{!showForecastRate(row.session_count) || row.mae_skill == null ? "—" : `${row.mae_skill > 0 ? "+" : ""}${formatPercent(row.mae_skill)}`}</td>
+              <td className="whitespace-nowrap tabular-nums">{row.direction_hits}/{row.direction_count}{showForecastRate(row.direction_sessions) && ` (${formatPercent(row.directional_accuracy)})`}</td>
+              <td className="whitespace-nowrap tabular-nums">{row.always_up_hits}/{row.direction_count}{showForecastRate(row.direction_sessions) && ` (${formatPercent(row.always_up_directional_accuracy)})`}</td>
             </tr>)}</tbody>
           </table>
         </div>
@@ -142,6 +145,7 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
             <li>{vi ? "Giá đầu vào không hợp lệ" : "Invalid prices"}: {excluded.price}</li>
             <li>{vi ? "Chưa có giá Gold đủ điều kiện" : "No settled Gold close"}: {excluded.no_settled_close}</li>
             <li>{vi ? "Chưa xác thực giá tham chiếu" : "Unverified reference"}: {excluded.reference ?? 0}</li>
+            <li>{vi ? "Giá gốc trong Gold đã thay đổi sau công bố" : "Reference revised after publication"}: {excluded.revised_reference ?? 0}</li>
             <li>{vi ? "Không khớp doanh nghiệp/sàn" : "Issuer mismatch"}: {excluded.issuer ?? 0}</li>
           </ul>
           <p>{vi ? "Mỗi dòng được đếm theo lý do đầu tiên không đạt." : "Each row is counted under its first failing condition."}</p>

@@ -381,7 +381,6 @@ class AutoRefreshService:
         # that ran after the fetch loop NEVER executed — Bronze advanced daily
         # while Silver/Gold stayed frozen at the last clean pass. Rebuilding per
         # symbol means every pass makes forward progress that survives a kill.
-        from app.lakehouse.gold import GoldLayer
         _gold = GoldLayer()
         # Silver is read by the divergence probe below, which compares the
         # newest close Silver holds against the newest close Bronze holds.
@@ -743,6 +742,7 @@ class AutoRefreshService:
         symbol: str,
         now: datetime,
         run_id: str | None = None,
+        *, by_session: bool = False, recheck_days: int | None = None,
     ) -> dict:
         """Incrementally fetch one symbol. Returns dict with details."""
         # Lấy mốc phiên đã hoàn tất gần nhất, tránh coi nến đang hình thành là dữ liệu mới nhất ổn định.
@@ -773,7 +773,13 @@ class AutoRefreshService:
             # Bỏ thông tin múi giờ ở cả hai vế trước khi tính tuổi dữ liệu theo giờ.
             now_naive = now.replace(tzinfo=None)
             age_hours = (now_naive - latest_ts.to_pydatetime().replace(tzinfo=None)).total_seconds() / 3600.0
-            if age_hours <= self._skip_if_fresh_hours:
+            if by_session:
+                from app.lakehouse.contracts import sessions_due
+                latest = session_date(latest_ts, symbol)
+                pending = sessions_due(symbol, latest + timedelta(days=1), pd.Timestamp(now))
+                if not pending and not recheck_days:
+                    return {"symbol": symbol, "skipped": True, "reason": "no session due", "new_rows": 0}
+            elif age_hours <= self._skip_if_fresh_hours:
                 return {
                     "symbol": symbol,
                     "skipped": True,
@@ -801,7 +807,7 @@ class AutoRefreshService:
             # self-healing: a previously skipped day is picked up on the next
             # pass, because the request window no longer starts after it.
             # Tải lùi mặc định 5 ngày để bù phiên bị thiếu hoặc giá đã được điều chỉnh.
-            overlap_days = _env_int("AUTO_REFRESH_OVERLAP_DAYS", 5)
+            overlap_days = recheck_days or _env_int("AUTO_REFRESH_OVERLAP_DAYS", 5)
             start = latest_ts.to_pydatetime() - timedelta(days=overlap_days)
             skip_reason = None
 
@@ -826,20 +832,33 @@ class AutoRefreshService:
 
         # Tải nến ngày; lỗi hoặc bảng rỗng được trả về mà không ghi Bronze.
         try:
+            landing = None
             frame = provider.get_historical_data(
                 symbol=symbol, start=start_naive, end=end_naive, interval="1d"
             )
+            received_at = datetime.now(timezone.utc).isoformat()
+            received_rows = len(frame) if frame is not None else 0
             if frame is not None and not frame.empty:
+                if by_session:
+                    landing = bronze.land(frame, {"run_id": run_id, "symbol": symbol,
+                        "provider": provider.source_name, "interval": "1d"})
                 frame = exclude_flat_placeholders(frame)
+                if by_session and not frame.empty:
+                    from app.lakehouse.exchange_timezone import session_days
+                    from app.services.session_repair import candidates
+                    if not frame.symbol.eq(symbol).all():
+                        raise ValueError("Provider returned another instrument")
+                    frame = candidates(frame, symbol, set(session_days(frame)), pd.Timestamp.now(tz="UTC"))
         except Exception as exc:
             logger.warning("AutoRefresh: provider fetch failed for %s: %s", symbol, exc)
-            return {"symbol": symbol, "error": str(exc), "new_rows": 0, "is_new_symbol": is_new_symbol}
+            return {"symbol": symbol, "error": str(exc), "error_type": type(exc).__name__, "landing": landing, "new_rows": 0, "is_new_symbol": is_new_symbol}
 
         if frame is None or frame.empty:
             return {
                 "symbol": symbol,
                 "skipped": True,
                 "reason": "provider returned empty frame",
+                **({"error": "No settled provider rows", "landing": landing} if by_session else {}),
                 "new_rows": 0,
                 "is_new_symbol": is_new_symbol,
             }
@@ -848,6 +867,7 @@ class AutoRefreshService:
         try:
             meta = bronze.append(
                 frame,
+                **({"landing": landing} if landing else {}),
                 lineage={
                     "source": "auto_refresh",
                     "run_id": run_id,
@@ -868,12 +888,21 @@ class AutoRefreshService:
             updated_rows = int(meta.get("updated_records", 0))
         except Exception as exc:
             logger.warning("AutoRefresh: bronze append failed for %s: %s", symbol, exc)
-            return {"symbol": symbol, "error": str(exc), "new_rows": 0, "is_new_symbol": is_new_symbol}
+            return {"symbol": symbol, "landing": landing, "error": str(exc), "error_type": type(exc).__name__, "new_rows": 0, "is_new_symbol": is_new_symbol}
 
         return {
             "symbol": symbol,
             "new_rows": new_rows,
+            "received_at": received_at,
+            "bronze_at": datetime.now(timezone.utc).isoformat(),
+            "received_rows": received_rows,
+            "filtered_rows": received_rows - len(frame),
+            "duplicates": meta.get("duplicate_count"),
             "updated_rows": updated_rows,
+            "bronze_manifest": meta.get("manifest"),
+            "bronze_changed": bool(meta.get("partition_versions")),
+            "landing": meta.get("landing"),
+            "rejected": meta.get("plausibility_rejected", 0),
             "is_new_symbol": is_new_symbol,
             "from": start_naive.isoformat() if hasattr(start_naive, "isoformat") else str(start_naive),
             "to": end_naive.isoformat(),

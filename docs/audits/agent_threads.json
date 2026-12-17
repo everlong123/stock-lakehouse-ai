@@ -1,0 +1,67 @@
+{
+  "sha256": "e941ea822c0f0a651314d39f8e6cf545f84acb64419fa7fdb9e7fba3d8f5ec55",
+  "e5": true,
+  "groups": {
+    "performance": {
+      "passed": 1,
+      "total": 4,
+      "misses": [
+        {
+          "question": "Thực tế lời được mấy đồng vậy?",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        },
+        {
+          "question": "Thắng bao nhiêu lệnh trên tổng số?",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        },
+        {
+          "question": "Nếu mua rồi giữ đến cuối thì sao?",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        }
+      ]
+    },
+    "switch": {
+      "passed": 4,
+      "total": 4,
+      "misses": []
+    },
+    "clarification": {
+      "passed": 2,
+      "total": 4,
+      "misses": [
+        {
+          "question": "Vậy 3,5 triệu đồng nhé",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        },
+        {
+          "question": "Khoản này từng giảm sâu nhất bao nhiêu?",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        }
+      ]
+    },
+    "concepts": {
+      "passed": 3,
+      "total": 4,
+      "misses": [
+        {
+          "question": "Còn chỉ số này của lần chạy vừa rồi?",
+          "answer": "Mình chưa hiểu rõ yêu cầu. Bạn muốn tra giá AAPL theo ngày, xem chỉ báo hay mô phỏng giao dịch?",
+          "calls": []
+        }
+      ]
+    },
+    "dates": {
+      "passed": 4,
+      "total": 4,
+      "misses": []
+    }
+  },
+  "passed": 14,
+  "total": 20,
+  "complete": 2
+}

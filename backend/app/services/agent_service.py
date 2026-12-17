@@ -11,6 +11,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 
 from sqlalchemy.orm import Session
 
+from app.agent import learning
 from app.agent.agent import StockAnalysisAgent
 from app.agent.memory import read_context
 from app.core.config import settings
@@ -23,11 +24,8 @@ from app.database.session import check_database_connection
 logger = get_logger(__name__)
 _active_chats = threading.BoundedSemaphore(4)
 
-# How much of the tool payload is written to MySQL. The column is MEDIUMTEXT
-# (16 MB) so a big payload cannot break the INSERT, but storing every window
-# of a 160-window walk-forward forever makes the transcript table grow
-# without bound for no benefit: the UI shows the first 600 characters of a
-# tool result and the chat history is read back, never analysed.
+# Chỉ đọc lại kết quả run_backtest để giải thích số liệu ở lượt sau.
+# Kết quả kiểm thử cuốn chiếu có thể rất dài nên bản lưu có giới hạn.
 # Giới hạn số ký tự của bản kết quả công cụ được lưu, không giới hạn phản hồi HTTP.
 PERSISTED_TOOL_RESULT_LIMIT = 32_000
 
@@ -115,9 +113,12 @@ class AgentService:
         started = time.monotonic()
         repository = ConversationRepository(db, owner) if owner and db is not None and check_database_connection() else None
         memory = []
+        lookup = None
         if repository:
             try:
                 memory = read_context(repository, session_id)
+                learned = learning.rules(repository.learned_arguments())
+                lookup = learning.resolve(message, memory, learned)
             except Exception as exc:
                 db.rollback()
                 logger.warning("Unable to read agent context (%s)", type(exc).__name__)
@@ -132,25 +133,44 @@ class AgentService:
             if on_evidence:
                 on_evidence(text)
 
-        result = self._reply_with_deadline(message, symbol, memory, evidence)
+        # Chỉ chuyển câu đã chuẩn hóa vào bộ tra cứu. Lịch sử vẫn giữ nguyên lời người dùng.
+        if lookup and lookup.confirm:
+            result = {"assistant_message": f"Cách hỏi này gần giống lần bạn đã sửa. Bạn muốn xem “{lookup.message}” phải không? "
+                      "Chọn gợi ý bên dưới rồi gửi để xác nhận, hoặc nhập lại yêu cầu.",
+                      "suggested_questions": [lookup.message], "tools": [], "tool_count": 0, "answer_source": "local"}
+        else:
+            result = self._reply_with_deadline(lookup.message if lookup else message, symbol, memory, evidence)
         tools = result.get("tools") or []
-        # Lưu đối số của công cụ đầu tiên; tên và kết quả bao gồm toàn bộ công cụ.
-        first_tool = tools[0] if tools else {}
+        message_id = None
+        # Lưu tham số theo đúng thứ tự gọi để có thể tra lại đủ mã khi người dùng đổi ngày.
         # Chỉ ghi lịch sử khi có phiên cơ sở dữ liệu và kết nối khả dụng.
         if repository:
             try:
-                repository.create(
+                arguments = [dict(item.get("tool_arguments") or {}) for item in tools]
+                answer = result.get("assistant_message")
+                if lookup and lookup.verified(tools):
+                    if lookup.teaching:
+                        # Gắn bài học vào đúng lượt sửa. Xóa lượt này cũng xóa bài học.
+                        arguments[0] = {learning.MARKER: [lookup.key, lookup.value], **arguments[0]}
+                        answer += "\n\nMình đã ghi nhớ cách hỏi này. Nếu bạn xóa cuộc trò chuyện này, mình cũng sẽ quên lần sửa này."
+                    else:
+                        # Ghi mẫu đã dùng để người hỏi có thể vô hiệu hóa nó bằng một phiếu chê.
+                        arguments[0] = {learning.APPLIED: [lookup.key, lookup.value], **arguments[0]}
+                        answer += f"\n\nMình hiểu theo cách bạn đã dạy là “{lookup.message}”."
+                record = repository.create(
                     {
                         "session_id": session_id,
+                        "selected_symbol": symbol,
                         "user_message": message,
-                        "assistant_message": result.get("assistant_message"),
+                        "assistant_message": answer,
                         "tool_name": ",".join(item.get("tool_name") or "" for item in tools)[:128] or None,
-                        "tool_arguments": json.dumps(first_tool.get("tool_arguments"), default=str)
-                        if first_tool
-                        else None,
+                        "tool_arguments": json.dumps(arguments, default=str)
+                        if tools else (json.dumps({"pending": result["pending"]}) if result.get("pending") else None),
                         "tool_result": _persistable_tool_result(tools),
                     }
                 )
+                message_id = record.id
+                result["assistant_message"] = answer
             # Lỗi lưu lịch sử chỉ được ghi log, không chặn câu trả lời đã tạo.
             except Exception as exc:
                 db.rollback()
@@ -158,12 +178,14 @@ class AgentService:
         total = round((time.monotonic() - started) * 1000)
         timing = {**result.get("timings", {}), "memory_ms": memory_ms, "total_ms": total,
                   "first_content_ms": first if first is not None else total}
-        logger.info("Agent timings=%s planner=%s source=%s tools=%s failures=%d", timing,
+        logger.info("Agent usage=%s timings=%s planner=%s source=%s tools=%s failures=%d", result.get("usage"), timing,
                     result.get("planner", "local"), result.get("answer_source"),
                     [t["tool_name"] for t in tools], sum(bool(t.get("error")) for t in tools))
         return {
             "session_id": session_id,
+            "message_id": message_id,
             "timings": timing,
+            "usage": result.get("usage"),
             "planner": result.get("planner", "local"),
             "assistant_message": result.get("assistant_message"),
             "answer_source": result.get("answer_source"),
@@ -240,6 +262,8 @@ class AgentService:
         return [
             {
                 "id": row.id,
+                "feedback": row.feedback,
+                "feedback_reason": row.feedback_reason,
                 "session_id": row.session_id,
                 "user_message": row.user_message,
                 "assistant_message": row.assistant_message,

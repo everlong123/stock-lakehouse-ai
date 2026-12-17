@@ -1,0 +1,24 @@
+{
+  "scope": "Gold only, same frozen benchmark. MinIO inputs and local Gold/SQLite. No global gate.",
+  "first": {
+    "seconds": 20.729,
+    "full_reads": [
+      "symbol=1101.TW/",
+      "symbol=AAPL/",
+      "symbol=FPT/",
+      "symbol=^GSPC/"
+    ],
+    "skipped": []
+  },
+  "second": {
+    "seconds": 3.741,
+    "full_reads": [],
+    "skipped": [
+      "AAPL",
+      "^GSPC",
+      "FPT",
+      "1101.TW"
+    ]
+  },
+  "same_version_and_checksum": true
+}

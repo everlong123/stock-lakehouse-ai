@@ -80,3 +80,24 @@ def run_quality_gate(
         raise HTTPException(422, "Provide at least one symbol or omit symbols")
     payload = run_and_persist(symbols=targets)
     return ok(payload, message="The quality gate ran.")
+
+
+@router.get("/batches")
+def batch_status(batch: str | None = Query(default=None, pattern="^[a-f0-9]{64}$")) -> dict:
+    from app.services.snapshot_status import batches
+
+    try:
+        return ok(batches(batch))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/lineage")
+def snapshot_lineage(batch: str = Query(pattern="^[a-f0-9]{64}$"),
+                     symbol: str = Query(min_length=1, max_length=32)) -> dict:
+    from app.services.snapshot_status import lineage
+
+    try:
+        return ok(lineage(batch, symbol.upper()))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc

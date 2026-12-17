@@ -62,7 +62,27 @@ RESERVED_COLUMNS = {
 
 
 # Biến result giữ kết quả được chuyển về nơi gọi.
-def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None) -> pd.DataFrame:
+def _resume(close, previous, state):
+    """Continue default adjust=False recurrences from a confirmed prefix."""
+    n = len(previous)
+    tail = close.iloc[n:].astype(float)
+
+    def extend(name, values, span):
+        seed = previous[name].iloc[-1:]
+        suffix = pd.concat([seed, values]).ewm(span=span, adjust=False).mean().iloc[1:]
+        return pd.concat([previous[name], suffix])
+
+    fast = extend("ema_12", tail, 12)
+    slow = extend("ema_26", tail, 26)
+    line = fast - slow
+    signal = extend("macd_signal", line.iloc[n:], 9)
+    strength = rsi(close.iloc[n-1:], state=state).iloc[1:]
+    return pd.DataFrame({"ema_12":fast, "ema_26":slow,
+                         "rsi_14":pd.concat([previous.rsi_14,strength]),
+                         "macd":line, "macd_signal":signal, "macd_hist":line-signal})
+
+
+def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None, *, previous=None, state=None) -> pd.DataFrame:
     """Attach SMA, EMA, RSI, MACD, and Bollinger columns to an OHLCV frame."""
     # Mọi chỉ báo bên dưới đều cần cột giá đóng cửa.
     if "close" not in frame.columns:
@@ -75,13 +95,18 @@ def add_indicators(frame: pd.DataFrame, config: IndicatorConfig | None = None) -
     # Tạo một cột cho mỗi kỳ SMA và EMA được yêu cầu.
     for window in config.sma_windows:
         result[f"sma_{window}"] = sma(close, window)
-    for window in config.ema_windows:
-        result[f"ema_{window}"] = ema(close, window)
-    # Giữ tên cột mà các bên đọc dữ liệu đang dùng. Chu kỳ tính lấy từ cấu hình.
-    result["rsi_14"] = rsi(close, config.rsi_period)
-    # Ghép các cột MACD và Bollinger vào bên phải bảng giá theo cùng chỉ mục.
-    macd_frame = macd(close, config.macd_fast, config.macd_slow, config.macd_signal)
-    result = pd.concat([result, macd_frame], axis=1)
+    if previous is not None:
+        if config != IndicatorConfig() or not state:
+            raise ValueError("Invalid indicator checkpoint")
+        result = pd.concat([result, _resume(close, previous, state)], axis=1)
+    else:
+        for window in config.ema_windows:
+            result[f"ema_{window}"] = ema(close, window)
+        # Giữ tên cột mà các bên đọc dữ liệu đang dùng. Chu kỳ tính lấy từ cấu hình.
+        result["rsi_14"] = rsi(close, config.rsi_period, state=state)
+        # Ghép các cột MACD và Bollinger vào bên phải bảng giá theo cùng chỉ mục.
+        macd_frame = macd(close, config.macd_fast, config.macd_slow, config.macd_signal)
+        result = pd.concat([result, macd_frame], axis=1)
     bands = bollinger_bands(close, config.bb_window, config.bb_std)
     result = pd.concat([result, bands], axis=1)
     return result

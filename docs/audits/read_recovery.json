@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-17T15:48:57.816115+00:00",
+  "scope": "Client-side reset injection, real MinIO GET, Airflow health only",
+  "object": "symbol=AAPL/year=2026/month=11/part-001.parquet",
+  "retry_calls": 2,
+  "checksum_match": true,
+  "failed_closed_after": 3,
+  "scheduler": "healthy",
+  "metadatabase": "healthy"
+}

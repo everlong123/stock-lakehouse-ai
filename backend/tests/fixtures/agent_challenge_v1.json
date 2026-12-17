@@ -1,0 +1,50 @@
+{
+  "knowledge": [
+    ["Ở đây Airflow phụ trách việc gì thế?", "guide", "airflow", "lịch"],
+    ["Giảng dễ hiểu giúp em data leakage là sao?", "guide", "leakage", "tương lai"],
+    ["Vì sao lại chia dữ liệu thành ba lớp?", "guide", "lakehouse", "bronze", "silver", "gold"],
+    ["Vai trò của MinIO trong đồ án này?", "guide", "minio", "tệp|đối tượng"],
+    ["Mình chưa hiểu RAG, nói nôm na giúp với", "guide", "rag", "tìm|tra cứu|truy xuất"],
+    ["Mô hình LSTM có nghĩa là gì vậy bạn", "guide", "lstm", "chuỗi|thời gian"],
+    ["Sai số MAE càng lớn càng tốt à?", "guide", "error", "nhỏ|thấp"],
+    ["Tại sao không có giá của mọi mã trong một ngày?", "guide", "coverage", "nghỉ|lịch"],
+    ["Giải thích sự khác biệt giữa ARIMA với hồi quy tuyến tính", "guide", "*", "arima", "hồi quy"],
+    ["Dùng vector embedding có ích gì?", "guide", "*", "vector", "nghĩa"]
+  ],
+  "continuation": [
+    ["Nâng số vốn lên 760 đô nhé", "run", "MSFT", "rsi_strategy", 760],
+    ["nếu đổi thành 350 thì sao", "run", "MSFT", "rsi_strategy", 350],
+    ["chạy lại với 2k USD", "run", "MSFT", "rsi_strategy", 2000],
+    ["thay chiến lược bằng giao cắt đường trung bình", "run", "MSFT", "ma_crossover", 200],
+    ["Còn NVDA thì sao?", "run", "NVDA", "rsi_strategy", 200],
+    ["còn VCB?", "ask", "VND"],
+    ["giữ vốn, chuyển sang TSLA", "run", "TSLA", "rsi_strategy", 200],
+    ["cho mình thử 400 euro", "ask", "USD"],
+    ["đổi sang MA crossover nhé", "run", "MSFT", "ma_crossover", 200],
+    ["vậy tăng gấp đôi vốn đi", "run", "MSFT", "rsi_strategy", 400]
+  ],
+  "interpretation": [
+    ["so kèo với mua và giữ xem", "read", "MSFT", "34,00%|34%", "16,00|16 điểm|32,00"],
+    ["Nếu cứ mua rồi để nguyên thì được bao nhiêu tiền?", "read", "MSFT", "268"],
+    ["vì sao tỷ lệ thắng cao mà lời ít hơn mua và giữ?", "read", "90%", "lỗ|quy mô|độ lớn|mức lãi"],
+    ["Mức sụt giảm tệ nhất lần vừa rồi là bao nhiêu?", "read", "MSFT", "24%"],
+    ["win rate của lần chạy trên là bao nhiêu", "read", "90%", "10"],
+    ["Tóm tắt giúp mình kết quả vừa chạy", "read", "MSFT", "236", "18%"],
+    ["Từng tuột bao nhiêu phần trăm so với đỉnh thế?", "read", "24%"],
+    ["kết quả này có chắc lần tới cũng lời không", "read", "không", "quá khứ|lịch sử|tương lai"],
+    ["Sharpe lần này là mấy?", "read", "0,62"],
+    ["Chiến lược này vượt mốc tham chiếu không?", "read", "MSFT", "thấp|kém|thua"]
+  ],
+  "controls": [
+    ["bạn có hỗ trợ backtest ko", "ask", "backtest|mô phỏng"],
+    ["mô phỏng FPT với 3 triệu USD", "ask", "VND"],
+    ["giá QZZQXY", "ask", "mã"],
+    ["giá HK", "ask", "hồng kông"],
+    ["giá của NVDA", "tool", "get_market_summary", "NVDA"],
+    ["Giá BID vào 06/08/2025", "tool", "query_historical_price", "BID", "2025-08-06"],
+    ["RSI của AMZN", "tool", "calculate_indicators", "AMZN"],
+    ["Tỷ lệ giao dịch có lãi là gì?", "guide", "win", "giao dịch"],
+    ["đừng chạy backtest TSLA nữa", "ask", "chưa|không"],
+    ["Giá META ngày 31/02/2025", "ask", "ngày|lịch"]
+  ]
+}

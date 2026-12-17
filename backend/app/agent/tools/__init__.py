@@ -10,6 +10,7 @@ from app.agent.tools.stock_tools import (
     query_stock_data,
     run_backtest,
 )
+
 # Tập hợp tool cung cấp thông tin mã, mô hình, kiến trúc và lưu trữ.
 from app.agent.tools.system_tools import (
     get_storage_stats,

@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from app.agent import agent, conversation
+from app.agent import agent, conversation, markets
 from app.agent.tools.stock_tools import MarketService
 from app.services import agent_service
 
@@ -17,6 +17,7 @@ from app.services import agent_service
 def offline(monkeypatch):
     monkeypatch.setattr(conversation, "today_vn", lambda: date(2026, 12, 16))
     monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset())
+    monkeypatch.setattr(markets, "gold_screen", lambda **kw: {"rows": []})
     monkeypatch.setattr(agent.LLMClient, "chat", lambda *a, **kw: pytest.fail("Unexpected LLM call"))
     monkeypatch.setattr(MarketService, "get_latest", lambda *a: pytest.fail("Unexpected latest quote"))
 
@@ -31,6 +32,115 @@ def offline(monkeypatch):
         })
 
     monkeypatch.setattr(MarketService, "get_history", history)
+
+
+# Dù có Gemini và có lịch sử, mã chưa rõ không được biến thành mã trên màn hình hoặc mã cũ.
+@pytest.mark.parametrize("question", [
+    "giá của HK", "gia cua hk", "HK giá bao nhiêu?", "giá KS hôm qua", "giá 0700",
+    "HK", "HK thì sao?", "giá của HK ngày 12.12", "giá của HK.",
+    "giá mã zzzzz", "giá ZZZZZ ngày 12.12", "RSI của HK", "dự báo HK",
+    "so sánh FPT và HK", "giá 9999.HK", "vì sao giá HK giảm?",
+])
+def test_unresolved_instrument_blocks_tools(monkeypatch, question):
+    instance = agent.StockAnalysisAgent()
+    monkeypatch.setattr(instance.llm, "is_configured", lambda: True)
+    monkeypatch.setattr(agent, "execute_tool", lambda *a: pytest.fail("Không được tra mã thay thế"))
+    memory = [{"tools": ["query_historical_price"], "args": {"symbol": "BID", "as_of": "2026-12-12"}}]
+    result = instance.reply(question, "AAPL", memory=memory)
+    assert result["clarification"] and not result["tools"]
+    assert "AAPL" not in result["assistant_message"]
+
+
+def test_market_clarification_keeps_date():
+    instance = agent.StockAnalysisAgent()
+    question = "giá của hk ngày 14.12"
+    first = instance.reply(question, "AAPL")
+    assert "Hồng Kông" in first["assistant_message"]
+    assert "0700.HK" in first["suggested_questions"]
+    memory = [{"tools": [], "args": {}, "user_message": question, "assistant_message": first["assistant_message"]}]
+    for reply in ("cả thị trường", "thị trường Hồng Kông", "giá của thị trường HK"):
+        market = instance.reply(reply, "AAPL", memory=memory)
+        assert market["tools"][0]["tool_arguments"]["market"] == "HK"
+        assert "Hang Seng" in market["assistant_message"]
+    result = instance.reply("0700.hk", "AAPL", memory=memory)
+    assert result["tools"][0]["tool_arguments"] == {"symbol": "0700.HK", "as_of": "2026-12-14"}
+
+
+def test_switch_market_before_picking_instrument(monkeypatch):
+    instance = agent.StockAnalysisAgent()
+    monkeypatch.setattr(instance.llm, "is_configured", lambda: True)
+    memory = []
+    for message, key in [("giá HK", "HK"), ("giá VN", "VN"), ("US", "US"),
+                         ("còn Việt Nam thì sao?", "VN"), ("Mỹ", "US"), ("Hong Kong", "HK")]:
+        result = instance.reply(message, "AAPL", memory=memory)
+        assert result["clarification"] and not result["tools"]
+        assert markets.NAMES[key] in result["assistant_message"]
+        assert "AAPL" not in str(result)
+        assert set(result["suggested_questions"][-3:]) <= set(markets.GROUPS[key])
+        memory = [{"user_message": message, "tools": [], "args": {}}]
+
+
+def test_breadth_only_uses_one_session_and_market(monkeypatch):
+    rows = [{"market": "VN", "session": "2026-12-14T00:00:00", "symbol": code, "return_1": value}
+            for code, value in [("BID", 0.01), ("FPT", -0.02), ("VCB", 0), ("VIC", None), ("BID", 0.01)]]
+    rows += [dict(rows[0], symbol="VHM", session="2026-12-13"), dict(rows[0], market="US", symbol="MSFT")]
+    monkeypatch.setattr(markets, "gold_screen", lambda **kw: {"session": "2026-12-14", "rows": rows})
+    instance = agent.StockAnalysisAgent()
+    memory = [{"user_message": "giá VN ngày 14.12", "tools": [], "args": {}}]
+    result = instance.reply("cả thị trường", "AAPL", memory=memory)
+    assert "1 mã tăng, 1 mã giảm và 1 mã đứng giá" in result["assistant_message"]
+    assert instance.reply("thị trường VN 13.12", "AAPL")["tools"][0]["error"]
+    assert instance.reply("FPT", "AAPL", memory=memory)["tools"][0]["tool_arguments"]["as_of"] == "2026-12-14"
+
+
+def test_index_requires_explicit_choice():
+    instance = agent.StockAnalysisAgent()
+    assert not instance.reply("chỉ số Mỹ")["tools"]
+    assert "VN-Index" in instance.reply("VNINDEX")["assistant_message"]
+    assert agent.execute_tool("get_market_index", {}).get("error")
+    result = instance.reply("Dow Jones ngày 14.12")
+    assert "điểm" in result["assistant_message"]
+    assert result["tools"][0]["tool_arguments"]["symbol"] == "^DJI"
+    memory = [{"tools": ["query_historical_price"], "args": {"symbol": "^DJI"}}]
+    assert "điểm" in instance.reply("còn 15.12?", memory=memory)["assistant_message"]
+
+
+def test_dated_market_suggestions_round_trip():
+    instance = agent.StockAnalysisAgent()
+    options = instance.reply("US ngày 14.12")["suggested_questions"]
+    overview = instance.reply(options[0])["tools"][0]
+    assert overview["tool_arguments"] == {"market": "US", "as_of": "2026-12-14"}
+    indexes = instance.reply(options[1])["suggested_questions"]
+    assert instance.reply(indexes[0])["tools"][0]["tool_arguments"] == {"symbol": "^GSPC", "as_of": "2026-12-14"}
+
+
+def test_market_uses_latest_local_session_unless_date_is_explicit(monkeypatch):
+    # Phiên mới nhất mới có châu Á. Chỉ được lùi ngày nếu người dùng chưa chọn ngày.
+    def snapshots(session, limit):
+        day = session.isoformat() if session else "2026-12-16"
+        rows = [{"market": "US", "symbol": "MSFT", "session": day, "return_1": 0.01}]
+        return {"session": day, "sessions": ["2026-12-16", "2026-12-15"],
+                "rows": rows if day == "2026-12-15" else []}
+
+    monkeypatch.setattr(markets, "gold_screen", snapshots)
+    instance = agent.StockAnalysisAgent()
+    result = instance.reply("tổng quan thị trường US")
+    assert result["tools"][0]["tool_result"]["session"] == "2026-12-15"
+    memory = [{"tools": ["market_breadth"], "args": {"market": "US"}}]
+    result = instance.reply("còn 16.12?", memory=memory)
+    assert result["tools"][0]["error"] and "2026-12-16" in result["assistant_message"]
+
+
+@pytest.mark.parametrize("key", sorted(markets.GROUPS))
+def test_explicit_market_uses_same_group_as_screener(key):
+    assert markets.parse_market(f"Thị trường {key}") == (key, "overview")
+
+
+@pytest.mark.parametrize("message", ["xem giá FPT", "tra giá BID", "giá đóng cửa là gì?",
+                                     "RSI là gì?", "mô phỏng giao dịch appl với 1k đô đi",
+                                     "giá 0700.HK", "giá TW hôm qua", "giá F", "dự báo 5 phiên"])
+def test_recognized_or_generic_requests_are_not_unknown(message):
+    assert agent._unknown_target(message) is None
 
 
 # assert yêu cầu điều kiện 'không chạy LLM' in instance.reply(question)['assistant_message'] đúng để phép
@@ -76,6 +186,53 @@ def test_explicit_ticker_wins_over_session_context(message, expected):
     assert (quote["symbol"], quote["latest_session"]) == ("MSFT", expected)
 
 
+# Dữ liệu giả lập có giá 999 ở phiên sau. Nếu chọn nhầm phiên, kiểm thử phải thất bại.
+@pytest.mark.parametrize("message", [
+    "ngày 14.12 giá fpt như nào", "FPT giá bao nhiêu 14/12?", "giá FPT 14-12",
+    "ngày 14 tháng 12 giá FPT", "giá FPT ngày 14.12.2026", "FPT 2026/12/14",
+])
+def test_date_lookup_bypasses_latest_and_gemini(monkeypatch, message):
+    monkeypatch.setattr(agent.LLMClient, "is_configured", lambda _: True)
+    result = agent.StockAnalysisAgent().reply(message, "ABNB")
+    assert result["answer_source"] == "local"
+    assert [(t["tool_name"], t["tool_arguments"]) for t in result["tools"]] == [
+        ("query_historical_price", {"symbol": "FPT", "as_of": "2026-12-14"})]
+    assert "111.00 VND" in result["assistant_message"]
+    assert "2026-12-14" in result["assistant_message"]
+    assert "999" not in result["assistant_message"]
+
+
+@pytest.mark.parametrize("message", ["giá FPT 31.02", "giá FPT 18/12", "giá FPT 14-12-26",
+                                     "giá FPT từ 11.12 đến 14.12"])
+def test_unclear_dates_require_clarification(message):
+    result = agent.StockAnalysisAgent().reply(message, "ABNB")
+    assert result["clarification"] and not result["tools"]
+
+
+@pytest.mark.parametrize("message", ["FPT giảm 1.25%", "RSI 14.12 là gì?", "vốn 10.12 USD",
+                                     "giá là 12.5", "mô phỏng với $12.50", "giá 0700.HK"])
+def test_financial_numbers_are_not_calendar_dates(message):
+    assert conversation.quote_time(message) is None
+    assert conversation.without_time_reference(message) == message
+
+
+def test_short_date_is_shared_by_pair_followups_and_gemini_plans():
+    from app.agent import orchestration
+
+    instance = agent.StockAnalysisAgent()
+    pair = instance.reply("Ngày 14.12, so sánh FPT và AAPL", "ABNB")
+    context = [{"tools": [t["tool_name"] for t in pair["tools"]],
+                "args": pair["tools"][0]["tool_arguments"],
+                "calls": [{"args": t["tool_arguments"]} for t in pair["tools"]]}]
+    retry = instance.reply("còn 13/12 thì sao?", "ABNB", memory=context)
+    assert [t["tool_arguments"] for t in retry["tools"]] == [
+        {"symbol": s, "as_of": "2026-12-13"} for s in ("FPT", "AAPL")]
+    assert "2026-12-11" in retry["assistant_message"]
+    plan = orchestration.merge_plan([], [("get_market_summary", {"symbol": "FPT"})],
+                                    "Vì sao giá FPT tăng ngày 14.12?", "FPT")
+    assert plan == [("query_historical_price", {"symbol": "FPT", "as_of": "2026-12-14"})]
+
+
 # Bài kiểm thử yêu cầu '999' nằm ngoài result['assistant_message'].
 @pytest.mark.parametrize("message", [
     "giá AAPL 31/02/2026", "giá AAPL 2026-12-18", "giá AAPL 501 phiên trc",
@@ -104,6 +261,7 @@ def test_follow_up_uses_only_the_immediately_preceding_quote_for_that_owner_and_
         db.execute(text("""CREATE TABLE agent_conversations (
             id INTEGER PRIMARY KEY, owner_hash TEXT, session_id TEXT, user_message TEXT,
             assistant_message TEXT, tool_name TEXT, tool_arguments TEXT, tool_result TEXT,
+            feedback TEXT, feedback_reason TEXT, feedback_at DATETIME, selected_symbol TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"""))
 
         # Chuyển kết quả của service.chat về nơi gọi hàm.

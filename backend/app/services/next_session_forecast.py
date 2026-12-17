@@ -142,7 +142,11 @@ def build_next_session_forecast(
                 "generated_at": datetime.now(timezone.utc).isoformat(),
             }
         # horizon là số bước dự báo; kết quả không khả dụng được trả kèm lý do và độ trễ.
-        validate_publication_input(symbol, gold, layer.storage)
+        if gold.attrs.get("snapshot_id"):
+            from app.lakehouse.contracts import inference_features
+            gold = inference_features(gold)
+        else:
+            validate_publication_input(symbol, gold, layer.storage)
         point = light_forecast.next_point(symbol, model_name, gold, horizon=horizon)
         if not point.get("available"):
             return {
@@ -195,6 +199,7 @@ def build_next_session_forecast(
         "input_data_end": point.get("input_data_end"),
         "model_version": point.get("model_version"),
         "data_version": gold.attrs["data_version"],
+        "snapshot_id": gold.attrs.get("snapshot_id"),
         "reference_close": reference_close,
         "predicted_close": predicted_close,
         "predicted_return": predicted_return,
@@ -261,7 +266,7 @@ def store_next_session_forecast(
     # Upsert ghi mới hoặc cập nhật bản ghi theo quy tắc của repository.
     # Các trường tùy chọn dùng get; horizon và source_layer có giá trị dự phòng.
     try:
-        PredictionRepository(session).upsert(
+        row = PredictionRepository(session).upsert(
             {
                 "symbol": forecast["symbol"],
                 "model_name": forecast["model_name"],
@@ -280,6 +285,11 @@ def store_next_session_forecast(
             }
         )
         # Phiên bên ngoài tự quản lý giao dịch; phiên được tạo tại đây cần commit.
+        if forecast.get("snapshot_id") and row.data_version == forecast["data_version"]:
+            from app.lakehouse.catalog import record_evidence
+            record_evidence(session, row, "forecast", forecast["snapshot_id"],
+                            row.data_version, model=row.model_version, published=row.created_at.isoformat(),
+                            reference=row.reference_close, price=row.predicted_close)
         if owns_session:
             session.commit()
         return True

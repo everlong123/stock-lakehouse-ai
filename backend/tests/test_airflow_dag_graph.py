@@ -31,19 +31,50 @@ def test_dag_file_orders_batch_jobs(monkeypatch):
                         SimpleNamespace(DockerOperator=Task))
     monkeypatch.setitem(sys.modules, "docker.types", SimpleNamespace(Mount=dict))
     monkeypatch.setenv("AUTO_PREDICT_ENABLED", "true")
+    monkeypatch.setenv("HOST_LOGS_DIR", "/project/backend/logs")
     runpy.run_path(str(DAG))
     # Trong biểu thức tạo schedules, call lần lượt nhận từng phần tử của dag.call_args_list.
     schedules = {call.kwargs["dag_id"]: call.kwargs for call in dag.call_args_list}
-    assert schedules["lakehouse_daily"]["schedule"] == "30 8,21 * * 1-5"
+    assert schedules["lakehouse_daily"]["schedule"] == "30 8,21 * * *"
     assert schedules["lakehouse_global_retrain"]["schedule"] == "0 2 * * 6#1"
+    assert schedules["anchor_agent_quality"]["schedule"] == "15 19 * * *"
+    quality = tasks["evaluate_agent"]
+    assert quality["entrypoint"] == "python"
+    assert quality["command"] == ["-m", "scripts.agent_quality"]
+    assert quality["environment"]["LLM_PROVIDER"] == "local"
+    assert quality["environment"]["DATABASE_URL"] == "" and quality["private_environment"]["MYSQL_HOST"] == "mysql"
+    assert not quality["environment"]["GEMINI_API_KEY"] and not quality["do_xcom_push"]
+    assert all(mount["read_only"] for mount in quality["mounts"])
+    assert {m["target"] for m in quality["mounts"]} == {"/app/app", "/app/scripts", "/app/tests/fixtures"}
     assert all(config["max_active_runs"] == 1 for config in schedules.values())
-    assert edges == {("eod", "universe_forecast"), ("eod", "walk_forward"),
-                     ("eod", "quality_gate"), ("quality_gate", "global_forecast")}
+    groups = {f"ingest_{g}" for g in ("vn", "us", "international", "crypto")}
+    chain = ["silver", "reconcile", "freeze", "gold", "quality_gate", "commit_snapshot"]
+    consumers = {"universe_forecast", "global_forecast", "settle", "serving", "walk_forward"}
+    assert edges == ({("initialize", g) for g in groups} | {(g, "silver") for g in groups}
+                     | set(zip(chain, chain[1:])) | {("commit_snapshot", t) for t in consumers})
+    for name in consumers:
+        assert tasks[name]["environment"]["ANCHOR_PIN_RUN"] == "{{ run_id }}"
+        assert tasks[name]["trigger_rule"] == "all_success"
     assert tasks["global_forecast"]["command"][-1] == "global-forecast"
     assert tasks["train_and_activate"]["command"][-1] == "global-retrain"
-    assert tasks["eod"]["environment"]["AUTO_PREDICT_ENABLED"] == "false"
+    assert tasks["initialize"]["environment"]["AUTO_PREDICT_ENABLED"] == "false"
     assert tasks["quality_gate"]["environment"]["BATCH_RUN_ID"] == "{{ run_id }}"
     assert "--no-train" in tasks["universe_forecast"]["command"]
-    assert tasks["universe_forecast"]["trigger_rule"] == "all_done"
-    assert tasks["quality_gate"]["trigger_rule"] == "all_done"
+    assert tasks["universe_forecast"]["trigger_rule"] == "all_success"
+    assert tasks["quality_gate"]["trigger_rule"] == "all_success"
     assert tasks["walk_forward"]["trigger_rule"] == "all_success"
+
+    tasks.clear()
+    edges.clear()
+    runpy.run_path(str(DAG.with_name("lakehouse_replay.py")))
+    config = dag.call_args.kwargs
+    assert config["dag_id"] == "lakehouse_replay_966" and config["schedule"] is None
+    assert edges == ({("initialize", g) for g in groups} | {(g, "silver") for g in groups}
+                     | set(zip(chain, chain[1:])) | {("commit_snapshot", "serving")})
+    for name, task in tasks.items():
+        assert task["entrypoint"] == "python"
+        assert task["command"] == ["-m", "scripts.rehearse_daily", "--stage", name]
+        assert task["environment"]["REPLAY_RUN_ID"] == "{{ run_id }}"
+        assert task["environment"]["STORAGE_BACKEND"] == "local"
+        assert [m["target"] for m in task["mounts"] if not m.get("read_only")] == ["/app/logs", "/app/data"]
+        assert task["mounts"][-1]["source"] == "stock_lakehouse_replay_data"

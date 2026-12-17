@@ -82,9 +82,12 @@ def run_universe_forecast(args: argparse.Namespace) -> dict:
     if not models:
         models = ["linear_regression"]
 
+    from app.lakehouse import catalog
+    pinned, versions = catalog.pin()
     summary = _run(
+        **({"score": False} if pinned else {}),
         # Gold also holds historical tickers outside the current EOD universe.
-        symbols=refresh_symbols() if args.no_train else None,
+        symbols=list(versions) if pinned else (refresh_symbols() if args.no_train else None),
         model_name=models if len(models) > 1 else models[0],
         train=not args.no_train,
     )
@@ -129,7 +132,9 @@ def run_walk_forward(args: argparse.Namespace) -> dict:
     ] or ["ma_crossover"]
 
     # Both strategies sample the same EOD universe, excluding archived Bronze partitions.
-    universe = list(refresh_symbols())
+    from app.lakehouse import catalog
+    snapshot, versions = catalog.pin()
+    universe = list(versions) if snapshot else list(refresh_symbols())
     results: list[dict] = []
     for strategy in strategies:
         payload = run_report(
@@ -142,6 +147,8 @@ def run_walk_forward(args: argparse.Namespace) -> dict:
             step_days=args.step_days,
             progress=lambda message: _log_line(f"walk-forward: {message}"),
         )
+        if snapshot:
+            payload["snapshot_id"] = snapshot
         head = payload["head_to_head"]
         if not payload["errors"] and head["paired_windows"] > 0:
             persist_report(strategy, payload)
@@ -198,7 +205,42 @@ def run_global_retrain(args: argparse.Namespace) -> dict:
     return {"active": candidate.name}
 
 
+def run_stage(args):
+    from app.services.batch_flow import execute
+    return execute(args.stage)
+
+
+def run_settlement(args):
+    from app.lakehouse import catalog
+    from app.services.forecast_scoring import score_all
+    snapshot, versions = catalog.pin()
+    if not snapshot:
+        raise RuntimeError("No published batch")
+    result = score_all(symbols=list(versions))
+    if result.get("reason") not in (None, "Nothing to score.") or result.get("failed"):
+        raise RuntimeError(f"Settlement incomplete: {result}")
+    from app.services.global_publication import settle_global
+    result["global_scored"] = settle_global()
+    return result
+
+
+def run_serving(args):
+    import pandas as pd
+    from app.features.universe_snapshot import read_panel, select_inputs, refresh_sessions
+    from app.lakehouse.gold import GoldLayer
+    layer = GoldLayer()
+    cutoff = pd.Timestamp.now(tz="UTC")
+    versions, sectors = select_inputs(layer.storage, cutoff, reader=layer)
+    day = cutoff.date()
+    panel, _ = read_panel(layer, versions, day - timedelta(days=155), day, cutoff,
+                          monthly=True, use_cache=True)
+    return {"sessions": refresh_sessions(layer, panel, versions, sectors, cutoff, day)}
+
+
 JOBS = {
+    "stage": run_stage,
+    "settle": run_settlement,
+    "serving": run_serving,
     "global-retrain": run_global_retrain,
     "global-forecast": run_global_forecast,
     "eod": run_eod,
@@ -277,11 +319,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip the training pass; use the models that are already on disk.",
     )
+    parser.add_argument("--stage")
     args = parser.parse_args(argv)
 
     setup_logging()
     started = datetime.now(timezone.utc)
     _log_line(f"start job={args.job}")
+    attempt = None
 
     try:
         from app.core.config import settings
@@ -290,10 +334,17 @@ def main(argv: list[str] | None = None) -> int:
         # Local files in an ephemeral worker disappear after DockerOperator exits.
         if settings.storage_backend == "minio" and get_storage_backend().backend_name != "minio":
             raise RuntimeError("Scheduled work requires the configured MinIO store")
+        from app.lakehouse import catalog
+        if catalog.enabled() and args.job in {"universe-forecast", "global-forecast", "settle", "serving", "walk-forward"}:
+            from app.services.batch_flow import finish_consumer, start_consumer
+            attempt = start_consumer(args.job)
         result = JOBS[args.job](args)
     except Exception as exc:  # noqa: BLE001
         # A failing job must not take cron down. cron keeps running the
         # timetable regardless, and the log line records the failure.
+        if attempt:
+            finish_consumer(attempt, False, (datetime.now(timezone.utc) - started).total_seconds(),
+                            {"exception": type(exc).__name__})
         logger.exception("Scheduled job %s failed", args.job)
         _log_line(f"fail job={args.job} error={exc}")
         print(json.dumps({"job": args.job, "ok": False, "error": str(exc)}))
@@ -302,7 +353,10 @@ def main(argv: list[str] | None = None) -> int:
 
     elapsed = (datetime.now(timezone.utc) - started).total_seconds()
     ok = not result.get("errors") and not result.get("skipped")
-    if args.job == "quality-gate":
+    if args.job == "stage":
+        # Per-symbol failures proceed to quarantine. Only a failed stage blocks the DAG.
+        ok = result.get("status") != "FAILED"
+    elif args.job == "quality-gate":
         ok = ok and result.get("verdict") in {"passed", "warning"}
     elif args.job == "walk-forward":
         reports = result.get("reports") or []
@@ -312,6 +366,11 @@ def main(argv: list[str] | None = None) -> int:
     elif args.job == "universe-forecast":
         # Individual symbols may lack a model. Empty output needs attention.
         ok = ok and result.get("stored", 0) > 0
+    if attempt:
+        metrics = {k: v for k, v in result.items() if isinstance(v, (int, float))}
+        if isinstance(result.get("errors"), list):
+            metrics["errors"] = len(result["errors"])
+        finish_consumer(attempt, ok, elapsed, metrics)
     _log_line(f"done job={args.job} ok={ok} elapsed={elapsed:.1f}s")
     print(json.dumps({"job": args.job, "ok": ok, "elapsed_seconds": elapsed, "result": result}, default=str))
     return 0 if ok else 1

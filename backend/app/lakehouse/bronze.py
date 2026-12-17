@@ -52,7 +52,30 @@ def symbol_prefix(symbol: str) -> str:
     return f"symbol={symbol.upper()}/"
 
 
-# Lớp BronzeLayer gom các thao tác như validate_schema, append, read vào cùng một kiểu đối tượng.
+def _new_observations(existing, incoming):
+    """Retain first settled receipts on equal payloads, including a fresh landing for each poll."""
+    from app.services.forecast_scoring import settled_bars
+
+    symbol = incoming.symbol.iloc[0]
+    confirmed = settled_bars(existing, symbol)
+    if confirmed.empty:
+        return incoming
+    fields = ["symbol", "timestamp", "source", "open", "high", "low", "close", "adj_close", "volume"]
+    if "available_at" in incoming or "available_at" in existing:
+        if "available_at" not in incoming or "available_at" not in existing:
+            return incoming
+        fields.append("available_at")
+    old = existing.loc[existing.timestamp.isin(confirmed.timestamp)]
+    if old.timestamp.duplicated().any() or incoming.timestamp.duplicated().any():
+        return incoming
+    previous = old.set_index("timestamp").reindex(incoming.timestamp)
+    fields.remove("timestamp")
+    before = previous[fields].reset_index(drop=True)
+    after = incoming[fields].reset_index(drop=True)
+    same = (before.eq(after).fillna(False) | (before.isna() & after.isna())).all(axis=1)
+    return incoming.loc[~same.to_numpy()]
+
+
 class BronzeLayer:
     """Append-only raw lakehouse zone with partition, lineage, and duplicate checks."""
 
@@ -176,10 +199,23 @@ class BronzeLayer:
         return references
 
     # Ghi thêm dữ liệu nguồn vào các tệp Parquet theo phân vùng, đồng thời theo dõi những dòng bị trùng.
-    def append(self, frame: pd.DataFrame, lineage: dict | None = None) -> dict:
-        """Append rows to partitioned Parquet files. Duplicates are counted, not silently ignored."""
+    def land(self, frame, lineage):
+        """Preserve the unfiltered adapter response even when validation fails."""
         if frame.empty:
             raise DataValidationError("Cannot write empty frame to Bronze.")
+        # Original adapter output, before validation, filtering or deduplication.
+        # A failed validation must still leave evidence for an incident.
+        received_at = datetime.now(timezone.utc).isoformat()
+        landed = f"_landing/{new_run_id()}"
+        self.storage.write_parquet(self.layer_name, landed + ".parquet", frame)
+        self.storage.write_json(self.layer_name, landed + ".json", {
+            "lineage": lineage or {}, "rows": len(frame),
+            "received_at": received_at, "schema": 2})
+        return landed
+
+    def append(self, frame: pd.DataFrame, lineage: dict | None = None, *, landing=None) -> dict:
+        """Append rows to partitioned Parquet files with an immutable input reference."""
+        landed = landing or self.land(frame, lineage)
         clean = self.validate_schema(frame)
         clean["ingestion_time"] = clean["ingestion_time"].fillna(pd.Timestamp.now(tz="UTC"))
 
@@ -200,17 +236,17 @@ class BronzeLayer:
         )
         # Lưu báo cáo và mẫu bị loại để có thể truy lại nguồn gây lỗi.
         if plausibility.has_rejections:
-            self.storage.write_json(
-                self.layer_name,
-                "_quality/rejected_rows.json",
-                {
+            rejection = {
+                    "landing": landed,
                     "stage": "plausibility",
                     "ingestion_time": datetime.now(timezone.utc).isoformat(),
                     "report": plausibility.to_dict(),
                     "samples": plausibility.samples,
                     "lineage": lineage or {},
-                },
-            )
+            }
+            # Keep each incident even when other symbols update the gate's latest pointer.
+            self.storage.write_json(self.layer_name, f"_quality/rejected/{new_run_id()}.json", rejection)
+            self.storage.write_json(self.layer_name, "_quality/rejected_rows.json", rejection)
         if clean.empty:
             raise DataValidationError(
                 "All incoming rows failed the plausibility screen; nothing written."
@@ -243,6 +279,12 @@ class BronzeLayer:
             if existing_count and currency_for_symbol(str(group.symbol.iloc[0])) == "VND":
                 usable = existing.loc[existing.source.ne("yfinance_python")]
                 updated_records += existing_count - len(usable)
+            if landing and existing_count and len(usable) == existing_count:
+                changed = _new_observations(usable, group)
+                duplicate_count += len(group) - len(changed)
+                if changed.empty:
+                    continue
+                group = changed
             combined = pd.concat([usable, group], ignore_index=True)
             before = len(combined)
             # Count how many rows this batch RESTATES: the (symbol, timestamp)
@@ -316,6 +358,7 @@ class BronzeLayer:
         metadata = {
             "run_id": run_id,
             "manifest": manifest,
+            "landing": landed,
             "partition_versions": versions,
             "layer": self.layer_name,
             "records_received": int(len(clean)),
@@ -338,7 +381,7 @@ class BronzeLayer:
         # pending.items().
         metadata["paths"] = [self.storage.write_parquet(self.layer_name, key, rows)
                              for key, rows in pending.items()]
-        for symbol in symbols:
+        for symbol in (symbols if pending else []):
             self.storage.write_json(
                 self.layer_name,
                 f"symbol={symbol}/_lineage.json",

@@ -1,19 +1,18 @@
 """Policy and ownership checks against synthetic data."""
 
-from uuid import uuid4
 import json
 from threading import BoundedSemaphore, Event
+from uuid import uuid4
 
 import pytest
-
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from app.agent import agent, tool_registry
 from app.api.dependencies import get_db
 from app.api.v1.endpoints.agent import router
@@ -126,6 +125,9 @@ def test_session_api_scopes_all_operations_and_preserves_legacy_rows(monkeypatch
             migration = Path(__file__).parents[1] / "alembic/versions/0010_chat_owner.py"
             run_path(str(migration))["upgrade"]()
             run_path(str(migration))["upgrade"]()
+            feedback = run_path(str(migration.with_name("0011_agent_feedback.py")))
+            feedback["upgrade"]()
+            feedback["upgrade"]()
 
     # Mở phiên cơ sở dữ liệu thử nghiệm. yield đưa phiên cho bài kiểm tra, khi tiếp tục sẽ xác nhận
     # giao dịch.
@@ -143,11 +145,26 @@ def test_session_api_scopes_all_operations_and_preserves_legacy_rows(monkeypatch
     # Trong biểu thức tạo owners, _ lần lượt nhận từng phần tử của range(2).
     owners = [{"X-Anchor-Chat": str(uuid4())} for _ in range(2)]
     for index, headers in enumerate(owners):
-        assert browser.post("/agent/chat", headers=headers, json={
-            "session_id": "same", "message": f"message {index}"}).status_code == 200
+        response = browser.post("/agent/chat", headers=headers, json={
+            "session_id": "same", "message": f"message {index}"})
+        assert response.status_code == 200
+        if index == 0:
+            message_id = response.json()["data"]["message_id"]
         assert browser.get("/agent/sessions", headers=headers).json()["data"][0]["title"] == f"message {index}"
     rows = browser.get("/agent/history/same", headers=owners[0]).json()["data"]
     assert [r["user_message"] for r in rows] == ["message 0"]
+    assert message_id == rows[0]["id"]
+    url = f"/agent/messages/{message_id}/feedback"
+    assert browser.put(url, json={"feedback": "down"}).status_code == 401
+    assert browser.put(url, headers=owners[1], json={"feedback": "down"}).status_code == 404
+    for invalid in ({}, {"feedback": "bad"}, {"feedback": "up", "reason": "date"},
+                    {"feedback": "down", "reason": "text"}):
+        assert browser.put(url, headers=owners[0], json=invalid).status_code == 422
+    for vote, reason in [("down", None), ("down", "date"), ("down", "date"), ("up", None), (None, None)]:
+        response = browser.put(url, headers=owners[0], json={"feedback": vote, "reason": reason})
+        assert response.status_code == 200
+        stored = browser.get("/agent/history/same", headers=owners[0]).json()["data"][0]
+        assert (stored["feedback"], stored["feedback_reason"]) == (vote, reason)
     assert browser.delete(f"/agent/messages/{rows[0]['id']}", headers=owners[1]).json()["data"]["deleted"] == 0
     assert browser.delete("/agent/sessions/same", headers=owners[1]).json()["data"]["deleted"] == 1
     assert browser.get("/agent/history/same", headers=owners[0]).json()["data"] == rows

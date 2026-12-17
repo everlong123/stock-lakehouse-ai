@@ -19,7 +19,8 @@ def add_price_features(frame: pd.DataFrame) -> pd.DataFrame:
     result["log_return"] = np.log(close / close.shift(1))
     # Lưu chênh lệch tuyệt đối của giá và tỷ lệ thay đổi khối lượng so với phiên trước.
     result["price_change"] = close.diff()
-    result["volume_change"] = volume.pct_change()
+    # A zero-volume session has no defined relative change on the next day.
+    result["volume_change"] = volume.div(volume.shift().replace(0.0, np.nan)) - 1.0
     # Dùng 20 quan sát để đo độ biến động của tỷ suất, khoảng giá và khối lượng trung bình.
     result["rolling_std_20"] = result["return"].rolling(window=20, min_periods=20).std()
     result["rolling_min_20"] = close.rolling(window=20, min_periods=20).min()

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 import re
 
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
@@ -130,6 +131,9 @@ async def run_lakehouse_pipeline(request: PipelineRunRequest) -> PipelineRunResp
     thread, which keeps the event loop free to serve other requests while
     the pipeline runs.
     """
+    from app.lakehouse import catalog
+    if catalog.enabled():
+        raise HTTPException(409, "Managed publication is enabled. Trigger lakehouse_daily in Airflow.")
     # Build config
     symbols = request.symbols or configured_universe()
     config = PipelineConfig(
@@ -225,7 +229,9 @@ def get_lakehouse_data(
             record = {}
             # items() lấy từng cặp khóa và giá trị của row để gán vào (col, val).
             for col, val in row.items():
-                if hasattr(val, 'isoformat'):
+                if pd.isna(val):
+                    record[col] = None
+                elif hasattr(val, 'isoformat'):
                     record[col] = val.isoformat()
                 else:
                     record[col] = val

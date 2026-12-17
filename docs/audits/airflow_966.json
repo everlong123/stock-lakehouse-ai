@@ -1,0 +1,239 @@
+{
+  "scope": "Airflow DockerOperator replay through serving on four latest Silver partitions per symbol. Isolated SQLite and local Parquet. Durations cover stage bodies only, excluding queueing and retries.",
+  "run": "acceptance_20261217",
+  "symbols": 966,
+  "stages": {
+    "initialize": {
+      "seconds": 0.033,
+      "items": 4,
+      "errors": 0
+    },
+    "ingest_us": {
+      "seconds": 98.313,
+      "items": 662,
+      "errors": 0
+    },
+    "ingest_crypto": {
+      "seconds": 0.36,
+      "items": 2,
+      "errors": 0
+    },
+    "ingest_international": {
+      "seconds": 34.306,
+      "items": 224,
+      "errors": 0
+    },
+    "ingest_vn": {
+      "seconds": 11.39,
+      "items": 78,
+      "errors": 0
+    },
+    "silver": {
+      "seconds": 63.304,
+      "items": 966,
+      "errors": 0
+    },
+    "reconcile": {
+      "seconds": 18.625,
+      "items": 9,
+      "errors": 0
+    },
+    "freeze": {
+      "seconds": 0.116,
+      "items": 3,
+      "errors": 0
+    },
+    "gold": {
+      "seconds": 370.612,
+      "items": 966,
+      "errors": 0
+    },
+    "quality_gate": {
+      "seconds": 126.42,
+      "items": 5,
+      "errors": 0
+    },
+    "commit_snapshot": {
+      "seconds": 0.101,
+      "items": 3,
+      "errors": 0
+    },
+    "serving": {
+      "seconds": 106.85,
+      "sessions": {
+        "2026-12-11": 961,
+        "2026-12-12": 2,
+        "2026-12-13": 2,
+        "2026-12-14": 961,
+        "2026-12-15": 961,
+        "2026-12-16": 961,
+        "2026-12-17": 192
+      }
+    }
+  },
+  "issues": {
+    "NSC": [
+      "session_gap"
+    ],
+    "PARA": [
+      "ingest_or_silver"
+    ],
+    "PVE": [
+      "session_gap"
+    ],
+    "PXS": [
+      "session_gap"
+    ],
+    "SGT": [
+      "session_gap"
+    ]
+  },
+  "warnings": 0,
+  "approved": 961,
+  "dag_id": "lakehouse_replay_966",
+  "full_coverage": false,
+  "serving_retry": {
+    "scope": "Isolated replay task, MinIO Silver as provider",
+    "run": "acceptance_20261217",
+    "symbols": 966,
+    "stages": {
+      "serving": {
+        "seconds": 54.735,
+        "sessions": {
+          "2026-12-11": 961,
+          "2026-12-12": 2,
+          "2026-12-13": 2,
+          "2026-12-14": 961,
+          "2026-12-15": 961,
+          "2026-12-16": 961,
+          "2026-12-17": 192
+        }
+      }
+    },
+    "issues": {
+      "NSC": [
+        "session_gap"
+      ],
+      "PARA": [
+        "ingest_or_silver"
+      ],
+      "PVE": [
+        "session_gap"
+      ],
+      "PXS": [
+        "session_gap"
+      ],
+      "SGT": [
+        "session_gap"
+      ]
+    },
+    "warnings": 0,
+    "approved": 961
+  },
+  "airflow_run": {
+    "dag_id": "lakehouse_replay_966",
+    "run_id": "acceptance_20261217",
+    "state": "failed",
+    "execution_date": "2026-12-17T16:21:06+00:00",
+    "start_date": "2026-12-17T16:24:02.396122+00:00",
+    "end_date": "2026-12-17T16:42:08.847168+00:00"
+  },
+  "task_states": [
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "commit_snapshot",
+      "state": "success",
+      "start_date": "2026-12-17T16:37:10.212524+00:00",
+      "end_date": "2026-12-17T16:37:14.294586+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "freeze",
+      "state": "success",
+      "start_date": "2026-12-17T16:28:29.555655+00:00",
+      "end_date": "2026-12-17T16:28:32.553619+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "gold",
+      "state": "success",
+      "start_date": "2026-12-17T16:28:34.627725+00:00",
+      "end_date": "2026-12-17T16:34:53.884272+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "ingest_crypto",
+      "state": "success",
+      "start_date": "2026-12-17T16:25:54.052279+00:00",
+      "end_date": "2026-12-17T16:25:56.984225+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "ingest_international",
+      "state": "success",
+      "start_date": "2026-12-17T16:25:59.768777+00:00",
+      "end_date": "2026-12-17T16:26:37.614888+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "ingest_us",
+      "state": "success",
+      "start_date": "2026-12-17T16:24:08.853959+00:00",
+      "end_date": "2026-12-17T16:25:52.466062+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "ingest_vn",
+      "state": "success",
+      "start_date": "2026-12-17T16:26:39.938840+00:00",
+      "end_date": "2026-12-17T16:26:54.060848+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "initialize",
+      "state": "success",
+      "start_date": "2026-12-17T16:24:02.967708+00:00",
+      "end_date": "2026-12-17T16:24:06.898472+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "quality_gate",
+      "state": "success",
+      "start_date": "2026-12-17T16:34:56.447652+00:00",
+      "end_date": "2026-12-17T16:37:08.116290+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "reconcile",
+      "state": "success",
+      "start_date": "2026-12-17T16:28:05.450134+00:00",
+      "end_date": "2026-12-17T16:28:27.864512+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "serving",
+      "state": "failed",
+      "start_date": "2026-12-17T16:41:09.403859+00:00",
+      "end_date": "2026-12-17T16:42:07.881447+00:00"
+    },
+    {
+      "dag_id": "lakehouse_replay_966",
+      "execution_date": "2026-12-17T16:21:06+00:00",
+      "task_id": "silver",
+      "state": "success",
+      "start_date": "2026-12-17T16:26:56.103229+00:00",
+      "end_date": "2026-12-17T16:28:03.775855+00:00"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Lakehouse
 
+> **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md). Các mô tả lịch chạy và công bố theo từng mã bên dưới phản ánh phiên bản cũ.
+
 > **Cập nhật 10/11/2026:** Apache Iceberg và Apache Kafka đã bị **gỡ khỏi dự án**.
 > Tài liệu này mô tả trạng thái **sau khi gỡ**. Xem mục "Vì sao gỡ" bên dưới.
 

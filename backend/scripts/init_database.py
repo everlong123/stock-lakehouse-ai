@@ -63,6 +63,10 @@ def run_migrations() -> None:
             raise
         logger.warning("Alembic upgrade failed (%s). Falling back to metadata.create_all.", exc)
         Base.metadata.create_all(bind=get_engine())
+        from app.lakehouse import catalog
+        catalog.metadata.create_all(bind=get_engine())
+        with get_engine().begin() as conn:
+            conn.execute(catalog.head.insert().values(id=1))
         command.stamp(cfg, "head")
         logger.info("Tables created and Alembic stamped at head.")
 

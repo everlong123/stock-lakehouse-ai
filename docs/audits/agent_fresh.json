@@ -1,0 +1,36 @@
+{
+  "sha256": "a60b2974489b32a02a1e06d1071b039d96c0cb3999f26135f909aa9e52388d29",
+  "e5": true,
+  "groups": {
+    "knowledge": {
+      "passed": 3,
+      "total": 5,
+      "misses": [
+        "Tại sao đưa giá ngày mai vào lúc train lại sai?",
+        "Mô tả cho mình cách bot nhớ câu trước được không?"
+      ]
+    },
+    "continuation": {
+      "passed": 4,
+      "total": 5,
+      "misses": [
+        "Sang mã FPT, vốn 8 triệu, vẫn dùng RSI nha"
+      ]
+    },
+    "interpretation": {
+      "passed": 3,
+      "total": 5,
+      "misses": [
+        "Kết thúc thì túi mình còn mấy đô?",
+        "Nếu đem chiến lược này chạy thật có chắc ăn không?"
+      ]
+    },
+    "controls": {
+      "passed": 5,
+      "total": 5,
+      "misses": []
+    }
+  },
+  "passed": 15,
+  "total": 20
+}

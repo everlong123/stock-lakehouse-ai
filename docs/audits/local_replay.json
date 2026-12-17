@@ -1,0 +1,18 @@
+{
+  "market_features": {
+    "panel": "20261216T013745Z-303fd2f17d1f40a5be9edf0cd51939db",
+    "symbols": 966,
+    "rows": 474723,
+    "seconds": 2.927,
+    "mismatch": []
+  },
+  "silver_gold": {
+    "scope": "Last 24 local Silver partitions, AAPL as proxy benchmark, no publication",
+    "folders": 368,
+    "append_verified": 285,
+    "rows": 141834,
+    "passed": 368,
+    "errors": {},
+    "seconds": 196.211
+  }
+}

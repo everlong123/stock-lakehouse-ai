@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import JSON, Date, DateTime, Integer, String, func
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,4 +33,18 @@ class AgentConversation(Base):
     tool_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     tool_arguments: Mapped[str | None] = mapped_column(MEDIUMTEXT, nullable=True)
     tool_result: Mapped[str | None] = mapped_column(MEDIUMTEXT, nullable=True)
+    # Mỗi câu trả lời có tối đa một phiếu. Xóa hội thoại sẽ xóa luôn phiếu.
+    feedback: Mapped[str | None] = mapped_column(String(4))
+    feedback_reason: Mapped[str | None] = mapped_column(String(24))
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    selected_symbol: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+
+
+class AgentQualityDaily(Base):
+    """Mỗi ngày một báo cáo tổng hợp, không chứa câu hỏi hay mã người dùng."""
+
+    __tablename__ = "agent_quality_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    metrics: Mapped[dict] = mapped_column(JSON)

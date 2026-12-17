@@ -1,0 +1,12 @@
+{
+  "scope": "Isolated tables, actual writer threads, client fault before head update",
+  "database": "mysql",
+  "workers": 8,
+  "rounds": 10,
+  "commits": 10,
+  "stale_rejections": 70,
+  "members_per_commit": 100,
+  "failed_attempts": 60,
+  "outage_seconds": 300.0,
+  "recovered": true
+}

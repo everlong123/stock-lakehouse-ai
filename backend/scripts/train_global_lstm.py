@@ -19,9 +19,12 @@ from app.forecasting.lstm import LSTMForecastModel
 # Biến result giữ kết quả được chuyển về nơi gọi.
 def metrics(actual, estimates, probabilities=None, bounds=None):
     diff = actual - estimates
-    classes = np.digitize(actual, [-FLAT_PCT, FLAT_PCT])
+    def direction(values):
+        return (values >= -FLAT_PCT).astype(int) + (values > FLAT_PCT).astype(int)
+
+    classes = direction(actual)
     # Python xét probabilities is None rồi chỉ tính nhánh được chọn để gán cho predicted.
-    predicted = np.digitize(estimates, [-FLAT_PCT, FLAT_PCT]) if probabilities is None else probabilities.argmax(1)
+    predicted = direction(estimates) if probabilities is None else probabilities.argmax(1)
     result = {"n": len(actual), "mae_pct": float(np.abs(diff).mean()),
               "rmse_pct": float(np.sqrt(np.mean(diff ** 2))),
               "macro_f1": float(f1_score(classes, predicted, labels=[0, 1, 2], average="macro", zero_division=0))}

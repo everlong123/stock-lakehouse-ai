@@ -42,7 +42,7 @@ def bar_mismatches(left: pd.DataFrame, right: pd.DataFrame) -> np.ndarray:
 
 
 # Kiểm tra bảng Gold và đối chiếu các phiên gần đây giữa các tầng trước khi cho phép dùng để công bố.
-def validate_publication_input(symbol: str, gold: pd.DataFrame, storage) -> None:
+def validate_publication_input(symbol: str, gold: pd.DataFrame, storage, *, cutoff=None) -> None:
     """Check all Gold bars and reconcile recent exchange sessions without a provider call."""
     if not gold.attrs.get("data_version"):
         raise DataValidationError(f"{symbol}: rebuild Gold to publish from a committed version")
@@ -57,6 +57,9 @@ def validate_publication_input(symbol: str, gold: pd.DataFrame, storage) -> None
         raw = storage.read_prefix_window(layer, symbol_prefix(symbol), since=first_day - timedelta(days=1))
         if layer == "bronze" and not raw.empty:
             raw, _ = canonicalize_daily_sessions(raw)
+        if cutoff is not None:
+            from app.lakehouse.contracts import confirmed
+            raw = confirmed(raw, symbol, cutoff)
         bars = session_bars(raw, symbol, layer).loc[first_day:]
         # The raw feed can include today's still-open UTC crypto candle.
         if symbol in CRYPTO_PAIRS:

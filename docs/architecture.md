@@ -1,5 +1,7 @@
 ﻿# Architecture – Anchor
 
+> **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md). Các mô tả lịch chạy và công bố theo từng mã bên dưới phản ánh phiên bản cũ.
+
 > **Đính chính 19/11/2026:** xem [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md) về mô hình đánh giá độc lập, cutoff nhãn, dự báo không hợp lệ, cập nhật dữ liệu và phạm vi lakehouse. Số đo ghi trước thời điểm này là snapshot lịch sử, không thay cho kết quả kiểm tra lại.
 
 > **Ngày cập nhật** 15/12/2026

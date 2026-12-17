@@ -217,6 +217,7 @@ export interface PublicationEvaluation {
   mae_skill: number | null;
   direction_hits: number;
   direction_count: number;
+  direction_sessions: number;
   directional_accuracy: number | null;
   always_up_hits: number;
   always_up_directional_accuracy: number | null;
@@ -229,7 +230,7 @@ export interface VerifiedPublications {
   symbol: string;
   forecast_scope: "next_session";
   gold_version: string | null;
-  excluded: { timing: number; price: number; no_settled_close: number; issuer?: number; reference?: number };
+  excluded: { timing: number; price: number; no_settled_close: number; issuer?: number; reference?: number; revised_reference?: number };
   series: Array<VerifiedForecast & {
     prediction_id: number;
     created_at: string;

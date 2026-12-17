@@ -1,10 +1,10 @@
 """Tools backed by the published forecast ledger and dated Gold snapshots."""
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlparse
 from xml.etree import ElementTree
-from datetime import datetime, timezone
-import httpx
 
+import httpx
 from pydantic import BaseModel, Field
 
 from app.services.global_screen import gold_screen, quality, screen
@@ -61,7 +61,7 @@ def market_news(topic="", limit=5):
             continue
         rows.append({"title": title, "url": link, "published": item.findtext("pubDate")})
     return {"rows": rows[:limit], "count": len(rows), "source": "VnExpress Kinh doanh",
-            "retrieved_at": datetime.now(timezone.utc).isoformat()}
+            "retrieved_at": datetime.now(UTC).isoformat()}
 
 
 GLOBAL_TOOLS = {

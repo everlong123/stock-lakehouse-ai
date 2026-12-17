@@ -1,5 +1,5 @@
 import { api, ApiEnvelope } from "@/api/client";
-import { AgentChatResponse, ChatSession, StoredTurn } from "@/types/agent";
+import { AgentChatResponse, ChatSession, Feedback, StoredTurn, Vote, VoteReason } from "@/types/agent";
 
 // Lấy mã nhận diện của trình duyệt hoặc tạo mã mới. Gửi mã này trong tiêu đề HTTP để API tìm lịch sử của đúng người dùng.
 function chatAccess() {
@@ -49,6 +49,14 @@ export async function sendChat(sessionId: string, message: string, symbol?: stri
   } finally {
     reader.releaseLock();
   }
+}
+
+// Dùng cùng định danh với lịch sử. Chỉ gửi trạng thái và lý do, không gửi lại câu hỏi.
+export async function rateAnswer(id: number, feedback: Vote, reason: VoteReason = null) {
+  const { data } = await api.put<ApiEnvelope<Feedback>>(
+    `/agent/messages/${id}/feedback`, { feedback, reason }, chatAccess(),
+  );
+  return data.data;
 }
 
 // Lấy các lượt hội thoại đã lưu theo mã phiên.

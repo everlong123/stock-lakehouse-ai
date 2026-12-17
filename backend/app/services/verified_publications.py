@@ -1,6 +1,7 @@
 """Reconcile forward publications for one ticker against one committed Gold snapshot."""
 
 from datetime import timedelta
+from math import isclose
 from statistics import mean, median
 
 from sqlalchemy import select
@@ -10,6 +11,7 @@ from app.database.models.prediction import Prediction
 from app.database.repositories.prediction_repository import PredictionRepository
 from app.database.session import get_session_factory
 from app.lakehouse.gold import GoldLayer
+from app.lakehouse.exchange_timezone import session_day_of
 from app.lakehouse.market_hours import session_bounds
 from app.services.forecast_scoring import (
     has_settled_reference, has_valid_issuer, published_before_open, score_forecast, settled_bars,
@@ -46,6 +48,7 @@ def _summary(series: list[dict]) -> dict:
         "mae": mae, "baseline_mae": baseline_mae,
         "mae_skill": 1 - mae / baseline_mae if baseline_mae else None,
         "direction_hits": sum(directions), "direction_count": len(directions),
+        "direction_sessions": len({r["target_session"] for r in series if r["direction_correct"] is not None}),
         "directional_accuracy": sum(directions) / len(directions) if directions else None,
         "always_up_hits": always_up_hits,
         "always_up_directional_accuracy": always_up_hits / len(directions) if directions else None,
@@ -59,6 +62,8 @@ def verified_publications(symbol: str, limit: int) -> dict:
     with get_session_factory()() as db:
         rows = db.scalars(select(Prediction).where(
             Prediction.symbol == symbol,
+            # Legacy horizon records requested path length. These two sources
+            # store only its first point, including for longer requested paths.
             Prediction.source.in_(("auto_eod_batch", "manual_api")),
         ).order_by(Prediction.target_session, Prediction.model_name)).all()
 
@@ -79,8 +84,10 @@ def verified_publications(symbol: str, limit: int) -> dict:
     observations = {}
     version = None
     if candidates:
+        origins = [session_day_of(row.input_data_end, symbol) for row in candidates]
+        first = min([candidates[0].target_session, *(day for day in origins if day is not None)])
         frame = GoldLayer().read_window(
-            symbol, candidates[0].target_session - timedelta(days=1),
+            symbol, first - timedelta(days=1),
             candidates[-1].target_session + timedelta(days=1),
         )
         version = frame.attrs.get("data_version")
@@ -92,6 +99,12 @@ def verified_publications(symbol: str, limit: int) -> dict:
         observation = observations.get(row.target_session)
         if observation is None:
             excluded["no_settled_close"] += 1
+            continue
+        # A revision (e.g. split adjustment) can put the frozen input and today's
+        # close on different scales. Preserve the publication but flag the pair.
+        origin = observations.get(session_day_of(row.input_data_end, symbol))
+        if origin and not isclose(float(origin["close"]), row.reference_close, rel_tol=1e-6):
+            excluded["revised_reference"] = excluded.get("revised_reference", 0) + 1
             continue
         actual = float(observation["close"])
         score = score_forecast(row, actual)

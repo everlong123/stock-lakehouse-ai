@@ -35,9 +35,9 @@ class CashFlowInput(BaseModel):
     years: int = Field(default=4, ge=1, le=10, description="Số năm dữ liệu")
 
 
-# Giá trị mặc định của mô hình đầu vào chỉ số khác mặc định của hàm bên dưới.
+# Thiếu tên chỉ số thì yêu cầu làm rõ, không ngầm lấy S&P 500.
 class MarketIndexInput(BaseModel):
-    symbol: Literal["^GSPC", "^DJI", "^IXIC"] = "^GSPC"
+    symbol: Literal["^GSPC", "^DJI", "^IXIC"]
 
 
 # Khai báo kiểu dữ liệu OrderBookInput. Các thuộc tính như symbol, depth có kiểu ghi sau dấu hai chấm.
@@ -109,7 +109,7 @@ def get_cash_flow(symbol: str, years: int = 4) -> dict[str, Any]:
     }
 
 
-def get_market_index(symbol: str = "^GSPC") -> dict[str, Any]:
+def get_market_index(symbol: str) -> dict[str, Any]:
     """Lấy dữ liệu chỉ số thị trường."""
     # Nạp nguồn dữ liệu chỉ số tại thời điểm gọi công cụ, sau đó lấy bản tóm tắt.
     from app.data_sources.market_index_provider import MarketIndexProvider

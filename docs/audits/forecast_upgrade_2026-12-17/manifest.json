@@ -1,0 +1,144 @@
+{
+  "kind": "retrospective_reconstruction",
+  "seed": 42,
+  "sha256": "fcb88676765b327e75fa4048c5db04d675855c65ffd4422c6753d0d4c07f290f",
+  "rows": 485233,
+  "symbols": 966,
+  "epochs_max": 6,
+  "fold_days": 28,
+  "folds": [
+    {
+      "start": "2026-04-15",
+      "stop_exclusive": "2026-05-13",
+      "train": 266809,
+      "last_train_label": "2026-04-14",
+      "validation": 7941,
+      "last_fit_label": "2026-03-03",
+      "validation_start": "2026-03-04",
+      "selected_epochs": 2,
+      "validation_loss": [
+        9.367738677158027,
+        9.349921089653224,
+        9.393747122728199,
+        9.490089441003285
+      ]
+    },
+    {
+      "start": "2026-05-13",
+      "stop_exclusive": "2026-06-10",
+      "train": 284769,
+      "last_train_label": "2026-05-12",
+      "validation": 7657,
+      "last_fit_label": "2026-03-31",
+      "validation_start": "2026-04-01",
+      "selected_epochs": 2,
+      "validation_loss": [
+        9.853101870838339,
+        9.783697304533218,
+        9.91579257705527,
+        10.164301518533286
+      ]
+    },
+    {
+      "start": "2026-06-10",
+      "stop_exclusive": "2026-07-08",
+      "train": 301903,
+      "last_train_label": "2026-06-09",
+      "validation": 7868,
+      "last_fit_label": "2026-04-28",
+      "validation_start": "2026-04-29",
+      "selected_epochs": 4,
+      "validation_loss": [
+        10.095383973793142,
+        10.010631178258093,
+        9.965164820191578,
+        9.946678378828056,
+        9.971499486204689,
+        9.990392995232183
+      ]
+    },
+    {
+      "start": "2026-07-08",
+      "stop_exclusive": "2026-08-05",
+      "train": 318955,
+      "last_train_label": "2026-07-07",
+      "validation": 8061,
+      "last_fit_label": "2026-05-26",
+      "validation_start": "2026-05-27",
+      "selected_epochs": 3,
+      "validation_loss": [
+        10.200583517691912,
+        10.114158375537391,
+        10.091629924024103,
+        10.114895886514784,
+        10.102073758518912
+      ]
+    },
+    {
+      "start": "2026-08-05",
+      "stop_exclusive": "2026-09-02",
+      "train": 338090,
+      "last_train_label": "2026-08-04",
+      "validation": 8844,
+      "last_fit_label": "2026-06-23",
+      "validation_start": "2026-06-24",
+      "selected_epochs": 2,
+      "validation_loss": [
+        9.39530736922355,
+        9.375251189015776,
+        9.390855000925947,
+        9.50025733311971
+      ]
+    },
+    {
+      "start": "2026-09-02",
+      "stop_exclusive": "2026-09-30",
+      "train": 357085,
+      "last_train_label": "2026-09-01",
+      "validation": 9396,
+      "last_fit_label": "2026-07-21",
+      "validation_start": "2026-07-22",
+      "selected_epochs": 3,
+      "validation_loss": [
+        10.367992197721245,
+        10.35766616340595,
+        10.332300536527995,
+        10.370709088773308,
+        10.444256260832505
+      ]
+    },
+    {
+      "start": "2026-09-30",
+      "stop_exclusive": "2026-10-28",
+      "train": 374128,
+      "last_train_label": "2026-09-29",
+      "validation": 8087,
+      "last_fit_label": "2026-08-18",
+      "validation_start": "2026-08-19",
+      "selected_epochs": 4,
+      "validation_loss": [
+        7.921523432627263,
+        7.904805933955987,
+        7.841508362398493,
+        7.7503427251007055,
+        7.778560274977228,
+        7.8428330691500205
+      ]
+    },
+    {
+      "start": "2026-10-28",
+      "stop_exclusive": "2026-11-25",
+      "train": 391837,
+      "last_train_label": "2026-10-27",
+      "validation": 8570,
+      "last_fit_label": "2026-09-15",
+      "validation_start": "2026-09-16",
+      "selected_epochs": 1,
+      "validation_loss": [
+        7.722767623914721,
+        7.748097938306134,
+        7.7344852656717205
+      ]
+    }
+  ]
+}

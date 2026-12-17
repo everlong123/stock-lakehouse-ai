@@ -47,6 +47,7 @@ def build_gold_features(
     frame: pd.DataFrame,
     include_macro: bool = True,
     market_index: pd.DataFrame | None = None,
+    *, previous=None, state=None,
 ) -> pd.DataFrame:
     """
     Build Gold features per symbol, sorted by timestamp, with no future leakage.
@@ -78,7 +79,9 @@ def build_gold_features(
         ordered = group.sort_values("timestamp").copy().reset_index(drop=True)
 
         # Core features (basic technical indicators)
-        ordered = add_technical_features(ordered)
+        if state is not None and working_input.symbol.nunique() != 1:
+            raise ValueError("Indicator checkpoints are per symbol")
+        ordered = add_technical_features(ordered, previous=previous, state=state)
         ordered = add_price_features(ordered)
         ordered = add_market_asof_features(ordered, market_index)
         # Tạo nhãn dự báo riêng từ giá phiên sau. Khi huấn luyện, nhãn là đầu ra cần học.

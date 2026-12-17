@@ -4,6 +4,14 @@ import { ChatTurn } from "@/types/agent";
 import { cn } from "@/lib/utils";
 import { Markdown } from "@/components/agent/Markdown";
 
+// Giữ mã trích dẫn trong dữ liệu để kiểm tra nguồn, kể cả khi mở lại chat cũ.
+// Một nguồn duy nhất không cần đánh số. Nhiều nguồn dùng nhãn dễ đọc.
+function readableSources(content: string) {
+  const ids = new Set(content.match(/\[E\d+\]/g));
+  if (ids.size > 1) return content.replace(/\[E(\d+)\]/g, "[Nguồn $1]");
+  return content.replace(/ *\[E\d+\]/g, "").replace(/ +([.,!?])/g, "$1").trim();
+}
+
 /**
  * A chat bubble.
  *
@@ -44,7 +52,7 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
                 {turn.timings ? ` · ${(turn.timings.total_ms / 1000).toFixed(2)} s` : null}
               </p>
             ) : null}
-            <Markdown source={turn.content} />
+            <Markdown source={readableSources(turn.content)} />
           </>
         )}
       </div>

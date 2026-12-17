@@ -1,419 +1,174 @@
-# BẢN ĐỒ MÃ NGUỒN — ĐỌC FILE NÀY TRƯỚC KHI MÒ FILE KHÁC
+# Bản đồ mã nguồn Anchor
 
-**Mục đích:** sau 30 giây đọc file này, bạn biết mỗi thư mục và mỗi file trong dự án làm gì, và
-khi nào cần mở nó. Không phải mò từng file.
+Nếu mới mở đồ án, hãy bắt đầu bằng một câu hỏi trên web, chẳng hạn **“Khi chọn ngày ở trang Lọc cổ phiếu, giá đến từ đâu?”**. Bạn có thể [lần theo đúng thao tác đó](#loc-co-phieu) qua bốn tệp. Khi cần hiểu cả hệ thống để thuyết trình, đọc các phần dưới đây theo thứ tự.
 
-**Cập nhật:** 16/11/2026
-
----
-
-## 0.1. Hiểu đơn giản
-
-Dự án này là một **hệ thống kho dữ liệu tài chính** với 3 phần chính:
-
-1. **`backend/`** — trái tim hệ thống. Nó tải giá thật từ sàn giao dịch, rửa sạch, lưu lại,
-   rồi dự đoán giá ngày mai và kiểm thử chiến lược đầu tư trên lịch sử.
-2. **`frontend/`** — giao diện web React mà bạn nhìn thấy trên trình duyệt.
-3. **`docs/`** — tài liệu luận văn và hướng dẫn vận hành.
-
-Có 4 món "đặc biệt" cần biết ngay:
-
-| Món | Nghĩa là gì |
+| Bạn muốn tìm hiểu | Đọc phần |
 |---|---|
-| `minio_data/` | **Dữ liệu thật đang nằm trên đĩa.** Đừng xoá, xoá là mất lịch sử giá. |
-| `.venv/` | Môi trường Python đã cài sẵn thư viện. Xoá thì phải cài lại hết. |
-| `node_modules/` | Thư viện JavaScript của frontend. Xoá thì phải cài lại hết. |
-| `backend/data/` | Bản sao cục bộ của dữ liệu khi chạy ở chế độ `STORAGE_BACKEND=local`. **Hiện chỉ còn `models/` + `backtests/`** (đã xoá 9,03 GB bản sao bronze/silver/gold ngày 16/11/2026 — dữ liệu vẫn đầy đủ trong MinIO). |
+| Tiến trình nào chạy trên Windows, tiến trình nào chạy trong Docker? | [Khởi động hệ thống](#khoi-dong) |
+| Giá của một phiên đi từ nguồn về kho thế nào? | [Lịch thu thập](#thu-thap) → [Kho dữ liệu](#lakehouse) |
+| Dữ liệu nào nằm trong MySQL? Mô hình dự báo dùng dữ liệu ra sao? | [Cơ sở dữ liệu](#mysql) → [Dự báo và mô phỏng](#phan-tich) |
+| Khi người dùng bấm nút, trình duyệt gọi hàm Python nào? | [API](#api) → [Giao diện](#giao-dien) → [Ví dụ Lọc cổ phiếu](#loc-co-phieu) |
+| Trợ lý nhớ câu trước và tra cứu bằng cách nào? | [Trợ lý AI](#agent) |
+| Tìm ví dụ kiểm thử và tài liệu giải thích cú pháp ở đâu? | [Kiểm thử và tài liệu học](#kiem-thu) |
 
----
+## Hai luồng để đọc toàn bộ kiến trúc
 
-## 0.2. Bảng tra thuật ngữ (đọc khi thấy từ lạ)
+**Luồng chuẩn bị dữ liệu** chạy theo lịch. Airflow giao việc cho Python lấy giá từ nhà cung cấp. Python chuẩn hóa và lưu giá theo phiên. Những tác vụ dự báo có thể dùng dữ liệu đã xử lý để công bố kết quả cho lần tra cứu sau.
 
-### 0.2.1. Thuật ngữ về CẤU TRÚC
+**Luồng phục vụ người dùng** bắt đầu ở trình duyệt. React gửi yêu cầu tới FastAPI. Tùy tính năng, Python đọc giá trong kho, đọc một dự báo đã lưu trong MySQL, hoặc thực hiện phép tính được yêu cầu. React nhận kết quả và vẽ bảng hay biểu đồ.
 
-| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
-|---|---|---|---|
-| **3 tầng kho dữ liệu** | **Medallion Architecture** | Chia dữ liệu thành: giữ nguyên → rửa sạch → phân tích | `backend/app/lakehouse/` |
-| **Tầng giữ nguyên** | **Bronze** | Giá tải thẳng từ sàn, chưa rửa, giữ để đối chiếu | `backend/app/lakehouse/bronze.py` |
-| **Tầng đã rửa** | **Silver** | Đã loại dòng hỏng, chuẩn hoá múi giờ UTC | `backend/app/lakehouse/silver.py` |
-| **Tầng phân tích** | **Gold** | Đã tính chỉ báo, đặc trưng, sẵn sàng dùng | `backend/app/lakehouse/gold.py` |
-| **Kho đối tượng** | **Object storage / MinIO** | Nơi lưu file Parquet, giống ổ cứng mạng | `backend/app/lakehouse/minio_storage.py` |
-| **Định dạng cột** | **Parquet** | Định dạng file nén, đọc nhanh bằng pandas | `backend/app/lakehouse/parquet_manager.py` |
+```text
+Chuẩn bị      Airflow → tác vụ Python → nhà cung cấp → Bronze → Silver → Gold
+                                                                          │
+                                             Tác vụ dự báo đọc Gold ←──────┘
+                                                      ↓
+                                             MySQL lưu bản công bố
 
-### 0.2.2. Thuật ngữ về MÔ HÌNH
-
-| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
-|---|---|---|---|
-| **Đường hồi quy tuyến tính** | **Linear Regression** | Dự báo giá mai bằng đường thẳng vẽ qua dữ liệu cũ | `backend/app/forecasting/linear_regression.py` |
-| **Mô hình chuỗi thời gian** | **ARIMA** | Dự báo giá dựa trên mẫu hình lặp lại của chính nó | `backend/app/forecasting/arima.py` |
-| **Mạng trí nhớ dài hạn** | **LSTM** | Mạng nơ-ron nhớ được chuỗi dài, dự báo giá bằng "trí nhớ" | `backend/app/forecasting/lstm.py` |
-| **Chấm điểm ngược** | **Backtesting** | Chạy chiến lược trên lịch sử để xem nó có lời không | `backend/app/backtesting/` |
-| **Đối chiếu từng cửa sổ** | **Walk-forward** | Lăn cửa sổ thời gian, huấn luyện rồi kiểm tra như ngoài đời | `backend/app/backtesting/walk_forward.py` |
-| **Đường cơ sở** | **Benchmark** | Mua và giữ — chiến lược mà mọi chiến lược phải thắng | `backend/app/backtesting/benchmark.py` |
-| **Nhìn thấy tương lai** | **Look-ahead bias** | Dùng thông tin ngày mai để quyết định hôm nay (sai!) | Cấm trong `backtesting/engine.py` |
-
-### 0.2.3. Thuật ngữ về KIỂM TRA CHẤT LƯỢNG
-
-| Từ tiếng Việt dễ hiểu | Thuật ngữ | Nghĩa là gì | Dùng ở đâu |
-|---|---|---|---|
-| **Cổng chất lượng** | **Quality Gate** | Bộ kiểm tra tự động xem dữ liệu có sạch không | `backend/app/core/quality_gate.py` |
-| **Bộ lọc giá vô lý** | **Plausibility guard** | Chặn giá không thể có (âm, hoặc lệch 100 lần) | `backend/app/lakehouse/plausibility.py` |
-| **Ảnh chụp giữa phiên** | **Forming snapshot** | Bar lấy lúc 12:29, giá chưa chốt trong ngày | `backend/app/lakehouse/forming_bar.py` |
-| **Ngày giao dịch** | **Trading session** | Phiên giao dịch theo múi giờ của sàn, không theo UTC | `backend/app/lakehouse/exchange_timezone.py` |
-| **Gãy thang giá** | **Scale break** | Cổ phiếu chia tách làm giá nhân 50 lần | `backend/app/lakehouse/scale_repair.py` |
-| **Trái cây** | **AI agent** | Trợ lý hỏi đáp bằng ngôn ngữ tự nhiên | `backend/app/agent/` |
-
----
-
-## 0.3. Bản đồ thư mục lớn
-
-```
-stock-lakehouse-ai/
-│
-├── backend/                  Trái tim hệ thống (Python/FastAPI)
-├── frontend/                 Giao diện web (React + Vite + TypeScript)
-├── docs/                     Tài liệu luận văn + vận hành
-├── scripts/                  Công cụ bảo trì (2 nhóm con)
-├── minio/                    Dockerfile cho MinIO
-├── minio_data/               DỮ LIỆU THẬT — KHÔNG XOÁ
-├── logs/                     Log của tiến trình frontend
-│
-├── .cursor/rules/            Quy tắc làm việc cho AI assistant
-├── .github/workflows/        CI tự động (daily-ingest)
-│
-├── docker-compose.yml        Bật MySQL + MinIO + backend
-├── start-all.ps1 / .bat      Bật toàn hệ thống 1 lệnh
-├── stop-all.ps1 / .bat       Tắt toàn hệ thống
-├── Makefile / make.ps1       Lệnh tắt-gọn cho dev
-├── README.md                 Hướng dẫn nhanh bắt đầu
-├── LOCAL_DEV.md              Hướng dẫn chạy trên máy Windows
-└── .env / .env.example       Cấu hình (biến môi trường)
+Tra cứu       Trình duyệt ⇄ React ⇄ FastAPI ⇄ phần xử lý của tính năng
+                                                 ├─ Lọc theo phiên → đọc Gold
+                                                 ├─ Kiểm chứng dự báo → đọc bản công bố và giá đối chiếu
+                                                 └─ Chat → đọc ngữ cảnh, chọn công cụ theo câu hỏi
 ```
 
----
+Ở thư mục gốc, [orchestration/](../orchestration/) chứa lịch chạy, [backend/](../backend/) chứa chương trình Python, [frontend/](../frontend/) chứa ứng dụng web và [docs/](./README.md) chứa tài liệu. Trong trình soạn thảo, bạn có thể giữ **Ctrl** rồi bấm tên hàm để đi tới phần định nghĩa. Trong bản đồ này, bấm tên tệp để mở mã nguồn.
 
-## 0.4. Chi tiết: `backend/` — nơi cần đọc code
+<a id="khoi-dong"></a>
 
-### 0.4.1. `backend/app/` — mã nguồn chính
+## 1. PowerShell và Docker Compose khởi động những gì?
 
-| Thư mục / file | Tác dụng | Mở khi nào |
+Trên Windows, bắt đầu từ [start-all.bat](../start-all.bat). Tệp này gọi [start-all.ps1](../start-all.ps1). Trong cách khởi động mặc định này, **Vite** phục vụ web trên cổng `5173`, **Uvicorn** chạy ứng dụng FastAPI trên cổng `8000`, còn các dịch vụ hạ tầng như MySQL, MinIO và Airflow chạy qua Docker trong WSL. WSL là môi trường Linux bên trong Windows.
+
+| Muốn biết | Mở ở đâu |
+|---|---|
+| Thao tác khởi động trên máy và địa chỉ để mở web | [START.md](../START.md) |
+| Dịch vụ nào được bật cùng nhau, dùng cổng nào, gắn thư mục nào để giữ dữ liệu | [docker-compose.yml](../docker-compose.yml). Tìm `profiles` để xem nhóm dịch vụ, `volumes` để xem nơi gắn dữ liệu. |
+| Python đọc cấu hình nguồn dữ liệu, kho và mô hình ở đâu | [core/config.py](../backend/app/core/config.py) |
+| Phân biệt các thư mục cũng có tên “script” | [scripts/](../scripts/) chứa tiện ích cấp dự án, như lệnh hỗ trợ WSL. [backend/scripts/](../backend/scripts/) chứa các chương trình Python để vận hành, sửa dữ liệu hoặc đánh giá hệ thống. |
+
+<a id="thu-thap"></a>
+
+## 2. Airflow xếp lịch, Python lấy giá từ nguồn
+
+Một **phiên** là một buổi giao dịch của thị trường tương ứng. Để tìm nguyên nhân một mã còn thiếu giá sau phiên, cần lần từ lịch chạy đến nguồn và bước kiểm tra phiên.
+
+| Bước | Mã nguồn | Dữ liệu hoặc công việc đi tiếp thế nào |
 |---|---|---|
-| `main.py` | Điểm khởi động FastAPI, cấu hình CORS, vòng đời app | Muốn hiểu app khởi động thế nào |
-| `core/config.py` | Đọc **toàn bộ** cấu hình từ `.env` | Thêm/sửa biến cấu hình |
-| `core/heavy_worker.py` | Chạy job nặng ở **tiến trình con** để không nghẽn API | Job nặng bị chậm |
-| `core/request_gate.py` | Giới hạn số request đồng thời để không sập server | API trả lỗi 503 |
-| `core/quality_gate.py` | **Bộ kiểm tra chất lượng dữ liệu** (7 lần kiểm tra) | Cần biết dữ liệu có sạch không |
-| `core/data_integrity.py` | Quy tắc quyết định symbol nào là dữ liệu thật | Nghi ngờ có dữ liệu giả lọt vào |
-| `core/exceptions.py` | Các lỗi nghiệp vụ dùng chung | Thêm loại lỗi mới |
-| `core/logging_config.py` | Cấu hình logger | Đổi cách ghi log |
-| `core/security.py` | Xác thực, hash mật khẩu | Làm việc với user/auth |
-| `core/seeding.py` | Seed dữ liệu ban đầu cho DB | Tạo DB mới |
+| Xếp lịch | [orchestration/dags/lakehouse_daily.py](../orchestration/dags/lakehouse_daily.py) | Airflow đọc các tác vụ và quan hệ phụ thuộc giữa chúng, gọi chung là **DAG**. Trong lịch hằng ngày, sau tác vụ cuối phiên có các nhánh cho kiểm tra chất lượng, dự báo và kiểm thử theo thời gian. Lịch huấn luyện lại mô hình chung được khai báo riêng. |
+| Chạy tác vụ cuối phiên | [run_scheduled_job.py](../backend/scripts/run_scheduled_job.py) → [auto_refresh.py](../backend/app/services/auto_refresh.py) | Chương trình đầu nhận tên tác vụ. Với tác vụ cuối phiên, dịch vụ làm mới tìm dữ liệu cần cập nhật, gọi nguồn, ghi vào kho và điều phối việc tính lại các tầng sau. |
+| Chọn và gọi nguồn giá | [data_sources/factory.py](../backend/app/data_sources/factory.py), [multi_source.py](../backend/app/data_sources/multi_source.py) | Đây là nơi xem cách chọn và phối hợp nguồn. Để xem một nguồn trả dữ liệu gì, mở bộ kết nối cụ thể, chẳng hạn [SSI Việt Nam](../backend/app/data_sources/ssi_vn_provider.py) hoặc [Yahoo HTTP](../backend/app/data_sources/yahoo_http_provider.py). |
+| Rà lại phiên còn thiếu | [session_repair.py](../backend/app/services/session_repair.py), [market_hours.py](../backend/app/lakehouse/market_hours.py) | Tệp đầu xử lý việc kiểm tra lại và bổ sung dữ liệu. Tệp sau chứa quy tắc về thời điểm phiên đã chốt. Khi điều tra một mã, cần biết thị trường, ngày của phiên và nguồn đã trả giá nào. |
 
-### 0.4.2. `backend/app/lakehouse/` — trái tim dữ liệu
+<a id="lakehouse"></a>
 
-| File | Tác dụng |
-|---|---|
-| `bronze.py` | **Tầng 1**: ghi dữ liệu thô tải từ sàn. Giữ nguyên để đối chiếu. |
-| `silver.py` | **Tầng 2**: rửa sạch, loại dòng hỏng, chuẩn hoá UTC, dedupe phiên. |
-| `gold.py` | **Tầng 3**: tính chỉ báo + đặc trưng, sẵn sàng cho mô hình và UI. |
-| `pipeline.py` | Chạy trọn Bronze → Silver → Gold cho 1 danh sách mã. |
-| `plausibility.py` | **Bộ lọc chặn giá vô lý** trước khi ghi vào Bronze. |
-| `dedupe.py` | Phát hiện trùng lặp cùng một bar trong Bronze. |
-| `session.py` | Chuẩn hoá bar ngày về đúng phiên giao dịch (13:30 UTC cho NYSE). |
-| `exchange_timezone.py` | Múi giờ của từng sàn + ngày giao dịch của từng mã. |
-| `forming_bar.py` | Nhận biết bar chụp **giữa phiên** (chưa chốt) để không báo nhầm là xung đột. |
-| `scale_repair.py` | Phát hiện và sửa lỗi chia tách làm giá nhân 50 lần. |
-| `frame_cache.py` | Bộ nhớ đệm frame trong RAM để đọc nhanh (LRU + TTL). |
-| `parquet_manager.py` | Đọc/ghi file Parquet theo partition `symbol=/year=/month=`. |
-| `storage_base.py` | Giao diện chung cho mọi nơi lưu trữ. |
-| `storage_factory.py` | Chọn MinIO hay local, tự fallback khi MinIO chết. |
-| `minio_storage.py` | Backend lưu trữ MinIO (đang dùng). |
-| `local_storage.py` | Backend lưu trữ local filesystem (dự phòng). |
-| `parallel_write.py` | Ghi nhiều partition song song để nhanh hơn. |
-| `fundamentals_silver.py` | Tầng Silver cho dữ liệu tài chính cơ bản. |
-| `spark_session.py` | Tạo Spark session (tùy chọn, mặc định tắt). |
+## 3. Pandas, Parquet và MinIO biến giá tải về thành dữ liệu tra cứu
 
-### 0.4.3. `backend/app/forecasting/` — dự đoán giá
+Ví dụ, để hiển thị “giá đóng cửa tăng bao nhiêu so với phiên trước”, Anchor cần cả giá của hai phiên và phải nhận diện đúng ngày giao dịch. Thư mục [lakehouse/](../backend/app/lakehouse/) chia công việc thành ba tầng để có thể lần ngược kết quả.
 
-| File | Tác dụng |
-|---|---|
-| `base.py` | Hợp đồng chung mọi mô hình dự báo phải tuân theo. |
-| `linear_regression.py` | **Mô hình đang chạy chính** (45.357 dòng dự báo trong DB). |
-| `arima.py` | Mô hình ARIMA (statsmodels). |
-| `lstm.py` + `lstm_network.py` | Mạng LSTM (PyTorch), có early stopping. |
-| `dataset.py` | Chia dữ liệu thành chuỗi cho LSTM học. |
-| `preprocessing.py` | **Chia train/val/test theo thứ tự thời gian — không được xáo trộn.** |
-| `trainer.py` | Điều phối huấn luyện (dùng bởi API và script). |
-| `model_registry.py` | Sổ đăng ký mô hình trên đĩa (hoạt động cả khi MySQL chết). |
-| `predictor.py` | Nạp mô hình đã huấn luyện → dự báo phiên kế tiếp. |
-| `light_forecast.py` | **Đường nhanh**: dự báo không cần nạp mô hình đầy đủ. |
-| `multistep.py` | Dự báo nhiều ngày tới bằng cách đệ quy. |
-| `sessions.py` | Lịch giao dịch của từng mã, suy ra từ chính lịch sử của nó. |
-| `universe_training.py` | Huấn luyện mô hình cho **toàn bộ** ~1.000 mã. |
-| `evaluator.py` | Tính metric đánh giá dự báo. |
-
-### 0.4.4. `backend/app/backtesting/` — kiểm thử chiến lược
-
-| File | Tác dụng |
-|---|---|
-| `strategy_base.py` | Giao diện chiến lược: **tín hiệu ở bar t, khớp lệnh ở bar t+1**. |
-| `strategies/ma_crossover.py` | Chiến lược cắt chéo đường trung bình động. |
-| `strategies/rsi_strategy.py` | Chiến lược RSI (mua khi quá bán, bán khi quá mua). |
-| `engine.py` | **Engine backtest chính**: nạp dữ liệu, chạy chiến lược, tính metric. |
-| `simulator.py` | Mô phỏng từng bar: khớp lệnh, trừ phí, cập nhật danh mục. |
-| `benchmark.py` | **Đường cơ sở mua và giữ** — mọi chiến lược phải thắng cái này. |
-| `walk_forward.py` | Kiểm thử lăn cửa sổ (train → test → lùi → lặp). |
-| `metrics.py` | Tính lợi nhuận, Sharpe, drawdown, win rate, profit factor. |
-| `portfolio.py` | Danh mục chỉ được mua (long-only). |
-| `trade.py` | Cấu trúc một lệnh đã đóng (PnL đã trừ phí). |
-| `worker.py` | Điểm vào cho tiến trình con (tránh nghẽn API). |
-
-### 0.4.5. `backend/app/services/` — tầng nghiệp vụ
-
-| File | Tác dụng |
-|---|---|
-| `market_service.py` | Đọc OHLCV **chỉ** từ lakehouse (Gold → Silver → Bronze). |
-| `auto_refresh.py` | Quét nền: tải mã mới → Bronze → Silver → Gold. |
-| `forecast_scoring.py` | **Chấm điểm dự báo bằng giá đóng cửa thật** từ Gold. |
-| `next_session_forecast.py` | Dự báo phiên kế tiếp và **lưu** vào MySQL. |
-| `universe_forecast.py` | Lượt dự báo toàn universe đêm. |
-| `forecast_backfill.py` | Bổ sung lịch sử dự báo vào sổ ghi để đo độ chính xác. |
-| `quality_gate_service.py` | Chạy quality gate và lưu kết quả để API đọc. |
-| `dashboard_service.py` | Gom số liệu cho trang Dashboard. |
-| `data_ingestion_service.py` | Điều phối việc tải dữ liệu từ các nguồn. |
-| `pipeline_service.py` | Chạy pipeline qua API. |
-| `forecasting_service.py` | Nghiệp vụ dự đoán (huấn luyện, dự báo). |
-| `indicator_service.py` | Bọc các chỉ báo kỹ thuật. |
-| `backtest_service.py` | Nghiệp vụ backtest + walk-forward. |
-| `agent_service.py` | Nghiệp vụ trợ lý AI. |
-| `crawler_service.py` | Trình thu thập dữ liệu liên tục (tùy chọn). |
-
-### 0.4.6. `backend/app/agent/` — trợ lý AI
-
-| File | Tác dụng |
-|---|---|
-| `agent.py` | Vòng lặp chính: nhận câu hỏi → gọi tool → trả lời. |
-| `tool_registry.py` | **Danh mục tool** mà LLM được phép gọi. |
-| `prompts.py` | System prompt + ngữ cảnh dự án cho LLM. |
-| `llm_client.py` | Gọi Gemini Free API, có fallback offline. |
-| `markdown_normalizer.py` | Chuẩn hoá markdown LLM trả về cho UI. |
-| `tools/stock_tools.py` | Tool tra cứu giá cổ phiếu. |
-| `tools/fundamental_tools.py` | Tool tra cứu số liệu tài chính. |
-| `tools/system_tools.py` | Tool tra cứu trạng thái hệ thống/lakehouse. |
-| `tools/walkforward_tools.py` | Tool chạy walk-forward từ trong chat. |
-
-### 0.4.7. Các thư mục còn lại trong `backend/app/`
-
-| Thư mục | Tác dụng |
-|---|---|
-| `api/v1/endpoints/` | **Mỗi file = một nhóm endpoint API.** Xem `router.py` để biết prefix. |
-| `api/dependencies.py` | Dependency dùng chung (lấy DB session...). |
-| `api/v1/router.py` | **File gom tất cả route vào app.** Đọc file này để biết API nào tồn tại. |
-| `schemas/` | Model Pydantic mô tả dữ liệu vào/ra của API. |
-| `data_sources/` | **8 nhà cung cấp dữ liệu thật.** Xem `factory.py` để biết chọn nhà cung cấp nào. |
-| `database/models/` | Bảng MySQL (ORM). `prediction.py` = bảng dự báo. |
-| `database/repositories/` | Truy vấn DB theo từng bảng. |
-| `database/session.py` | Tạo kết nối MySQL. |
-| `features/` | Tính đặc trưng cho mô hình (giá, kỹ thuật, macro, target). |
-| `indicators/` | Chỉ báo kỹ thuật: SMA, EMA, RSI, MACD, Bollinger. |
-| `pipelines/` | Orchestrator + worker cho pipeline nền. |
-
-### 0.4.8. `backend/` — ngoài `app/`
-
-| Đường dẫn | Tác dụng |
-|---|---|
-| `tests/` | **603 test** trong 40 file. Chạy: `pytest tests -q`. Xem bảng ở `docs/HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md` §14.3. |
-| `scripts/` | **81 script vận hành/kiểm chứng.** Xem `backend/scripts/README.md`. |
-| `alembic/` | Migration cấu trúc DB (`versions/0002..0005`). |
-| `alembic.ini` | Cấu hình Alembic. |
-| `crontab` | Lịch cron cho container backend. |
-| `entrypoint.sh` | Script khởi động khi container chạy. |
-| `Dockerfile` | Đóng gói backend thành image. |
-| `requirements.txt` | Danh sách thư viện Python cần cài. |
-| `pyproject.toml` | Cấu hình ruff/black/pytest. |
-| `.env` / `.env.local` | Cấu hình thật của máy. **`.env.local` có mật khẩu — đừng commit.** |
-| `.env.local.example` | Mẫu cấu hình để người khác sao chép. |
-| `data/` | Dữ liệu cục bộ (chế độ `STORAGE_BACKEND=local`) + kết quả backtest. |
-| `docs/vn_quality_reports/` | Báo cáo chất lượng dữ liệu cho 53 mã Việt Nam. |
-| `logs/` | Log runtime. Xoá được, tự tạo lại. |
-| `daily_refresh.py` | Script làm mới hằng ngày. |
-| `migrate_to_minio.py` | Chuyển dữ liệu từ local sang MinIO. |
-
----
-
-## 0.5. Chi tiết: `frontend/src/` — giao diện web
-
-| Thư mục / file | Tác dụng | Mở khi nào |
+| Tầng | Câu hỏi mà tầng này trả lời | Mở tệp |
 |---|---|---|
-| `main.tsx` | Điểm gắn React vào DOM. | Không bao giờ, trừ khi lỗi khởi động. |
-| `App.tsx` | **Bộ khung app + định tuyến trang.** | Thêm trang mới. |
-| `api/client.ts` | Hàm `fetch` gọi API backend (có timeout 90s). | Lỗi gọi API. |
-| `api/*.ts` | Mỗi file = một nhóm API client (agent, stocks, forecasting, backtesting, quality...). | Thêm endpoint mới. |
-| `hooks/` | React hooks dùng chung (`useForecast`, `useBacktest`, `useMarket`, `useStocks`). | Tái sử dụng logic fetch. |
-| `pages/` | **Mỗi file = một trang.** `Dashboard`, `Forecasting`, `Backtesting`, `MarketData`, `AIAgent`, `SystemStatus`, `TechnicalAnalysis`. | Sửa nội dung trang. |
-| `components/layout/` | Khung trang: `Header`, `NavBar`, `MainLayout`. | Đổi menu/điều hướng. |
-| `components/dashboard/` | Thẻ Dashboard: metric, watchlist, dự báo, chất lượng dữ liệu. | Sửa trang chủ. |
-| `components/charts/` | **Các biểu đồ**: `CandlestickChart`, `ForecastChart`, `VerifiedForecastChart`, `EquityCurve`, `PriceChart`, `IndicatorChart`, `DashboardCharts`. | Thêm loại biểu đồ. |
-| `components/backtesting/` | `SingleSymbolBacktest`, `MultiSymbolWalkForward`. | Sửa trang backtest. |
-| `components/quality/` | `QualityGatePanel` — hiển thị 7 lần kiểm tra chất lượng. | Sửa hiển thị quality gate. |
-| `components/agent/` | Khung chat AI: `ChatBox`, `ChatMessage`, `Markdown`, `ToolCallDisplay`. | Sửa giao diện chat. |
-| `components/common/` | Thành phần dùng chung: `EmptyState`, `ErrorState`, `Loading`, `PageTitle`, `Explainer`, bộ chọn khoảng thời gian. | Thêm UI tái sử dụng. |
-| `components/ui/` | Nút, thẻ, input, select, badge, skeleton... (phong cách chung). | Chuẩn hoá giao diện. |
-| `components/market/` | Chuyển đổi khoảng thời gian. | — |
-| `lib/i18n.tsx` | Hệ thống đa ngôn ngữ (Việt/Anh). | Thêm chuỗi dịch. |
-| `lib/utils.ts` | Hàm tiện ích chung (merge class CSS...). | — |
-| `types/` | Kiểu TypeScript cho dữ liệu API. | Thêm trường mới. |
-| `utils/format.ts` | Định dạng số, ngày, tiền tệ. | — |
-| `utils/resample.ts` | Gom nến theo khoảng thời gian. | — |
-| `utils/constants.ts` | Hằng số dùng chung. | — |
+| **Bronze** — bản ghi từ nguồn | Nguồn đã gửi giá nào cho mã này? Dữ liệu đi qua kiểm tra đầu vào rồi được ghi để có thể đối chiếu. | [bronze.py](../backend/app/lakehouse/bronze.py) |
+| **Silver** — dữ liệu đã chuẩn hóa | Các bản ghi nào thuộc cùng một phiên? Tầng này xử lý trùng lặp và chuẩn hóa dữ liệu để so sánh theo thời gian. | [silver.py](../backend/app/lakehouse/silver.py) |
+| **Gold** — dữ liệu sẵn cho phân tích | Từ chuỗi giá đã làm sạch, có thể tính thêm mức thay đổi và các đại lượng phục vụ phân tích nào? | [gold.py](../backend/app/lakehouse/gold.py), [features/](../backend/app/features/) |
 
----
+**Pandas** xử lý các bảng trong Python. **Parquet** là định dạng tệp để lưu bảng theo cột. **MinIO** là dịch vụ giữ các tệp đó. Muốn biết một lần chạy dùng MinIO hay ổ đĩa cục bộ, xem [storage_factory.py](../backend/app/lakehouse/storage_factory.py) cùng cấu hình khởi động. Với MinIO chạy trong Docker, mục `volumes` của dịch vụ trong Compose cho biết nơi gắn dữ liệu. Thư mục [minio/](../minio/) chứa tệp để đóng gói dịch vụ.
 
-## 0.6. Chi tiết: `docs/` — tài liệu
+**Đi từ công thức đến bảng nhiều mã.** Thư mục [indicators/](../backend/app/indicators/) chứa các phép tính trên chuỗi giá của một mã. [feature_engineering.py](../backend/app/features/feature_engineering.py) tổ chức việc tạo các cột dùng cho phân tích. [universe_snapshot.py](../backend/app/features/universe_snapshot.py) tập hợp nhiều mã thành bảng theo phiên và lưu lại. Bảng theo phiên này cấp dữ liệu cho trang Lọc cổ phiếu. Khi cần xem ai kích hoạt việc xây lại Silver và Gold, mở [pipelines/worker.py](../backend/app/pipelines/worker.py).
 
-| File | Nội dung | Dành cho |
+<a id="mysql"></a>
+
+## 4. MySQL, SQLAlchemy và Alembic lưu lịch sử nghiệp vụ
+
+Khi người dùng hỏi “trước phiên đó hệ thống đã dự báo bao nhiêu?”, giá thực tế và giá dự báo là hai thông tin riêng. Kho Gold cung cấp dữ liệu thị trường đã xử lý. MySQL giữ các bản ghi nghiệp vụ như lần chạy, dự báo đã lưu và lịch sử hội thoại.
+
+| Đường dẫn | Cách đọc |
+|---|---|
+| [database/models/](../backend/app/database/models/) | **SQLAlchemy** ánh xạ bảng và cột trong cơ sở dữ liệu sang mã Python. Ví dụ, [prediction.py](../backend/app/database/models/prediction.py) mô tả bản ghi dự báo. Từ `model` ở thư mục này mang nghĩa *mô tả dữ liệu*. |
+| [database/repositories/](../backend/app/database/repositories/) | Tìm ở đây khi muốn biết chương trình ghi, tìm lại hoặc cập nhật bản ghi như thế nào. Ví dụ, [conversation_repository.py](../backend/app/database/repositories/conversation_repository.py) thao tác với lịch sử chat. |
+| [alembic/versions/](../backend/alembic/versions/) | **Alembic** quản lý các lần thay đổi cấu trúc cơ sở dữ liệu, chẳng hạn thêm cột để phiên bản mới của ứng dụng có thể đọc và ghi. |
+| [services/global_publication.py](../backend/app/services/global_publication.py) | Trường hợp cụ thể của Global LSTM. Tìm `global_lstm_forecasts` để xem bảng công bố, `run_daily` để xem cách công bố, `score_due` để xem lúc nào có thể bổ sung giá đóng cửa thực tế. |
+
+<a id="phan-tich"></a>
+
+## 5. Python dùng dữ liệu cho dự báo và mô phỏng
+
+Ở phần này, *mô hình* là một chương trình học từ dữ liệu lịch sử để tính giá ước lượng. Có ba câu hỏi nghiệp vụ dẫn đến ba nhóm tệp khác nhau.
+
+| Câu hỏi người dùng | Điểm vào | Đọc tiếp để hiểu cách làm |
 |---|---|---|
-| `HUONG_DAN_NGUOI_MOI.md` | **Bắt đầu từ đây nếu chưa biết chứng khoán lẫn công nghệ.** Giải thích nghiệp vụ (cổ phiếu, OHLCV, backtest, walk-forward), luồng dữ liệu, quan hệ giữa các thành phần, ví dụ và use case. | Người mới |
-| `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md` | **Tài liệu luận văn chính** (~4.696 dòng). Toàn bộ kiến trúc, số đo, sẵn sàng bảo vệ. | Bảo vệ đồ án |
-| `SO_DO_MINH_HOA.md` | Sơ đồ minh hoạ bằng ASCII từng phần hệ thống. | Bảo vệ đồ án |
-| `CODE_EXPLAINED_FOR_BEGINNER.md` | Giải thích từng đoạn code (dành cho người đã biết Python). | Đọc code lần đầu |
-| `NGHIEN_CUU_DA_MA_WALK_FORWARD.md` | Nghiên cứu chi tiết về walk-forward. | Bảo vệ phần backtest |
-| `QA_KIEM_THU_CHUYEN_SAU.md` | Nhật ký QA từng lần sửa lỗi (triệu chứng → nguyên nhân → fix → bằng chứng). | Điều tra lỗi |
-| `data_verification.md` | **Bằng chứng dữ liệu thật**: đối chiếu từng tầng, ảnh chụp màn hình, số đo. | Chứng minh không fake data |
-| `lakehouse.md` | Cách tầng Bronze/Silver/Gold hoạt động. | Hiểu dữ liệu |
-| `data_sources.md` | Từng nhà cung cấp dữ liệu, ưu/nhược điểm. | Hiểu nguồn dữ liệu |
-| `architecture.md` | Kiến trúc tổng thể. | Hiểu hệ thống |
-| `tech_stack_matrix.md` | Bảng công nghệ dùng ở đâu. | Bảo vệ đồ án |
-| `ai_agent.md` | Cách trợ lý AI hoạt động, tool registry. | Hiểu AI agent |
-| `database.md` | Cấu trúc DB, các bảng. | Hiểu DB |
-| `daily-ingest-setup.md` | Cài lịch ingest hằng ngày. | Vận hành |
-| `CI.md` | Định nghĩa CI. | Vận hành |
-| `OPERATIONS_RAM.md` | Quản lý RAM (Windows không có pagefile). | Khi máy chậm |
-| `exports/` | Mẫu CSV dữ liệu Gold thật (AAPL/JPM/NVDA). | Minh hoạ dữ liệu |
-| `notebooks/` | Notebook demo lakehouse. | Thử nhanh |
+| “Nếu chạy thử dự báo cho AAPL thì được kết quả gì?” | [services/forecasting_service.py](../backend/app/services/forecasting_service.py) | [trainer.py](../backend/app/forecasting/trainer.py) điều phối huấn luyện, [model_registry.py](../backend/app/forecasting/model_registry.py) quản lý mô hình đã lưu, [predictor.py](../backend/app/forecasting/predictor.py) dùng mô hình để tính dự báo. Có thể mở một cách tính cụ thể như [hồi quy tuyến tính với scikit-learn](../backend/app/forecasting/linear_regression.py), [ARIMA với statsmodels](../backend/app/forecasting/arima.py) hoặc [LSTM với PyTorch](../backend/app/forecasting/lstm.py). |
+| “Dự báo đã công bố cho nhiều mã khớp với thực tế đến đâu?” | [global_lstm.py](../backend/app/forecasting/global_lstm.py) → [global_publication.py](../backend/app/services/global_publication.py) | Global LSTM học từ chuỗi giá của nhiều mã trong cùng một mô hình. Sau khi công bố và có giá thực tế đủ điều kiện, [global_screen.py](../backend/app/services/global_screen.py) đọc các bản ghi để so sánh. [GlobalForecasts.tsx](../frontend/src/pages/GlobalForecasts.tsx) hiển thị kết quả theo kỳ hạn đã chọn. |
+| “Nếu áp dụng quy tắc mua bán lên dữ liệu lịch sử, số vốn sẽ thay đổi thế nào?” | [services/backtest_service.py](../backend/app/services/backtest_service.py) | [strategies/](../backend/app/backtesting/strategies/) đặt quy tắc mua bán. [engine.py](../backend/app/backtesting/engine.py) chạy qua lịch sử, [simulator.py](../backend/app/backtesting/simulator.py) mô phỏng giao dịch, [metrics.py](../backend/app/backtesting/metrics.py) tính kết quả. [walk_forward.py](../backend/app/backtesting/walk_forward.py) kiểm thử lần lượt trên các khoảng thời gian sau giai đoạn dùng để chọn chiến lược. |
 
----
+Ví dụ, nếu muốn giải thích dòng **“Chưa có giá đóng cửa”**, hãy đi theo hàng thứ hai. Một dự báo có thể đã được lưu trước khi có giá thực tế để đối chiếu. Muốn biết tại sao *một mã cụ thể* còn trống, cần xem ngày đích, giá của phiên đó và điều kiện trong `score_due`.
 
-## 0.7. Chi tiết: `scripts/` — công cụ bảo trì
+<a id="api"></a>
 
-| Thư mục / file | Tác dụng |
+## 6. FastAPI nối các chức năng Python với web
+
+**API** là giao diện để hai chương trình trao đổi yêu cầu và kết quả. Trong Anchor, một địa chỉ như `GET /api/v1/stocks/symbols` yêu cầu backend trả danh sách mã. `GET` là thao tác đọc. Địa chỉ đó nằm trên web, còn tệp xử lý nằm trong thư mục Python.
+
+1. [app/main.py](../backend/app/main.py) khởi tạo ứng dụng. [api/v1/router.py](../backend/app/api/v1/router.py) ghép các nhóm địa chỉ, chẳng hạn nhóm `stocks` và nhóm `agent`.
+2. Trong [api/v1/endpoints/](../backend/app/api/v1/endpoints/), mỗi tệp nhận yêu cầu của một nhóm tính năng. Ví dụ, tìm `get_symbols` trong [stocks.py](../backend/app/api/v1/endpoints/stocks.py). Dòng `@router.get(...)` phía trên hàm cho biết yêu cầu nào sẽ chạy hàm đó.
+3. [schemas/](../backend/app/schemas/) dùng Pydantic để mô tả các trường dữ liệu vào và ra. [services/](../backend/app/services/) tổ chức phần xử lý, chẳng hạn lấy lịch sử giá, chạy mô hình hoặc truy vấn kết quả đã công bố. Khi đọc thấy `from app.services ...`, tìm tiếp trong `backend/app/services/`.
+
+<a id="giao-dien"></a>
+
+## 7. React và TypeScript biến kết quả API thành màn hình
+
+[Vite](../frontend/vite.config.ts) phục vụ ứng dụng trong lúc phát triển và đóng gói web. [main.tsx](../frontend/src/main.tsx) gắn ứng dụng React vào trang. [App.tsx](../frontend/src/App.tsx) nối địa chỉ người dùng mở với màn hình tương ứng, ví dụ `/screener` mở trang Lọc cổ phiếu.
+
+| Thư mục trong frontend | Khi nào mở |
 |---|---|
-| `scripts/docs/remove_emoji.py` | Xoá emoji khỏi `docs/`, giữ khung ASCII thẳng. |
-| `scripts/docs/align_ascii_diagrams.py` | Căn lại các hàng trong khung ASCII. |
-| `scripts/docs/check_ascii_diagrams.py` | Báo cáo hàng lệch khung (chạy sau khi vẽ sơ đồ). |
-| `scripts/docs/fix_mojibake.py` | Khôi phục file tiếng Việt bị lỗi mã hoá. |
-| `scripts/system/check-running.ps1` | Xem process nào đang chạy (uvicorn, vite) và cổng nào đang mở. |
-| `scripts/system/flush_standby_cache.py` | Đẩy cache RAM xuống standby list (cần Admin). |
-| `scripts/system/purge_standby_list.py` | Xoá hẳn standby list khỏi RAM (cần Admin). |
+| [pages/](../frontend/src/pages/) | Tìm **màn hình hoàn chỉnh**. Chẳng hạn [MarketData.tsx](../frontend/src/pages/MarketData.tsx) cho Lịch sử giá, [Forecasting.tsx](../frontend/src/pages/Forecasting.tsx) cho Dự báo. |
+| [components/](../frontend/src/components/) | Tìm **một phần của màn hình**. Ví dụ, [charts/](../frontend/src/components/charts/) chứa biểu đồ và [layout/](../frontend/src/components/layout/) chứa thanh điều hướng, khung trang. Giao diện dùng Tailwind CSS và các kiểu dùng chung trong [index.css](../frontend/src/index.css). |
+| [api/](../frontend/src/api/) và [hooks/](../frontend/src/hooks/) | Tìm chỗ lấy dữ liệu. [client.ts](../frontend/src/api/client.ts) cấu hình Axios để gửi yêu cầu tới `/api/v1`. Các hàm React gọi là *hook* giúp dùng lại xử lý giữa các màn hình. Khi gặp `useQuery`, đó là TanStack Query quản lý việc tải dữ liệu và dùng lại kết quả theo khóa truy vấn. |
+| [types/](../frontend/src/types/), [lib/](../frontend/src/lib/) và [utils/](../frontend/src/utils/) | `types` mô tả hình dạng dữ liệu cho TypeScript. `lib` có logic dùng trên web như lọc mã và đổi ngôn ngữ. `utils` có các hàm nhỏ như [định dạng giá và tiền tệ](../frontend/src/utils/format.ts). |
 
----
+<a id="loc-co-phieu"></a>
 
-## 0.8. Bảng tra nhanh: "Tôi muốn sửa X — mở file nào?"
+### Lần theo một thao tác thật ở trang Lọc cổ phiếu
 
-| Tôi muốn... | Mở file |
+| Thứ tự mở | Tìm gì trong tệp? | Điều bạn có thể tự kiểm tra |
+|---|---|---|
+| 1. [StockScreener.tsx](../frontend/src/pages/StockScreener.tsx) | Tìm `fetchSymbols` và `/global-forecasts/context`. | Trang lấy **danh mục mã** và **bảng giá theo phiên** qua hai yêu cầu riêng. Đổi ngày làm thay đổi bảng giá cần đọc. Khi gặp đường dẫn như `@/api/stocks`, dấu `@/` tương ứng với `frontend/src/`. |
+| 2. [global_forecasts.py](../backend/app/api/v1/endpoints/global_forecasts.py) | Tìm `@router.get("/context")` và hàm `context`. | Đây là nơi FastAPI nhận yêu cầu lấy bảng theo phiên rồi gọi `gold_screen`. |
+| 3. [global_screen.py](../backend/app/services/global_screen.py) | Tìm định nghĩa `gold_screen`. | Hàm đọc bảng Gold đã lưu, trả về ngày, số bản ghi phù hợp (`count`) và các hàng gửi về web (`rows`). Nhờ tách hai trường này, web biết khi nào mới tải được một phần. |
+| 4. [stockScreen.ts](../frontend/src/lib/stockScreen.ts) | Tìm `sessionRows` và `filterObservations`. | Khi nhận đủ các hàng hợp lệ của một phiên và khớp với danh mục, web thêm hàng có `close: null` cho mã thiếu giá. `null` nghĩa là chưa có giá. Sau bước lọc và sắp xếp, trang chỉ hiển thị các hàng thuộc trang đang xem. |
+
+Vì vậy, khi đọc bảng, hãy tách **số mã trong danh mục**, **số mã có giá của phiên đã chọn** và **số dòng đang hiện sau khi lọc, phân trang**. Có thể kiểm tra bước nào làm con số thay đổi bằng cách theo dõi lần lượt `count`, `rows`, rồi kết quả của `filterObservations`. Riêng nguyên nhân một mã thiếu giá cần truy về [luồng thu thập](#thu-thap).
+
+<a id="agent"></a>
+
+## 8. Trợ lý AI dùng Gemini, công cụ Python và bộ nhớ hội thoại
+
+Lấy ví dụ người dùng hỏi **“Giá AAPL hôm qua?”**, rồi hỏi **“Còn 4 ngày trước?”**. Để trả lời lượt sau, hệ thống cần biết đang nói về mã nào, hiểu ngày cần tra và lấy được giá đúng phiên.
+
+| Phần việc | Công nghệ và tệp nên mở |
 |---|---|
-| Thêm/sửa một API endpoint | `backend/app/api/v1/endpoints/<nhóm>.py` |
-| Biết tất cả route đang có | `backend/app/api/v1/router.py` |
-| Sửa cách tính chỉ báo | `backend/app/indicators/` |
-| Sửa mô hình dự báo | `backend/app/forecasting/<model>.py` |
-| Sửa logic khớp lệnh backtest | `backend/app/backtesting/simulator.py` |
-| Sửa cách tính lợi nhuận | `backend/app/backtesting/metrics.py` |
-| Sửa cách rửa dữ liệu | `backend/app/lakehouse/silver.py` |
-| Sửa cách tính đặc trưng | `backend/app/features/` |
-| Thêm nhà cung cấp dữ liệu | `backend/app/data_sources/` + `factory.py` |
-| Sửa giao diện trang chủ | `frontend/src/pages/Dashboard.tsx` |
-| Thêm trang mới | `frontend/src/pages/` + `frontend/src/App.tsx` |
-| Sửa cách gọi API từ web | `frontend/src/api/client.ts` |
-| Thêm tool cho trợ lý AI | `backend/app/agent/tools/` + `tool_registry.py` |
-| Sửa đường dẫn dữ liệu | `backend/app/lakehouse/storage_factory.py` |
-| Đổi cấu hình | `backend/.env.local` (máy) hoặc `backend/.env.local.example` (mẫu) |
-| Thêm bước kiểm tra chất lượng | `backend/app/core/quality_gate.py` |
-| Viết test | `backend/tests/test_<tên>.py` |
-| Chạy pipeline nền | `backend/app/services/auto_refresh.py` + `backend/crontab` |
+| Nhận câu hỏi | [ChatBox.tsx](../frontend/src/components/agent/ChatBox.tsx) gọi [api/agent.ts](../frontend/src/api/agent.ts). Hàm `sendChat` dùng `fetch` để đọc phản hồi theo dòng từ `POST /api/v1/agent/chat/stream`. [Endpoint Python](../backend/app/api/v1/endpoints/agent.py) chuyển yêu cầu tới [agent_service.py](../backend/app/services/agent_service.py). |
+| Nhớ lượt trước | [memory.py](../backend/app/agent/memory.py) đọc ngữ cảnh theo cuộc trò chuyện. [conversation_repository.py](../backend/app/database/repositories/conversation_repository.py) đọc và ghi lịch sử trong MySQL khi có kết nối. Redis có thể làm bộ nhớ đệm để lấy ngữ cảnh nhanh hơn khi được cấu hình. |
+| Học từ lời sửa | [learning.py](../backend/app/agent/learning.py) nhận cách hỏi bạn vừa sửa, kiểm tra kết quả tra cứu và tạo mẫu dùng lại trong chat mới. Đọc [ví dụ](ai_agent.md#học-từ-lời-sửa-trong-chat) rồi xem [kiểm thử](../backend/tests/test_agent_learning.py) để biết cách thay mã và ngày. |
+| Đánh giá câu trả lời | [AnswerFeedback.tsx](../frontend/src/components/agent/AnswerFeedback.tsx) hiển thị 👍 và 👎. [conversation_repository.py](../backend/app/database/repositories/conversation_repository.py) lưu lựa chọn vào MySQL. [Airflow](../orchestration/dags/lakehouse_daily.py) chạy [agent_quality.py](../backend/scripts/agent_quality.py) để nhóm phản hồi và kiểm tra hằng ngày. Xem [cách đọc báo cáo](ai_agent.md#phản-hồi-và-kiểm-tra-hằng-ngày). |
+| Hiểu ý và chọn công cụ | [agent.py](../backend/app/agent/agent.py) có điểm vào `reply`. [orchestration.py](../backend/app/agent/orchestration.py) điều phối nhánh Gemini. **Function calling** nghĩa là mô hình yêu cầu gọi một hàm có tên và tham số. Python tra [tool_registry.py](../backend/app/agent/tool_registry.py) để thực thi hàm tương ứng trong [tools/](../backend/app/agent/tools/). |
+| Tra số liệu hay tra văn bản | Với câu hỏi giá, công cụ lấy dữ liệu có cấu trúc như mã, ngày và giá. Khi câu hỏi cần tài liệu, [retrieval.py](../backend/app/agent/retrieval.py) kết hợp tìm từ khóa bằng SQLite FTS5 với tìm đoạn gần nhau theo véc-tơ bằng sqlite-vec. Đây là phần tìm kiếm kết hợp của **RAG**, tức tra cứu tài liệu liên quan để làm căn cứ cho câu trả lời. |
+| Tìm theo nghĩa | [semantic.py](../backend/app/agent/semantic.py) dùng mô hình E5 để biến câu thành dãy số. Hai câu gần nghĩa thường có dãy số gần nhau. [Script cài đặt](../backend/scripts/setup_agent_embeddings.py) tải mô hình về máy một lần. |
+| Kiểm tra và diễn đạt | [evidence.py](../backend/app/agent/evidence.py) kiểm tra kết quả công cụ. [review.py](../backend/app/agent/review.py) giới hạn việc thử nguồn khác khi thiếu dữ liệu. [llm_client.py](../backend/app/agent/llm_client.py) gọi Gemini API khi đủ điều kiện. Chế độ `local` của Agent dùng quy tắc và mẫu trả lời trong Python. |
+| Đo hiệu quả | [usage.py](../backend/app/agent/usage.py) đếm token từng lượt. [benchmark_agent.py](../backend/scripts/benchmark_agent.py) đo việc chọn công cụ và tìm tài liệu. Xem [hướng dẫn đọc kết quả](ai_agent.md) và [kiểm thử](../backend/tests/test_agent_upgrade.py). |
+| Đo chất lượng | [evaluate_agent.py](../backend/scripts/evaluate_agent.py) chạy bộ câu hỏi đánh giá riêng. Có thể đọc tệp này để biết kết quả nào được coi là đạt cho từng trường hợp. |
+| Giải nghĩa trong đồ án | [domain.py](../backend/app/agent/domain.py) chứa nội dung giải thích. [finance_guide.py](../backend/app/agent/finance_guide.py) tìm thuật ngữ. [intent.py](../backend/app/agent/intent.py) so câu hỏi với ví dụ gần nghĩa khi chưa rõ chủ đề. |
+| Hỏi tiếp sau mô phỏng | Trong [backtest_context.py](../backend/app/agent/backtest_context.py), đọc lần lượt `snapshot` để kiểm tra kết quả, `recent_run` để tìm đúng lượt và `review` để giải thích số liệu. [simulation.py](../backend/app/agent/simulation.py) xử lý yêu cầu thay đổi mã, vốn và chiến lược. |
+| Tự kiểm tra | [Kiểm thử nhiều lượt](../backend/tests/test_agent_context_upgrade.py) minh họa cách dùng cơ sở dữ liệu tạm. [audit_agent.py](../backend/scripts/audit_agent.py) chấm [40 câu thử thách](../backend/tests/fixtures/agent_challenge_v1.json) với dữ liệu giả lập. |
 
----
+<a id="kiem-thu"></a>
 
-## 0.9. Quy tắc "đừng xoá"
+## 9. Kiểm thử, vận hành và tài liệu học
 
-| Đường dẫn | Lý do |
+| Bạn cần làm gì? | Nơi bắt đầu |
 |---|---|
-| `minio_data/` | Dữ liệu lịch sử giá **thật**. Xoá = mất toàn bộ lakehouse. |
-| `backend/.env.local` | Cấu hình thật của máy (cổng relay, storage backend). |
-| `backend/data/models/` | **Model đã huấn luyện** (1.025 model: 1.003 linear_regression, 16 arima, 6 lstm). Model registry đọc từ đây, KHÔNG có trong MinIO. **Đừng xoá.** |
-| `backend/data/backtests/` | Kết quả backtest đã chạy. Đừng xoá nếu còn trích dẫn. |
-| `backend/data/sample/` | Mẫu dữ liệu để test khi không có mạng. |
-| `backend/docs/vn_quality_reports/` | 53 báo cáo chất lượng dữ liệu Việt Nam, tài liệu có trích dẫn. |
-| `backend/tests/_system_audit.py` | `presentation.md` có trích dẫn. |
-| `backend/tests/_build_health_md.py` | Sinh báo cáo `system_health.md` cho `_system_audit.py` (file sinh ra, không commit). |
-| `backend/app/lakehouse/spark_session.py` | Đường dẫn dự phòng (tắt mặc định), xoá thì mất tính năng. |
+| Xem một tính năng phải xử lý những tình huống nào | [backend/tests/](../backend/tests/) cho Python, [frontend/tests/](../frontend/tests/) cho web. Tìm tên tính năng trong tên tệp, đọc dữ liệu đầu vào rồi xem kết quả mà phép kiểm tra yêu cầu. |
+| Biết GitHub tự chạy kiểm tra nào khi mã nguồn thay đổi | [.github/workflows/checks.yml](../.github/workflows/checks.yml). Đây là cấu hình kiểm tra mã. Lịch xử lý dữ liệu của hệ thống chạy trên máy nằm ở [DAG Airflow](../orchestration/dags/lakehouse_daily.py). |
+| Học cách đọc hàm, biến và lời gọi giữa các tệp | [Giải thích mã cho người mới](./CODE_EXPLAINED_FOR_BEGINNER.md). Muốn tra một thuật ngữ chứng khoán đang thấy trên màn hình, mở [Hướng dẫn người mới](./HUONG_DAN_NGUOI_MOI.md). |
+| Tìm ví dụ để trình bày đồ án | [docs/notebooks/](./notebooks/) có bài thực hành kho dữ liệu. [docs/audits/](./audits/) lưu bằng chứng theo từng đợt kiểm tra. [KHOA_LUAN/](../KHOA_LUAN/) và [powerpoint/](../powerpoint/) chứa tài liệu viết và trình bày. |
+| Tra sâu hơn theo công nghệ | [Kho dữ liệu](./lakehouse.md) · [Cơ sở dữ liệu](./database.md) · [Trợ lý AI](./ai_agent.md) · [Bảng công nghệ](./tech_stack_matrix.md) · [Mục lục tài liệu](./README.md) |
 
-## 0.10. Quy tắc "được xoá"
-
-| Đường dẫn | Lý do |
-|---|---|
-| `backend/logs/*` (trừ `.gitkeep`) | Log runtime, tự tạo lại. Đã dọn 346 file / 42 MB ngày 16/11/2026. |
-| `backend/data/*.log`, `*.err` | Log cũ nằm nhầm trong thư mục dữ liệu. |
-| `*.log`, `*.err`, `*.out` ở gốc repo/backend/frontend | Log dev cũ. |
-| `frontend/dist/` | Kết quả build, `npm run build` tạo lại. |
-| `__pycache__/`, `.pytest_cache/` | Cache Python. |
-| `scripts/__pycache__/` | Cache Python (chứa cả `.pyc` của script cũ). |
-| `.sentry-native/` | File tạm của Sentry CLI. |
-| `backend/tests/_av_test*.json`, `_fh_*.json` | Kết quả probe API tạm (lỗi API key) — dữ liệu rác. |
-| `backend/data/gold_features/`, `backend/data/quality/` | Thư mục rỗng, không code nào tham chiếu. |
-| `backend/data/bronze/`, `backend/data/silver/`, `backend/data/gold/` | Bản sao cục bộ — đã xoá 16/11/2026 (9,03 GB). Dữ liệu vẫn đầy đủ trong MinIO. |
-| `backend/data/models/*/YEAR=*/` | Rác tạo nhầm — 9.532 thư mục chứa 326.347 thư mục con rỗng, 0 byte. Không code nào tham chiếu. |
-| `backend/data/_tmpmulti.py` | Script in thử JSON, không dùng lại. |
-
-> **Lưu ý:** mọi thư mục bị xoá đều đã được kiểm tra bằng `git check-ignore` hoặc
-> `grep` để xác nhận không có code/tài liệu nào tham chiếu tới.
-
-### 0.10.1. Một điểm nghẽn đã tìm ra và sửa (đo ngày 16/11/2026)
-
-`pytest tests/test_no_missing_imports.py` mất **127 giây**. Nguyên nhân: file test
-dùng `Path.rglob("*.py")` trên toàn bộ `backend/`, mà `rglob` **vẫn đi vào**
-thư mục `backend/data/` (bản sao cục bộ của lakehouse — hàng trăm nghìn file
-Parquet) rồi mới lọc kết quả.
-
-Đã sửa bằng `os.walk` (cắt tỉa thư mục con ngay trong `dirnames`, không bao giờ
-bước vào). Kết quả: **127,5 s → 2,6 s** (nhanh gấp 48 lần), 285 test, 0 failure.
-
-Cái được sửa không chỉ là tốc độ: trước đây **số test phụ thuộc vào việc máy còn
-bao nhiêu file dữ liệu trên đĩa**, nên hai máy khác nhau ra số test khác nhau.
-Sau khi sửa, con số này ổn định và tái lập được.
-
-Ngoài ra: `git config core.autocrlf` chuyển từ `true` → `input`, khớp với
-`.gitattributes` (`*.py text eol=lf`) — hết cảnh báo "CRLF will be replaced by LF"
-khi git so sánh file.
-
----
-
-## 0.11. Lệnh kiểm tra nhanh
-
-```powershell
-# Chạy hết test
-cd backend; .\.venv\Scripts\python.exe -m pytest tests -q
-
-# Kiểm tra dữ liệu thật
-cd backend
-.\.venv\Scripts\python.exe tests\verify_real_data.py
-.\.venv\Scripts\python.exe scripts\check_layer_divergence.py
-
-# Chạy quality gate
-curl http://127.0.0.1:8000/api/v1/quality/gate
-
-# Xem API nào đang có
-curl http://127.0.0.1:8000/openapi.json
-
-# Quét dữ liệu giả (phải ra 0 kết quả)
-rg -n "random\.(uniform|randint|choice)|np\.random\.(rand|normal|uniform)" backend/app
-rg -n "mock|fake|dummy|synthetic|Math\.random" frontend/src
-```
-
----
-
-## 0.12. Bảng thay đổi tài liệu này
-
-| Ngày | Thay đổi |
-|---|---|
-| 16/11/2026 | Tạo file lần đầu. Đồng thời dọn dẹp: 346 file log (42 MB), 9 file probe JSON, 2 thư mục rỗng, `.sentry-native`, `__pycache__`; tổ chức lại `scripts/` thành `docs/` và `system/`; sửa điểm nghẽn quét file trong `test_no_missing_imports.py` (127 s → 2,6 s); sửa 3 link chết trong `README.md` và 2 link chết trong `docs/`; đồng bộ `Makefile` với việc Kafka/Iceberg đã bị gỡ. |
-| 16/11/2026 (lần 2) | Xoá bản sao cục bộ `backend/data/{bronze,silver,gold}` (**9,03 GB**) và 326k thư mục rỗng `models/*/YEAR=*/`; giữ lại 1.025 model đã huấn luyện (đã backup ra `D:\School\kltn\stock-lakehouse-models-backup`). Rebuild Silver/Gold cho `BTC-USD`/`ETH-USD` — `layer_agreement` trở lại `passed` (1.002 mã). |
+Khi tìm mã để sửa, ưu tiên `backend/app/` hoặc `frontend/src/`. Các thư mục như `.venv/` và `node_modules/` chứa thư viện đã cài, còn `frontend/dist/` là kết quả đóng gói giao diện. Nếu muốn đổi cách hiển thị một giá tiền, sửa ở `frontend/src/` để những lần đóng gói sau dùng được thay đổi đó.

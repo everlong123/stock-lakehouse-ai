@@ -7,6 +7,8 @@ python-dotenv>=1.0.0
 # SQLAlchemy, Alembic và PyMySQL phục vụ truy vấn và quản lý lược đồ MySQL.
 sqlalchemy>=2.0.0
 sqlite-vec==0.1.6
+onnxruntime>=1.20,<2
+tokenizers==0.21.4
 redis>=5.2,<7
 alembic>=1.13.0
 pymysql>=1.1.0

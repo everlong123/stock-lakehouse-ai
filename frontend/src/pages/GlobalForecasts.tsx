@@ -9,18 +9,21 @@ import { currencyForSymbol, formatNumber, formatPercent } from "@/utils/format";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { MIN_FORECAST_DATES, showForecastRate } from "@/utils/forecastComparison";
 
 // Kiểu Row mô tả dữ liệu có các trường như symbol, market, origin. TypeScript dùng mô tả này để kiểm
 // tra cách truyền và đọc dữ liệu.
 type Row = {
   symbol: string; market: string; origin: string; target: string; reference_close: number;
   p_up: number; return_pct: number; price: number; actual_close: number | null;
+  p10?: number; p90?: number;
   target_closed?: boolean | null; published_at: string; model_version: string;
 };
 // Kiểu Ledger mô tả dữ liệu có các trường như rows, count, summary. TypeScript dùng mô tả này để kiểm
 // tra cách truyền và đọc dữ liệu.
 type Ledger = {
   rows: Row[]; count: number;
+  interval?: { verified: number; target_dates: number; hits: number; coverage: number | null; mean_width_pct: number | null } | null;
   summary?: { verified: number; target_dates: number; mae_pct: number | null; baseline_mae_pct: number | null };
 };
 
@@ -52,6 +55,7 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
   // được giữ.
   const count = result.data?.count ?? 0;
   const summary = result.data?.summary;
+  const interval = result.data?.interval;
   const headers = [
     vi ? "Mã" : "Symbol",
     ...(expanded ? (vi ? ["Thị trường", "Ngày lấy giá gốc"] : ["Market", "Origin"]) : []),
@@ -61,6 +65,7 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
     verification ? (vi ? "Giá thật" : "Actual") : (vi ? "Thay đổi dự báo" : "Forecast return"),
     ...(expanded && verification ? (vi ? ["Sai số tuyệt đối", "Sai số giữ nguyên giá"] : ["Absolute error", "Baseline error"]) : []),
     ...(expanded && !verification ? [vi ? "Xác suất tăng trên 0,5%" : "P(gain > 0.5%)"] : []),
+    ...(expanded ? [vi ? "Khoảng giá P10–P90" : "P10–P90 price range"] : []),
     ...(expanded ? [vi ? "Công bố (UTC)" : "Publication (UTC)"] : []),
   ];
   return <section className="space-y-4">
@@ -99,15 +104,27 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
       : <>
         {verification && summary && <div className="space-y-2 rounded border border-hairline bg-surface-2 p-4 text-small">
       <h2 className="section-title">{summary.verified}/{count} {vi ? "dự báo đã đối chiếu" : "verified forecasts"}</h2>
-          <p className="text-muted">{summary.target_dates < 2
+          <p className="text-muted">{!showForecastRate(summary.target_dates)
             ? (vi ? "Chưa đủ ngày đối chiếu để đánh giá độ ổn định." : "Too few target dates to assess stability.")
             : (vi ? "Sai số được tính trên cùng các dự báo đã có giá thật, kể cả ở các trang sau." : "Both methods use all matched observations across filtered pages with equal weight.")}</p>
       {summary.verified > 0 && <Details title={vi ? "Sai số trung bình theo mức thay đổi giá" : "Mean absolute return error"}>
         <p className="text-small">{vi ? "Số ngày đã đối chiếu" : "Verified dates"} · {summary.target_dates}</p>
         <p className="text-small">Global LSTM · {formatNumber(summary.mae_pct, 3)} {vi ? "điểm phần trăm" : "percentage points"}</p>
         <p className="text-small">{vi ? "Giữ nguyên giá" : "Unchanged price"} · {formatNumber(summary.baseline_mae_pct, 3)} {vi ? "điểm phần trăm" : "percentage points"}</p>
+        {showForecastRate(summary.target_dates) && summary.mae_pct != null && summary.baseline_mae_pct != null && summary.baseline_mae_pct > 0 &&
+          <p>{vi ? "Cải thiện MAE so với giữ nguyên giá" : "MAE improvement vs unchanged price"} · {formatPercent(1 - summary.mae_pct / summary.baseline_mae_pct)}</p>}
       </Details>}
+      {interval && interval.verified > 0 && <div className="border-t border-hairline pt-3">
+        <p className="font-medium">{vi ? "Giá thật trong khoảng P10–P90" : "Closes inside P10–P90"} · {interval.hits}/{interval.verified}
+          {showForecastRate(interval.target_dates) && interval.coverage != null && ` (${formatPercent(interval.coverage)})`}</p>
+        <p className="text-muted">{vi
+          ? `${interval.target_dates} ngày đích · Độ rộng trung bình bằng ${formatNumber(interval.mean_width_pct, 2)}% giá gốc. Mục tiêu bao phủ là 80%. Tỷ lệ thực tế được hiển thị từ ${MIN_FORECAST_DATES} ngày.`
+          : `${interval.target_dates} target dates · Mean width is ${formatNumber(interval.mean_width_pct, 2)}% of the reference price. Target coverage is 80%. Rates appear after ${MIN_FORECAST_DATES} dates.`}</p>
+      </div>}
     </div>}
+        {expanded && <p className="text-small text-muted">{vi
+          ? "P10–P90 là khoảng giá ước tính với mục tiêu bao phủ 80%. Giá thật có thể nằm ngoài khoảng. Các kỳ hạn dài có thể trùng nhiều phiên quan sát."
+          : "P10–P90 targets 80% coverage. Actual closes can fall outside this range. Long horizons can have overlapping observations."}</p>}
         <label className="flex items-center gap-2 text-small text-ink">
           <input type="checkbox" checked={expanded} onChange={e => setExpanded(e.target.checked)} />
           {vi ? "Hiện thêm số liệu và phiên bản mô hình" : "Show metrics and model versions"}
@@ -130,6 +147,8 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
                   {expanded && <><td>{actual == null ? "—" : formatNumber(Math.abs(actual - r.price))}</td>
                   <td>{actual == null ? "—" : formatNumber(Math.abs(actual - r.reference_close))}</td></>}
                 </> : <><td>{formatNumber(r.return_pct)}%</td>{expanded && <td>{formatPercent(r.p_up)}</td>}</>}
+                {expanded && <td>{r.p10 != null && r.p90 != null && r.p10 > 0 && r.p90 >= r.p10
+                  ? `${formatNumber(r.p10)} – ${formatNumber(r.p90)}` : "—"}</td>}
                 {expanded && <td><details><summary className="cursor-pointer">{r.published_at.replace("T"," ").slice(0,19)}</summary>
                   <span className="text-small text-muted">{vi ? "Phiên bản" : "Version"} · {r.model_version}</span>
                 </details></td>}

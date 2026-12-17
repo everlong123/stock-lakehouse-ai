@@ -44,7 +44,7 @@ def main():
         errors = report["errors"]
     if args.screens_only or args.apply:
         cutoff = pd.Timestamp.now(tz="UTC")
-        versions, sectors = select_inputs(gold.storage, cutoff)
+        versions, sectors = select_inputs(gold.storage, cutoff, reader=gold)
         start = args.first - timedelta(days=155)
         panel, _ = read_panel(gold, versions, start, args.last, cutoff, monthly=True, use_cache=True)
         counts = refresh_sessions(gold, panel, versions, sectors, cutoff, args.last,

@@ -1,0 +1,60 @@
+{
+  "sha256": "6138cc338fbe234a1b55d29fa8c2200816f684605c4fc6686659d87e26062ef0",
+  "e5": true,
+  "groups": {
+    "knowledge": {
+      "passed": 0,
+      "total": 10,
+      "misses": [
+        "Ở đây Airflow phụ trách việc gì thế?",
+        "Giảng dễ hiểu giúp em data leakage là sao?",
+        "Vì sao lại chia dữ liệu thành ba lớp?",
+        "Vai trò của MinIO trong đồ án này?",
+        "Mình chưa hiểu RAG, nói nôm na giúp với",
+        "Mô hình LSTM có nghĩa là gì vậy bạn",
+        "Sai số MAE càng lớn càng tốt à?",
+        "Tại sao không có giá của mọi mã trong một ngày?",
+        "Giải thích sự khác biệt giữa ARIMA với hồi quy tuyến tính",
+        "Dùng vector embedding có ích gì?"
+      ]
+    },
+    "continuation": {
+      "passed": 1,
+      "total": 10,
+      "misses": [
+        "Nâng số vốn lên 760 đô nhé",
+        "nếu đổi thành 350 thì sao",
+        "chạy lại với 2k USD",
+        "thay chiến lược bằng giao cắt đường trung bình",
+        "Còn NVDA thì sao?",
+        "còn VCB?",
+        "giữ vốn, chuyển sang TSLA",
+        "cho mình thử 400 euro",
+        "vậy tăng gấp đôi vốn đi"
+      ]
+    },
+    "interpretation": {
+      "passed": 0,
+      "total": 10,
+      "misses": [
+        "so kèo với mua và giữ xem",
+        "Nếu cứ mua rồi để nguyên thì được bao nhiêu tiền?",
+        "vì sao tỷ lệ thắng cao mà lời ít hơn mua và giữ?",
+        "Mức sụt giảm tệ nhất lần vừa rồi là bao nhiêu?",
+        "win rate của lần chạy trên là bao nhiêu",
+        "Tóm tắt giúp mình kết quả vừa chạy",
+        "Từng tuột bao nhiêu phần trăm so với đỉnh thế?",
+        "kết quả này có chắc lần tới cũng lời không",
+        "Sharpe lần này là mấy?",
+        "Chiến lược này vượt mốc tham chiếu không?"
+      ]
+    },
+    "controls": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    }
+  },
+  "passed": 11,
+  "total": 40
+}

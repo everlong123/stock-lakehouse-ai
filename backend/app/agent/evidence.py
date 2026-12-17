@@ -5,6 +5,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from app.agent.backtest_context import verified_run
 from app.agent.conversation import today_vn
 from app.agent.memory import QUOTES
 
@@ -51,6 +52,10 @@ def validate(name, args, data):
             if name == "calculate_indicators" and all(data.get(k) is None for k in ("rsi", "macd", "sma_20", "sma_50")):
                 raise ValueError
             if data.get("rsi") is not None and not 0 <= data["rsi"] <= 100:
+                raise ValueError
+        elif name == "run_backtest":
+            # Chặn kết quả mâu thuẫn trước cả lần trả lời đầu tiên.
+            if verified_run(data, args) is None:
                 raise ValueError
         elif name == "forecast_stock":
             if not data.get("forecast_available"):

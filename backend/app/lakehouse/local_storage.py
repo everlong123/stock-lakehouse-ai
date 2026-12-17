@@ -151,7 +151,8 @@ class LocalStorageBackend(StorageBackend):
 
     # Liệt kê đường dẫn tệp theo tiền tố chuỗi tương đối với layer.
     def object_times(self, layer: str, prefix: str) -> dict[str, pd.Timestamp]:
-        return {key: pd.Timestamp(self._path(layer, key).stat().st_mtime_ns, unit="ns", tz="UTC")
+        return {Path(key).relative_to(self._path(layer, "")).as_posix():
+                pd.Timestamp(Path(key).stat().st_mtime_ns, unit="ns", tz="UTC")
                 for key in self.list_objects(layer, prefix)}
 
     # Duyệt sorted(base.rglob('*')), lần lượt đặt mỗi phần tử vào path để tạo kết quả.
@@ -179,7 +180,12 @@ class LocalStorageBackend(StorageBackend):
             # So khớp tiền tố với đường dẫn tương đối; kết quả trả đường dẫn đầy đủ.
             needle = prefix.replace("\\", "/")
             files = []
-            for path in sorted(base.rglob("*")):
+            # A terminated symbol prefix has an exact directory. Partial prefixes
+            # still need string matching across siblings.
+            search = base
+            if needle.startswith("symbol=") and needle.count("/") == 1 and needle.endswith("/"):
+                search = base / needle[:-1]
+            for path in sorted(search.rglob("*")):
                 # Bỏ thư mục; chỉ so khớp và trả về tệp.
                 if not path.is_file():
                     continue

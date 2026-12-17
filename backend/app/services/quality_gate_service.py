@@ -169,17 +169,25 @@ def run_and_persist(
     provider_batch: int | None = None,
     provider_window: int | None = None,
     provider_name: str = "yahoo_http",
+    storage=None,
 ) -> dict:
     """Only a universe run may publish the shared snapshot and advance the cursor."""
     from app.core.constants import configured_universe
     from app.core.quality_gate import PROVIDER_CHECK_BATCH, PROVIDER_CHECK_WINDOW
 
+    if storage is None:
+        from app.lakehouse import catalog
+        if catalog.enabled():
+            from app.services.batch_flow import CandidateStore
+            key, versions = catalog.pin()
+            if key:
+                storage = CandidateStore(_quality_storage(), versions)
     publish = symbols is None
     # Python xét publish rồi chỉ tính nhánh được chọn để gán cho rotation.
     rotation = load_rotation() if publish else {"cursor": 0}
     recheck = []
     if publish:
-        symbols = sorted(configured_universe())
+        symbols = sorted(storage.versions if hasattr(storage, "versions") else configured_universe())
         previous = (read_latest() or {}).get("checks", {}).get("provider_agreement", {})
         details = previous.get("details") or {}
         if previous.get("status") == "failed":
@@ -190,6 +198,7 @@ def run_and_persist(
     try:
         report = run_gate(
             recheck_symbols=recheck,
+            **({"storage": storage} if storage is not None else {}),
             symbols=symbols,
             # Giá trị không có hoặc có giá trị Boolean là false dùng mặc định.
             provider_batch=(provider_batch or PROVIDER_CHECK_BATCH) if publish else len(symbols),

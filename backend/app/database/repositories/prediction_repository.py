@@ -551,7 +551,7 @@ class PredictionRepository:
             .order_by(Prediction.model_name)
         )
         if published_only:
-            stmt = stmt.where(Prediction.source != "backfill_walk_forward")
+            stmt = stmt.where(Prediction.source.in_(("auto_eod_batch", "manual_api")))
         return list(self.session.scalars(stmt).all())
 
     # Chuyển kết quả của first về nơi gọi hàm.
@@ -564,7 +564,7 @@ class PredictionRepository:
             .limit(1)
         )
         if published_only:
-            stmt = stmt.where(Prediction.source != "backfill_walk_forward")
+            stmt = stmt.where(Prediction.source.in_(("auto_eod_batch", "manual_api")))
         return self.session.scalars(stmt).first()
 
     # Đọc các dự báo mới nhất thuộc cùng phiên mục tiêu.

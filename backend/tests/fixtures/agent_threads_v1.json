@@ -1,0 +1,32 @@
+{
+  "performance": [
+    ["Chạy backtest RSI cho TSLA với 600 USD", "run", "TSLA", "rsi_strategy", 600],
+    ["Thực tế lời được mấy đồng vậy?", "read", "TSLA", "108,00 USD"],
+    ["Thắng bao nhiêu lệnh trên tổng số?", "read", "TSLA", "9 lệnh", "10"],
+    ["Nếu mua rồi giữ đến cuối thì sao?", "read", "TSLA", "804,00 USD"]
+  ],
+  "switch": [
+    ["Mô phỏng VCB với 2 triệu đồng", "run", "VCB", "ma_crossover", 2000000],
+    ["Đổi sang RSI đi", "run", "VCB", "rsi_strategy", 2000000],
+    ["Giữ nguyên chiến lược, chuyển sang META", "ask", "USD"],
+    ["Vốn là 750 đô", "run", "META", "rsi_strategy", 750]
+  ],
+  "clarification": [
+    ["Mình có thể chạy backtest được không nhỉ?", "ask", "mô phỏng|backtest"],
+    ["BID với 250 USD", "ask", "VND"],
+    ["Vậy 3,5 triệu đồng nhé", "run", "BID", "ma_crossover", 3500000],
+    ["Khoản này từng giảm sâu nhất bao nhiêu?", "read", "BID", "24%"]
+  ],
+  "concepts": [
+    ["Nói đơn giản giúp mình trượt giá là gì", "guide", "slippage", "giá khớp"],
+    ["Mô phỏng RSI cho AMZN với 400 đô", "run", "AMZN", "rsi_strategy", 400],
+    ["Max drawdown trong mô phỏng nghĩa là sao?", "guide", "drawdown", "đỉnh"],
+    ["Còn chỉ số này của lần chạy vừa rồi?", "read", "AMZN", "24%"]
+  ],
+  "dates": [
+    ["Tra giá của VNM ngày 03/04/2025", "tool", "query_historical_price", "VNM", "2025-04-03"],
+    ["Còn NVDA thì sao?", "tool", "query_historical_price", "NVDA", "2025-04-03"],
+    ["Sửa lại ngày 08.04.2025 nhé", "tool", "query_historical_price", "NVDA", "2025-04-08"],
+    ["Giá của QZZFX", "ask", "mã"]
+  ]
+}

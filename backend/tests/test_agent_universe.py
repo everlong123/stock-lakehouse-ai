@@ -1,6 +1,8 @@
 """Prevent cross-instrument answers and historical estimates posing as forecasts."""
 
 # Dùng nhiều mã dễ nhầm để kiểm tra Agent bám đúng mã của câu hỏi và trả đúng loại kết quả.
+from datetime import timedelta
+
 import pytest
 
 from app.agent import agent
@@ -128,6 +130,8 @@ def test_offline_walk_forward_runs_the_requested_validator(monkeypatch):
 
 # Bài kiểm thử yêu cầu 'Total Return=' nằm ngoài result['assistant_message'].
 def test_llm_empty_answer_does_not_turn_failed_backtest_into_zero_returns(monkeypatch):
+    # AVB chỉ còn trong kho lịch sử. Phải kiểm tra đúng mã trước khi xét lỗi thiếu dữ liệu.
+    monkeypatch.setattr(agent, "stored_symbols", lambda: frozenset({"AVB"}))
     error = "Need at least 60 bars to backtest this strategy."
     responses = iter([
         {"tool_calls": [{"id": "bt", "name": "run_backtest", "arguments": '{"symbol":"AVB"}'}]},
@@ -137,6 +141,7 @@ def test_llm_empty_answer_does_not_turn_failed_backtest_into_zero_returns(monkey
     monkeypatch.setattr(instance.llm, "chat", lambda *args, **kwargs: next(responses))
     monkeypatch.setattr(agent, "execute_tool", lambda *args: {"error": error})
     result = instance._llm_reply("Backtest AVB", "AAPL")
+    assert result["tools"][0]["tool_arguments"]["symbol"] == "AVB"
     assert result["tools"][0]["error"] == error
     assert error in result["assistant_message"]
     assert "Total Return=" not in result["assistant_message"]
@@ -323,8 +328,27 @@ def test_highest_price_ranks_tape_not_catalog(monkeypatch):
         return {"symbol": symbol, "last_close": prices[symbol], "latest_session": today_vn().isoformat(), "volume": 100}
 
     monkeypatch.setattr(agent, "execute_tool", quote)
-    result = agent.StockAnalysisAgent()._local_reply("mã nào giá cao nhất", "AAPL")
-    assert "FPT" in result["assistant_message"]
+    result = agent.StockAnalysisAgent().reply("mã nào giá cao nhất", "AAPL")
+    assert "**FPT** · 50.000 VND" in result["assistant_message"]
+    assert "**MSFT** · 400,00 USD" in result["assistant_message"]
+    assert "cao nhất trong 3 mã" in result["assistant_message"]
+    assert "cao nhất trong 7 mã" in result["assistant_message"]
     assert "dải bảng giá" in result["assistant_message"]
     assert result["tools"]
     assert all(t["tool_name"] == "query_stock_data" for t in result["tools"])
+
+
+def test_rank_separates_old_quotes_and_keeps_ties(monkeypatch):
+    def quote(name, args):
+        symbol = args["symbol"]
+        if symbol == "META":
+            return {"error": "offline"}
+        older = symbol == "TSLA"
+        day = today_vn() - timedelta(days=int(older))
+        return {"symbol": symbol, "last_close": 500 if older else 100, "latest_session": day.isoformat(),
+                "volume": 100}
+
+    monkeypatch.setattr(agent, "execute_tool", quote)
+    answer = agent.StockAnalysisAgent().reply("Cổ phiếu nào có giá đóng cửa cao nhất?", "BID")["assistant_message"]
+    assert "9/10" in answer and "chỉ có một mã" in answer
+    assert "AAPL, MSFT, NVDA, GOOGL, AMZN" in answer and "cao nhất trong 5 mã" in answer

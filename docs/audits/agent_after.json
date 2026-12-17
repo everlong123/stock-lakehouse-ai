@@ -1,0 +1,36 @@
+{
+  "sha256": "6138cc338fbe234a1b55d29fa8c2200816f684605c4fc6686659d87e26062ef0",
+  "e5": true,
+  "groups": {
+    "knowledge": {
+      "passed": 9,
+      "total": 10,
+      "misses": [
+        "Tại sao không có giá của mọi mã trong một ngày?"
+      ]
+    },
+    "continuation": {
+      "passed": 8,
+      "total": 10,
+      "misses": [
+        "thay chiến lược bằng giao cắt đường trung bình",
+        "vậy tăng gấp đôi vốn đi"
+      ]
+    },
+    "interpretation": {
+      "passed": 8,
+      "total": 10,
+      "misses": [
+        "Nếu cứ mua rồi để nguyên thì được bao nhiêu tiền?",
+        "vì sao tỷ lệ thắng cao mà lời ít hơn mua và giữ?"
+      ]
+    },
+    "controls": {
+      "passed": 10,
+      "total": 10,
+      "misses": []
+    }
+  },
+  "passed": 35,
+  "total": 40
+}

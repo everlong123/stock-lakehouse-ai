@@ -360,7 +360,14 @@ def score_symbol(symbol: str, db: Session | None = None) -> dict[str, Any]:
             payload["symbol"] = forecast.symbol
             payload["model_name"] = forecast.model_name
             payload["target_session"] = forecast.target_session
-            if repository.score(payload) is not None:
+            stored = repository.score(payload)
+            if stored is not None:
+                if frame.attrs.get("snapshot_id"):
+                    from app.lakehouse.catalog import record_evidence
+                    receipt = settled_bars(frame, symbol).at[forecast.target_session, "ingestion_time"]
+                    record_evidence(session, stored, "settlement", frame.attrs["snapshot_id"],
+                                    frame.attrs["data_version"], actual=actual,
+                                    received=receipt.isoformat(), scored=stored.scored_at.isoformat())
                 scored += 1
 
         # Session bên ngoài được bên gọi quyết định thời điểm commit.
@@ -431,12 +438,10 @@ def score_all(
 
     try:
         repository = PredictionRepository(session)
-        if symbols is None:
-            pending = repository.unscored(limit=None)
-        else:
-            pending = []
-            for symbol in symbols:
-                pending.extend(repository.unscored(symbol=symbol, limit=None))
+        pending = repository.unscored(limit=None)
+        if symbols is not None:
+            selected = set(symbols)
+            pending = [row for row in pending if row.symbol in selected]
 
         if not pending:
             return {"scored": 0, "symbols": 0, "reason": "Nothing to score."}
@@ -473,15 +478,17 @@ def score_all(
     # Giai đoạn 1: đọc Gold một lần cho mỗi mã đã gom; lưu lỗi đọc theo mã.
     # Mã không có giá hợp lệ không được thêm vào bảng tra cứu.
     # ---- Phase 1: read the prices, with NO transaction open ----------
+    provenance = {}
     closes_by_symbol: dict[str, dict[date, float]] = {}
     failed: list[dict[str, str]] = []
+    layer = GoldLayer()
     for symbol in by_symbol:
         try:
             # The frame comes from the shared cache. The universe pass
             # warmed it a moment ago, so this is a memory lookup
             # instead of another download of the symbol's whole
             # history.
-            frame = GoldLayer().read(symbol)
+            frame = layer.read(symbol)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Scoring: cannot read Gold for %s (%s)", symbol, exc)
             failed.append({"symbol": symbol, "reason": str(exc)})
@@ -489,6 +496,8 @@ def score_all(
         closes = settled_closes(frame, symbol)
         if closes:
             closes_by_symbol[symbol] = closes
+            if frame.attrs.get("snapshot_id"):
+                provenance[symbol] = (frame.attrs, settled_bars(frame, symbol)["ingestion_time"].to_dict())
 
     # Giai đoạn 2: mở lại session tự quản lý hoặc dùng session do bên gọi cung cấp.
     # ---- Phase 2: write the scores ----------------------------------
@@ -533,7 +542,15 @@ def score_all(
                 payload["symbol"] = forecast.symbol
                 payload["model_name"] = forecast.model_name
                 payload["target_session"] = forecast.target_session
-                if repository.score(payload) is not None:
+                stored = repository.score(payload)
+                if stored is not None:
+                    if symbol in provenance:
+                        from app.lakehouse.catalog import record_evidence
+                        attrs, receipts = provenance[symbol]
+                        record_evidence(session, stored, "settlement", attrs["snapshot_id"],
+                                        attrs["data_version"], actual=actual,
+                                        received=receipts[forecast.target_session].isoformat(),
+                                        scored=stored.scored_at.isoformat())
                     total += 1
 
         # Chỉ commit session do hàm tạo; session truyền vào thuộc trách nhiệm bên gọi.

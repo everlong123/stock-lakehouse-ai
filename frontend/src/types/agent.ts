@@ -7,8 +7,18 @@ export interface ToolCallTrace {
   error?: string | null;
 }
 
+// null nghĩa là chưa đánh giá hoặc đã bỏ phiếu.
+export type Vote = "up" | "down" | null;
+export type VoteReason = "symbol" | "date" | "numbers" | "intent" | "other" | null;
+export interface Feedback {
+  id: number;
+  feedback: Vote;
+  feedback_reason: VoteReason;
+}
+
 // Phản hồi hội thoại gồm nội dung, công cụ và câu hỏi gợi ý.
 export interface AgentChatResponse {
+  message_id: number | null;
   planner?: "gemini" | "local";
   timings?: { first_content_ms: number; total_ms: number };
   session_id: string;
@@ -20,7 +30,7 @@ export interface AgentChatResponse {
 }
 
 // Một lượt hiển thị trong hội thoại, thuộc người dùng hoặc trợ lý.
-export interface ChatTurn {
+export interface ChatTurn extends Partial<Feedback> {
   planner?: AgentChatResponse["planner"];
   timings?: AgentChatResponse["timings"];
   role: "user" | "assistant";
@@ -29,14 +39,11 @@ export interface ChatTurn {
   suggested_questions?: string[];
   tool_count?: number;
   answer_source?: "local" | "llm";
-  /** The row id in MySQL. Present only for turns loaded from the server. */
-  id?: number;
 }
 
 /** One stored turn of a session, as the backend returns it. */
 // Một lượt hội thoại được backend lưu và trả về.
-export interface StoredTurn {
-  id: number;
+export interface StoredTurn extends Feedback {
   session_id: string;
   user_message: string;
   assistant_message: string | null;

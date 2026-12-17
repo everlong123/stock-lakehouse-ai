@@ -1,0 +1,1 @@
+{"scope": "Private MySQL 8.4 Docker stop/start, 5-second polling", "failed_reads": 60, "first_to_last_failure_s": 296.95, "recovery_s": 302.02, "old_snapshot_intact": true, "pending_batch_retried": true, "idempotent": true}

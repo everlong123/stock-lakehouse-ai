@@ -227,7 +227,7 @@ def test_redis_cache_scoped_and_optional(monkeypatch):
     monkeypatch.setattr(memory, "_client", lambda url: SimpleNamespace(
         mget=lambda keys: [cache.get(k) for k in keys],
         setex=lambda k, ttl, v: cache.update({k: v})))
-    repo = SimpleNamespace(owner="one", recent_ids=lambda session: [1])
+    repo = SimpleNamespace(owner="one", recent_ids=lambda session: [(1, None)])
 
     # Tạo một lượt gọi công cụ mẫu gắn với chủ cuộc trò chuyện để kiểm tra cách nạp lịch sử.
     def load(session, ids=None):

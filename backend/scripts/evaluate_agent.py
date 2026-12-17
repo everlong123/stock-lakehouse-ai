@@ -7,14 +7,25 @@ from time import perf_counter
 from unittest.mock import patch
 
 from app.agent import agent
+from app.agent.backtest_context import snapshot
 from app.agent.conversation import today_vn
 from app.agent.retrieval import search_documents
+from app.agent.tools.system_tools import get_public_guide
 
 DATA = Path(__file__).resolve().parents[1] / "tests/fixtures/agent_eval.json"
 
 
 # Kết quả là từ điển với các khóa như symbol, latest_session, as_of, last_close.
 def sample(name, args, fault):
+    # Dùng hướng dẫn thật, nhưng không truy cập dữ liệu thị trường khi thử hội thoại.
+    if name == "get_public_guide":
+        return get_public_guide(**args)
+    if name == "run_backtest":
+        # Giữ hợp đồng dữ liệu như công cụ thật để kiểm tra luôn phép tính tiền.
+        capital = args.get("initial_capital", 10_000)
+        return {**args, "initial_capital": capital, "total_return": .01, "number_of_trades": 1,
+                "start_date": "2023-01-03", "end_date": "2024-01-03", "win_rate": 1.,
+                "final_capital": capital * (1.02 if fault == "wrong_capital" else 1.01)}
     symbol = args.get("symbol")
     # Tra 'as_of' trong args. Nếu thiếu khóa, session nhận today_vn().isoformat().
     session = args.get("as_of", today_vn().isoformat())
@@ -40,13 +51,24 @@ def check(instance, case):
     previous = case.get("previous")
     # Python xét previous rồi chỉ tính nhánh được chọn để gán cho memory.
     memory = [{"tools": ["get_market_summary"], "args": {"symbol": previous}}] if previous else []
+    if "previous_backtest" in case:
+        memory = [{"tools": ["run_backtest"], "args": case["previous_backtest"]}]
+        if "previous_result" in case:
+            # Kết quả giả lập vẫn phải qua bước xác minh như khi đọc từ MySQL.
+            raw = json.dumps([{**case["previous_backtest"], **case["previous_result"]}])
+            memory[0]["snapshot"] = snapshot(raw, case["previous_backtest"])
     with patch.object(agent, "execute_tool", lambda n, a: sample(n, a, case.get("fault"))):
         result = instance.reply(case["query"], "AAPL", memory=memory, on_evidence=lambda _: events.append(perf_counter()))
     end = perf_counter()
     calls = result["tools"]
     valid = [t["tool_name"] for t in calls] == case["tools"]
+    # Chọn đúng công cụ vẫn có thể sai mã, vốn hoặc mục từ.
+    if "expected_args" in case:
+        valid &= bool(calls) and case["expected_args"].items() <= calls[0]["tool_arguments"].items()
     valid &= case.get("contains", "") in result["assistant_message"]
     valid &= any(bool(t["error"]) for t in calls) == bool(case.get("fault"))
+    if "as_of" in case:
+        valid &= bool(calls) and calls[0]["tool_arguments"].get("as_of") == case["as_of"]
     if "days" in case:
         target = today_vn() - timedelta(days=case["days"])
         valid &= bool(calls) and calls[0]["tool_arguments"].get("as_of") == target.isoformat()

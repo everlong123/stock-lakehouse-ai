@@ -1,5 +1,6 @@
 """Cross-sectional Gold features from immutable price and sector snapshots."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from hashlib import sha256
@@ -18,9 +19,32 @@ RECHECK_DAYS = 7
 
 
 # Chọn dữ liệu nguồn theo thời điểm cutoff để có thể dựng lại bảng của một phiên trong quá khứ.
-def select_inputs(storage, cutoff):
+def select_inputs(storage, cutoff, *, reader=None):
     versions = dict.fromkeys(configured_universe())
-    objects = storage.object_times("gold", "_manifests/")
+    from app.lakehouse import catalog
+    pinned = reader.snapshot if reader is not None and hasattr(reader, "snapshot") else catalog.pin()[0]
+    if pinned:
+        key, selected = catalog.resolve(
+            key=pinned if os.getenv("ANCHOR_PIN_RUN") else None,
+            cutoff=cutoff.tz_convert("UTC").tz_localize(None).to_pydatetime(),
+        )
+        if not key:
+            raise ValueError("No committed inputs at cutoff")
+        if reader is not None:
+            reader.snapshot, reader.versions = key, selected
+        versions.update(selected)
+        objects = {}
+    else:
+        # Historical legacy manifests alone cannot prove publication. Accept only
+        # explicit commit markers and legacy pointers visible by the cutoff.
+        objects = storage.object_times("gold", "_committed/")
+        pointers = storage.object_times("gold", "symbol=")
+        for name, stamp in pointers.items():
+            if name.endswith("/_published.json") and stamp <= cutoff:
+                symbol = name.split("/")[0].removeprefix("symbol=")
+                if symbol in versions:
+                    version = storage.read_json("gold", name)["version"]
+                    objects[f"_committed/{version}/{symbol}.json"] = stamp
     for key, stamp in sorted(objects.items(), key=lambda item: (item[1], item[0])):
         path = PurePosixPath(key)
         if stamp <= cutoff and path.suffix == ".json" and path.stem in versions:
@@ -185,7 +209,7 @@ def build(session, *, as_of=None, replay=None):
         versions = {s: m["gold_version"] for s, m in base["inputs"].items()}
         sectors = base["sector_inputs"]
     else:
-        versions, sectors = select_inputs(gold.storage, cutoff)
+        versions, sectors = select_inputs(gold.storage, cutoff, reader=gold)
     from datetime import date
     # Python xét base and 'history_end' in base rồi chỉ tính nhánh được chọn để gán cho end.
     end = date.fromisoformat(base["history_end"]) if base and "history_end" in base else session
@@ -218,7 +242,7 @@ def persist_daily(gold, session, daily, inputs, sectors, cutoff, history_days=12
     prefix = f"_universe/session={session}/{version}"
     key = prefix + "/features.parquet"
     gold.storage.write_parquet("gold", key, daily)
-    manifest = {"schema_version": 4, "version": version, "session": session.isoformat(),
+    manifest = {"schema_version": 4, "snapshot_id": getattr(gold, "snapshot", None), "version": version, "session": session.isoformat(),
                 "daily_status_summary": history_end is not None,
                 "history_days": history_days, "history_end": (history_end or session).isoformat(),
                 "snapshot_utc": cutoff.isoformat(), "published_at": pd.Timestamp.now(tz="UTC").isoformat(),

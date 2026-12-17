@@ -47,9 +47,8 @@ PUBLIC_GUIDES = {
 
 # Khai báo kiểu dữ liệu PublicGuideInput. Các thuộc tính như topic có kiểu ghi sau dấu hai chấm.
 class PublicGuideInput(BaseModel):
-    topic: Literal["storage", "access", "forecast", "evaluation", "indicators", "scope",
-                   "close", "session", "volume", "candle", "rsi", "averages", "macd", "bollinger",
-                   "direction", "error", "drawdown", "backtest", "walk", "sharpe", "win", "lakehouse"]
+    # Lấy danh sách trực tiếp từ kho đã duyệt để schema và nội dung luôn đồng bộ.
+    topic: Literal[*PUBLIC_GUIDES]
 
 
 # Kết quả là từ điển với các khóa như topic, text.

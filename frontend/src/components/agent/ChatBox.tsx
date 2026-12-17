@@ -16,10 +16,11 @@ import {
   sendChat,
 } from "@/api/agent";
 import { ChatMessage } from "@/components/agent/ChatMessage";
+import { AnswerFeedback } from "@/components/agent/AnswerFeedback";
 import { ToolCallDisplay } from "@/components/agent/ToolCallDisplay";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/api/client";
-import { ChatTurn, StoredTurn } from "@/types/agent";
+import { ChatTurn, Feedback, StoredTurn } from "@/types/agent";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n, t } from "@/lib/i18n";
 
@@ -70,6 +71,7 @@ export function ChatBox() {
   activeSession.current = sessionId;
   const [historyOpen, setHistoryOpen] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
   // nào hiệu ứng cần chạy lại.
@@ -79,7 +81,19 @@ export function ChatBox() {
 
   useEffect(() => {
     if (turns.length) bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns, busy, evidence]);
+  }, [turns.length, busy, evidence, sessionId]);
+
+  // Cập nhật đúng lượt ở cả khung chat lẫn lịch sử, kể cả khi vừa chuyển phiên.
+  const updateFeedback = (vote: Feedback) => {
+    const queryKey = ["agent-history", sessionId];
+    void queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<StoredTurn[]>(queryKey, (rows) =>
+      rows?.map((row) => row.id === vote.id ? { ...row, ...vote } : row));
+    void queryClient.invalidateQueries({ queryKey });
+    if (activeSession.current === sessionId) {
+      setTurns((prev) => prev.map((turn) => turn.id === vote.id ? { ...turn, ...vote } : turn));
+    }
+  };
 
   // The list of past sessions. Refetched whenever a chat is deleted or a
   // new one starts, so the sidebar never shows a stale entry.
@@ -132,6 +146,7 @@ export function ChatBox() {
         ...prev,
         {
           role: "assistant",
+          id: result.message_id ?? undefined,
           content: result.assistant_message,
           tools: result.tools,
           suggested_questions: result.suggested_questions,
@@ -331,8 +346,21 @@ export function ChatBox() {
           ) : (
             <div className="space-y-6">
               {turns.map((turn, index) => (
-                <div key={turn.id ?? index} className="space-y-2">
+                <div key={turn.id ? `saved-${turn.id}` : `local-${index}`} className="space-y-2">
                   <ChatMessage turn={turn} />
+                  {turn.role === "assistant" && turn.id != null && (
+                    <AnswerFeedback id={turn.id} feedback={turn.feedback ?? null}
+                      feedback_reason={turn.feedback_reason ?? null} onSaved={updateFeedback} />
+                  )}
+                  {turn.role === "assistant" && index === turns.length - 1 && !busy && !input && (
+                    <button type="button" className="text-small text-muted hover:underline"
+                      onClick={() => {
+                        setInput("Ý mình là ");
+                        inputRef.current?.focus();
+                      }}>
+                      {locale === "vi" ? "Sửa cách Anchor hiểu câu hỏi" : "Correct how Anchor understood this"}
+                    </button>
+                  )}
                   {turn.tools?.length ? (
                     <Details title={turn.tools.some(tool => tool.error)
                       ? (locale === "vi" ? "Một phần tra cứu gặp lỗi · Xem chi tiết" : "Some lookups failed · View details")
@@ -378,6 +406,7 @@ export function ChatBox() {
 
         <form onSubmit={onSubmit} className="flex gap-2 border-t border-hairline p-3">
           <input
+            ref={inputRef}
             aria-label={t("agent.placeholder", locale)}
             className="h-10 min-w-0 flex-1 rounded border border-hairline bg-surface px-3 text-small text-ink outline-none placeholder:text-muted focus:border-primary"
             value={input}
@@ -411,7 +440,8 @@ function toTurnPair(row: StoredTurn): ChatTurn[] {
     turns.push({ role: "user", content: row.user_message });
   }
   if (row.assistant_message) {
-    turns.push({ role: "assistant", content: row.assistant_message, id: row.id });
+    turns.push({ role: "assistant", content: row.assistant_message, id: row.id,
+      feedback: row.feedback, feedback_reason: row.feedback_reason });
   }
   return turns;
 }
@@ -424,7 +454,9 @@ function toTurnPair(row: StoredTurn): ChatTurn[] {
  */
 function formatWhen(iso: string | null, locale: string): string {
   if (!iso) return "—";
-  const ms = Date.parse(iso);
+  // MySQL của Anchor lưu giờ UTC. Khi API gửi thiếu múi giờ, trình duyệt ở
+  // Việt Nam sẽ hiểu nhầm là giờ địa phương và cộng thêm 7 giờ vào tuổi tin.
+  const ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`);
   if (Number.isNaN(ms)) return "—";
   const diffMinutes = Math.round((Date.now() - ms) / 60_000);
   if (diffMinutes < 1) return locale === "vi" ? "vừa xong" : "just now";
@@ -433,7 +465,7 @@ function formatWhen(iso: string | null, locale: string): string {
   if (hours < 24) return locale === "vi" ? `${hours} giờ trước` : `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days < 30) return locale === "vi" ? `${days} ngày trước` : `${days}d ago`;
-  return new Date(ms).toISOString().slice(0, 10);
+  return new Date(ms).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US");
 }
 
 // -- Inline follow-up chips ------------------------------------------------

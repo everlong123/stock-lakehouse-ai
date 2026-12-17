@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-17",
+  "route": "POST /api/v1/agent/chat/stream",
+  "source": "local",
+  "selected_symbol": "AAPL",
+  "turns": [
+    {
+      "query": "mô phỏng abbv đi",
+      "total_ms": 3406,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "mô phỏng với rsi",
+      "total_ms": 172,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "abbv 100 đồng rsi",
+      "total_ms": 0,
+      "tool": null
+    },
+    {
+      "query": "100 đo",
+      "total_ms": 172,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "drawdown trong backtest là gì",
+      "total_ms": 0,
+      "tool": "get_public_guide"
+    },
+    {
+      "query": "mô phỏng ABBV với 100 USD",
+      "total_ms": 219,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "mô phỏng với RSI",
+      "total_ms": 250,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "So với mua và giữ thì sao?",
+      "total_ms": 16,
+      "tool": null
+    },
+    {
+      "query": "Mức giảm từ đỉnh là bao nhiêu?",
+      "total_ms": 0,
+      "tool": null
+    },
+    {
+      "query": "Đổi sang MA crossover",
+      "total_ms": 156,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "Còn FPT?",
+      "total_ms": 0,
+      "tool": null
+    },
+    {
+      "query": "10 triệu đồng",
+      "total_ms": 1360,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "tăng vốn lên gấp 1,5 lần",
+      "total_ms": 219,
+      "tool": "run_backtest"
+    },
+    {
+      "query": "gấp đôi lợi nhuận",
+      "total_ms": 15,
+      "tool": null
+    },
+    {
+      "query": "Tại sao không có giá của mọi mã trong một ngày?",
+      "total_ms": 0,
+      "tool": "get_public_guide"
+    },
+    {
+      "query": "Airflow dùng để làm gì?",
+      "total_ms": 16,
+      "tool": "get_public_guide"
+    },
+    {
+      "query": "RAG là gì?",
+      "total_ms": 0,
+      "tool": "get_public_guide"
+    },
+    {
+      "query": "Làm sao tránh cho mô hình biết trước đáp án?",
+      "total_ms": 1672,
+      "tool": "get_public_guide"
+    },
+    {
+      "query": "trượt giá là sao",
+      "total_ms": 0,
+      "tool": "get_public_guide"
+    }
+  ]
+}

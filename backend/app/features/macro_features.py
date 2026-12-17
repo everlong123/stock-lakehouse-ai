@@ -39,9 +39,10 @@ def add_market_asof_features(frame: pd.DataFrame, index_df: pd.DataFrame | None)
     stamps = pd.to_datetime(index_df["timestamp"], utc=True).astype("datetime64[ns, UTC]")
     published = pd.concat([_us_close(stamps), stamps], axis=1).max(axis=1)
     if "available_at" in index_df:
-        published = pd.to_datetime(
+        reported = pd.to_datetime(
             index_df["available_at"], utc=True
-        ).astype("datetime64[ns, UTC]").fillna(published)
+        ).astype("datetime64[ns, UTC]")
+        published = pd.concat([reported, published], axis=1).max(axis=1)
     bench = pd.DataFrame({"published": published, "session": stamps.dt.normalize(),
                           "index_close": pd.to_numeric(index_df["close"], errors="coerce")})
     # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào bench.
@@ -166,8 +167,7 @@ def add_market_regime_features(df: pd.DataFrame, lookback: int = 20) -> pd.DataF
 
     # Trend regime (SMA crossover)
     result["sma_20"] = result["close"].rolling(20).mean()
-    # Python xét len(result) >= 50 rồi chỉ tính nhánh được chọn để gán cho result['sma_50'].
-    result["sma_50"] = result["close"].rolling(50).mean() if len(result) >= 50 else result["close"].rolling(len(result)).mean()
+    result["sma_50"] = result["close"].rolling(50).mean()
     result["trend_bull"] = result["close"] > result["sma_20"]
     result["trend_strong"] = (result["close"] > result["sma_20"]) & (result["sma_20"] > result["sma_50"])
 

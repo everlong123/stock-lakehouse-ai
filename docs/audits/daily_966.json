@@ -1,0 +1,92 @@
+{
+  "scope": "Stage functions through serving. Replay last four MinIO Silver partitions as provider, private SQLite and local Parquet. No Airflow scheduler, independent provider or ML branches.",
+  "symbols": 966,
+  "stages": {
+    "initialize": {
+      "seconds": 0.063,
+      "items": 4,
+      "errors": 0
+    },
+    "ingest_vn": {
+      "seconds": 60.487,
+      "items": 78,
+      "errors": 0
+    },
+    "ingest_us": {
+      "seconds": 163.649,
+      "items": 662,
+      "errors": 0
+    },
+    "ingest_international": {
+      "seconds": 59.803,
+      "items": 224,
+      "errors": 0
+    },
+    "ingest_crypto": {
+      "seconds": 0.577,
+      "items": 2,
+      "errors": 0
+    },
+    "silver": {
+      "seconds": 113.619,
+      "items": 966,
+      "errors": 0
+    },
+    "reconcile": {
+      "seconds": 24.512,
+      "items": 9,
+      "errors": 0
+    },
+    "freeze": {
+      "seconds": 0.204,
+      "items": 3,
+      "errors": 0
+    },
+    "gold": {
+      "seconds": 701.317,
+      "items": 966,
+      "errors": 0
+    },
+    "quality_gate": {
+      "seconds": 70.37,
+      "items": 5,
+      "errors": 0
+    },
+    "commit_snapshot": {
+      "seconds": 0.077,
+      "items": 3,
+      "errors": 0
+    },
+    "serving": {
+      "seconds": 81.778,
+      "sessions": {
+        "2026-12-11": 961,
+        "2026-12-12": 2,
+        "2026-12-13": 2,
+        "2026-12-14": 961,
+        "2026-12-15": 961,
+        "2026-12-16": 961,
+        "2026-12-17": 192
+      }
+    }
+  },
+  "issues": {
+    "NSC": [
+      "session_gap"
+    ],
+    "PARA": [
+      "ingest_or_silver"
+    ],
+    "PVE": [
+      "session_gap"
+    ],
+    "PXS": [
+      "session_gap"
+    ],
+    "SGT": [
+      "session_gap"
+    ]
+  },
+  "warnings": 0,
+  "approved": 961
+}

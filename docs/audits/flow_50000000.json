@@ -1,0 +1,10 @@
+{
+  "scope": "Independent synthetic daily paths, Bronze schema, Silver transform, Gold features, validation, checksum, per-symbol serving features. Local Parquet, no DAG or catalog.",
+  "rows": 50000000,
+  "workers": 6,
+  "paths": 2000,
+  "rows_per_path": 25000,
+  "seconds": 1367.75,
+  "cumulative_bytes": 45886078593,
+  "rows_per_second": 36556
+}

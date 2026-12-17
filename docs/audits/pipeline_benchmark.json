@@ -1,0 +1,116 @@
+{
+  "runtime": {
+    "python": "3.11.9",
+    "os": "Windows",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3"
+  },
+  "scope": "Generated 600 bars. Panel benchmark uses 60 sessions per symbol. Local files only.",
+  "initial": {
+    "ms": [
+      217.482,
+      92.285,
+      84.339
+    ],
+    "median_ms": 92.285
+  },
+  "unchanged": {
+    "ms": [
+      20.026,
+      19.885,
+      19.441,
+      19.55,
+      19.573
+    ],
+    "median_ms": 19.573
+  },
+  "index_full": {
+    "ms": [
+      87.62,
+      90.458,
+      91.983
+    ],
+    "median_ms": 90.458
+  },
+  "index_only": {
+    "ms": [
+      22.625,
+      18.559,
+      19.252
+    ],
+    "median_ms": 19.252
+  },
+  "index_equal": true,
+  "price_revision": {
+    "ms": [
+      105.231,
+      93.845,
+      97.816
+    ],
+    "median_ms": 97.816
+  },
+  "changed_since": "2025-03-25",
+  "storage": {
+    "monthly": {
+      "objects": 28,
+      "read": {
+        "ms": [
+          318.221,
+          146.981,
+          157.827
+        ],
+        "median_ms": 157.827
+      },
+      "bytes": 2065017
+    },
+    "annual": {
+      "objects": 3,
+      "read": {
+        "ms": [
+          20.223,
+          18.149,
+          18.299
+        ],
+        "median_ms": 18.299
+      },
+      "bytes": 529438
+    }
+  },
+  "market_features": {
+    "100": {
+      "ms": [
+        141.432,
+        138.634,
+        144.438
+      ],
+      "median_ms": 141.432
+    },
+    "300": {
+      "ms": [
+        379.119,
+        374.049,
+        397.712
+      ],
+      "median_ms": 379.119
+    },
+    "600": {
+      "ms": [
+        833.838,
+        774.895,
+        759.462
+      ],
+      "median_ms": 774.895
+    },
+    "966": {
+      "ms": [
+        1318.484,
+        1207.827,
+        1160.449
+      ],
+      "median_ms": 1207.827
+    }
+  },
+  "linear_prediction": 100.57399113243905,
+  "restored_prediction": 100.57399113243905,
+  "digest": "7c9ccefb49a8f5583cdfe505eee3161eae4130171728e9d38e101396fa52545c"
+}

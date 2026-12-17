@@ -85,7 +85,7 @@ class MinioStorageBackend(StorageBackend):
     backend_name = "minio"
 
     # Khi tạo đối tượng, __init__ gắn các giá trị ban đầu vào self.client.
-    def __init__(self) -> None:
+    def __init__(self, *, ensure_buckets: bool = True) -> None:
         try:
             from minio import Minio
         except ImportError as exc:
@@ -131,7 +131,8 @@ class MinioStorageBackend(StorageBackend):
             secure=settings.minio_secure,
             http_client=http_client,
         )
-        self._ensure_buckets()
+        if ensure_buckets:
+            self._ensure_buckets()
 
     # Chuẩn bị các bucket cần cho ba tầng trước khi đọc và ghi.
     def _ensure_buckets(self) -> None:
@@ -254,6 +255,18 @@ class MinioStorageBackend(StorageBackend):
         return pd.concat(usable, ignore_index=True)
 
     # Duyệt objects, lần lượt đặt mỗi phần tử vào obj để tạo kết quả.
+    def parquet_fingerprint(self, layer: str, prefix: str) -> str | None:
+        """Change token only. Never substitute this for a Gold checksum."""
+        from hashlib import sha256
+
+        parts = []
+        for obj in self.client.list_objects(self._bucket(layer), prefix=prefix, recursive=True):
+            if obj.object_name.endswith(".parquet"):
+                if not obj.etag:
+                    return None
+                parts.append((obj.object_name, obj.size, obj.etag))
+        return sha256(repr(sorted(parts)).encode()).hexdigest() if parts else None
+
     def object_times(self, layer: str, prefix: str) -> dict[str, pd.Timestamp]:
         objects = self.client.list_objects(self._bucket(layer), prefix=prefix, recursive=True)
         return {obj.object_name: pd.Timestamp(obj.last_modified) for obj in objects}

@@ -1,0 +1,8 @@
+{
+  "mysql": "8.4.11",
+  "scope": "Single connection, temporary InnoDB tables, synthetic versions",
+  "rollback_before_head": true,
+  "retry": true,
+  "idempotent": true,
+  "stale_rejected": true
+}

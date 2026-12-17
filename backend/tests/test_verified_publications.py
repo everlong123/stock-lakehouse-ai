@@ -114,7 +114,7 @@ def test_model_groups_and_independent_sessions_are_computed_before_detail_limit(
     assert len(limited["series"]) == 1
     assert limited["series"][0]["model_name"] == "beta"
     assert limited["summary"] == {
-        "verified": 3, "session_count": 2, "first_session": first, "last_session": last,
+        "verified": 3, "session_count": 2, "direction_sessions": 2, "first_session": first, "last_session": last,
         "mae": pytest.approx(2 / 3), "baseline_mae": pytest.approx(35 / 3),
         "mae_skill": pytest.approx(1 - 2 / 35), "direction_hits": 3, "direction_count": 3,
         "directional_accuracy": 1., "always_up_hits": 3, "always_up_directional_accuracy": 1.,
@@ -122,7 +122,7 @@ def test_model_groups_and_independent_sessions_are_computed_before_detail_limit(
     }
     alpha, beta = limited["per_model"]
     assert alpha == {
-        "model_name": "alpha", "verified": 2, "session_count": 2,
+        "model_name": "alpha", "verified": 2, "session_count": 2, "direction_sessions": 2,
         "first_session": first, "last_session": last,
         "mae": 1., "baseline_mae": 15., "mae_skill": pytest.approx(1 - 1 / 15),
         "direction_hits": 2, "direction_count": 2, "directional_accuracy": 1.,
@@ -171,7 +171,7 @@ def test_empty_verified_contract(ledger, mode):
 
     result = verification.verified_publications("AAPL", 1)
     assert result["summary"] == {
-        "verified": 0, "session_count": 0, "first_session": None, "last_session": None,
+        "verified": 0, "session_count": 0, "direction_sessions": 0, "first_session": None, "last_session": None,
         "mae": None, "baseline_mae": None, "mae_skill": None,
         "direction_hits": 0, "direction_count": 0, "directional_accuracy": None,
         "always_up_hits": 0, "always_up_directional_accuracy": None, "median_error_pct": None,
@@ -226,3 +226,23 @@ def test_only_eligible_forward_publications_enter_any_summary(ledger):
     assert result["summary"]["mae"] == 2. and result["summary"]["baseline_mae"] == 10.
     assert [row["model_name"] for row in result["per_model"]] == ["eligible"]
     assert result["per_model"] == [{"model_name": "eligible", **result["summary"]}]
+
+
+def test_direction_dates_count_moving_dates_once_across_models(ledger):
+    for day, close in [(date(2026, 1, 5), 105.), (date(2026, 1, 6), 100.)]:
+        ledger.add("a", day)
+        ledger.add("b", day)
+        ledger.observe(day, close)
+    result = verification.verified_publications("AAPL", 1)
+    assert result["summary"]["direction_sessions"] == 1
+    assert result["summary"]["direction_count"] == 2
+    assert result["summary"]["session_count"] == 2
+
+
+def test_revised_reference_is_not_scored_as_a_price_crash(ledger):
+    ledger.add("a", date(2026, 1, 5), reference=100.)
+    ledger.observe(date(2026, 1, 2), 50.)
+    ledger.observe(date(2026, 1, 5), 51.)
+    result = verification.verified_publications("AAPL", 180)
+    assert result["excluded"]["revised_reference"] == 1
+    assert result["summary"]["verified"] == 0

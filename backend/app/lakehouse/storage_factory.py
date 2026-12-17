@@ -67,6 +67,9 @@ def get_storage_backend(refresh: bool = False) -> StorageBackend:
                 )
                 time.sleep(wait)
         if backend is None and last_error is not None:
+            from app.lakehouse import catalog
+            if catalog.enabled():
+                raise RuntimeError("Managed snapshots require the configured MinIO store") from last_error
             logger.warning(
                 "MinIO initialization failed after 3 attempts (%s). Falling back to local storage.",
                 last_error,

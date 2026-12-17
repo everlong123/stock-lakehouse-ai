@@ -68,7 +68,7 @@ def compare_forecast(
 def next_session_forecast(
     symbol: str,
     model_name: str | None = None,
-    horizon: int = 1,
+    horizon: int = Query(1, ge=1, le=1),
 ) -> dict:
     """Produce the forecast for the session that opens next.
 
@@ -87,7 +87,7 @@ def next_session_forecast(
 def store_next_session_forecast(
     symbol: str,
     model_name: str | None = None,
-    horizon: int = 1,
+    horizon: int = Query(1, ge=1, le=1),
     db: Session | None = Depends(get_db),
 ) -> dict:
     """Produce the next-session forecast AND store it in the database.

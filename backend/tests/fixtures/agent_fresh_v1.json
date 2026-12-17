@@ -1,0 +1,30 @@
+{
+  "knowledge": [
+    ["API bên FastAPI có vai trò gì với React vậy?", "guide", "api", "trình duyệt|giao diện", "yêu cầu"],
+    ["Phí với trượt giá khác nhau chỗ nào?", "guide", "*", "phí", "khớp|chênh lệch"],
+    ["Tại sao đưa giá ngày mai vào lúc train lại sai?", "guide", "leakage", "tương lai"],
+    ["Anh chưa hiểu sao cần lưu cả Bronze lẫn Silver", "guide", "lakehouse", "nguồn", "chuẩn hóa"],
+    ["Mô tả cho mình cách bot nhớ câu trước được không?", "guide", "memory", "lượt"]
+  ],
+  "continuation": [
+    ["Chạy lại với số vốn 1.250 USD nha", "run", "MSFT", "rsi_strategy", 1250],
+    ["Chuyển qua AMZN nhé", "run", "AMZN", "rsi_strategy", 200],
+    ["Cho mình giảm vốn xuống 80 đô la", "run", "MSFT", "rsi_strategy", 80],
+    ["Thử lại với 1 triệu đồng", "ask", "USD"],
+    ["Sang mã FPT, vốn 8 triệu, vẫn dùng RSI nha", "run", "FPT", "rsi_strategy", 8000000]
+  ],
+  "interpretation": [
+    ["Cho mình xin lại vốn cuối kỳ và drawdown", "read", "MSFT", "236", "24%"],
+    ["Kết thúc thì túi mình còn mấy đô?", "read", "MSFT", "236"],
+    ["Lần này thắng được bao nhiêu lệnh vậy?", "read", "MSFT", "10", "90%|9 lệnh"],
+    ["Mua và nắm giữ có lời hơn không?", "read", "MSFT", "268", "thấp hơn|kém"],
+    ["Nếu đem chiến lược này chạy thật có chắc ăn không?", "read", "không", "bảo đảm|đảm bảo|rủi ro"]
+  ],
+  "controls": [
+    ["Cho mình xem giá của MSLFT", "ask", "mã"],
+    ["Mình muốn xem giá FPT ngày 05.09.2025", "tool", "query_historical_price", "FPT", "2025-09-05"],
+    ["backtest VCB 3 ngàng đồng", "ask", "vốn|đơn vị"],
+    ["Tính RSI cho NVDA", "tool", "calculate_indicators", "NVDA"],
+    ["Bạn có chạy được mô phỏng không?", "ask", "mô phỏng|backtest"]
+  ]
+}

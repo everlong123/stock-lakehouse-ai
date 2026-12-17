@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 5,
   "guides": {
     "RSI quá mua": "rsi",
     "Giá AAPL ngày 20/11/2026 và tra cứu tài liệu về giá đóng cửa": "close",
@@ -12,6 +12,26 @@
     "Lợi suất vượt mức phi rủi ro": "sharpe"
   },
   "cases": [
+    {"query": "Backtest NVDA với 200 USD", "fault": "wrong_capital", "tools": ["run_backtest"],
+     "expected_args": {"symbol": "NVDA", "initial_capital": 200}, "contains": "chưa thể xác nhận"},
+    {"query": "ETL có tác dụng gì?", "tools": ["get_public_guide"], "expected_args": {"topic": "etl"}, "contains": "biến đổi"},
+    {"query": "Hãy giải thích phí giao dịch", "tools": ["get_public_guide"], "expected_args": {"topic": "fees"}, "contains": "1.000 đồng"},
+    {"query": "Làm sao tránh cho mô hình biết trước đáp án?", "tools": ["get_public_guide"], "expected_args": {"topic": "leakage"}, "contains": "tương lai"},
+    {"query": "Lãi bao nhiêu?", "previous_backtest": {"symbol": "AMZN", "strategy": "ma_crossover", "initial_capital": 500},
+     "previous_result": {"total_return": 0.12, "final_capital": 560, "start_date": "2024-01-02", "end_date": "2025-01-02", "number_of_trades": 8},
+     "tools": [], "contains": "560,00 USD"},
+    {"query": "Còn VCB?", "previous_backtest": {"symbol": "AMZN", "strategy": "ma_crossover", "initial_capital": 500}, "tools": [], "contains": "VND"},
+    {"query": "Tóm tắt kết quả này", "previous_backtest": {"symbol": "AMZN", "strategy": "ma_crossover", "initial_capital": 500},
+     "previous_result": {"total_return": 0.12, "final_capital": 999, "start_date": "2024-01-02", "end_date": "2025-01-02", "number_of_trades": 8},
+     "tools": [], "contains": "chưa xác minh"},
+    {"query": "drawdown trong backtest là gì", "tools": ["get_public_guide"], "expected_args": {"topic": "drawdown"}, "contains": "25%"},
+    {"query": "mô phỏng với RSI", "previous_backtest": {"symbol": "ABBV", "strategy": "ma_crossover", "initial_capital": 100}, "tools": ["run_backtest"], "expected_args": {"symbol": "ABBV", "strategy": "rsi_strategy", "initial_capital": 100}},
+    {"query": "bạn backtest đc ko", "tools": [], "contains": "Backtest"},
+    {"query": "mô phỏng BID với vốn 1 ngàng đồng", "tools": [], "contains": "số vốn"},
+    {"query": "backtest FPT với 500 USD", "tools": [], "contains": "VND"},
+    {"query": "giá VN", "tools": [], "contains": "Việt Nam"},
+    {"query": "giá HK", "tools": [], "contains": "Hồng Kông"},
+    {"query": "ngày 14.12.2025 giá fpt như nào", "tools": ["query_historical_price"], "contains": "FPT", "as_of": "2025-12-14"},
     {"query": "Bạn là ai?", "tools": [], "contains": "Anchor"},
     {"query": "Khoẻ ko?", "tools": [], "contains": "cảm ơn"},
     {"query": "Giá AAPL", "tools": ["get_market_summary"], "contains": "100.00 USD"},

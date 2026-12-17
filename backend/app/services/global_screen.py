@@ -2,7 +2,7 @@
 import json
 
 import pandas as pd
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from app.database.session import get_engine
 from app.services.global_publication import forecasts
@@ -17,6 +17,7 @@ def screen(horizon=5, symbol=None, market=None, limit=50, verification=False, of
         raise ValueError("Unsupported horizon")
     c = forecasts.c
     summary = None
+    interval = None
     query = select(forecasts).where(c.horizon == horizon)
     if symbol:
         query = query.where(c.symbol == symbol.upper())
@@ -40,6 +41,18 @@ def screen(horizon=5, symbol=None, market=None, limit=50, verification=False, of
             )).one()
             summary = {"verified": stats[0], "target_dates": stats[1],
                        "mae_pct": stats[2], "baseline_mae_pct": stats[3]}
+            lower = c.values_json["p10"].as_float()
+            upper = c.values_json["p90"].as_float()
+            # Only valid intervals enter either numerator or denominator, before paging.
+            covered = case((c.actual_close.between(lower, upper), 1), else_=0)
+            valid = scored.where(lower > 0, upper >= lower)
+            n, dates, hits, width = conn.execute(valid.with_only_columns(
+                func.count(), func.count(c.target.distinct()), func.sum(covered),
+                func.avg(100.0 * (upper - lower) / c.reference_close),
+            )).one()
+            interval = {"verified": n, "target_dates": dates, "hits": int(hits or 0),
+                        "coverage": float(hits) / n if n else None,
+                        "mean_width_pct": float(width) if n else None}
             query = query.order_by(c.target.desc(), c.symbol, c.origin.desc()).offset(offset).limit(limit)
         else:
             venue = c.values_json["market"].as_string()
@@ -68,13 +81,17 @@ def screen(horizon=5, symbol=None, market=None, limit=50, verification=False, of
         records.sort(key=lambda r: (-r["p_up"], r["volatility_pct"], r["symbol"]))
         count = len(records)
         records = records[offset:offset + limit]
-    return {"count": count, "rows": records, "volatility_ceiling_pct": threshold, "summary": summary}
+    return {"count": count, "rows": records, "volatility_ceiling_pct": threshold,
+            "summary": summary, "interval": interval}
 
 
 # Tìm bản tổng hợp Gold đã lưu cho phiên được chọn để trả các mã khớp bộ lọc.
 def gold_screen(symbol=None, abnormal=False, limit=30, session=None):
     store = get_storage_backend()
-    keys = sorted((key for key in store.list_objects("gold", "_universe/session=")
+    from app.lakehouse import catalog
+    snapshot, _ = catalog.pin()
+    listing = store.object_times if getattr(store, "backend_name", "") == "local" else store.list_objects
+    keys = sorted((key for key in listing("gold", "_universe/session=")
                    if key.endswith("/manifest.json")), reverse=True)
     # Session choices come from stored snapshots, never inferred trading days.
     sessions = list(dict.fromkeys(key.split("/")[1].removeprefix("session=") for key in keys))
@@ -82,6 +99,8 @@ def gold_screen(symbol=None, abnormal=False, limit=30, session=None):
         if session is not None and not key.startswith(f"_universe/session={session.isoformat()}/"):
             continue
         manifest = store.read_json("gold", key)
+        if session is None and snapshot and manifest.get("snapshot_id") != snapshot:
+            continue
         if manifest.get("schema_version") in (2, 3, 4):
             break
     else:
@@ -95,7 +114,7 @@ def gold_screen(symbol=None, abnormal=False, limit=30, session=None):
                "sector_count", "relative_volume", "sector_observed_at", "advance_share", "market_count",
                "relative_return", "chaikin_money_flow_20"]
     columns.extend(name for name in ("close", "volatility_20") if name in panel)
-    return {"manifest": key, "snapshot_utc": manifest["snapshot_utc"], "count": len(panel),
+    return {"manifest": key, "snapshot_id": manifest.get("snapshot_id"), "snapshot_utc": manifest["snapshot_utc"], "count": len(panel),
             "sessions": sessions, "session": manifest["session"],
             "rows": json.loads(panel[columns].head(limit).to_json(orient="records", date_format="iso"))}
 

@@ -39,9 +39,9 @@ Dừng bằng `stop-all.bat` hoặc `.\stop-all.ps1`: mặc định tắt backen
 workers, tác vụ cập nhật, containers và WSL để giải phóng RAM, giữ nguyên dữ liệu.
 Không cần `-All`; dùng `-DevOnly` nếu muốn giữ Docker/WSL chạy.
 
-Kiểm tra luồng dữ liệu một mã: `POST /api/v1/pipeline/run` với
-`{"symbols":["AAPL"],"interval":"1d","lookback_days":120}`. Kết quả
-phải có `status=success` và số bản ghi Bronze/Silver/Gold lớn hơn 0.
+Với launcher mặc định, chạy DAG `lakehouse_daily` và xem lô ở `/system`. [Sơ đồ, thực nghiệm và hướng dẫn khôi phục snapshot](docs/UPGRADE_PIPELINE_2026.md).
+Trong môi trường riêng tắt catalog, có thể thử `POST /api/v1/pipeline/run` với `{"symbols":["AAPL"],"interval":"1d","lookback_days":120}`.
+
 Trên `/screener`, chọn phiên Gold, lọc mã theo thị trường, ngành, biến động và khối lượng so với 20 phiên trước. Danh sách đánh dấu sao lưu trên trình duyệt. Mỗi phiên chỉ gồm các mã có quan sát trong phiên đó.
 
 Trang `/forecast` hiển thị bản công bố T+1 và kết quả đối chiếu với giữ nguyên giá. Hồi cứu 5 phiên và Global LSTM là các mục nghiên cứu riêng. Sổ `/verification` thống kê Global LSTM theo kỳ hạn, số lượt đã chấm và số ngày đích khác nhau. MAE lợi suất tính bằng điểm phần trăm.
@@ -351,7 +351,7 @@ npm run preview     # preview production build
 | POST | `/api/v1/backtests/run` | Chạy 1 backtest |
 | GET | `/api/v1/backtests/history` | Lịch sử backtest |
 | POST | `/api/v1/agent/chat` | Chat với AI Agent |
-| POST | `/api/v1/pipeline/run` | Chạy Bronze -> Silver -> Gold |
+| POST | `/api/v1/pipeline/run` | Chạy riêng khi tắt catalog. Chế độ quản lý trả 409 |
 
 Đầy đủ ở Swagger: <http://127.0.0.1:8000/docs>.
 
@@ -390,9 +390,9 @@ Tập cấu hình ngày 12/12/2026 có **966 mã**. Số mã đủ dữ liệu, 
 
 ### Lịch cập nhật và kiểm tra dữ liệu
 
-- DAG `lakehouse_daily` chạy lúc 08:30 và 21:30 UTC từ thứ Hai đến thứ Sáu. Lịch này không bao phủ đầy đủ cuối tuần của thị trường tiền mã hóa.
-- `eod` nạp giá và dựng Silver, Gold. Trong DAG, chỉ `universe_forecast` công bố dự báo từ mô hình có sẵn. Tác vụ này kiểm tra từng mã và chấm các dự báo đã đến hạn.
-- `quality_gate` kiểm tra nội bộ và đối chiếu luân phiên với nguồn. `walk_forward` đánh giá chiến lược khi `eod` thành công. Các nhánh dùng chung đầu vào và chạy tuần tự trên cấu hình demo.
+- DAG `lakehouse_daily` chạy 08:30 và 21:30 UTC hằng ngày. Khi có snapshot trước, cuối tuần chỉ nạp mới crypto.
+- Bốn nhóm ingest đi qua Silver, đối soát phiên, cố định benchmark, dựng Gold và kiểm tra chất lượng. `commit_snapshot` công bố các mã được duyệt trong một giao dịch SQL.
+- Năm nhánh dự báo từng mã, dự báo toàn thị trường, chấm điểm, phục vụ và walk-forward đọc cùng snapshot. Cấu hình demo dùng một slot. Xem [quy tắc công bố và xử lý sự cố](docs/UPGRADE_PIPELINE_2026.md).
 - Kiểm tra thời điểm của từng kết quả trên `/system`. Lịch hoạt động bình thường vẫn có thể đi kèm dữ liệu trễ hoặc mã chưa đối chiếu được.
 - Dữ liệu lịch sử phụ thuộc thời điểm niêm yết và độ phủ nguồn. Đánh giá mô hình cần tách thời gian huấn luyện, thời điểm có nhãn và cửa sổ kiểm thử.
 

@@ -85,10 +85,13 @@ def cci(
     """Commodity Channel Index."""
     typical_price = (high + low + close) / 3
     sma_tp = typical_price.rolling(window=period).mean()
-    mean_deviation = typical_price.rolling(window=period).apply(
-        lambda x: np.mean(np.abs(x - np.mean(x))), raw=True
-    )
-    
+    mean_deviation = pd.Series(np.nan, index=typical_price.index)
+    if len(typical_price) >= period:
+        windows = np.lib.stride_tricks.sliding_window_view(
+            typical_price.to_numpy(dtype=float, na_value=np.nan), period
+        )
+        mean_deviation.iloc[period-1:] = np.abs(windows - windows.mean(axis=1, keepdims=True)).mean(axis=1)
+
     cci = (typical_price - sma_tp) / (0.015 * mean_deviation)
     
     return pd.DataFrame({"cci": cci})
@@ -221,18 +224,20 @@ def aroon(high: pd.Series, low: pd.Series, period: int = 25) -> pd.DataFrame:
 # Cộng hoặc trừ khối lượng theo chiều thay đổi của giá đóng cửa.
 def obv(volume: pd.Series, close: pd.Series) -> pd.DataFrame:
     """On-Balance Volume."""
+    prices = close.to_numpy()
+    volumes = volume.to_numpy()
     obv_values = [0]
     for i in range(1, len(close)):
-        if close.iloc[i] > close.iloc[i - 1]:
-            obv_values.append(obv_values[-1] + volume.iloc[i])
-        elif close.iloc[i] < close.iloc[i - 1]:
-            obv_values.append(obv_values[-1] - volume.iloc[i])
+        if prices[i] > prices[i - 1]:
+            obv_values.append(obv_values[-1] + volumes[i])
+        elif prices[i] < prices[i - 1]:
+            obv_values.append(obv_values[-1] - volumes[i])
         else:
             obv_values.append(obv_values[-1])
     
     return pd.DataFrame({
         "obv": obv_values,
-        "obv_change": pd.Series(obv_values).pct_change(),
+        "obv_change": pd.Series(obv_values).pct_change().replace([np.inf, -np.inf], np.nan),
     })
 
 
@@ -298,14 +303,15 @@ def ichimoku(
     senkou_b = (high.rolling(window=senkou_b_period).max() + 
                 low.rolling(window=senkou_b_period).min()) / 2
     
-    chikou_span = close.shift(-kijun_period)
+    # Chikou is plotted in the past, never move a future close into a model row.
+    lagged_close = close.shift(kijun_period)
     
     return pd.DataFrame({
         "ichimoku_tenkan": tenkan_sen,
         "ichimoku_kijun": kijun_sen,
         "ichimoku_senkou_a": senkou_a,
         "ichimoku_senkou_b": senkou_b,
-        "ichimoku_chikou": chikou_span,
+        f"close_lag_{kijun_period}": lagged_close,
     })
 
 
@@ -324,25 +330,28 @@ def supertrend(
     upper_band = hl2 + multiplier * atr_values
     lower_band = hl2 - multiplier * atr_values
     
+    prices = close.to_numpy()
+    lower_band = lower_band.to_numpy(copy=True)
+    upper_band = upper_band.to_numpy(copy=True)
     supertrend = [0] * len(close)
     direction = [1] * len(close)  # 1 = uptrend, -1 = downtrend
     
     for i in range(1, len(close)):
-        if close.iloc[i] > upper_band.iloc[i - 1]:
+        if prices[i] > upper_band[i - 1]:
             direction[i] = 1
-        elif close.iloc[i] < lower_band.iloc[i - 1]:
+        elif prices[i] < lower_band[i - 1]:
             direction[i] = -1
         else:
             direction[i] = direction[i - 1]
-            if direction[i] == 1 and lower_band.iloc[i] < lower_band.iloc[i - 1]:
-                lower_band.iloc[i] = lower_band.iloc[i - 1]
-            elif direction[i] == -1 and upper_band.iloc[i] > upper_band.iloc[i - 1]:
-                upper_band.iloc[i] = upper_band.iloc[i - 1]
+            if direction[i] == 1 and lower_band[i] < lower_band[i - 1]:
+                lower_band[i] = lower_band[i - 1]
+            elif direction[i] == -1 and upper_band[i] > upper_band[i - 1]:
+                upper_band[i] = upper_band[i - 1]
         
         if direction[i] == 1:
-            supertrend[i] = lower_band.iloc[i]
+            supertrend[i] = lower_band[i]
         else:
-            supertrend[i] = upper_band.iloc[i]
+            supertrend[i] = upper_band[i]
     
     return pd.DataFrame({
         "supertrend": supertrend,
@@ -451,7 +460,7 @@ def add_volume_profile_features(frame: pd.DataFrame, bins: int = 20) -> pd.DataF
     result["vwap_position"] = (result["close"] - vwap) / vwap * 100
     
     # POC (Point of Control) - simplified
-    result["poc_proximity"] = np.abs(result["close"] - result["close"].rolling(20).mean()) / result["close"].rolling(20).std()
+    result["poc_proximity"] = np.abs(result["close"] - result["close"].rolling(20).mean()) / result["close"].rolling(20).std().replace(0, np.nan)
     
     return result
 

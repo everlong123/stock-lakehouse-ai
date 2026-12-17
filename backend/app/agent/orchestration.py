@@ -4,7 +4,8 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from app.agent.conversation import quote_time, today_vn
+from app.agent.conversation import has_time_reference, quote_time, today_vn
+from app.agent.dialogue import instruments, prior_instruments
 from app.agent.evidence import checked_summary, reconcile, validate
 from app.agent.finance_guide import fold_text
 from app.agent.memory import QUOTES
@@ -25,6 +26,8 @@ Nếu không đủ bằng chứng hãy nói rõ giới hạn."""
 # Tìm các cụm từ trong câu hỏi để quyết định khi nào cần phối hợp nhiều nguồn bằng chứng.
 def deep_request(message):
     text = fold_text(message)
+    if re.search(r"\b(xu huong|trend)\b", text) and instruments(message) and not has_time_reference(message):
+        return True
     return bool(re.search(r"\b(tai sao|vi sao|nguyen nhan|phan tich sau|phan tich tong hop|"
                           r"giai thich them|anh huong|lien quan|tin tuc|ban tin|bao cao tai chinh|"
                           r"tra cuu tai lieu|kien thuc|news|why|hybrid)\b", text)
@@ -32,11 +35,15 @@ def deep_request(message):
 
 
 # Đọc tên mô hình và số phiên từ câu hỏi, rồi tạo bộ tham số cho công cụ dự báo.
-def forecast_args(message, symbol):
+def forecast_args(message, symbol, *, defaults=None):
     text = fold_text(message)
-    # Python xét 'lstm' in text rồi chỉ tính nhánh được chọn để gán cho model.
-    model = "lstm" if "lstm" in text else "arima" if "arima" in text else "linear_regression"
+    defaults = defaults or {}
+    model = ("lstm" if "lstm" in text else "arima" if "arima" in text else
+             "linear_regression" if re.search(r"\blinear(?:_regression| regression)?\b", text) else
+             defaults.get("model_name", "linear_regression"))
     args = {"symbol": symbol, "model_name": model}
+    if "horizon" in defaults:
+        args["horizon"] = defaults["horizon"]
     match = re.search(r"\bt\+(\d+)|\b(\d+)\s*(?:phien|sessions?|ngay)\b", text)
     if match:
         args["horizon"] = int(match[1] or match[2])
@@ -68,7 +75,9 @@ def required_calls(message, symbol):
         when = quote_time(message)
         requests.append(("query_historical_price", {**args, **when}) if when else
                         ("get_market_summary", {**args, "price_only": True}))
-    if re.search(r"\b(rsi|macd|chi bao|ky thuat)\b", text) and not quote_time(message):
+    if re.search(r"\b(rsi|macd|chi bao|ky thuat|xu huong|trend)\b", text) and not quote_time(message):
+        if not any(name in QUOTES for name, _ in requests):
+            requests.append(("query_stock_data", args.copy()))
         requests.append(("calculate_indicators", args))
     if re.search(r"\b(du bao|forecast)\b", text):
         requests.append(("forecast_stock", forecast_args(message, symbol)))
@@ -89,7 +98,14 @@ def merge_plan(required, proposed, message, symbol):
     # lại các phần tử thỏa điều kiện.
     kinds = {a.get("kind") for n, a in required + proposed if n == "search_documents"}
     historical = quote_time(message)
+    # Xu hướng giá cần giá và chỉ báo. Chỉ mở thêm nguồn tin khi người dùng hỏi tin hoặc nguyên nhân.
+    trend_only = (any(n == "calculate_indicators" for n, _ in required)
+                  and re.search(r"\b(xu huong|trend)\b", fold_text(message))
+                  and not re.search(r"\b(tin|news|su kien|anh huong|nguyen nhan|tai sao|vi sao|why)\b",
+                                    fold_text(message)))
     for name, args in required + proposed:
+        if trend_only and (name == "market_news" or name == "search_documents" and args.get("kind") == "news"):
+            continue
         if historical and name in {"forecast_stock", "calculate_indicators"}:
             continue
         if name == "get_public_guide" and "guide" in kinds and args.get("topic") not in {"access", "storage"}:
@@ -97,7 +113,7 @@ def merge_plan(required, proposed, message, symbol):
         if name == "get_income_statement" and "report" in kinds:
             continue
         if name == "forecast_stock":
-            args = forecast_args(message, args["symbol"])
+            args = forecast_args(message, args["symbol"], defaults=args)
         if name == "market_news":
             name, args = "search_documents", {"kind": "news", "query": message[:320], "symbol": symbol}
         if name == "search_documents":
@@ -146,15 +162,32 @@ def retrieve(plan, execute, timeout):
 
 
 # Gửi câu hỏi và ngữ cảnh cho mô hình để nhận đề xuất gọi công cụ.
-def plan_with_gemini(llm, message, symbol, memory, system, deadline):
+def plan_with_gemini(llm, message, symbol, memory, system, deadline, *, conversational=False):
     messages = [
-        {"role": "system", "content": system + f"\nMã ưu tiên {symbol}. Ngày tại Việt Nam {today_vn()}. "
-         "Dùng search_documents cho tin, báo cáo và kiến thức. Khi hỏi lý do biến động, "
-         "tra giá thực tế và tìm tài liệu liên quan. Ngữ cảnh chỉ dùng để làm rõ ý hỏi."},
-        {"role": "user", "content": json.dumps({"recent_tools_newest_first": memory[:4],
-                                                "question": message}, ensure_ascii=False)},
+        {"role": "system", "content": system + f"\nMã gợi ý {symbol}. Ngày tại Việt Nam {today_vn()}. "
+         "Lịch sử chỉ giúp hiểu câu hỏi, không phải bằng chứng tài chính hiện tại."},
     ]
-    return llm.chat(messages, openai_tools(), deadline=min(deadline, time.monotonic()+settings.agent_planner_seconds))
+    for turn in reversed(memory[:4]):
+        if turn.get("user_message"):
+            messages.append({"role": "user", "content": turn["user_message"][:1200]})
+        if turn.get("assistant_message"):
+            messages.append({"role": "assistant", "content": turn["assistant_message"][:1800]})
+    state = [{k: v for k, v in turn.items() if k in {"tools", "args", "calls", "pending"}}
+             for turn in memory[:4]]
+    messages.append({"role": "user", "content": json.dumps({"recent_tools_newest_first": state,
+                                                              "mentioned_symbols": instruments(message),
+                                                              "previous_symbols": prior_instruments(memory),
+                                                              "question": message}, ensure_ascii=False)})
+    budget = max(settings.agent_planner_seconds, 18) if conversational else settings.agent_planner_seconds
+    # Đây là quyết định hội thoại. Backend xử lý trước khi chạy bất kỳ công cụ dữ liệu nào.
+    tools = openai_tools()
+    tools.append({"type": "function", "function": {
+        "name": "clarify_request",
+        "description": "Hỏi lại nếu thiếu đối tượng, ngày hoặc tiêu chí. Chỉ gọi riêng hàm này.",
+        "parameters": {"type": "object", "properties": {"slot": {"type": "string",
+                       "enum": ["symbol", "date", "metric", "request"]}}, "required": ["slot"]},
+    }})
+    return llm.chat(messages, tools, deadline=min(deadline, time.monotonic()+budget))
 
 
 # Dùng bằng chứng đã thu thập làm đầu vào cho phần diễn giải câu trả lời.

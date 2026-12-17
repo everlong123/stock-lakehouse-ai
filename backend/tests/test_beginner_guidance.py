@@ -14,7 +14,16 @@ from app.api.v1.endpoints import health
     ("SMA và EMA khác nhau thế nào?", "trọng số"),
     ("Đúng hướng 52% nghĩa là ngày mai có 52% khả năng tăng à?", "không phải xác suất"),
     ("Drawdown là gì?", "25%"),
+    ("drawdown trong backtest là gì", "25%"),
+    ("cách tính MDD trong mô phỏng", "120 − 90"),
+    ("trong backtest, winrate nghĩa là sao?", "giao dịch kết thúc có lãi"),
+    ("RSI trong backtest là gì?", "0–100"),
+    ("giải thích trượt giá khi backtest", "khớp lệnh"),
+    ("phí giao dịch trong mô phỏng tính thế nào?", "1.000 đồng"),
+    ("mua và giữ là sao?", "đầu kỳ"),
+    ("explain Sharpe ratio in backtesting", "phi rủi ro"),
     ("Gia dong cua la gi?", "kết thúc phiên"),
+    ("Giá chốt phiên là gì?", "kết thúc phiên"),
     ("Dữ liệu qua những tầng nào trong Lakehouse?", "Silver"),
     ("MAE là gì?", "2 USD"),
 ])
@@ -25,6 +34,12 @@ def test_local_glossary(monkeypatch, question, expected):
     assert result["answer_source"] == "local"
     assert [tool["tool_name"] for tool in result["tools"]] == ["get_public_guide"]
     assert expected in result["assistant_message"]
+
+
+def test_unknown_backtest_term_never_starts_simulation():
+    result = agent.StockAnalysisAgent().reply("XYZQ trong backtest là gì?", "AAPL")
+    assert result["clarification"] and not result["tools"]
+    assert "tên chỉ số" in result["assistant_message"]
 
 
 # Bài kiểm thử yêu cầu result['tool_count'] bằng 2.

@@ -5,22 +5,27 @@ from __future__ import annotations
 
 # Thao tác với biến môi trường và nhận diện hệ điều hành.
 import os
+
 # Bộ nhớ đệm giữ lại kết quả tạo cấu hình giữa các lần gọi.
 from functools import lru_cache
+
+# Kiểm tra và chuẩn hóa địa chỉ IPv4.
+from ipaddress import IPv4Address
+
 # Path hỗ trợ xử lý đường dẫn độc lập với hệ điều hành.
 from pathlib import Path
+
 # Literal giới hạn các giá trị cấu hình được phép.
 from typing import Literal
 
 # Công cụ khai báo trường và kiểm tra giá trị cấu hình bằng Pydantic.
 from pydantic import Field, field_validator
+
 # Đọc cấu hình từ biến môi trường và thiết lập cách nạp tệp môi trường.
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 # Phân tích và cập nhật URL kết nối cơ sở dữ liệu.
 from sqlalchemy.engine import make_url
-# Kiểm tra và chuẩn hóa địa chỉ IPv4.
-from ipaddress import IPv4Address
-
 
 # Xác định thư mục backend từ vị trí tệp hiện tại; thư mục cha là gốc dự án.
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -128,6 +133,8 @@ class Settings(BaseSettings):
     agent_redis_url: str = ""
     agent_planner_seconds: float = 5
     agent_generation_seconds: float = 6
+    agent_input_usd_per_million: float | None = None
+    agent_output_usd_per_million: float | None = None
     # Default model. The old "gemini-2.0-flash-exp" alias now returns HTTP 404
     # ("no longer available"), and the "gemini-flash-latest" alias HANGS for
     # 75s+ on this project key before the socket times out - both were making

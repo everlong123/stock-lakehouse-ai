@@ -442,7 +442,10 @@ class LLMClient:
                     body = resp.read().decode("utf-8")
                 if model_name != settings.gemini_model:
                     logger.info("Gemini fallback succeeded with model %s", model_name)
-                return _parse_gemini_response(body)
+                from app.agent.usage import record
+                parsed = _parse_gemini_response(body)
+                record(model_name, json.loads(body).get("usageMetadata") or {})
+                return parsed
             # Lỗi hạn mức hoặc xác thực dừng ngay; lỗi HTTP khác chuyển sang ứng viên kế tiếp.
             except urllib.error.HTTPError as exc:
                 err_body = exc.read(8192).decode("utf-8", errors="replace")

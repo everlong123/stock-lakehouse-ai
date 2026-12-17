@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 
 import pandas as pd
 
@@ -330,7 +330,9 @@ class SilverLayer:
             & (working["low"] <= working["close"])
             & (working["high"] >= working["low"])
         )
-        invalid_volume = working["volume"] < 0
+        prices = working[["open", "high", "low", "close"]]
+        invalid_ohlc |= (prices <= 0).any(axis=1) | (prices == float("inf")).any(axis=1)
+        invalid_volume = (working["volume"] < 0) | (working["volume"] == float("inf"))
         invalid_mask = missing_mask | invalid_ohlc | invalid_volume
 
         # Ghi rõ từng lý do để có thể kiểm tra lại các dòng bị đánh dấu.
@@ -345,10 +347,13 @@ class SilverLayer:
             error_frame.loc[duplicate_mask, "error_reason"] + "duplicate;"
         )
 
+        error_key = None
         if not error_frame.empty:
+            # Parallel workers may reject rows in the same second.
+            error_key = f"_errors/errors_{new_run_id()}.parquet"
             self.storage.write_parquet(
                 self.layer_name,
-                f"_errors/errors_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}.parquet",
+                error_key,
                 error_frame,
             )
             logger.warning("Silver rejected %s invalid/duplicate rows", len(error_frame))
@@ -389,6 +394,9 @@ class SilverLayer:
             "engine": "pandas",
             "record_count": int(len(valid)),
             "source_count": int(original_count),
+            "checked_count": len(working),
+            "quarantine": error_key,
+            "rule_version": "daily-ohlcv-v1",
             "duplicate_count": exact_duplicate_count,
             "same_bar_count": int(same_bar_count),
             "duplicate_session_rows_dropped": int(
@@ -425,7 +433,8 @@ class SilverLayer:
             sdf = sdf.withColumn(col, F.col(col).cast(DoubleType()))
 
         invalid = (
-            F.col("open").isNull()
+            F.col("timestamp").isNull()
+            | F.col("open").isNull()
             | F.col("high").isNull()
             | F.col("low").isNull()
             | F.col("close").isNull()
@@ -437,6 +446,10 @@ class SilverLayer:
             | (F.col("high") < F.col("low"))
             | (F.col("volume") < 0)
         )
+        for name in ("open", "high", "low", "close", "volume"):
+            invalid |= F.isnan(name) | (F.col(name) == float("inf"))
+            if name != "volume":
+                invalid |= F.col(name) <= 0
         # Lọc dòng lỗi, gộp các dòng trùng mã và thời điểm rồi sắp theo thứ tự phiên.
         valid_sdf = sdf.filter(~invalid).dropDuplicates(["symbol", "timestamp"]).orderBy("symbol", "timestamp")
         error_count = sdf.filter(invalid).count()

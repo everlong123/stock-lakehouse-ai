@@ -88,6 +88,10 @@ _cache_store: dict[str, tuple[float, pd.DataFrame, str]] = {}
 # Đọc cache theo mã; mục quá hạn bị xóa và được xem như không tồn tại.
 # Đọc bản lưu tạm nếu còn dùng được để giảm số lượt truy vấn kho dữ liệu.
 def _cache_get(symbol: str) -> tuple[pd.DataFrame, str] | None:
+    from app.lakehouse import catalog
+    if catalog.enabled():
+        # GoldLayer validates its own cache against the pinned version.
+        return None
     with _cache_lock:
         hit = _cache_store.get(symbol)
         if hit is None:
@@ -113,7 +117,10 @@ def _cache_put(symbol: str, frame: pd.DataFrame, layer: str) -> None:
 # Chỉ chuyển tầng khi bảng từ tầng trước rỗng.
 # Tìm chuỗi OHLCV của mã theo thứ tự ưu tiên Gold, Silver rồi Bronze.
 def _load_symbol_frame_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
-    frame = GoldLayer().read(symbol)
+    gold = GoldLayer()
+    frame = gold.read(symbol)
+    if getattr(gold, "snapshot", None):
+        return _canonicalize_read_frame(frame), "gold"
     source_layer = "gold"
     if frame.empty:
         frame = SilverLayer().read(symbol)
@@ -195,7 +202,7 @@ def _load_symbol_latest_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
         (BronzeLayer(), "bronze"),
     ):
         frame = layer.read_newest(symbol)
-        if not frame.empty:
+        if not frame.empty or getattr(layer, "snapshot", None):
             return _canonicalize_read_frame(frame), source_layer
     return pd.DataFrame(), "gold"
 
@@ -250,7 +257,7 @@ def _load_symbol_frame_window(
     )
     for layer, source_layer in layers:
         frame = layer.read_window(symbol, since=since, until=until)
-        if not frame.empty:
+        if not frame.empty or getattr(layer, "snapshot", None):
             return _canonicalize_read_frame(frame), source_layer
     return pd.DataFrame(), "gold"
 
