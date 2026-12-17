@@ -84,6 +84,8 @@ class StockAnalysisAgent:
         # resolve trả về ba giá trị. Python gán theo thứ tự để câu hỏi nối tiếp có thể dùng mã và ngữ
         # cảnh từ lượt trước.
         original_message = user_message
+        if re.search(r"\b(?:thời tiết|weather forecast|dự báo mưa)\b", user_message, re.I) and not dialogue.instruments(user_message):
+            return {**_clarify("Mình hỗ trợ phân tích thị trường tài chính. Bạn muốn xem mã nào?", default_symbol or "AAPL"), "answer_source":"local"}
         capability = capability_reply(user_message, default_symbol)
         if capability:
             return capability
@@ -263,6 +265,8 @@ class StockAnalysisAgent:
             except Exception as exc:
                 logger.warning("LLM path failed (%s). Falling back to local tool router.", type(exc).__name__)
         local["answer_source"] = "local"
+        if not local.get("tools") and not local.get("conversation"):
+            local["clarification"] = True
         return local
 
     # Kết quả là từ điển với các khóa như assistant_message, tools, answer_source, planner.
@@ -483,6 +487,9 @@ class StockAnalysisAgent:
 
             # Không chọn ngẫu nhiên một mã khi người dùng muốn thử nhiều mã.
             instrument_text = re.sub(r"\bMA\s+cross\s*over\b", " ", user_message, flags=re.I)
+            instrument_text = re.sub(r"\b(?:chiến lược|chien luoc|strategy)\s+MA\b", " ", instrument_text, flags=re.I)
+            # MA also names Mastercard. Only strip the strategy when followed by an instrument cue.
+            instrument_text = re.sub(r"\bMA(?=\s+(?:trên|cho|với|on|for)\s+)", " ", instrument_text, flags=re.I)
             targets = dialogue.instruments(instrument_text)
             if len(targets) > 1:
                 return clarify("Mỗi lần mình mô phỏng một mã. Bạn muốn thử mã nào trước?")
@@ -685,7 +692,7 @@ def _is_valid_ticker(symbol: object) -> bool:
 
 
 _QUOTE_TICKER = r"[\^$]?[A-Z0-9]+(?:[.=\-][A-Z0-9]+)*"
-_PRICE_PREFIX = r"(?:giá|gia|price)(?:\s+(?:của|cua|of))?(?:\s+(?:mã|ma|cổ phiếu|co phieu|stock))?"
+_PRICE_PREFIX = r"(?:giá|gia|price)(?:\s+(?:chốt phiên|đóng cửa|mở cửa|mới nhất|hiện tại|khớp lệnh|cuối phiên))?(?:\s+(?:của|cua|of))?(?:\s+(?:mã|ma|cổ phiếu|co phieu|stock))?"
 _SIMPLE_QUOTE = re.compile(rf"{_PRICE_PREFIX}\s+(?P<code>{_QUOTE_TICKER})(?:\s+(?:hôm nay|hom nay|hiện tại|mới nhất))?[?!.,]*", re.I)
 _ASK_CODE = "Mình chưa xác định được mã "
 # Chỉ xét vị trí thường dùng để nêu mã. Không coi mọi chữ viết hoa trong câu là mã cổ phiếu.
@@ -804,7 +811,7 @@ def _ask_code(code: str) -> dict[str, Any]:
 
 
 _QUOTE_PAIR = re.compile(
-    rf"(?:(?:so sánh|so sanh|compare)\s+(?:(?:giá|cổ phiếu|hai mã|mã)\s+)*)?"
+    rf"(?:(?:so sánh|so sanh|compare)\s+(?:(?:giá|cổ phiếu|hai mã|mã|biến động của)\s+)*)?"
     rf"(?P<first>{_QUOTE_TICKER})\s*(?:\b(?:và|va|với|so với|and|with|vs\.?)\s+|[,/&])\s*"
     rf"(?P<second>{_QUOTE_TICKER})(?:\s+hôm nay)?[?!.]*",
     re.IGNORECASE,

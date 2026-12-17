@@ -101,7 +101,7 @@ def check_endpoint(
     body: dict | None = None,
     expect_keys: list[str] | None = None,
     expect_list: bool = False,
-    allow_status: tuple[int, ...] = (200,),
+    expected_status: int = 200,
 ) -> None:
     """Call one endpoint and apply the standard checks."""
     try:
@@ -110,8 +110,8 @@ def check_endpoint(
         record(name, False, f"{type(exc).__name__}: {exc}")
         return
 
-    if status not in allow_status:
-        record(name, False, f"HTTP {status} (expected {allow_status})")
+    if status != expected_status:
+        record(name, False, f"HTTP {status} (expected {expected_status})")
         return
 
     if isinstance(payload, str):
@@ -120,6 +120,18 @@ def check_endpoint(
 
     if has_non_json_number(payload):
         record(name, False, "payload contains NaN/Infinity (not valid JSON)")
+        return
+
+    if expected_status == 422:
+        rejected = (
+            isinstance(payload, dict)
+            and payload.get("success") is False
+            and payload.get("code") == "INVALID_REQUEST"
+            and payload.get("data") is None
+            and any(isinstance(item, dict) and item.get("loc") == ["body", "symbol"]
+                    for item in payload.get("detail") or [])
+        )
+        record(name, rejected, "422 INVALID_REQUEST (symbol)" if rejected else "Unexpected validation error")
         return
 
     # The envelope: every response in this app has {success, data, message}.
@@ -290,8 +302,8 @@ def main() -> int:
         "malformed predict body is rejected",
         "/forecast/predict",
         method="POST",
-        body={"symbol": ""},
-        allow_status=(200, 400, 422, 404),
+        body={"symbol": "", "model_name": "lstm"},
+        expected_status=422,
     )
 
     # ── report ────────────────────────────────────────────────────────

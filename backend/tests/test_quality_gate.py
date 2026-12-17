@@ -47,6 +47,7 @@ from app.core.quality_gate import (  # noqa: E402
     _integrity_reasons,
     _next_batch,
     _worst,
+    partition_index,
     run_gate,
 )
 
@@ -247,6 +248,16 @@ def test_the_gate_never_counts_a_test_fixture_as_market_data() -> None:
 
 
 # Bài kiểm thử yêu cầu 'checked_at' nằm trong payload.
+def test_exact_prefix_excludes_longer_tickers(tmp_path):
+    from app.lakehouse.local_storage import LocalStorageBackend
+
+    store = LocalStorageBackend(tmp_path)
+    for code in ("M", "MA", "META"):
+        store.write_parquet("bronze", f"symbol={code}/part.parquet", pd.DataFrame({"symbol": [code]}))
+    assert set(partition_index(store, "bronze", prefix="symbol=M/")) == {"M"}
+    assert set(partition_index(store, "bronze")) == {"M", "MA", "META"}
+
+
 def test_the_gate_runs_and_reports_every_check() -> None:
     """The gate produces a verdict and one entry per check, against real data.
 
@@ -258,12 +269,12 @@ def test_the_gate_runs_and_reports_every_check() -> None:
 
     try:
         storage = get_storage_backend()
-        symbols = [key for key in storage.list_objects("bronze", "symbol=")][:3]
+        symbols = storage.list_objects("bronze", "symbol=AAPL/")
     except Exception as exc:  # noqa: BLE001
         pytest.skip(f"the lakehouse is not reachable: {exc}")
 
     if not symbols:
-        pytest.skip("the lakehouse holds no symbols")
+        pytest.skip("the lakehouse holds no AAPL partitions")
 
     report = run_gate(symbols=["AAPL"], provider_batch=1, provider_window=5)
 

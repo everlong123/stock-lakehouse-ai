@@ -1,4 +1,5 @@
 // Hiển thị nội dung một lượt trao đổi theo vai trò và các chi tiết phản hồi đi kèm.
+import { useI18n } from "@/lib/i18n";
 import { Bot, User } from "lucide-react";
 import { ChatTurn } from "@/types/agent";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ function readableSources(content: string) {
 // <div>.
 export function ChatMessage({ turn }: { turn: ChatTurn }) {
   // Phân biệt tin nhắn người dùng để chọn cách trình bày.
+  const vi = useI18n().locale === "vi";
   const isUser = turn.role === "user";
 
   return (
@@ -36,7 +38,7 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
       ) : null}
       <div
         className={cn(
-          "max-w-2xl rounded px-4 py-3 text-small leading-relaxed",
+          "min-w-0 max-w-2xl rounded px-4 py-3 text-small leading-relaxed",
           isUser
             ? "bg-primary text-on-primary"
             : "border border-hairline bg-surface text-ink",
@@ -53,6 +55,22 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
               </p>
             ) : null}
             <Markdown source={readableSources(turn.content)} />
+            {!!turn.tools?.length && <details className="mt-3 border-t border-hairline pt-2 text-xs">
+              <summary className="cursor-pointer text-primary">{vi?"Nguồn và công cụ":"Sources and tools"} ({turn.tools.length})</summary>
+              {turn.tools.map((tool,i)=>{
+                const data = tool.tool_result && typeof tool.tool_result==="object" ? tool.tool_result as Record<string,unknown> : {};
+                const keys = ["symbol","source_layer","source","latest_session","last_timestamp","received_at",
+                  "input_data_end","target_timestamp","start_date","end_date","data_version","snapshot_id",
+                  "last_close","close","volume","rsi","macd","model_name","latest_predicted","total_return"];
+                return <div key={i} className="mt-2 break-all rounded bg-surface-2 p-2">
+                  <strong>{i+1} · {tool.tool_name}</strong>
+                  {tool.error ? <p>{vi?"Công cụ không trả được dữ liệu.":"Tool unavailable."}</p> :
+                    keys.map(key=>["number","string"].includes(typeof data[key]) &&
+                      <p key={key}><span className="text-muted">{key==="data_version"?"Gold":key}</span> · {String(data[key])}</p>)}
+                  {Boolean(data.symbol && !data.data_version) && <p>{vi?"Chưa ghi nhận phiên bản Gold.":"No recorded Gold version."}</p>}
+                </div>;
+              })}
+            </details>}
           </>
         )}
       </div>

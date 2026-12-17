@@ -16,7 +16,7 @@ import { errorMessage } from "@/api/client";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Loading } from "@/components/common/Loading";
 import { PageHeader } from "@/components/common/PageHeader";
-import { SnapshotPanel } from "@/components/quality/SnapshotPanel";
+import { SessionTrace } from "@/components/quality/SessionTrace";
 import { PipelineStatus } from "@/components/quality/PipelineStatus";
 import { QualityGatePanel } from "@/components/quality/QualityGatePanel";
 import { Badge } from "@/components/ui/badge";
@@ -130,7 +130,7 @@ export function SystemStatusPage() {
   // Hiển thị màn hình chờ hoặc thông báo lỗi trước nội dung chính.
   if (query.isLoading) return <Loading />;
   if (query.isError)
-    return <ErrorState message={errorMessage(query.error, t("dashboard.err_connect", locale))} />;
+    return <><ErrorState message={errorMessage(query.error, t("dashboard.err_connect", locale))} /><SessionTrace /></>;
 
   const data = query.data || {};
   const vi = locale === "vi";
@@ -303,7 +303,7 @@ export function SystemStatusPage() {
         </p>
         <Link to="/forecast" className="font-semibold text-primary hover:underline">{vi ? "Xem dự báo và nguồn dữ liệu →" : "View forecasts and sources →"}</Link>
       </section>
-      <SnapshotPanel />
+      <SessionTrace />
       {data.orchestrator === "airflow" ? <PipelineStatus value={data.airflow} /> : (
         <p className="text-small text-muted">
           {vi ? "Cơ chế lập lịch" : "Scheduling mode"} · {String(data.orchestrator ?? "—")}

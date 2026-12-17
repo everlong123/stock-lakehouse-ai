@@ -231,7 +231,7 @@ def next_point(
     """
     series = future_series(symbol, model_name, gold, horizon=horizon)
     if not series:
-        return {"available": False, "reason": "The model produced no forward point."}
+        return {"available": False, "reason_code": "invalid_model", "reason": "The model produced no forward point."}
 
     point = series[0]
     reference = _reference_close(gold)
@@ -239,16 +239,17 @@ def next_point(
     target = session_date(point.get("timestamp"), symbol)
     lag = staleness_days(gold, target)
     if lag is None:
-        return {"available": False, "reason": "Cannot establish input freshness for the target session."}
+        return {"available": False, "reason_code": "unknown_freshness", "reason": "Cannot establish input freshness for the target session."}
     if lag > 0:
         return {
             "available": False,
+            "reason_code": "stale_input",
             "reason": describe_input_lag(lag),
             "data_staleness_days": lag,
         }
     from app.services.forecast_scoring import settled_closes
     if not settled_closes(gold.tail(1), symbol):
-        return {"available": False, "reason": "Chưa xác nhận được giá đóng cửa của phiên dùng làm tham chiếu."}
+        return {"available": False, "reason_code": "unconfirmed_close", "reason": "Chưa xác nhận được giá đóng cửa của phiên dùng làm tham chiếu."}
     return {
         "available": True,
         "symbol": symbol.upper(),

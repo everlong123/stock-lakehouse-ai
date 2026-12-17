@@ -143,6 +143,10 @@ def test_recognized_or_generic_requests_are_not_unknown(message):
     assert agent._unknown_target(message) is None
 
 
+def test_comparison_with_short_lowercase_symbol():
+    assert agent._comparison_pair("So sánh biến động của ko và MSFT") == ("KO", "MSFT")
+
+
 # assert yêu cầu điều kiện 'không chạy LLM' in instance.reply(question)['assistant_message'] đúng để phép
 # kiểm tra này đạt.
 def test_chat_and_runtime_answers_are_distinct(monkeypatch):

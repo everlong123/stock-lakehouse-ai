@@ -183,6 +183,7 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False, silver_onl
               "repaired": {}, "available": {}, "unresolved": {}, "source_errors": failures,
               "unconfirmed_market_dates": unknown, "errors": errors}
     # items() lấy từng cặp khóa và giá trị của gaps để gán vào (symbol, days).
+    result["expected"] = {s: len(confirmed | gaps.get(s, set())) for s, (_, confirmed) in coverage.items()}
     for symbol, days in gaps.items():
         try:
             frame, failures = fetch_missing(symbol, days)

@@ -26,6 +26,8 @@ Use POST /gate/run for an explicit check.
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.logging_config import get_logger
@@ -101,3 +103,18 @@ def snapshot_lineage(batch: str = Query(pattern="^[a-f0-9]{64}$"),
         return ok(lineage(batch, symbol.upper()))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/session")
+def session_trace(
+    symbol: str = Query(pattern=r"^[a-zA-Z0-9^][a-zA-Z0-9.^=_-]{0,31}$"),
+    version: str | None = Query(default=None, pattern="^[a-zA-Z0-9_-]{1,64}$"),
+    session: date | None = Query(default=None, ge=date(1900, 1, 1)),
+) -> dict:
+    """Audit one exchange session from a published Gold version. Omit session for the latest bar."""
+    from app.services.session_trace import trace
+
+    try:
+        return ok(trace(symbol.upper(), version, session))
+    except LookupError as exc:
+        raise HTTPException(404, "Unknown published session or version") from exc

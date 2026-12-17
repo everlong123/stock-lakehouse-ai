@@ -8,6 +8,7 @@ import type { PublishedForecast, TrainedModelMetric } from "@/types/forecasting"
 // Kiểu PublishedForecastComparisonProps mô tả dữ liệu có các trường như symbol, targetSession,
 // targetClosed. TypeScript dùng mô tả này để kiểm tra cách truyền và đọc dữ liệu.
 interface PublishedForecastComparisonProps {
+  reasonCode?: string;
   symbol: string;
   targetSession: string | null;
   targetClosed?: boolean | null;
@@ -18,13 +19,22 @@ interface PublishedForecastComparisonProps {
 
 // Hiển thị kết quả so sánh các bản dự báo đã công bố theo mã.
 export function PublishedForecastComparison({
-  symbol, targetSession, targetClosed, forecasts, trainedModels, currency,
+  symbol, reasonCode, targetSession, targetClosed, forecasts, trainedModels, currency,
 }: PublishedForecastComparisonProps) {
   const { locale } = useI18n();
   const vi = locale === "vi";
   const quoteCurrency = currency ?? currencyForSymbol(symbol);
   // Chuyển tên mô hình dùng trong dữ liệu sang nhãn hiển thị cho người đọc.
   const modelLabel = (name: string) => MODELS.find((item) => item.id === name)?.label ?? name;
+  const explanations: Record<string, string> = vi ? {
+    arima: "ARIMA dùng diễn biến giá và sai số dự báo trước đây để ước tính giá tiếp theo.",
+    linear_regression: "Hồi quy tuyến tính kết hợp các đặc trưng theo trọng số học từ lịch sử.",
+    lstm: "LSTM học quan hệ giữa các phiên trong một chuỗi dữ liệu liên tiếp.",
+  } : {
+    arima: "ARIMA uses past prices and forecast errors to estimate the next close.",
+    linear_regression: "Linear regression combines inputs using weights learned from past sessions.",
+    lstm: "LSTM learns patterns across consecutive trading sessions.",
+  };
   const publishedNames = new Set(forecasts.map((row) => row.model_name));
   const silentModels = trainedModels.filter((row) => !publishedNames.has(row.model_name));
   // Định dạng mốc thời gian của dự báo để hiển thị trên giao diện.
@@ -34,11 +44,25 @@ export function PublishedForecastComparison({
     }).format(new Date(value.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}Z`))
     : "—";
 
+  const messages: Record<string, [string,string]> = {
+    no_model: ["Chưa có mô hình đã huấn luyện cho mã này.", "No trained model for this symbol."],
+    invalid_model: ["Chưa có phiên bản mô hình tương thích với dữ liệu. Cần kiểm tra lại mô hình.", "No compatible model version. Check model inputs."],
+    missing_gold: ["Chưa có dữ liệu Gold. Kiểm tra lần cập nhật gần nhất.", "Gold data missing. Check the latest run."],
+    unconfirmed_close: ["Chờ xác nhận giá đóng cửa của phiên gần nhất.", "Waiting for a confirmed closing price."],
+    quality_failed: ["Dữ liệu chưa đạt kiểm tra. Xem chi tiết ở Trạng thái hệ thống.", "Quality check failed. See System status."],
+    short_history: ["Chưa đủ lịch sử giá cho mô hình.", "Insufficient price history."],
+    target_open: ["Phiên mục tiêu đã mở cửa. Chờ lượt dự báo tiếp theo.", "Target session already open. Wait for the next forecast."],
+    stale_input: ["Thiếu phiên giao dịch gần nhất. Kiểm tra lịch cập nhật.", "Latest session missing. Check the update schedule."],
+    pending: ["Chưa có bản công bố trước giờ mở cửa. Kiểm tra lại sau.", "No publication yet for the upcoming session. Check back later."],
+    unknown_freshness: ["Chưa xác minh được lịch giao dịch.", "Trading calendar not verified."],
+    service_unavailable: ["Dịch vụ tạm thời không khả dụng. Vui lòng thử lại.", "Service temporarily unavailable. Please retry."],
+  };
   if (forecasts.length === 0) return (
     <p className="rounded border border-hairline bg-surface-2 p-4 text-small text-muted">
       {vi
         ? `Chưa có dự báo được công bố trước phiên cho ${symbol}.`
         : `No pre-session forecast is available for ${symbol}.`}
+      {reasonCode && messages[reasonCode] && <span className="mt-1 block text-ink">{messages[reasonCode][vi?0:1]}</span>}
     </p>
   );
 
@@ -102,7 +126,12 @@ export function PublishedForecastComparison({
           <div key={row.model_name} className="break-all">
             <p className="font-medium text-ink">{modelLabel(row.model_name)}</p>
             <p>{vi ? "Mô hình" : "Model"}: {row.model_version ?? "—"}</p>
-            <p>Gold: {row.data_version ?? "—"}</p>
+            <p className="break-normal">{explanations[row.model_name]}</p>
+            <p>Gold · {row.data_version ?? "—"}</p>
+            <p>{vi ? "Dữ liệu đến" : "Input cutoff"} · {dateTime(row.input_data_end ?? null)} UTC+7</p>
+            {row.input_window && <p>{vi ? "Số phiên đầu vào" : "Input sessions"} · {row.input_window}</p>}
+            <p className="break-words">{vi ? "Trường đầu vào" : "Input features"} · {row.input_features?.join(", ") ||
+              (vi ? "Chưa có danh sách cho phiên bản đã công bố." : "Unavailable for this published version.")}</p>
             <p>{vi ? "Nguồn" : "Source"}: {row.source ?? "—"} / {row.source_layer ?? "gold"}</p>
           </div>
         ))}</div>

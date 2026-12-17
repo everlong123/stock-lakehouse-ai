@@ -294,35 +294,16 @@ class SilverLayer:
     # Trả về 2 giá trị theo thứ tự valid, quality.
     def _transform_pandas(self, frame: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         # Sao chép dữ liệu Bronze trước khi chuẩn hóa mã, thời gian và cột số.
-        working = frame.copy()
+        working = frame.reset_index(drop=True).copy()
         original_count = len(working)
-        working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True)
+        working["timestamp"] = pd.to_datetime(working["timestamp"], utc=True, errors="coerce")
         working["ingestion_time"] = pd.to_datetime(working["ingestion_time"], utc=True)
         for col in ["open", "high", "low", "close", "adj_close", "volume"]:
             working[col] = pd.to_numeric(working[col], errors="coerce")
         working["symbol"] = working["symbol"].astype(str).str.upper()
 
-        # Exact-timestamp duplicates are counted on the ORIGINAL frame, before any
-        # row is removed, because `duplicated()` on an already-deduplicated
-        # frame is trivially empty and the quality report would silently report
-        # zero duplicates.
-        duplicate_mask = working.duplicated(subset=["symbol", "timestamp"], keep="last")
-        exact_duplicate_count = int(duplicate_mask.sum())
-
-        # A session re-stamped by a second provider (yfinance_eod 04:00Z vs
-        # yahoo_http 13:30Z) is the same bar under two DIFFERENT timestamps, so
-        # the exact-timestamp pass cannot see it, and the surviving second copy
-        # takes two slots in every rolling window downstream. Dedupe by price
-        # payload here; genuine intraday ticks have different prices and survive.
-        working, same_bar_count = dedupe_same_bars(working)
-        if same_bar_count:
-            logger.info("Silver collapsed %s re-stamped session rows", same_bar_count)
-        # drop_duplicates loại các dòng trùng theo các cột dùng để so sánh và trả kết quả vào working.
-        working = working.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
-
         # Xác định từng dòng thiếu trường bắt buộc hoặc có giá và khối lượng không hợp lệ.
         missing_mask = working[["open", "high", "low", "close", "volume", "timestamp"]].isna().any(axis=1)
-        duplicate_mask = duplicate_mask.reindex(working.index, fill_value=False)
         invalid_ohlc = ~(
             (working["high"] >= working["open"])
             & (working["high"] >= working["close"])
@@ -336,17 +317,13 @@ class SilverLayer:
         invalid_mask = missing_mask | invalid_ohlc | invalid_volume
 
         # Ghi rõ từng lý do để có thể kiểm tra lại các dòng bị đánh dấu.
-        error_frame = working[invalid_mask | duplicate_mask].copy()
+        error_frame = working[invalid_mask].copy()
         error_frame["error_reason"] = ""
         error_frame.loc[missing_mask, "error_reason"] = error_frame.loc[missing_mask, "error_reason"] + "missing;"
         error_frame.loc[invalid_ohlc, "error_reason"] = error_frame.loc[invalid_ohlc, "error_reason"] + "invalid_ohlc;"
         error_frame.loc[invalid_volume, "error_reason"] = (
             error_frame.loc[invalid_volume, "error_reason"] + "invalid_volume;"
         )
-        error_frame.loc[duplicate_mask, "error_reason"] = (
-            error_frame.loc[duplicate_mask, "error_reason"] + "duplicate;"
-        )
-
         error_key = None
         if not error_frame.empty:
             # Parallel workers may reject rows in the same second.
@@ -356,26 +333,15 @@ class SilverLayer:
                 error_key,
                 error_frame,
             )
-            logger.warning("Silver rejected %s invalid/duplicate rows", len(error_frame))
+            logger.warning("Silver rejected %s invalid rows", len(error_frame))
 
-        # Collapse to ONE bar per trading day.
-        #
-        # The lakehouse is single-interval (daily only), so a day that carries
-        # several rows - a re-stamped session, a burst of intraday ticks - is
-        # not extra information, it is a defect: the chart draws two candles
-        # for one session, and every rolling window counts the session twice,
-        # which shifts SMA/RSI/MACD and breaks the argmax-based indicators
-        # (Aroon, Stochastic, Williams %R, CCI). Days that hold only intraday
-        # rows are aggregated into a single bar rather than dropped, so no
-        # information is invented and none is lost.
-        #
-        # This runs AFTER the validation pass on purpose. Canonicalising first
-        # would let an aggregate hide an invalid row: a day whose only tick
-        # has a missing volume would be summed into a bar with a valid volume
-        # and sail through, and the rejection counters would report zero.
-        # Validating first keeps every invalid row visible in `_errors/`.
-        # Gộp các dòng hợp lệ về một cây nến mỗi ngày giao dịch rồi ghi lại số dòng đã gộp.
-        valid, session_report = canonicalize_daily_sessions(working[~invalid_mask])
+        # Validate first so an invalid correction cannot displace an earlier valid bar.
+        # Duplicate counts are distinct from quarantine and only include usable records.
+        usable = working.loc[~invalid_mask]
+        exact = usable.drop_duplicates(subset=["symbol", "timestamp"], keep="last")
+        exact_duplicate_count = len(usable) - len(exact)
+        unique, same_bar_count = dedupe_same_bars(exact)
+        valid, session_report = canonicalize_daily_sessions(unique)
         if session_report["duplicate_session_rows_dropped"] or session_report["intraday_days_aggregated"]:
             logger.info(
                 "Silver canonicalised %s -> %s daily bars (%s re-stamped rows dropped, "
@@ -396,7 +362,7 @@ class SilverLayer:
             "source_count": int(original_count),
             "checked_count": len(working),
             "quarantine": error_key,
-            "rule_version": "daily-ohlcv-v1",
+            "rule_version": "daily-ohlcv-v2",
             "duplicate_count": exact_duplicate_count,
             "same_bar_count": int(same_bar_count),
             "duplicate_session_rows_dropped": int(
@@ -410,7 +376,7 @@ class SilverLayer:
             "error_count": int(len(error_frame)),
             "min_timestamp": valid["timestamp"].min().isoformat() if not valid.empty else None,
             "max_timestamp": valid["timestamp"].max().isoformat() if not valid.empty else None,
-            "quality_status": "passed" if not valid.empty and invalid_ohlc.sum() == 0 else "warning",
+            "quality_status": "passed" if error_frame.empty else "warning",
         }
         if valid.empty:
             quality["quality_status"] = "failed"
@@ -423,7 +389,7 @@ class SilverLayer:
         from pyspark.sql.types import DoubleType, StringType, TimestampType
 
         # Chuyển bảng sang Spark DataFrame để ép kiểu và lọc bản ghi bằng Spark.
-        sdf = spark.createDataFrame(frame)
+        sdf = spark.createDataFrame(frame.assign(_source_order=range(len(frame))))
         sdf = (
             sdf.withColumn("symbol", F.upper(F.col("symbol").cast(StringType())))
             .withColumn("timestamp", F.to_utc_timestamp(F.col("timestamp").cast(TimestampType()), "UTC"))
@@ -432,53 +398,9 @@ class SilverLayer:
         for col in ["open", "high", "low", "close", "adj_close", "volume"]:
             sdf = sdf.withColumn(col, F.col(col).cast(DoubleType()))
 
-        invalid = (
-            F.col("timestamp").isNull()
-            | F.col("open").isNull()
-            | F.col("high").isNull()
-            | F.col("low").isNull()
-            | F.col("close").isNull()
-            | F.col("volume").isNull()
-            | (F.col("high") < F.col("open"))
-            | (F.col("high") < F.col("close"))
-            | (F.col("low") > F.col("open"))
-            | (F.col("low") > F.col("close"))
-            | (F.col("high") < F.col("low"))
-            | (F.col("volume") < 0)
-        )
-        for name in ("open", "high", "low", "close", "volume"):
-            invalid |= F.isnan(name) | (F.col(name) == float("inf"))
-            if name != "volume":
-                invalid |= F.col(name) <= 0
-        # Lọc dòng lỗi, gộp các dòng trùng mã và thời điểm rồi sắp theo thứ tự phiên.
-        valid_sdf = sdf.filter(~invalid).dropDuplicates(["symbol", "timestamp"]).orderBy("symbol", "timestamp")
-        error_count = sdf.filter(invalid).count()
-        pandas_frame = valid_sdf.toPandas()
-        if "timestamp" in pandas_frame.columns:
-            pandas_frame["timestamp"] = pd.to_datetime(pandas_frame["timestamp"], utc=True)
-
-        # Spark only does the type casting and the exact-timestamp dedupe; the
-        # one-bar-per-trading-day rule is applied on the collected frame so
-        # both engines produce byte-identical output. Without it the Spark
-        # path would still emit two candles for one session.
-        pandas_frame, session_report = canonicalize_daily_sessions(pandas_frame)
-
-        quality = {
-            "engine": "spark",
-            "record_count": int(len(pandas_frame)),
-            "source_count": int(len(frame)),
-            "duplicate_count": int(len(frame) - sdf.dropDuplicates(["symbol", "timestamp"]).count()),
-            "duplicate_session_rows_dropped": int(
-                session_report["duplicate_session_rows_dropped"]
-            ),
-            "intraday_days_aggregated": int(session_report["intraday_days_aggregated"]),
-            "intraday_rows_aggregated": int(session_report["intraday_rows_aggregated"]),
-            "missing_count": 0,
-            "invalid_ohlc_count": int(error_count),
-            "invalid_volume_count": 0,
-            "error_count": int(error_count),
-            "min_timestamp": pandas_frame["timestamp"].min().isoformat() if not pandas_frame.empty else None,
-            "max_timestamp": pandas_frame["timestamp"].max().isoformat() if not pandas_frame.empty else None,
-            "quality_status": "passed" if not pandas_frame.empty else "failed",
-        }
-        return pandas_frame, quality
+        # Spark dropDuplicates has no stable winner for repeated corrections. Keep the
+        # original order and use the same quarantine and session rules as local runs.
+        normalized = sdf.orderBy("_source_order").drop("_source_order").toPandas()
+        valid, quality = self._transform_pandas(normalized)
+        quality["engine"] = "spark"
+        return valid, quality

@@ -108,6 +108,18 @@ class BacktestEngine:
             slippage,
         )
 
+        # Replay the same orders without friction. Adding fees back misses slippage and compounding.
+        gross, _ = simulate(frame, execution_signal, initial_capital, 0, 0)
+        params = parameters or {}
+        if strategy_name == "ma_crossover":
+            fast = int(params.get("short_window", 20))
+            slow = int(params.get("long_window", 50))
+            buy, sell = f"SMA({fast}) > SMA({slow})", f"SMA({fast}) <= SMA({slow})"
+        else:
+            rsi = f"RSI({int(params.get('rsi_period', 14))})"
+            buy = f"{rsi} < {params.get('lower_threshold', 30)}"
+            sell = f"{rsi} > {params.get('upper_threshold', 70)}"
+
         metrics = compute_metrics(portfolio.equity_curve, portfolio.realized_trades, initial_capital)
 
         # The buy-and-hold benchmark on the SAME bars, with the SAME fees
@@ -129,6 +141,10 @@ class BacktestEngine:
             "initial_capital": initial_capital,
             "final_capital": metrics["final_capital"],
             "total_return": metrics["total_return"],
+            "gross_return": gross.cash / initial_capital - 1,
+            "total_fees": sum(t.fees for t in portfolio.realized_trades),
+            "cost_impact": gross.cash - portfolio.cash,
+            "data_version": frame.attrs.get("data_version"),
             "win_rate": metrics["win_rate"],
             "sharpe_ratio": metrics["sharpe_ratio"],
             "maximum_drawdown": metrics["maximum_drawdown"],
@@ -153,6 +169,10 @@ class BacktestEngine:
             ],
             "trades": [
                 {
+                    "entry_signal": entry["signal_time"],
+                    "exit_signal": exit_order["signal_time"],
+                    "entry_reason": buy,
+                    "exit_reason": "end_of_period" if exit_order.get("forced") else sell,
                     "entry_time": str(trade.entry_time),
                     "exit_time": str(trade.exit_time),
                     "entry_price": trade.entry_price,
@@ -164,7 +184,9 @@ class BacktestEngine:
                     # already net of them.
                     "fees": trade.fees,
                 }
-                for trade in portfolio.realized_trades
+                for trade, entry, exit_order in zip(
+                    portfolio.realized_trades, markers[::2], markers[1::2], strict=True
+                )
             ],
             "markers": markers,
             # The baseline the strategy has to beat. The UI draws it on

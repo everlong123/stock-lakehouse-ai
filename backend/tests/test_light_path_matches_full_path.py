@@ -70,11 +70,31 @@ def _gold(symbol: str):
 
 # Bài kiểm thử yêu cầu abs(light_value - full_value) nhỏ hơn hoặc bằng tolerance.
 @pytest.mark.parametrize("symbol,model_name", _symbols_with_models())
-def test_light_path_matches_full_path(symbol: str, model_name: str) -> None:
+def test_light_path_matches_full_path(symbol: str, model_name: str, monkeypatch) -> None:
     """The forward point of the two paths must be the same number."""
     gold = _gold(symbol)
     if gold is None:
         pytest.skip(f"No Gold data for {symbol}.")
+
+    from datetime import timedelta
+    from app.forecasting import sessions
+    from app.forecasting.model_registry import load_model
+    from app.core.exceptions import PredictionError
+
+    # Replay at the input cutoff. A stale real-time forecast is intentionally suppressed by the UI.
+    cutoff = gold.timestamp.max().to_pydatetime() + timedelta(hours=8)
+    monkeypatch.setattr(sessions, "_now", lambda: cutoff)
+    if model_name != "arima":
+        expected = getattr(load_model(symbol, model_name), "feature_names", None) or []
+        missing = [name for name in expected if name not in gold]
+        if missing:
+            # Old offline exports may predate the benchmark. Both entry points must reject them.
+            with pytest.raises(PredictionError, match=missing[0]) as light_error:
+                light_forecast.future_series(symbol, model_name, gold, horizon=1)
+            with pytest.raises(PredictionError, match=missing[0]) as full_error:
+                predict_symbol(symbol, model_name, horizon=1)
+            assert str(light_error.value) == str(full_error.value)
+            return
 
     light = light_forecast.future_series(symbol, model_name, gold, horizon=1)
     if not light:
@@ -84,8 +104,6 @@ def test_light_path_matches_full_path(symbol: str, model_name: str) -> None:
     # Trong biểu thức tạo full_future, p lần lượt nhận từng phần tử của full.get('predictions', []). Phần
     # if giữ lại các phần tử thỏa điều kiện.
     full_future = [p for p in full.get("predictions", []) if p.get("actual") is None]
-    if not full_future:
-        pytest.skip(f"The full path produced no forward point for {symbol}/{model_name}.")
 
     assert len(light) == 1
     assert len(full_future) >= 1

@@ -93,6 +93,8 @@ def batches(key=None):
                     "version": row["version"],
                     "rule_version": details.get("rule_version"),
                     "rows": details.get("rows"),
+                    "expected": None if details.get("coverage_error") else details.get("expected"),
+                    "consistent": details.get("consistent"),
                     **{name: (details.get("ingest") or {}).get(name)
                        for name in ("checked_count", "invalid", "duplicate_count", "updated_rows", "rejected")},
                     **{

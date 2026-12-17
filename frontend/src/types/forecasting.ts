@@ -316,6 +316,9 @@ export interface AccuracyResponse {
  */
 // Dự báo đã công bố; kết quả thực tế chỉ có sau khi đối chiếu.
 export interface PublishedForecast {
+  input_features?: string[] | null;
+  input_data_end?: string | null;
+  input_window?: number | null;
   model_name: string;
   target_session: string | null;
   reference_close: number | null;
@@ -350,6 +353,7 @@ export interface TrainedModelMetric {
 
 // Dự báo công bố và danh sách mô hình đã huấn luyện cho một mã.
 export interface PublishedForecastResponse {
+  reason_code?: string;
   symbol: string;
   target_closed?: boolean | null;
   target_session: string | null;

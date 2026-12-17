@@ -62,6 +62,7 @@ export function ForecastingPage() {
           ) : (
             <PublishedForecastComparison
               symbol={symbol}
+              reasonCode={publishedQuery.data?.reason_code}
               targetSession={publishedQuery.data?.target_session ?? null}
               targetClosed={publishedQuery.data?.target_closed}
               forecasts={publishedQuery.data?.forecasts ?? []}

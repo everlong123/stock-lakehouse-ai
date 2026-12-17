@@ -1,4 +1,5 @@
 ﻿// Kết nối bộ chọn chiến lược và tham số với API mô phỏng, sau đó hiển thị kết quả một mã.
+import type { BacktestResult } from "@/types/backtesting";
 import { useMemo, useState } from "react";
 import { Details } from "@/components/common/Details";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -115,7 +116,7 @@ export function SingleSymbolBacktest({
 
   const run = useBacktest(payload);
   const result =
-    run.data?.symbol === symbol &&
+    JSON.stringify(run.variables) === JSON.stringify(payload) &&    run.data?.symbol === symbol &&
     run.data.strategy === strategy &&
     run.data.initial_capital === capital
       ? run.data
@@ -161,6 +162,13 @@ export function SingleSymbolBacktest({
             {locale === "vi" ? " đến " : " to "}
             {formatPrice(result.final_capital, currency)} ({formatPercent(result.total_return)}).
           </p>
+          {result.gross_return != null && <div className="flex flex-wrap gap-4 rounded border border-hairline p-3 text-sm tabular-nums">
+            <span>{locale==="vi"?"Trước chi phí":"Gross"} <b>{formatPercent(result.gross_return)}</b></span>
+            <span>{locale==="vi"?"Sau chi phí":"Net"} <b>{formatPercent(result.total_return)}</b></span>
+            <span>{locale==="vi"?"Phí đã trả":"Fees"} {formatPrice(result.total_fees ?? 0,currency)}</span>
+            <span>{locale==="vi"?"Chênh lệch vốn do phí và trượt giá":"Capital impact of fees and slippage"} {formatPrice(result.cost_impact ?? 0,currency)}</span>
+            <button className="ml-auto font-semibold text-primary" onClick={()=>exportTrades(result)}>{locale==="vi"?"Tải CSV":"Export CSV"}</button>
+          </div>}
           <VerdictPanel verdict={result.verdict} currency={currency} />
 
           {/* The detail metrics, below the answer. */}
@@ -219,7 +227,7 @@ export function SingleSymbolBacktest({
               {strategyName(result.strategy, spec?.label ?? strategy, locale)} · {t("backtest.closed_count", locale).replace("{count}", String(result.trades.length))}
             </p>
             <div className="mt-4 max-h-[480px] overflow-auto rounded border border-hairline bg-surface shadow-sm">
-              <table className="table min-w-[56rem] table-fixed">
+              <table className="table min-w-[74rem] table-fixed">
                 <colgroup>
                   <col className="w-[11rem]" />
                   <col className="w-[11rem]" />
@@ -229,6 +237,7 @@ export function SingleSymbolBacktest({
                   <col />
                   <col />
                   <col className="w-[7.5rem]" />
+                  <col className="w-[17rem]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10">
                   <tr>
@@ -240,6 +249,7 @@ export function SingleSymbolBacktest({
                     <th className="text-right">{t("backtest.col_fees", locale)}</th>
                     <th className="text-right">{t("backtest.col_pnl", locale)}</th>
                     <th className="text-right">{t("backtest.col_return", locale)}</th>
+                    <th>{locale==="vi"?"Tín hiệu trước khi khớp lệnh":"Signals before execution"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -260,6 +270,11 @@ export function SingleSymbolBacktest({
                           {formatPercent(trade.return_pct)}
                         </Badge>
                       </td>
+                      <td className="text-left text-xs">
+                        <p>{trade.entry_signal && shortDate(trade.entry_signal)} · {trade.entry_reason}</p>
+                        <p>{trade.exit_reason==="end_of_period" ? (locale==="vi"?"Đóng vị thế cuối kỳ":"End-of-period liquidation") :
+                          <>{trade.exit_signal && shortDate(trade.exit_signal)} · {trade.exit_reason}</>}</p>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -272,4 +287,17 @@ export function SingleSymbolBacktest({
       ) : null}
     </div>
   );
+}
+
+function exportTrades(result: BacktestResult) {
+  const {symbol, strategy, initial_capital, final_capital, gross_return, total_return, total_fees, cost_impact, data_version} = result;
+  const summary = {symbol, strategy, initial_capital, final_capital, gross_return, total_return, total_fees, cost_impact, data_version, ...result.parameters};
+  const rows = result.trades.length ? result.trades.map(t=>({...summary,...t})) : [summary];
+  const quote = (v: unknown) => '"' + String(v ?? "").replaceAll('"','""') + '"';
+  const csv = [Object.keys(rows[0]), ...rows.map(r=>Object.values(r))].map(row=>row.map(quote).join(",")).join("\r\n");
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(new Blob(["\uFEFF",csv], {type:"text/csv;charset=utf-8"}));
+  anchor.download = symbol + "-" + strategy + ".csv";
+  anchor.click();
+  setTimeout(()=>URL.revokeObjectURL(anchor.href), 1000);
 }

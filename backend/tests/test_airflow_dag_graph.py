@@ -64,17 +64,28 @@ def test_dag_file_orders_batch_jobs(monkeypatch):
     assert tasks["quality_gate"]["trigger_rule"] == "all_success"
     assert tasks["walk_forward"]["trigger_rule"] == "all_success"
 
-    tasks.clear()
-    edges.clear()
+    # Both replay DAGs reuse the same task IDs. Keep their definitions separate
+    # so a correct full run cannot hide a broken sample or vice versa.
+    replay_graphs = {}
+
+    def capture_graph(**kwargs):
+        nonlocal tasks, edges
+        tasks, edges = {}, set()
+        replay_graphs[kwargs["dag_id"]] = (tasks, edges)
+        assert kwargs["schedule"] is None
+        return MagicMock()
+
+    dag.side_effect = capture_graph
     runpy.run_path(str(DAG.with_name("lakehouse_replay.py")))
-    config = dag.call_args.kwargs
-    assert config["dag_id"] == "lakehouse_replay_966" and config["schedule"] is None
-    assert edges == ({("initialize", g) for g in groups} | {(g, "silver") for g in groups}
-                     | set(zip(chain, chain[1:])) | {("commit_snapshot", "serving")})
-    for name, task in tasks.items():
-        assert task["entrypoint"] == "python"
-        assert task["command"] == ["-m", "scripts.rehearse_daily", "--stage", name]
-        assert task["environment"]["REPLAY_RUN_ID"] == "{{ run_id }}"
-        assert task["environment"]["STORAGE_BACKEND"] == "local"
-        assert [m["target"] for m in task["mounts"] if not m.get("read_only")] == ["/app/logs", "/app/data"]
-        assert task["mounts"][-1]["source"] == "stock_lakehouse_replay_data"
+    assert set(replay_graphs) == {"lakehouse_replay_sample", "lakehouse_replay_966"}
+    for dag_id, (definitions, dependencies) in replay_graphs.items():
+        assert dependencies == ({("initialize", g) for g in groups} | {(g, "silver") for g in groups}
+                                | set(zip(chain, chain[1:])) | {("commit_snapshot", "serving")})
+        extra = ["--sample"] if dag_id == "lakehouse_replay_sample" else []
+        for name, task in definitions.items():
+            assert task["entrypoint"] == "python"
+            assert task["command"] == ["-m", "scripts.rehearse_daily", "--stage", name, *extra]
+            assert task["environment"]["REPLAY_RUN_ID"] == "{{ run_id }}"
+            assert task["environment"]["STORAGE_BACKEND"] == "local"
+            assert [m["target"] for m in task["mounts"] if not m.get("read_only")] == ["/app/logs", "/app/data"]
+            assert task["mounts"][-1]["source"] == "stock_lakehouse_replay_data"

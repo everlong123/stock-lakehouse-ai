@@ -215,7 +215,7 @@ def lakehouse_symbols(storage) -> list[str]:
 
 
 # Tạo danh mục phân vùng để giới hạn dữ liệu phải đọc khi kiểm tra.
-def partition_index(storage, layer: str) -> dict[str, list[str]]:
+def partition_index(storage, layer: str, *, prefix: str = "symbol=") -> dict[str, list[str]]:
     """Every symbol's partition keys in one layer, keyed by symbol.
 
     WHY THIS EXISTS
@@ -246,7 +246,7 @@ def partition_index(storage, layer: str) -> dict[str, list[str]]:
     """
     # Gom đường dẫn parquet theo mã để tránh liệt kê lại từng partition.
     index: dict[str, list[str]] = {}
-    for key in storage.list_objects(layer, "symbol="):
+    for key in storage.list_objects(layer, prefix):
         name = str(key)
         normalised = name.replace("\\", "/")
         if "symbol=" not in normalised:
@@ -1568,10 +1568,13 @@ def run_gate(
     # Lập chỉ mục một lần cho ba lớp và chia sẻ giữa các phép kiểm tra.
     indexes: dict[str, dict[str, list[str]]] = {}
     try:
+        # A single-symbol audit must not enumerate the entire market on every layer.
+        from app.lakehouse.bronze import symbol_prefix
+
+        prefix = symbol_prefix(symbols[0]) if symbols and len(symbols) == 1 else "symbol="
         indexes = {
-            "bronze": partition_index(storage, "bronze"),
-            "silver": partition_index(storage, "silver"),
-            "gold": partition_index(storage, "gold"),
+            layer: partition_index(storage, layer, prefix=prefix)
+            for layer in ("bronze", "silver", "gold")
         }
     except Exception as exc:  # noqa: BLE001 - the checks will report it
         logger.warning("Quality gate could not build the partition indexes: %s", exc)

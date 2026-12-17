@@ -225,7 +225,7 @@ def test_refresh_recovers_gold_watermark_without_new_provider_rows(monkeypatch):
     gold = SimpleNamespace(latest_timestamp=lambda symbol: pd.Timestamp("2026-11-17 14:30Z"))
     monkeypatch.setattr(auto_refresh, "BronzeLayer", lambda: bronze)
     monkeypatch.setattr(auto_refresh, "SilverLayer", lambda: object())
-    monkeypatch.setattr("app.lakehouse.gold.GoldLayer", lambda: gold)
+    monkeypatch.setattr(auto_refresh, "GoldLayer", lambda: gold)
     monkeypatch.setattr(auto_refresh, "get_data_provider", lambda: object())
     monkeypatch.setattr(auto_refresh, "wait_while_user_active", lambda **kw: None)
     monkeypatch.setattr(auto_refresh, "_silver_diverged_from_bronze", lambda *args: False)

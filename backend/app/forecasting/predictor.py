@@ -218,12 +218,10 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         # the metrics were computed on, so the curve on the chart and the
         # MAE shown above it describe the same rows. The split boundaries
         # are read back from the registry record the trainer wrote.
+        # Validate the active model's inputs before attempting the independent historical fit.
+        future = light_forecast.future_series(symbol, model_name, gold, horizon=horizon)
         window = _holdout_window(registry)
         history = holdout_history(model, gold, model_name, window=window) if model is not None else []
-        # The forward projection comes from the SAME shared routine the
-        # nightly batch uses - one implementation, two callers, no chance
-        # of the chart and the batch reporting different numbers.
-        future = light_forecast.future_series(symbol, model_name, gold, horizon=horizon)
 
     # Ẩn các điểm dự báo tương lai nếu dữ liệu đầu vào trễ so với phiên dự báo.
     forecast_reason = None
@@ -326,6 +324,10 @@ def predict_symbol(symbol: str, model_name: str, horizon: int = 5) -> dict[str, 
         "horizon": horizon,
         "metrics": metrics,
         "metrics_source": metrics_source,
+        "data_version": gold.attrs.get("data_version"),
+        "snapshot_id": gold.attrs.get("snapshot_id"),
+        "input_data_end": str(gold.timestamp.iloc[-1]),
+        "source": gold.iloc[-1].get("source"),
         "metrics_horizon": 1,
         "baseline": baseline,
         "uncertainty": uncertainty,

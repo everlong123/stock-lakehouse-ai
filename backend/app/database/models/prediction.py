@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Double, Integer, String, func
+from sqlalchemy import Index, Date, DateTime, Double, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -51,6 +51,7 @@ class Prediction(Base):
     """One next-session forecast for one symbol and one model."""
 
     __tablename__ = "predictions"
+    __table_args__ = (Index("ix_predictions_symbol_version", "symbol", "data_version"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     symbol: Mapped[str] = mapped_column(String(16), nullable=False, index=True)

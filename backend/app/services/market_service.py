@@ -389,7 +389,7 @@ class MarketService:
         cached = _cache_get(symbol)
         if cached is not None:
             frame, source_layer = cached
-            return self.latest_from_frame(symbol, frame, interval=interval)
+            return self.latest_from_frame(symbol, frame.assign(layer=source_layer), interval=interval)
 
         frame, source_layer = _load_symbol_latest_uncached(symbol)
         if frame.empty:
@@ -444,6 +444,9 @@ class MarketService:
             "volume": float(last["volume"]),
             "change_pct": change_pct,
             "source_layer": last.get("layer", "gold"),
+            "data_version": frame.attrs.get("data_version"),
+            "snapshot_id": frame.attrs.get("snapshot_id"),
+            "received_at": str(last["ingestion_time"]) if pd.notna(last.get("ingestion_time")) else None,
             # The provider that supplied this row. Every Bronze/Silver/Gold
             # row carries it, so a served price can be traced back to the
             # exchange feed it came from - which is what separates a real

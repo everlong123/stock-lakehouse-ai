@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-import os
+import re
+from time import perf_counter
+from uuid import uuid4
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,6 +13,8 @@ from contextlib import asynccontextmanager
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -62,6 +66,10 @@ _fe.jsonable_encoder = _np_safe_encode
 import fastapi.routing as _fr
 _fr.jsonable_encoder = _np_safe_encode
 
+# Launcher settings win over per-machine defaults. Resolve them before settings is constructed.
+for filename in (".env.local", ".env"):
+    load_dotenv(Path(__file__).resolve().parents[1] / filename, override=False)
+
 from app.api.v1.router import api_router
 from app.api.v1.endpoints.health import restore_layer_counts, warm_layer_counts
 from app.core.config import settings
@@ -73,16 +81,6 @@ from app.core.seeding import set_global_seed
 from app.schemas.common import fail
 from app.services.auto_refresh import start_auto_refresh, stop_auto_refresh
 from app.services.crawler_service import start_crawler, stop_crawler
-
-# Nạp biến môi trường từ tệp .env của backend nếu tệp tồn tại.
-_dotenv = Path(__file__).resolve().parents[1] / ".env"
-if _dotenv.exists():
-    load_dotenv(_dotenv, override=True)
-
-# Đọc .env.local sau .env để cấu hình riêng của máy có thể ghi đè biến môi trường cho lần chạy.
-_local = Path(__file__).resolve().parents[1] / ".env.local"
-if _local.exists():
-    load_dotenv(_local, override=True)
 
 setup_logging()
 set_global_seed(settings.random_seed)
@@ -163,35 +161,50 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID", "Server-Timing"],
 )
 
 # Nén phản hồi từ 1 KiB trở lên để giảm dung lượng tải về, nhất là lịch sử giá nhiều phiên.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 
-# FastAPI gọi hàm này khi nhận yêu cầu MIDDLEWARE tại đường dẫn con 'http'.
 @app.middleware("http")
 async def track_inflight_requests(request: Request, call_next):
-    """Tell the background lakehouse work that a user is waiting.
-
-    WHY: the auto-refresh pass rebuilds Silver+Gold for ~973 symbols in the
-    same process, and each rebuild rewrites ~242 monthly partitions in MinIO.
-    A read that lands in that window waits behind them - the same symbol read
-    took 0.4s on an idle box and 90s during a rebuild, which is what pushed
-    the agent past the frontend's 90s timeout.
-
-    While this counter is above zero the background pass waits. The refresh
-    therefore takes longer to finish, but every interactive request becomes
-    fast and predictable - which is the right trade-off for a UI-driven
-    research tool.
-    """
-    # Báo có yêu cầu đang chạy để công việc cập nhật nền có thể nhường tài nguyên.
+    """Defer heavy background work while serving interactive requests."""
     request_started()
+    started = perf_counter()
+    request.state.request_id = uuid4().hex
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        elapsed = (perf_counter() - started) * 1000
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["Server-Timing"] = f"app;dur={elapsed:.2f}"
+        logger.info("request_id=%s method=%s route=%s status=%d duration_ms=%.2f",
+                    request.state.request_id, request.method, getattr(request.scope.get("route"), "path", "-"),
+                    response.status_code, elapsed)
+        return response
     finally:
-        # Giảm bộ đếm kể cả khi yêu cầu phát sinh lỗi.
         request_finished()
+
+
+def api_error(request, status, code, message, detail=None, headers=None):
+    rid = getattr(request.state, "request_id", None) or uuid4().hex
+    content = {**fail(message), "code": code, "request_id": rid,
+               "detail": message if detail is None else detail}
+    return JSONResponse(status_code=status, content=content, headers={**(headers or {}), "X-Request-ID": rid})
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    message = exc.detail if isinstance(exc.detail, str) else "Request failed"
+    return api_error(request, exc.status_code, f"HTTP_{exc.status_code}", message, exc.detail, exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    errors = [{k: error[k] for k in ("loc", "msg", "type")} for error in exc.errors()]
+    return api_error(request, 422, "INVALID_REQUEST", "Invalid request parameters", errors)
+
 
 # Gắn các API nghiệp vụ vào chung một tiền tố đường dẫn.
 app.include_router(api_router, prefix=settings.api_prefix)
@@ -201,15 +214,16 @@ app.include_router(api_router, prefix=settings.api_prefix)
 @app.exception_handler(StockLakehouseError)
 async def domain_exception_handler(_request: Request, exc: StockLakehouseError) -> JSONResponse:
     logger.warning("Domain error: %s", exc.message)
-    return JSONResponse(status_code=exc.status_code, content=fail(exc.message))
+    code = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", type(exc).__name__).upper()
+    return api_error(_request, exc.status_code, code, exc.message)
 
 
 # Chuyển kết quả của JSONResponse về nơi gọi hàm.
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Unhandled error: %s", exc)
+    logger.exception("Unhandled error request_id=%s", getattr(_request.state, "request_id", None))
     # Ghi chi tiết lỗi vào nhật ký và chỉ trả thông báo chung cho bên gọi API.
-    return JSONResponse(status_code=500, content=fail("Internal server error."))
+    return api_error(_request, 500, "INTERNAL_ERROR", "Internal server error.")
 
 
 # FastAPI gọi hàm này khi nhận yêu cầu GET tại đường dẫn con '/'.

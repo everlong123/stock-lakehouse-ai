@@ -37,7 +37,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.constants import require_supported_symbol
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, DataValidationError, PredictionError
 from app.services.publication_quality import validate_publication_input
 from app.core.logging_config import get_logger
 from app.database.repositories.prediction_repository import PredictionRepository
@@ -102,6 +102,7 @@ def build_next_session_forecast(
             return {
                 "available": False,
                 "symbol": symbol,
+                "reason_code": "no_model",
                 "reason": (
                     f"No trained model exists for {symbol}. Train one before a "
                     "next-session forecast can be produced."
@@ -117,6 +118,7 @@ def build_next_session_forecast(
             "available": False,
             "symbol": symbol,
             "model_name": model_name,
+            "reason_code": "no_model",
             "reason": f"No trained {model_name} model found for {symbol}.",
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -137,6 +139,7 @@ def build_next_session_forecast(
                 "available": False,
                 "symbol": symbol,
                 "model_name": model_name,
+                "reason_code": "missing_gold",
                 "reason": f"No Gold data available for {symbol}.",
                 "failed": True,
                 "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -153,6 +156,7 @@ def build_next_session_forecast(
                 "available": False,
                 "symbol": symbol,
                 "model_name": model_name,
+                "reason_code": point.get("reason_code", "invalid_model"),
                 "reason": point.get("reason", "The model could not produce a forecast."),
                 "data_staleness_days": point.get("data_staleness_days"),
                 "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -172,6 +176,7 @@ def build_next_session_forecast(
             "available": False,
             "symbol": symbol,
             "model_name": model_name,
+            "reason_code": "invalid_model",
             "reason": str(exc),
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -182,7 +187,9 @@ def build_next_session_forecast(
             "available": False,
             "symbol": symbol,
             "model_name": model_name,
-            "reason": str(exc),
+            "reason_code": ("quality_failed" if isinstance(exc, DataValidationError)
+                            else "invalid_model" if isinstance(exc, PredictionError) else "service_unavailable"),
+            "reason": str(exc) if isinstance(exc, (DataValidationError, PredictionError)) else "Forecast service unavailable.",
             "failed": True,
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }

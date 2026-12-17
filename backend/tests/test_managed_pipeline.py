@@ -280,6 +280,15 @@ def test_real_stages_with_fake_adapter(env, monkeypatch):
     assert report["batch"]["summary"]["repaired"] == 1, report
     assert len(report["tasks"]) == len(batch_flow.STAGES)
     assert snapshot_status.lineage(key, "AAPL")["bronze"]
+    from app.services.session_trace import trace
+    audit = trace("AAPL")
+    assert audit["selected"]["snapshot"] == key
+    assert audit["bronze"]["observations"][0]["close"] == audit["prices"]["close"]
+    assert audit["silver"]["manifest"] and not audit.get("matched_legacy")
+    assert audit["selected"]["timing"]["bronze_at"]
+    assert trace("AAPL", versions["AAPL"], audit["session"])["row_checksum"] == audit["row_checksum"]
+    with pytest.raises(LookupError):
+        trace("AAPL", "unpublished")
     assert batch_flow.execute("commit_snapshot")["snapshot"] == key
     assert catalog.pin() == (key, versions)
     monkeypatch.setenv("BATCH_RUN_ID", "integration-next")

@@ -212,7 +212,9 @@ def capital_for(text, symbol):
     unclear = f"Mình chưa đọc rõ số vốn hoặc đơn vị. Bạn nhập lại số tiền, ví dụ 1000 {code}, nhé."
     for match in _AMOUNT.finditer(text):
         prefix, raw, scale, unit = match.groups()
-        if not (prefix or unit or scale or re.search(r"\b(von|voi|with|capital)\s*(?:la|:|=)?\s*$", text[:match.start()])):
+        if not (prefix or unit or scale or re.search(
+            r"\b(?:von(?: ban dau)?|voi|with|capital)\s*(?:la|:|=)?\s*$", text[:match.start()]
+        )):
             # Chữ số của mã niêm yết, số phiên và tham số RSI không phải số vốn.
             if (re.match(r"\.[a-z]+\b|\s*(?:phien|ngay|nam|thang|tuan)\b", text[match.end():])
                     or re.search(r"\b(?:rsi|ma|tu|den|nam|from|since|until)\s*$", text[:match.start()])):

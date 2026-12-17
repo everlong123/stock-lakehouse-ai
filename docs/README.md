@@ -1,5 +1,7 @@
 # Tài liệu Anchor — đọc gì trước
 
+**Phản biện 21–26/12** · [Học code qua một phiên AAPL và luyện demo](ON_PHAN_BIEN.md) · [Kết quả kiểm tra ngày 18/12](audits/NGHIEM_THU_2026-12-18.md)
+
 > **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md).
 
 Cập nhật: 16/12/2026. Prototype khóa luận: giá → Bronze/Silver/Gold (Parquet + MinIO) → mô hình → backtest → web. Không Iceberg, không Kafka, không tin tức.

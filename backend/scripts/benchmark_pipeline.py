@@ -6,7 +6,9 @@ import platform
 import sys
 import tempfile
 from pathlib import Path
-from statistics import median
+from statistics import median, pstdev
+from concurrent.futures import ThreadPoolExecutor
+
 from time import perf_counter
 
 import numpy as np
@@ -16,6 +18,7 @@ from sklearn.linear_model import LinearRegression
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.features.universe_panel import market_features
 from app.lakehouse import contracts
+from app.lakehouse.silver import SilverLayer
 from app.lakehouse.compaction import compact_years
 from app.lakehouse.local_storage import LocalStorageBackend
 from tests.conftest import make_ohlcv
@@ -27,7 +30,7 @@ def timed(work, repeats=3):
         start = perf_counter()
         value = work()
         times.append(round(1000 * (perf_counter() - start), 3))
-    return value, {"ms": times, "median_ms": median(times)}
+    return value, {"ms": times, "median_ms": median(times), "std_ms": round(pstdev(times), 3)}
 
 
 def predict(frame):
@@ -35,6 +38,49 @@ def predict(frame):
     valid = data.notna().all(axis=1) & frame.target_close_next.notna()
     model = LinearRegression().fit(data[valid], frame.loc[valid, "target_close_next"])
     return float(model.predict(data.tail(1))[0])
+
+
+def comparisons(store, source, full, months):
+    # One deliberately invalid price and one repeated receipt.
+    dirty = pd.concat([source, source.tail(1)], ignore_index=True)
+    dirty.loc[10, "low"] = -1
+    silver, quality = SilverLayer(store)._transform_pandas(dirty)
+    assert quality["error_count"] == 1 and len(silver) == len(source) - 1
+    formats = {}
+    for name, frame in [("bronze", dirty), ("silver", silver), ("gold", full)]:
+        csv = store._path(name, "bench.csv")
+        csv.parent.mkdir(exist_ok=True, parents=True)
+        _, csv_write = timed(lambda: frame.to_csv(csv, index=False))
+        _, pq_write = timed(lambda: store.write_parquet(name, "bench.parquet", frame))
+        text, csv_read = timed(lambda: pd.read_csv(csv))
+        binary, pq_read = timed(lambda: store.read_parquet(name, "bench.parquet"))
+        np.testing.assert_allclose(text.close, binary.close)
+        size = store._path(name, "bench.parquet").stat().st_size
+        formats[name] = dict(csv_bytes=csv.stat().st_size, parquet_bytes=size,
+                             csv_over_parquet=csv.stat().st_size / size,
+                             csv_read=csv_read, parquet_read=pq_read,
+                             csv_write=csv_write, parquet_write=pq_write)
+    def window(keys):
+        frame = store.read_partitions("gold", keys)
+        return frame[frame.timestamp.dt.strftime("%Y-%m") == full.timestamp.max().strftime("%Y-%m")]
+    all_rows, scan = timed(lambda: window(months))
+    part, pruned = timed(lambda: window(months[-1:]))
+    assert contracts.digest(all_rows) == contracts.digest(part)
+    def read(i):
+        return contracts.digest(window(months[-1:]))
+    serial, one = timed(lambda: list(map(read, range(8))))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        concurrent, four = timed(lambda: list(pool.map(read, range(8))))
+        def clean(chunk):
+            return contracts.digest(SilverLayer(store)._transform_pandas(chunk)[0])
+        inputs = [source.assign(symbol=s) for s in ("AAPL","MSFT","NVDA","AMZN")]
+        sequential, serial_clean = timed(lambda: list(map(clean, inputs)))
+        parallel, parallel_clean = timed(lambda: list(pool.map(clean, inputs)))
+        assert sequential == parallel
+    assert serial == concurrent and len(set(concurrent)) == 1
+    return dict(formats=formats, scan=scan, pruned=pruned, serial_reads=one, concurrent_reads=four,
+                serial_silver=serial_clean, parallel_silver=parallel_clean,
+                gate=dict(input=len(dirty), output=len(silver), rejected=quality["error_count"]))
 
 
 def run():
@@ -75,6 +121,7 @@ def run():
                 "read": read,
                 "bytes": sum(store._path("gold", k).stat().st_size for k in keys),
             }
+        experiments = comparisons(store, data, full, months)
         prediction = predict(full)
         restored = predict(copy)
         assert np.isclose(prediction, restored, atol=1e-10, rtol=0)
@@ -106,6 +153,7 @@ def run():
         "price_revision": price,
         "changed_since": str(correction[2]),
         "storage": storage,
+        "comparisons": experiments,
         "market_features": scale,
         "linear_prediction": prediction,
         "restored_prediction": restored,

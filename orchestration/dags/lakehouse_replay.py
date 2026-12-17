@@ -9,13 +9,13 @@ from airflow.providers.docker.operators.docker import DockerOperator
 from docker.types import Mount
 
 
-def replay(stage):
+def replay(stage, sample):
     logs = PurePosixPath(os.environ["HOST_LOGS_DIR"])
     return DockerOperator(
         task_id=stage,
         image=os.environ.get("AIRFLOW_BATCH_IMAGE", "stock-lakehouse-backend:latest"),
         entrypoint="python",
-        command=["-m", "scripts.rehearse_daily", "--stage", stage],
+        command=["-m", "scripts.rehearse_daily", "--stage", stage, *(["--sample"] if sample else [])],
         docker_url="unix://var/run/docker.sock",
         network_mode=os.environ.get("AIRFLOW_BATCH_NETWORK", "stock-lakehouse-ai_app_net"),
         extra_hosts={"minio": os.environ.get("MINIO_HOST_IP", "172.18.0.1")},
@@ -43,9 +43,9 @@ def replay(stage):
     )
 
 
-if os.environ.get("HOST_LOGS_DIR"):
+def build_replay(sample=False):
     with DAG(
-        dag_id="lakehouse_replay_966",
+        dag_id="lakehouse_replay_sample" if sample else "lakehouse_replay_966",
         schedule=None,
         start_date=datetime(2026, 1, 1),
         catchup=False,
@@ -54,9 +54,15 @@ if os.environ.get("HOST_LOGS_DIR"):
         default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
         tags=["lakehouse", "acceptance"],
     ) as dag:
-        initialize = replay("initialize")
-        tail = replay("silver")
+        initialize = replay("initialize", sample)
+        tail = replay("silver", sample)
         for group in ("vn", "us", "international", "crypto"):
-            initialize >> replay("ingest_" + group) >> tail
+            initialize >> replay("ingest_" + group, sample) >> tail
         for stage in ("reconcile", "freeze", "gold", "quality_gate", "commit_snapshot", "serving"):
-            tail = tail >> replay(stage)
+            tail = tail >> replay(stage, sample)
+    return dag
+
+
+if os.environ.get("HOST_LOGS_DIR"):
+    sample_dag = build_replay(sample=True)
+    dag = build_replay()

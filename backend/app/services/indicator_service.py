@@ -75,6 +75,10 @@ class IndicatorService:
         # Trả mã chuẩn hóa, giá trị mới nhất, mô tả và chuỗi điểm biểu đồ.
         return {
             "symbol": symbol.upper(),
+            "data_version": frame.attrs.get("data_version"),
+            "snapshot_id": frame.attrs.get("snapshot_id"),
+            "source": frame.iloc[-1].get("source"),
+            "source_layer": frame.iloc[-1].get("layer"),
             "latest": {key: _to_float(latest[key]) for key in keep if key != "timestamp" and key in latest},
             "summary": summary,
             "series": points,

@@ -66,6 +66,10 @@ export interface BacktestVerdict {
 
 // Một giao dịch hoàn chỉnh; PnL đã trừ phí mua và bán.
 export interface BacktestTrade {
+  entry_signal?: string;
+  exit_signal?: string | null;
+  entry_reason?: string;
+  exit_reason?: string;
   entry_time: string;
   exit_time: string;
   entry_price: number;
@@ -103,6 +107,11 @@ export interface BacktestBenchmark {
 
 // Kết quả kiểm thử, đường vốn, giao dịch và so sánh tùy chọn.
 export interface BacktestResult {
+  gross_return?: number;
+  total_fees?: number;
+  cost_impact?: number;
+  parameters?: Record<string, number>;
+  data_version?: string;
   symbol: string;
   strategy: string;
   initial_capital: number;

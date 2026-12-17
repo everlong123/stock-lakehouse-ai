@@ -92,12 +92,14 @@ def simulate(
             portfolio.buy(timestamp, exec_price, transaction_fee, slippage)
             if portfolio.is_long and not before:
                 # Marker dùng giá tham chiếu mở cửa, không phải giá đã cộng trượt giá.
-                markers.append({"timestamp": str(timestamp), "price": exec_price, "side": "buy"})
+                markers.append({"timestamp": str(timestamp), "price": portfolio.avg_entry_price, "side": "buy",
+                                "signal_time": str(timestamps[index-1]) if index else None})
         # Tín hiệu âm yêu cầu bán; chỉ ghi marker khi có giao dịch được đóng.
         elif signal < 0:
             trade = portfolio.sell(timestamp, exec_price, transaction_fee, slippage)
             if trade is not None:
-                markers.append({"timestamp": str(timestamp), "price": exec_price, "side": "sell"})
+                markers.append({"timestamp": str(timestamp), "price": trade.exit_price, "side": "sell",
+                                "signal_time": str(timestamps[index-1]) if index else None})
 
         # Ghi lại tiền mặt cộng giá trị vị thế theo giá đóng cửa của phiên.
         portfolio.mark_to_market(timestamp, float(closes[index]))
@@ -106,7 +108,9 @@ def simulate(
     # equity reflects a flat book rather than an open mark.
     # Vị thế còn mở được bán bắt buộc tại giá đóng cửa của phiên cuối.
     if portfolio.is_long:
-        portfolio.sell(timestamps[-1], float(closes[-1]), transaction_fee, slippage)
+        trade = portfolio.sell(timestamps[-1], float(closes[-1]), transaction_fee, slippage)
+        markers.append({"timestamp": str(timestamps[-1]), "price": trade.exit_price,
+                        "side": "sell", "signal_time": None, "forced": True})
         # The forced close changed the book, so the LAST equity point -
         # which was marked while the position was still open, and therefore
         # did not yet include the exit fee and the slippage - has to be replaced

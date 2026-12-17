@@ -369,3 +369,15 @@ def test_read_roundtrip_returns_same_rows(
     assert abs(len(reloaded) - len(clean)) <= 5
     # All OHLCV columns must be present (read() also adds partition cols)
     assert set(OHLCV_COLUMNS).issubset(set(reloaded.columns))
+
+
+def test_invalid_correction_cannot_replace_a_valid_close(silver):
+    frame = make_ohlcv(20)
+    correction = frame.tail(1).assign(volume=float("inf"))
+    clean, quality = silver.transform(pd.concat([frame, correction]))
+    assert len(clean) == 20
+    assert quality["checked_count"] == 21
+    assert quality["quality_status"] == "warning"
+    assert quality["invalid_volume_count"] == quality["error_count"] == 1
+    assert quality["quarantine"]
+    assert quality["duplicate_count"] == 0

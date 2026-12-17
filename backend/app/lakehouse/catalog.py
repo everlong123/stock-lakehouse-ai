@@ -38,6 +38,7 @@ members = sa.Table(
     sa.Column("decision", sa.String(16), nullable=False),
     sa.Column("details", sa.JSON, nullable=False),
 )
+sa.Index("ix_lake_members_symbol_snapshot", members.c.symbol, members.c.snapshot)
 tasks = sa.Table(
     "lake_tasks",
     metadata,

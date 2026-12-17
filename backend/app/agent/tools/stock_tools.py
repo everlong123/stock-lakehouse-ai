@@ -185,6 +185,11 @@ def _normalize_symbol(symbol: str) -> str:
 
 
 # Lấy chuỗi giá và tóm tắt dữ liệu để Agent có cơ sở mô tả mã.
+def _evidence(result):
+    keys = ("source_layer", "source", "data_version", "snapshot_id", "received_at", "input_data_end")
+    return {key: result[key] for key in keys if result.get(key)}
+
+
 def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
     # Lấy lịch sử theo số phiên yêu cầu và bản ghi giá mới nhất từ dịch vụ.
     market = MarketService()
@@ -201,7 +206,7 @@ def query_stock_data(symbol: str, lookback_bars: int = 60) -> dict[str, Any]:
         last_timestamp=latest["timestamp"],
         latest_session=latest.get("latest_session"),
     )
-    return payload.model_dump()
+    return {**payload.model_dump(), **_evidence(latest)}
 
 
 # Kết quả là từ điển với các khóa như symbol, as_of, sessions_ago, anchor_session.
@@ -233,6 +238,7 @@ def query_historical_price(symbol: str, as_of: date, sessions_ago: int = 0) -> d
     quote = market.latest_from_frame(symbol, selected)
     return {
         "symbol": symbol, "as_of": as_of.isoformat(), "sessions_ago": sessions_ago,
+        **_evidence(quote),
         "anchor_session": anchor.isoformat(), "latest_session": quote["latest_session"],
         "last_close": quote["close"], "volume": quote["volume"],
         "bars": len(selected), "change_pct": quote["change_pct"] if len(selected) > 1 else None,
@@ -258,7 +264,7 @@ def calculate_indicators(symbol: str, lookback_bars: int = 60) -> dict[str, Any]
         sma_50=latest.get("sma_50"),
         summary=data["summary"],
     )
-    return payload.model_dump()
+    return {**payload.model_dump(), **_evidence(data)}
 
 
 # Gọi luồng dự báo và trả số liệu mô hình cho câu trả lời.
@@ -316,7 +322,7 @@ def forecast_stock(symbol: str, model_name: str = "linear_regression", horizon: 
         band_high=band_high,
         reading_note=reading_note,
     )
-    return payload.model_dump()
+    return {**payload.model_dump(), **_evidence(result)}
 
 
 # Kết quả là từ điển với các khóa như symbol, horizon, windows, skipped.
@@ -384,7 +390,7 @@ def run_backtest(symbol: str, strategy: str = "ma_crossover", initial_capital: f
         maximum_drawdown_pct=round(float(result["maximum_drawdown"]) * 100, 2),
         disclaimer="Mô phỏng trên dữ liệu quá khứ không bảo đảm lợi nhuận tương lai. " + GENERAL_DISCLAIMER,
     )
-    return payload.model_dump()
+    return {**payload.model_dump(), **_evidence(result)}
 
 
 # Chuyển kết quả của payload.model_dump về nơi gọi hàm.
@@ -402,4 +408,4 @@ def get_market_summary(symbol: str = "AAPL", price_only: bool = False) -> dict[s
         volume=latest["volume"],
         rsi=indicators["latest"].get("rsi_14") if indicators else None,
     )
-    return payload.model_dump()
+    return {**payload.model_dump(), **_evidence(latest)}

@@ -92,10 +92,15 @@ def rehearse(root, symbols, report, only=None):
                     .mappings()
                     .all()
                 )
-                report["issues"] = {
-                    row["symbol"]: row["details"].get("issues")
-                    for row in rows
-                    if row["decision"] == "FAIL"
+                failures = {r["symbol"]: r["details"] for r in rows if r["decision"] == "FAIL"}
+                report["issues"] = {s: d.get("issues") for s, d in failures.items()}
+                report["diagnostics"] = {
+                    s: {
+                        "missing_sessions": d.get("missing", []),
+                        "coverage_error": d.get("coverage_error"),
+                        "rejected_rows": d.get("ingest", {}).get("rejected"),
+                    }
+                    for s, d in failures.items()
                 }
                 report["warnings"] = sum(row["decision"] == "WARNING" for row in rows)
                 report["approved"] = len(versions)
@@ -124,8 +129,11 @@ if __name__ == "__main__":
     logging.disable(logging.INFO)
     parser = argparse.ArgumentParser()
     parser.add_argument("--sample", action="store_true")
+    parser.add_argument("--output", type=Path, help="New report path for a standalone replay")
     parser.add_argument("--stage", choices=[*batch_flow.STAGES, "serving"])
     args = parser.parse_args()
+    if args.output and (args.stage or args.output.exists()):
+        parser.error("--output needs a new file and cannot be combined with --stage")
     symbols = (
         ["AAPL", "^GSPC", "FPT", "BTC-USD", "1101.TW"]
         if args.sample
@@ -133,10 +141,11 @@ if __name__ == "__main__":
     )
     if args.stage:
         run = os.environ["REPLAY_RUN_ID"]
-        if not run or args.sample or len(symbols) != 966:
-            raise SystemExit("Expected a distinct replay run and 966 symbols")
+        if not run or len(symbols) != (5 if args.sample else 966):
+            raise SystemExit("Expected a distinct replay run and the complete requested universe")
         base = Path(__file__).resolve().parents[1]
-        relative = Path("lakehouse-replays") / hashlib.sha256(run.encode()).hexdigest()
+        scope = "lakehouse-samples" if args.sample else "lakehouse-replays"
+        relative = Path(scope) / hashlib.sha256(run.encode()).hexdigest()
         root = base / "data" / relative
         reports = base / "logs" / relative
         root.mkdir(parents=True, exist_ok=True)
@@ -158,9 +167,11 @@ if __name__ == "__main__":
         symbols=len(symbols),
         stages={},
     )
-    with tempfile.TemporaryDirectory(dir=ROOT) as root:
+    with tempfile.TemporaryDirectory() as root:
         rehearse(Path(root), symbols, report)
     print(report["approved"], report["stages"]["serving"])
-    (ROOT / f"docs/audits/daily_{len(symbols)}.json").write_text(
-        json.dumps(report, indent=2), encoding="utf8"
-    )
+    output = args.output or ROOT / f"docs/audits/daily_{len(symbols)}.json"
+    with output.open("x" if args.output else "w", encoding="utf8") as stream:
+        json.dump(report, stream, indent=2)
+    if report["approved"] != len(symbols):
+        raise SystemExit(f"Partial snapshot. Check issues in {output} before accepting this run.")

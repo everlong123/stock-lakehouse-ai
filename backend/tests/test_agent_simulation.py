@@ -27,6 +27,19 @@ def assistant(monkeypatch):
     return agent.StockAnalysisAgent()
 
 
+@pytest.mark.parametrize("question, symbol, strategy, capital", [
+    ("Backtest msft theo RSI với vốn ban đầu 42000", "MSFT", "rsi_strategy", 42000),
+    ("Thử backtest chiến lược MA mã FPT vốn 12000000", "FPT", "ma_crossover", 12000000),
+    ("Backtest MA theo RSI vốn ban đầu là 15000", "MA", "rsi_strategy", 15000),
+])
+def test_strategy_and_explicit_starting_capital(assistant, question, symbol, strategy, capital):
+    calls = assistant.reply(question, "AAPL")["tools"]
+    assert len(calls) == 1
+    assert calls[0]["tool_arguments"] == {
+        "symbol": symbol, "strategy": strategy, "initial_capital": capital,
+    }
+
+
 # Bài kiểm thử yêu cầu 'mặc định' nằm trong response['assistant_message'].
 def test_user_example_uses_selected_apple_and_explicit_capital(assistant):
     response = assistant.reply("mô phỏng giao dịch appl với 1k đô đi", "AAPL")

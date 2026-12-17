@@ -95,6 +95,7 @@ class GoldLayer:
         for symbol, group in gold_frame.groupby("symbol"):
             current = f"{symbol_prefix(symbol)}_published.json"
             previous = {} if candidate and changed_since is None else self._published(symbol)
+            group.attrs.pop("input_ranges", None)
             partitions = split_by_partition(group)
             # Tra 'partitions' trong previous. Nếu thiếu khóa, previous_keys nhận {}.
             previous_keys = previous.get("partitions", {})

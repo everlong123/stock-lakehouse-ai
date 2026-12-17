@@ -1,0 +1,154 @@
+{
+  "stages": {
+    "initialize": {
+      "seconds": 0.011,
+      "items": 4,
+      "errors": 0
+    },
+    "ingest_vn": {
+      "seconds": 1.512,
+      "items": 13,
+      "errors": 0
+    },
+    "ingest_us": {
+      "seconds": 0.28,
+      "items": 3,
+      "errors": 0
+    },
+    "ingest_international": {
+      "seconds": 0.114,
+      "items": 1,
+      "errors": 0
+    },
+    "ingest_crypto": {
+      "seconds": 0.097,
+      "items": 1,
+      "errors": 0
+    },
+    "silver": {
+      "seconds": 0.71,
+      "items": 18,
+      "errors": 0
+    },
+    "reconcile": {
+      "seconds": 0.17,
+      "items": 10,
+      "errors": 0
+    },
+    "freeze": {
+      "seconds": 0.051,
+      "items": 3,
+      "errors": 0
+    },
+    "gold": {
+      "seconds": 4.905,
+      "items": 18,
+      "errors": 0
+    },
+    "quality_gate": {
+      "seconds": 2.164,
+      "items": 5,
+      "errors": 0
+    },
+    "commit_snapshot": {
+      "seconds": 0.033,
+      "items": 3,
+      "errors": 0
+    },
+    "serving": {
+      "seconds": 1.623,
+      "sessions": {
+        "2026-12-11": 13,
+        "2026-12-12": 1,
+        "2026-12-13": 1,
+        "2026-12-14": 13,
+        "2026-12-15": 13,
+        "2026-12-16": 13,
+        "2026-12-17": 10
+      }
+    }
+  },
+  "symbols": [
+    "AAPL",
+    "^GSPC",
+    "FPT",
+    "BTC-USD",
+    "1101.TW",
+    "NSC",
+    "PARA",
+    "PVE",
+    "PXS",
+    "SGT",
+    "VCB",
+    "HPG",
+    "VIC",
+    "VNM",
+    "MWG",
+    "TCB",
+    "MBB",
+    "BID"
+  ],
+  "scope": "18-symbol diagnostic replay using four recent MinIO Silver partitions, private SQLite and local Parquet. No scheduler or independent provider.",
+  "issues": {
+    "NSC": [
+      "session_gap"
+    ],
+    "PARA": [
+      "ingest_or_silver"
+    ],
+    "PVE": [
+      "session_gap"
+    ],
+    "PXS": [
+      "session_gap"
+    ],
+    "SGT": [
+      "session_gap"
+    ]
+  },
+  "diagnostics": {
+    "NSC": {
+      "missing_sessions": [
+        "2026-12-15",
+        "2026-12-16"
+      ],
+      "coverage_error": false,
+      "rejected_rows": 0
+    },
+    "PARA": {
+      "missing_sessions": [],
+      "coverage_error": false,
+      "rejected_rows": 14
+    },
+    "PVE": {
+      "missing_sessions": [
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17"
+      ],
+      "coverage_error": false,
+      "rejected_rows": 0
+    },
+    "PXS": {
+      "missing_sessions": [
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17"
+      ],
+      "coverage_error": false,
+      "rejected_rows": 0
+    },
+    "SGT": {
+      "missing_sessions": [
+        "2026-12-11",
+        "2026-12-17"
+      ],
+      "coverage_error": false,
+      "rejected_rows": 0
+    }
+  },
+  "warnings": 0,
+  "approved": 13
+}

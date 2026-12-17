@@ -131,7 +131,7 @@ def published_forecasts(symbol: str) -> dict:
 
     symbol = symbol.upper()
     if not check_database_connection():
-        return ok({"symbol": symbol, "target_session": None, "forecasts": [], "reason": "The database is unavailable."})
+        return ok({"symbol": symbol, "target_session": None, "forecasts": [], "reason_code": "service_unavailable", "reason": "The database is unavailable."})
 
     session = get_session_factory()()
     try:
@@ -144,6 +144,8 @@ def published_forecasts(symbol: str) -> dict:
              "trained_at": record.get("created_at")}
             for record in registry if record.get("model_name")
         ]
+        from app.services.forecast_availability import publication_reason, published_inputs
+
         rows = latest_publications(repository, symbol)
         if not rows:
             return ok(
@@ -152,6 +154,7 @@ def published_forecasts(symbol: str) -> dict:
                     "target_session": None,
                     "forecasts": [],
                     "trained_models": trained,
+                    "reason_code": publication_reason(symbol, registry),
                     "reason": "No published forecast for this symbol.",
                 }
             )
@@ -170,6 +173,7 @@ def published_forecasts(symbol: str) -> dict:
                     "source_layer": row.source_layer or "gold",
                     "data_version": row.data_version,
                     "model_version": row.model_version,
+                    **published_inputs(row, registry),
                     "data_staleness_days": row.data_staleness_days,
                     "created_at": row.created_at.isoformat() if row.created_at else None,
                     "actual_close": row.actual_close,
