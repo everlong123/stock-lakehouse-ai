@@ -89,15 +89,21 @@ def candidates(frame, symbol, wanted, now):
 
 # Hỏi nguồn chính trước. Mỗi lần tìm được giá hợp lệ, loại ngày đó khỏi remaining để nguồn kế tiếp chỉ tra
 # những ngày còn thiếu.
-def fetch_missing(symbol, days):
+def fetch_missing(symbol, days, *, return_evidence=False):
     # A nonempty primary response can still be missing individual sessions.
     providers = ("yahoo_http", "ssi_vn" if market_for_symbol(symbol) == "VN" else "yfinance")
     remaining = set(days)
     batches, failures = [], []
+    evidence = {}
     for name in providers:
         if not remaining:
             break
-        start = pd.Timestamp(min(remaining), tz="UTC") - pd.Timedelta(days=1)
+        requested = set(remaining)
+        # Include a short lead-in so a successful sparse/illiquid series can
+        # establish that the first requested day is inside the provider's
+        # actual observation envelope.  A one-day request would otherwise
+        # make the first two no-trade days look like an outage.
+        start = pd.Timestamp(min(remaining), tz="UTC") - pd.Timedelta(days=7)
         end = min(pd.Timestamp(max(remaining), tz="UTC") + pd.Timedelta(days=1),
                   pd.Timestamp.now(tz="UTC"))
         try:
@@ -106,11 +112,55 @@ def fetch_missing(symbol, days):
             valid = candidates(frame, symbol, remaining, pd.Timestamp.now(tz="UTC"))
         except (DataSourceError, DataValidationError) as exc:
             failures.append(f"{name}: {exc}")
+            evidence[name] = {"status": "error", "requested": sorted(requested),
+                              "observed": [], "covered_no_trade": []}
             continue
+        observed = set()
+        if frame is not None and not frame.empty:
+            raw_days = pd.Series(session_days(frame)).dropna()
+            observed = set(raw_days.tolist())
+        # A successful provider response is evidence about the whole returned
+        # window.  Keep only target days inside the response envelope.  This
+        # lets an illiquid symbol (for example PVE/PXS, which traded weekly)
+        # remain published without manufacturing daily candles, while a
+        # provider outage still blocks publication below.
+        covered_no_trade = set()
+        if observed:
+            first_observed, last_observed = min(observed), max(observed)
+            covered_no_trade = {
+                day for day in requested
+                if first_observed <= day <= last_observed and day not in observed
+            }
+        evidence[name] = {
+            "status": "observed",
+            "requested": sorted(requested),
+            "observed": sorted(observed),
+            "covered_no_trade": sorted(covered_no_trade),
+        }
         if not valid.empty:
             batches.append(valid)
             remaining.difference_update(session_days(valid))
-    return (pd.concat(batches, ignore_index=True) if batches else pd.DataFrame()), failures
+    result = (pd.concat(batches, ignore_index=True) if batches else pd.DataFrame()), failures
+    if return_evidence:
+        return (*result, evidence)
+    return result
+
+
+def _fetch_result(symbol, days):
+    """Accept old two-item test doubles while collecting source evidence."""
+    try:
+        result = fetch_missing(symbol, days, return_evidence=True)
+    except TypeError as exc:
+        # Existing callers and tests may provide the original two-item
+        # function shape.  Keep that contract while the real implementation
+        # exposes the richer evidence form.
+        if "return_evidence" not in str(exc):
+            raise
+        result = fetch_missing(symbol, days)
+    if len(result) == 2:
+        frame, failures = result
+        return frame, failures, {}
+    return result
 
 
 # Nếu cả thị trường trống dữ liệu, thử tối đa hai mã đại diện. Chỉ một bản ghi thực sự từ nguồn mới xác
@@ -179,20 +229,30 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False, silver_onl
     extra, unknown, failures = _probe_empty_dates(coverage, first, last, cutoff)
     gaps = missing_by_venue(coverage, extra)
     run_id = run_id or new_run_id()
-    result = {"run_id": run_id, "checked": len(coverage), "missing": sum(map(len, gaps.values())),
-              "repaired": {}, "available": {}, "unresolved": {}, "source_errors": failures,
+    result = {"run_id": run_id, "checked": len(coverage), "missing": 0,
+              "repaired": {}, "available": {}, "unresolved": {}, "no_trade": {},
+              "source_evidence": {}, "source_errors": failures,
               "unconfirmed_market_dates": unknown, "errors": errors}
     # items() lấy từng cặp khóa và giá trị của gaps để gán vào (symbol, days).
-    result["expected"] = {s: len(confirmed | gaps.get(s, set())) for s, (_, confirmed) in coverage.items()}
+    result["expected"] = {s: len(confirmed) for s, (_, confirmed) in coverage.items()}
     for symbol, days in gaps.items():
         try:
-            frame, failures = fetch_missing(symbol, days)
+            frame, failures, evidence = _fetch_result(symbol, days)
             if failures:
                 result["source_errors"].setdefault(symbol, []).extend(failures)
+            result["source_evidence"][symbol] = evidence
             # Python xét not frame.empty rồi chỉ tính nhánh được chọn để gán cho found.
             found = set(session_days(frame)) if not frame.empty else set()
             if found:
                 result["available"][symbol] = sorted(found)
+            checked_no_trade = set().union(*(
+                set(item.get("covered_no_trade", []))
+                for item in evidence.values()
+                if item.get("status") == "observed"
+            )) if evidence else set()
+            no_trade = checked_no_trade - found
+            if no_trade:
+                result["no_trade"][symbol] = sorted(no_trade)
             # Chỉ ghi khi người gọi bật apply và nguồn đã trả giá. Ghi bản gốc vào Bronze, dựng lại
             # Silver và Gold rồi đọc Gold để kiểm chứng.
             if apply and found:
@@ -216,8 +276,11 @@ def repair_sessions(symbols, first: date, last: date, *, apply=False, silver_onl
                 if bar_mismatches(stored, session_bars(frame, symbol, "provider")).any():
                     raise DataValidationError(f"{symbol}: provider/Gold mismatch after rebuild")
                 result["repaired"][symbol] = sorted(found)
-            if days - found:
-                result["unresolved"][symbol] = sorted(days - found)
+            unresolved = days - found - checked_no_trade
+            if unresolved:
+                result["unresolved"][symbol] = sorted(unresolved)
+            result["expected"][symbol] = len(coverage[symbol][1] | found)
         except Exception as exc:
             errors.append({"symbol": symbol, "stage": "repair", "error": str(exc)})
+    result["missing"] = sum(map(len, result["unresolved"].values()))
     return result

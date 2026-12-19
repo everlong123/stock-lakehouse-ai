@@ -12,16 +12,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { axisNumber, axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
+import { useI18n } from "@/lib/i18n";
 import { VerifiedForecast } from "@/types/forecasting";
 import { formatPrice, shortDate } from "@/utils/format";
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 8,
-  fontSize: 13,
-  boxShadow: "var(--shadow-lg)",
-};
 
 /**
  * The verification chart: what was forecast, and what actually happened.
@@ -64,6 +58,7 @@ export function VerifiedForecastChart({
   data: VerifiedForecast[];
   currency?: string | null;
 }) {
+  const vi = useI18n().locale === "vi";
   if (!data.length) return null;
 
   // Chuyển kết quả kiểm chứng thành các chuỗi cho biểu đồ.
@@ -77,24 +72,22 @@ export function VerifiedForecastChart({
   }));
 
   return (
-    <div className="space-y-6">
-      <div className="h-64 w-full">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="h-64 min-w-0">
         <ResponsiveContainer>
           <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-            <CartesianGrid stroke="hsl(var(--hairline))" strokeDasharray="3 3" />
+            <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
             <XAxis
               dataKey="timestamp"
               tickFormatter={(v) => shortDate(String(v))}
-              minTickGap={32}
-              stroke="hsl(var(--muted))"
-              fontSize={13}
+              minTickGap={20}
+              {...axisStyle}
             />
             <YAxis
               domain={["auto", "auto"]}
-              stroke="hsl(var(--muted))"
-              fontSize={13}
+              {...axisStyle}
               width={64}
-              tickFormatter={(v: number) => String(Number(v.toPrecision(6)))}
+              tickFormatter={axisNumber}
             />
             <Tooltip
               contentStyle={tooltipStyle}
@@ -106,22 +99,24 @@ export function VerifiedForecastChart({
             />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Line
-              type="monotone"
+              isAnimationActive={false}
+              type="linear"
               dataKey="actual"
               stroke="hsl(var(--ink))"
               strokeWidth={2}
-              dot={false}
-              name="Giá đóng cửa"
+              dot={data.length <= 12 ? { r: 3 } : false}
+              name={vi ? "Giá đóng cửa" : "Actual close"}
               connectNulls={false}
             />
             <Line
-              type="monotone"
+              isAnimationActive={false}
+              type="linear"
               dataKey="predicted"
               stroke="hsl(var(--primary))"
               strokeWidth={2}
               strokeDasharray="5 3"
               dot={{ r: 2.5, fill: "hsl(var(--primary))" }}
-              name="Giá dự báo"
+              name={vi ? "Giá dự báo" : "Predicted close"}
               connectNulls={false}
             />
           </LineChart>
@@ -132,52 +127,53 @@ export function VerifiedForecastChart({
         The error panel. Its own chart, its own axis, so a large error
         stays readable next to a large price.
       */}
-      <div>
-        <p className="mb-2 font-mono text-label uppercase text-muted">
-          Sai số tuyệt đối mỗi phiên · xanh lá = đúng hướng, đỏ = sai hướng, xám = đứng giá
+      <div className="min-w-0">
+        <p className="mb-2 text-small text-muted">
+          {vi ? "Sai số tuyệt đối theo phiên · Xem từng cột để kiểm tra hướng dự báo" : "Absolute error by session · Inspect a bar to check direction"}
         </p>
-          <div className="h-40 w-full">
-            <ResponsiveContainer>
-              <BarChart data={chartData} margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
-                <CartesianGrid stroke="hsl(var(--hairline))" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="timestamp"
-                  tickFormatter={(v) => shortDate(String(v))}
-                  minTickGap={32}
-                  stroke="hsl(var(--muted))"
-                  fontSize={13}
-                />
-                <YAxis
-                  stroke="hsl(var(--muted))"
-                  fontSize={13}
-                  width={64}
-                  tickFormatter={(v: number) => String(Number(v.toPrecision(6)))}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  labelFormatter={(v) => shortDate(String(v))}
-                  formatter={(value) => [
-                    typeof value === "number" ? formatPrice(value, currency) : String(value ?? ""),
-                    "Sai số",
-                  ]}
-                />
-                <Bar dataKey="error" maxBarSize={24} isAnimationActive={false}>
-                  {chartData.map((row, index) => (
-                    <Cell
-                      key={`err-${row.timestamp}-${index}`}
-                      fill={
-                        row.directionCorrect === 1
-                          ? "hsl(var(--up))"
-                          : row.directionCorrect === 0
-                            ? "hsl(var(--negative))"
-                            : "hsl(var(--muted))"
-                      }
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="h-44 w-full lg:h-52">
+          <ResponsiveContainer>
+            <BarChart data={chartData} margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
+              <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
+              <XAxis
+                dataKey="timestamp"
+                tickFormatter={(v) => shortDate(String(v))}
+                minTickGap={20}
+                {...axisStyle}
+              />
+              <YAxis
+                {...axisStyle}
+                width={64}
+                tickFormatter={axisNumber}
+              />
+              <Tooltip
+                contentStyle={tooltipStyle}
+                labelFormatter={(v) => shortDate(String(v))}
+                formatter={(value, _, item) => {
+                  const correct = item.payload.directionCorrect;
+                  const label = correct === 1 ? (vi ? "Đúng hướng" : "Correct direction")
+                    : correct === 0 ? (vi ? "Sai hướng" : "Wrong direction")
+                    : (vi ? "Chưa xác định" : "Undetermined");
+                  return [formatPrice(Number(value), currency), label];
+                }}
+              />
+              <Bar dataKey="error" maxBarSize={24} isAnimationActive={false}>
+                {chartData.map((row, index) => (
+                  <Cell
+                    key={`err-${row.timestamp}-${index}`}
+                    fill={
+                      row.directionCorrect === 1
+                        ? "hsl(var(--up))"
+                        : row.directionCorrect === 0
+                          ? "hsl(var(--negative))"
+                          : "hsl(var(--muted))"
+                    }
+                  />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </div>
   );

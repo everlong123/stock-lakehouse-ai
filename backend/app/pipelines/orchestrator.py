@@ -19,15 +19,14 @@ Usage::
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
-from typing import Literal
+from datetime import UTC, date, datetime
 
 import pandas as pd
 
 from app.core.exceptions import DataValidationError
 from app.core.logging_config import get_logger
 from app.data_sources.factory import get_data_provider
-from app.lakehouse.bronze import BronzeLayer
+from app.lakehouse.bronze import BronzeLayer, symbol_prefix
 from app.lakehouse.gold import GoldLayer
 from app.lakehouse.silver import SilverLayer
 from app.services.market_service import invalidate_symbol_cache
@@ -119,8 +118,16 @@ def validate_ohlc_frame(frame: pd.DataFrame) -> dict[str, int]:
             )
         ).sum()
     )
-    # Đếm các dòng có khối lượng âm để báo cáo.
-    invalid_volume_count = int((frame["volume"] < 0).sum())
+    # Đếm mọi khối lượng không hữu hạn hoặc âm. NaN đã được tính trong
+    # missing_count, nhưng vẫn được tính là lỗi volume khi kiểm tra trực tiếp.
+    import numpy as np
+
+    invalid_volume_count = int(
+        (
+            (~np.isfinite(frame["volume"].to_numpy(dtype=float)))
+            | (frame["volume"] < 0)
+        ).sum()
+    )
     return {
         "row_count": int(len(frame)),
         "missing_count": missing_count,
@@ -179,16 +186,26 @@ def transform_to_silver(
 # Biến report giữ kết quả được chuyển về nơi gọi.
 def build_quality_report(symbol: str) -> dict:
     """Produce a quality report from Silver data for *symbol*."""
+    symbol = symbol.upper()
+    silver_layer = SilverLayer()
+    marker_key = f"{symbol_prefix(symbol)}_quality.json"
+    marker = {}
+    if silver_layer.storage.exists("silver", marker_key):
+        # Marker được ghi cùng lần transform và chứa cả các dòng đã quarantine.
+        # Không dựa riêng vào dữ liệu Silver vì các dòng lỗi đã bị loại khỏi đó.
+        marker = silver_layer.storage.read_json("silver", marker_key)
     # Kiểm định trên dữ liệu Silver đã lưu. Bảng rỗng nhận trạng thái failed và không có mốc thời gian.
-    frame = SilverLayer().read(symbol)
+    frame = silver_layer.read(symbol)
     if frame.empty:
         report = {
-            "symbol": symbol.upper(),
+            "symbol": symbol,
             "record_count": 0,
             "duplicate_count": 0,
             "missing_count": 0,
             "invalid_ohlc_count": 0,
             "invalid_volume_count": 0,
+            "error_count": int(marker.get("error_count", 0) or 0),
+            "quarantine": marker.get("quarantine"),
             "min_timestamp": None,
             "max_timestamp": None,
             "quality_status": "failed",
@@ -197,15 +214,36 @@ def build_quality_report(symbol: str) -> dict:
         return report
 
     counts = validate_ohlc_frame(frame)
-    # Chặn khi có nến OHLC sai hoặc bảng không có dòng. Các số đếm khác vẫn được đưa vào báo cáo.
-    critical = counts["invalid_ohlc_count"] > 0 or counts["row_count"] == 0
+    # Các dòng bị quarantine đã bị loại khỏi Silver, nên phải cộng marker vào
+    # quality report. Mọi lỗi dữ liệu đều chặn Gold để không xuất bản lịch sử
+    # không đầy đủ hoặc không nhất quán.
+    error_count = int(marker.get("error_count", 0) or 0)
+    invalid_ohlc_count = max(
+        counts["invalid_ohlc_count"], int(marker.get("invalid_ohlc_count", 0) or 0)
+    )
+    invalid_volume_count = max(
+        counts["invalid_volume_count"], int(marker.get("invalid_volume_count", 0) or 0)
+    )
+    missing_count = max(counts["missing_count"], int(marker.get("missing_count", 0) or 0))
+    critical = (
+        counts["row_count"] == 0
+        or error_count > 0
+        or invalid_ohlc_count > 0
+        or invalid_volume_count > 0
+        or missing_count > 0
+        or marker.get("quality_status") in {"warning", "failed"}
+    )
     report = {
-        "symbol": symbol.upper(),
+        "symbol": symbol,
         "record_count": counts["row_count"],
         "duplicate_count": counts["duplicate_count"],
-        "missing_count": counts["missing_count"],
-        "invalid_ohlc_count": counts["invalid_ohlc_count"],
-        "invalid_volume_count": counts["invalid_volume_count"],
+        "missing_count": missing_count,
+        "invalid_ohlc_count": invalid_ohlc_count,
+        "invalid_volume_count": invalid_volume_count,
+        "error_count": error_count,
+        "quarantine": marker.get("quarantine"),
+        "source_count": marker.get("source_count"),
+        "checked_count": marker.get("checked_count"),
         "min_timestamp": frame["timestamp"].min().isoformat(),
         "max_timestamp": frame["timestamp"].max().isoformat(),
         "quality_status": "failed" if critical else "passed",
@@ -221,7 +259,7 @@ def assert_quality_passed(report: dict) -> None:
     Call after build_quality_report before building Gold.
     """
     # Dừng pipeline trước khi tạo Gold nếu báo cáo đánh dấu lỗi nghiêm trọng.
-    if report.get("quality_status") == "failed":
+    if report.get("quality_status") != "passed":
         raise DataValidationError(
             f"Critical data quality failure for {report.get('symbol')}: {report}"
         )
@@ -244,6 +282,10 @@ def build_gold_layer(symbol: str, changed_since: date | None = None, run_id: str
     Returns:
         {"paths": [...], "records": int}
     """
+    # Gold cần dữ liệu Silver đã được chuẩn hóa. Kiểm tra quality marker trước
+    # khi tính hoặc ghi bất kỳ phân vùng Gold nào.
+    quality = build_quality_report(symbol)
+    assert_quality_passed(quality)
     # Gold cần dữ liệu Silver đã được chuẩn hóa nên khâu dựng Gold dừng nếu thiếu đầu vào.
     from app.lakehouse import frame_cache
 
@@ -296,7 +338,7 @@ def run_symbol_pipeline(
         records_processed, error_count, message, silver, quality, gold.
     """
     # Ghi thời gian UTC để đo lần chạy và so sánh nhật ký giữa các môi trường.
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
 
     # Stage 1: ingest to Bronze
     # Có thể dùng Bronze sẵn có khi chỉ cần chạy lại các bước sau khi nạp.
@@ -329,7 +371,7 @@ def run_symbol_pipeline(
     else:
         gold_meta = {}
 
-    finished = datetime.now(timezone.utc)
+    finished = datetime.now(UTC)
 
     # The market read path memoises frames; drop this symbol's entry so the UI
     # immediately sees the freshly written Silver/Gold data instead of a stale

@@ -1,29 +1,17 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchSymbols } from "@/api/stocks";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 // Hiển thị danh mục mã để người dùng tìm và chọn mã cần xem.
 export function SymbolUniverse() {
-  const { symbol, setSymbol } = useMarket();
+  const { symbol, setSymbol, symbols, catalog, loading, unavailable, isUnpublished } = useMarket();
   const { locale } = useI18n();
   // useState trả về một cặp. query là giá trị của lần hiển thị hiện tại, setQuery yêu cầu React cập
   // nhật giá trị và vẽ lại giao diện.
   const [query, setQuery] = useState("");
-  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
-  // được gọi để lấy dữ liệu.
-  const symbolsQuery = useQuery({
-    queryKey: ["symbols", "universe-v2"],
-    queryFn: fetchSymbols,
-    staleTime: 5 * 60 * 1000,
-  });
-  const symbols = [...new Set(symbolsQuery.data?.symbols ?? [])];
-  // Toán tử ?? dùng symbols.length khi symbolsQuery.data?.configured_count có giá trị null hoặc
-  // undefined. Các giá trị như 0 vẫn được giữ.
-  const count = symbolsQuery.data?.configured_count ?? symbols.length;
-  const groups = symbolsQuery.data?.groups;
+  const groups = catalog?.groups;
+  const count = catalog?.configured_count ?? 0;
 
   // useMemo giữ lại kết quả tính filtered giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
   const filtered = useMemo(() => {
@@ -43,12 +31,13 @@ export function SymbolUniverse() {
             {locale === "vi" ? "Danh sách mã đang hỗ trợ" : "Supported tickers"}
           </h2>
           <p className="mt-1 text-small text-ink">
-            {locale === "vi"
-              ? `${count} mã trong danh mục. Nhập một phần mã để tìm nhanh.`
-              : `${count} tickers with recent source bars. Pick one to load.`}
+            {loading || unavailable ? "—" : locale === "vi"
+              ? `${symbols.length}/${count} mã có thể chọn`
+              : `${symbols.length}/${count} tickers available`}
           </p>
           {groups ? (
             <p className="mt-1 font-mono text-label text-muted">
+              {locale === "vi" ? "Toàn danh mục · " : "All configured · "}
               {locale === "vi" ? "Quốc tế" : "Global"} {groups.global} · VN {groups.vn} · {locale === "vi" ? "Tiền mã hóa" : "Crypto"} {groups.crypto} · {locale === "vi" ? "Chỉ số" : "Indices"} {groups.index}
             </p>
           ) : null}
@@ -61,7 +50,10 @@ export function SymbolUniverse() {
           className="h-9 w-44 rounded-md border border-hairline bg-surface-2 px-3 font-mono text-small text-ink"
         />
       </div>
-      {symbolsQuery.isError ? (
+      {isUnpublished(query.trim()) && <p role="status" className="mb-2 text-small text-muted">
+        {query.trim()} · {locale === "vi" ? "Chưa công bố" : "Unpublished"}
+      </p>}
+      {loading ? <p role="status">…</p> : unavailable ? (
         <p className="text-small text-negative">
           {locale === "vi" ? "Không tải được danh sách mã." : "Could not load the ticker list."}
         </p>
@@ -94,7 +86,7 @@ export function SymbolUniverse() {
               </li>
             ))}
           </ul>
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && !isUnpublished(query.trim()) ? (
             <p className="text-small text-muted">
               {locale === "vi" ? "Không có mã khớp." : "No matching tickers."}
             </p>

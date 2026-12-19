@@ -95,9 +95,10 @@ def _versions(layer, symbol, choices, incidents):
             choices[current] = {"kind": "current"}
         # Local mode also supports a standalone archive without MySQL.
         for key in layer.storage.list_objects("gold", "_committed/"):
-            parts = key.split("/")
-            if len(parts) == 3 and parts[-1] == symbol + ".json":
-                choices.setdefault(parts[1], {"kind": "archive"})
+            # Local storage uses full filesystem paths. MinIO returns relative keys.
+            parts = str(key).replace("\\", "/").split("/")
+            if len(parts) >= 3 and parts[-3] == "_committed" and parts[-1] == symbol + ".json":
+                choices.setdefault(parts[-2], {"kind": "archive"})
     else:
         current = layer.versions.get(symbol)
     if current and current not in choices:
@@ -143,21 +144,23 @@ def upstream(store, manifest, symbol, day, row):
         )
         match = select_day(frame, symbol, day)
         if len(match) != 1:
-            return result
+            return {**result, "lineage_reason": "legacy_session_not_unique"}
         item = match.iloc[0]
         silver_ref = item.get("silver_manifest")
         if (
             not isinstance(silver_ref, str)
             or silver_ref not in (manifest.get("silver_inputs") or {}).get("versions", [])
             or item.timestamp != stamp
+            or pd.isna(item.get("ingestion_time"))
+            or pd.isna(row.get("ingestion_time"))
             or item.get("ingestion_time") != row.get("ingestion_time")
             or values(item, BARS) != values(row, BARS)
         ):
-            return result
+            return {**result, "lineage_reason": "legacy_input_mismatch"}
         bronze_ref = item.get("bronze_version")
         result["matched_legacy"] = True
     if not silver_ref or not store.exists("silver", silver_ref):
-        return result
+        return {**result, "lineage_reason": "silver_manifest_missing"}
     quality = store.read_json("silver", silver_ref)
     result["silver"] = {"manifest": silver_ref, **{k: quality.get(k) for k in QUALITY}}
     if (
@@ -165,10 +168,10 @@ def upstream(store, manifest, symbol, day, row):
         or bronze_ref not in (quality.get("bronze_inputs") or {}).get("versions", [])
         or not store.exists("bronze", bronze_ref)
     ):
-        return result
+        return {**result, "lineage_reason": "bronze_reference_missing"}
     raw = select_day(store.read_parquet("bronze", bronze_ref), symbol, day)
     if raw.empty:
-        return result
+        return {**result, "lineage_reason": "bronze_session_missing"}
     result["bronze"] = {
         "partition": bronze_ref,
         "checksum": contracts.digest(raw),
@@ -176,6 +179,28 @@ def upstream(store, manifest, symbol, day, row):
         "observations": [values(r, BARS) for _, r in raw.tail(10).iterrows()],
     }
     return result
+
+
+def _linked_forecasts(symbol, version):
+    """Look up only an already approved version, even on pre-catalog installations."""
+    from app.database.session import check_database_connection
+
+    if not catalog.enabled() and not check_database_connection():
+        return None
+    try:
+        with catalog.database().connect() as conn:
+            if not sa.inspect(conn).has_table(Prediction.__tablename__):
+                return None
+            query = (
+                sa.select(Prediction.model_name, Prediction.target_session, Prediction.input_data_end)
+                .where(Prediction.symbol == symbol, Prediction.data_version == version)
+                .order_by(Prediction.target_session.desc())
+                .limit(20)
+            )
+            return [dict(row) for row in conn.execute(query).mappings()]
+    except sa.exc.SQLAlchemyError:
+        # A ledger outage does not invalidate the independently verified Gold trace.
+        return None
 
 
 def trace(symbol, version=None, day=None):
@@ -190,7 +215,7 @@ def trace(symbol, version=None, day=None):
         raise LookupError("Unpublished or unknown version")
     key = f"_manifests/{version}/{symbol}.json"
     if not layer.storage.exists("gold", key):
-        return {**result, "unavailable": True}
+        return {**result, "unavailable": True, "lineage_reason": "gold_manifest_missing"}
     manifest = layer.storage.read_json("gold", key)
     if manifest.get("version") != version:
         raise LookupError("Version mismatch")
@@ -209,6 +234,7 @@ def trace(symbol, version=None, day=None):
     match = select_day(frame, symbol, day)
     if len(match) != 1:
         result["matches"] = len(match)
+        result["lineage_reason"] = "duplicate_session" if len(match) else "session_not_in_version"
         return result
     row = match.iloc[0]
     partition = filter_keys_by_window(selected, row.timestamp.date(), row.timestamp.date())
@@ -224,21 +250,6 @@ def trace(symbol, version=None, day=None):
     )
     result["inputs"] = {k: v for k, v in gold_schema.LINEAGE.items() if k in frame.columns}
     result.update(upstream(layer.storage, manifest, symbol, day, row))
-    if catalog.enabled():
-        with catalog.database().connect() as conn:
-            if not sa.inspect(conn).has_table(Prediction.__tablename__):
-                result["queried_at"] = datetime.now(UTC)
-                return result
-            result["forecasts"] = [
-                dict(r)
-                for r in conn.execute(
-                    sa.select(
-                        Prediction.model_name, Prediction.target_session, Prediction.input_data_end
-                    )
-                    .where(Prediction.symbol == symbol, Prediction.data_version == version)
-                    .order_by(Prediction.target_session.desc())
-                    .limit(20)
-                ).mappings()
-            ]
+    result["forecasts"] = _linked_forecasts(symbol, version)
     result["queried_at"] = datetime.now(UTC)
     return result

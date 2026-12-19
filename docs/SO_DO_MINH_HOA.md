@@ -10,7 +10,7 @@
 > vẽ lại (khối `Kafka` → khối `SCHEDULER`), và thêm 3 sơ đồ mới: 15 (luồng tin tức),
 > 16 (dự báo phiên kế tiếp), 17 (bộ đếm cron).
 >
-> **Cập nhật 12/11/2026:** toàn bộ **hệ thống tin tức** đã bị gỡ khỏi dự án. Sơ đồ 15
+> **Cập nhật 12/11/2026:** toàn bộ **pipeline tin tức trong Lakehouse** đã bị gỡ khỏi dự án. Sơ đồ 15
 > được vẽ lại thành "đường đi duy nhất của dữ liệu". Lý do và số liệu đo được nêu ở
 > mục 5B.1 của `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 

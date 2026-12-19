@@ -37,7 +37,7 @@ class HistoricalQuoteInput(BaseModel):
 class StockQueryOutput(BaseModel):
     symbol: str
     last_close: float
-    change_pct: float
+    change_pct: float | None
     volume: float
     bars: int
     last_timestamp: str
@@ -161,7 +161,7 @@ class MarketSummaryOutput(BaseModel):
     symbol: str
     latest_session: str | None = None
     close: float
-    change_pct: float
+    change_pct: float | None
     volume: float
     rsi: float | None
 

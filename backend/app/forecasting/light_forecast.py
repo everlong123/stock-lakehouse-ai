@@ -177,6 +177,10 @@ def staleness_days(gold: pd.DataFrame, target_session: Any) -> int | None:
 
 
 # Tạo các điểm dự báo theo thứ tự các phiên tương lai.
+class StaleForecastInput(PredictionError):
+    """The next model step has already opened and cannot be issued live."""
+
+
 def future_series(
     symbol: str,
     model_name: str,
@@ -208,6 +212,16 @@ def future_series(
     for point in points:
         if is_impossible_price(point.get("predicted"), reference):
             raise PredictionError(describe_impossible_price(point.get("predicted"), reference))
+    # Never move step one to a later session without advancing the model.
+    # Check at completion as the market may have opened during inference.
+    if points:
+        first = pd.to_datetime(points[0].get("timestamp"), utc=True, errors="coerce")
+        if pd.isna(first):
+            raise PredictionError("Could not establish the opening time of the first target.")
+        if first <= sessions._now():
+            raise StaleForecastInput(
+                f"{symbol}: the first target session ({first.isoformat()}) has already opened. Refresh Gold."
+            )
     return points
 
 
@@ -229,7 +243,10 @@ def next_point(
     `predict_symbol`'s series: the timestamp, the predicted close, and
     the anchor the prediction was made from.
     """
-    series = future_series(symbol, model_name, gold, horizon=horizon)
+    try:
+        series = future_series(symbol, model_name, gold, horizon=horizon)
+    except StaleForecastInput as exc:
+        return {"available": False, "reason_code": "stale_input", "reason": str(exc)}
     if not series:
         return {"available": False, "reason_code": "invalid_model", "reason": "The model produced no forward point."}
 
@@ -320,7 +337,7 @@ def _arima_future(
     # `test_light_path_matches_full_path.py` checks that they do, and a
     # calendar step in one path and a real calendar in the other would
     # break it.
-    future_sessions = sessions.future_session_timestamps(ordered, last_ts, horizon)
+    future_sessions = sessions.future_session_timestamps(ordered, last_ts, horizon, floor=last_ts.date())
     if len(future_sessions) < horizon:
         logger.warning(
             "Could not place %s future sessions after %s for the ARIMA forecast.",

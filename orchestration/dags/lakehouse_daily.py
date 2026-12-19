@@ -24,8 +24,8 @@ BATCH_NETWORK = os.environ.get("AIRFLOW_BATCH_NETWORK", "stock-lakehouse-ai_app_
 HOST_MODELS_DIR = os.environ.get("HOST_MODELS_DIR", "")
 # Tra 'HOST_LOGS_DIR' trong os.environ. Nếu thiếu khóa, HOST_LOGS_DIR nhận ''.
 HOST_LOGS_DIR = os.environ.get("HOST_LOGS_DIR", "")
-# Tra 'MINIO_HOST_IP' trong os.environ. Nếu thiếu khóa, MINIO_HOST_IP nhận '172.18.0.1'.
-MINIO_HOST_IP = os.environ.get("MINIO_HOST_IP", "172.18.0.1")
+# Docker resolves the host gateway for each batch container, without a fixed bridge IP.
+MINIO_HOST_IP = os.environ.get("MINIO_HOST_IP", "host-gateway")
 
 BATCH_ENV = {
     "APP_ENV": "production",

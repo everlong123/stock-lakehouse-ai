@@ -172,6 +172,8 @@ def get_interest_rates() -> dict:
     service = get_ingestion_service()
     frame = service.macro_provider.get_interest_rates()
     return ok({
+        "available": not frame.empty,
+        "reason": "source_unavailable" if frame.empty else None,
         "count": len(frame),
         "data": frame.to_dict("records") if not frame.empty else [],
     })
@@ -184,6 +186,8 @@ def get_cpi() -> dict:
     service = get_ingestion_service()
     frame = service.macro_provider.get_cpi()
     return ok({
+        "available": not frame.empty,
+        "reason": "source_unavailable" if frame.empty else None,
         "count": len(frame),
         "data": frame.to_dict("records") if not frame.empty else [],
     })

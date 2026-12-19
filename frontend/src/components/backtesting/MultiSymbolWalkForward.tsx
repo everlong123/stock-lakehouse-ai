@@ -1,11 +1,13 @@
 ﻿// Hiển thị thống kê Walk-forward đa mã để so sánh hiệu quả giữa các thị trường và chiến lược.
-import { useMemo } from "react";
+import { useState } from "react";
+import { ExcessReturnHistogram } from "./ExcessReturnHistogram";
+import { axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
+  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -21,14 +23,12 @@ import { MetricCard } from "@/components/dashboard/MetricCard";
 import { Badge } from "@/components/ui/badge";
 import { useI18n, t } from "@/lib/i18n";
 import { MultiSymbolReport } from "@/types/backtesting";
-import { formatNumber, formatPercent, shortDate } from "@/utils/format";
+import { formatNumber, formatPercent, isUsableNumber, shortDate } from "@/utils/format";
 
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 6,
-  fontSize: 13,
-};
+// Percentage fields in this report are already scaled to 0–100.
+function share(value?: number | null) {
+  return isUsableNumber(value) ? `${value.toFixed(1)}%` : "—";
+}
 
 /**
  * The multi-symbol walk-forward tab.
@@ -72,7 +72,7 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   const missing = report && report.available === false;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <Explainer
         title={t("walkforward.explainer_title", locale)}
         intro={t("walkforward.explainer_intro", locale)}
@@ -113,9 +113,9 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
       ) : missing ? (
         <section className="space-y-4">
           <ErrorState message={report.reason ?? t("walkforward.missing", locale)} />
-          <div className="rounded-lg border border-hairline bg-surface p-4">
+          <div className="panel p-4 sm:p-5">
             <div className="label mb-2">{t("walkforward.how_to_title", locale)}</div>
-            <code className="block font-mono text-small text-ink">
+            <code className="block break-words font-mono text-small text-ink">
               cd backend
               <br />
               .venv/Scripts/python.exe scripts/run_multi_symbol_walkforward.py --per-exchange 8
@@ -133,45 +133,42 @@ export function MultiSymbolWalkForward({ strategy }: { strategy: string }) {
   );
 }
 
-// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
-// <section>.
-// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
-// <section>.
-// React dùng phần JSX trả về để dựng giao diện của SamplingLogic. Phần tử ngoài cùng ở nhánh này là
-// <section>.
 function SamplingLogic({ report }: { report: MultiSymbolReport }) {
   const { locale } = useI18n();
   // Toán tử ?? dùng {} khi report.by_exchange có giá trị null hoặc undefined. Các giá trị như 0 vẫn
   // được giữ.
   const exchanges = report.by_exchange ?? {};
   const groups = Object.keys(exchanges).length;
-  const inferredCap = Math.max(
-    0,
-    ...Object.values(exchanges).map((row) => row.symbols ?? 0),
-  );
-  const cap = report.config?.per_exchange || inferredCap || 8;
+  const cap = report.config?.per_exchange;
+  const note = report.config?.grouping_note;
+  const grouping = locale === "en" && note ===
+    "Nhóm theo hậu tố Yahoo (ví dụ .AX = ASX). Mã không hậu tố: Mỹ. Mã Việt trong danh sách SSI: nhóm Vietnam (chưa tách HOSE/HNX/UPCoM)."
+    ? "Groups follow Yahoo ticker suffixes. Unsuffixed symbols are US stocks except those in the SSI list, which are grouped as Vietnam across HOSE, HNX and UPCoM."
+    : note;
   const universe = String(report.config?.universe_size ?? "—");
   const tested = String(report.config?.symbols_tested ?? "—");
   // Lấy câu theo ngôn ngữ rồi thay các vị trí trong ngoặc nhọn bằng số liệu của báo cáo.
   const fill = (key: string) =>
     t(key, locale)
       .replaceAll("{universe}", universe)
-      .replaceAll("{cap}", String(cap))
+      .replaceAll("{cap}", String(cap ?? "—"))
       .replaceAll("{tested}", tested)
       .replaceAll("{groups}", String(groups));
 
   return (
     <section className="rounded-lg border border-hairline bg-surface-2 p-4">
       <h2 className="section-title">{t("walkforward.sample_title", locale)}</h2>
-      <ol className="mt-3 max-w-4xl space-y-2 text-small text-ink">
-        <li>{fill("walkforward.sample_step_1")}</li>
-        <li>{fill("walkforward.sample_step_2")}</li>
-        <li>{fill("walkforward.sample_step_3")}</li>
-        <li>{fill("walkforward.sample_step_4")}</li>
-      </ol>
+      {cap ? (
+        <ol className="mt-3 max-w-4xl space-y-2 text-small text-ink">
+          <li>{fill("walkforward.sample_step_1")}</li>
+          <li>{fill("walkforward.sample_step_2")}</li>
+          <li>{fill("walkforward.sample_step_3")}</li>
+          <li>{fill("walkforward.sample_step_4")}</li>
+        </ol>
+      ) : <p className="mt-2 text-small">{report.config?.sampling_rule}</p>}
       <p className="mt-3 max-w-4xl text-small text-muted">{fill("walkforward.sample_result")}</p>
-      {report.config?.grouping_note ? (
-        <p className="mt-2 max-w-4xl text-small text-muted">{report.config.grouping_note}</p>
+      {grouping ? (
+        <p className="mt-2 max-w-4xl text-small text-muted">{grouping}</p>
       ) : null}
     </section>
   );
@@ -193,49 +190,15 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
   // Chuyển thống kê theo sàn thành dữ liệu cho biểu đồ.
   const chartData = Object.entries(exchanges).map(([exchange, row]) => ({
     exchange,
-    strategy: row.strategy_median_return ?? 0,
-    benchmark: row.buy_hold_median_return ?? 0,
+    strategy: row.strategy_median_return ?? null,
+    benchmark: row.buy_hold_median_return ?? null,
   }));
 
-  /**
-   * THE DISTRIBUTION OF THE PER-SYMBOL EXCESS RETURNS.
-   *
-   * WHY THIS IS BUILT HERE AND NOT SENT BY THE SERVER
-   * --------------------------------------------------
-   * The report already carries the per-symbol rows, so the histogram is
-   * a VIEW of the data the server sent - not a second measurement. That
-   * matters: a histogram computed from a summary would be a picture of
-   * an average, which is exactly the thing the page is trying to stop
-   * hiding.
-   */
-  // Gom kết quả theo khoảng để biểu diễn phân phối.
-  const histogram = useMemo(() => {
-    const excesses = rows
-      .map((row) => row.paired_excess_median)
-      .filter((value): value is number => value != null && Number.isFinite(value));
-    if (!excesses.length) return [];
-
-    const min = Math.min(...excesses);
-    const max = Math.max(...excesses);
-    const binCount = Math.min(14, Math.max(5, Math.ceil(Math.sqrt(excesses.length))));
-    const width = (max - min) / binCount || 1;
-    const bins = Array.from({ length: binCount }, () => ({ count: 0 }));
-    for (const value of excesses) {
-      const index = Math.min(binCount - 1, Math.max(0, Math.floor((value - min) / width)));
-      bins[index].count += 1;
-    }
-    return bins.map((bin, index) => {
-      const low = min + index * width;
-      return {
-        label: `${(low * 100).toFixed(0)}%`,
-        midpoint: ((low + low + width) / 2) * 100,
-        count: bin.count,
-      };
-    });
-  }, [rows]);
-
-  const symbolsBeating = head?.pct_symbols_beating_buy_hold ?? 0;
-  const medianExcess = head?.median_paired_excess_return ?? 0;
+  const [chartWidth, setChartWidth] = useState(0);
+  const compact = chartWidth > 0 && chartWidth < Math.max(520, chartData.length * 82);
+  const symbolsBeating = head?.pct_symbols_beating_buy_hold;
+  const medianExcess = head?.median_paired_excess_return;
+  const config = report.config;
 
   return (
     <>
@@ -245,7 +208,7 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
       <section className="rounded-lg border border-hairline bg-surface p-4">
         <div className="section-head">
           <h2 className="section-title">
-            {`${t("walkforward.headline", locale)} ${report.config?.symbols_tested ?? 0} ${t("walkforward.symbols_on", locale)} ${report.config?.universe_size ?? 0}`}
+            {`${t("walkforward.headline", locale)} ${config?.symbols_tested ?? "—"} ${t("walkforward.symbols_on", locale)} ${config?.universe_size ?? "—"}`}
           </h2>
           {/* WHEN THE REPORT WAS PRODUCED.
               This is the report's freshness, and it is load-bearing: the
@@ -253,20 +216,35 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
               without this stamp a reader cannot tell whether the numbers
               in front of them are from last night or from a month ago. */}
           {report.generated_at ? (
-            <span className="font-mono text-label uppercase text-muted">
+            <span className="text-small text-muted">
               {t("walkforward.generated_at", locale)} {shortDate(report.generated_at)}
             </span>
           ) : null}
         </div>
-        <p className="mt-3 max-w-4xl text-body text-ink">
-          {(medianExcess ?? 0) < 0
-            ? t("walkforward.verdict_negative", locale)
-                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
-                .replace("{pct}", symbolsBeating.toFixed(1))
-            : t("walkforward.verdict_positive", locale)
-                .replace("{excess}", formatPercent(head?.median_paired_excess_return ?? 0))
-                .replace("{pct}", symbolsBeating.toFixed(1))}
-        </p>
+        {isUsableNumber(medianExcess) && isUsableNumber(symbolsBeating) && (
+          <p className="mt-3 max-w-4xl text-body text-ink">
+            {t("walkforward.verdict_summary", locale)
+              .replace("{excess}", formatPercent(medianExcess))
+              .replace("{pct}", symbolsBeating.toFixed(1))}
+          </p>
+        )}
+        {config && (
+          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-hairline pt-4 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ["walkforward.window_train_days", formatNumber(config.train_period_days, 0)],
+              ["walkforward.window_test_days", formatNumber(config.test_period_days, 0)],
+              ["walkforward.window_step_days", formatNumber(config.step_days, 0)],
+              ["backtest.capital", formatNumber(config.initial_capital)],
+              ["backtest.fee", formatPercent(config.transaction_fee)],
+              ["backtest.slippage", formatPercent(config.slippage)],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-label text-muted">{t(label, locale)}</dt>
+                <dd className="font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {report.note ? (
           <p className="mt-3 max-w-4xl text-small text-muted">
             {(() => {
@@ -284,62 +262,7 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
 
       <SamplingLogic report={report} />
 
-      {/* The distribution. */}
-      {histogram.length ? (
-        <section>
-          <div className="section-head">
-            <h2 className="section-title">{t("walkforward.dist_title", locale)}</h2>
-            <span className="font-mono text-label uppercase text-muted">
-              {t("walkforward.count_symbols", locale).replace("{count}", String(rows.length))}
-            </span>
-          </div>
-          <p className="mt-2 max-w-3xl text-small text-muted">
-            {t("walkforward.dist_note", locale)}
-          </p>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={histogram}>
-                <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  allowDecimals={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number) => [
-                    t("walkforward.tooltip_tickers", locale).replace("{count}", String(value)),
-                    t("walkforward.tooltip_ticker_count", locale),
-                  ]}
-                  labelFormatter={(value) => `Chênh lệch ${value}`}
-                />
-                <ReferenceLine x={0} stroke="hsl(var(--muted))" strokeDasharray="4 4" />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  {histogram.map((entry) => (
-                    <Cell
-                      key={entry.label}
-                      fill={entry.midpoint >= 0 ? "hsl(var(--up))" : "hsl(var(--negative))"}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      ) : null}
+      <ExcessReturnHistogram unit="symbol" values={rows.map((row) => row.paired_excess_median)} />
 
       <section>
         <div className="section-head">
@@ -348,19 +271,19 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
         <div className="metric-grid grid-cols-2 md:grid-cols-4">
           <MetricCard
             label={t("walkforward.median_strategy", locale)}
-            value={formatPercent(strat?.median_avg_test_return ?? 0)}
+            value={formatPercent(strat?.median_avg_test_return)}
           />
           <MetricCard
             label={t("walkforward.median_bh", locale)}
-            value={formatPercent(bh?.median_avg_return ?? 0)}
+            value={formatPercent(bh?.median_avg_return)}
           />
           <MetricCard
             label={t("walkforward.median_sharpe_strategy", locale)}
-            value={formatNumber(strat?.median_avg_test_sharpe ?? 0)}
+            value={formatNumber(strat?.median_avg_test_sharpe)}
           />
           <MetricCard
             label={t("walkforward.median_sharpe_bh", locale)}
-            value={formatNumber(bh?.median_sharpe ?? 0)}
+            value={formatNumber(bh?.median_sharpe)}
           />
         </div>
       </section>
@@ -369,25 +292,25 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
         <div className="metric-grid grid-cols-2 md:grid-cols-4">
           <MetricCard
             label={t("walkforward.pct_profitable_strategy", locale)}
-            value={`${(strat?.pct_symbols_profitable ?? 0).toFixed(1)}%`}
+            value={share(strat?.pct_symbols_profitable)}
           />
           <MetricCard
             label={t("walkforward.pct_profitable_bh", locale)}
-            value={`${(bh?.pct_symbols_profitable ?? 0).toFixed(1)}%`}
+            value={share(bh?.pct_symbols_profitable)}
           />
           <MetricCard
             label={t("walkforward.pct_windows_beating", locale)}
-            value={`${(head?.pct_windows_beating_buy_hold ?? 0).toFixed(1)}%`}
+            value={share(head?.pct_windows_beating_buy_hold)}
           />
           <MetricCard
             label={t("walkforward.median_excess", locale)}
-            value={formatPercent(head?.median_paired_excess_return ?? 0)}
+            value={formatPercent(head?.median_paired_excess_return)}
           />
         </div>
         <p className="mt-3 text-small text-muted">
           {t("walkforward.paired_note", locale).replace(
             "{windows}",
-            String(head?.paired_windows ?? 0),
+            String(head?.paired_windows ?? "—"),
           )}
         </p>
       </section>
@@ -398,64 +321,56 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
           <div className="section-head">
             <h2 className="section-title">{t("walkforward.by_exchange", locale)}</h2>
           </div>
-          <div className="pt-4">
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={chartData}>
-                <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
-                {/* WHY THE TICKS ARE 12px: the design system's smallest
-                    readable size is 12px (the `label` step). An 11px axis
-                    label is below the floor the system sets everywhere
-                    else, so the same number would look different here
-                    than in every other chart. */}
-                <XAxis
-                  dataKey="exchange"
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  angle={-30}
-                  textAnchor="end"
-                  height={70}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
-                  tickLine={false}
-                />
+          <div className="mt-4">
+            <ResponsiveContainer
+              width="100%"
+              height={compact ? chartData.length * 40 + 84 : 300}
+              onResize={(width) => setChartWidth(width)}
+            >
+              <BarChart
+                data={chartData}
+                layout={compact ? "vertical" : "horizontal"}
+                margin={{ top: 8, right: 12, bottom: 4 }}
+              >
+                <CartesianGrid stroke="hsl(var(--hairline))" vertical={compact} horizontal={!compact} />
+                {compact ? (
+                  <XAxis {...axisStyle} type="number" tickCount={4}
+                    tickFormatter={(value: number) => formatPercent(value, 1)} />
+                ) : (
+                  <XAxis {...axisStyle} dataKey="exchange" height={40} interval={0} />
+                )}
+                {compact ? (
+                  <YAxis {...axisStyle} type="category" dataKey="exchange" width={104} interval={0} />
+                ) : (
+                  <YAxis {...axisStyle} width={66} tickFormatter={(value: number) => formatPercent(value, 1)} />
+                )}
                 <Tooltip
+                  cursor={{ fill: "hsl(var(--muted) / .09)" }}
                   contentStyle={tooltipStyle}
                   formatter={(value: number) => formatPercent(value)}
                 />
-                {/* WHY THE STRATEGY BAR IS THE BRAND ACCENT AND THE
-                    BASELINE IS MUTED: this chart compares a MODEL against
-                    a REFERENCE, not two directions of a price, so the
-                    direction pair (blue/red) does not apply. The accent
-                    marks the thing under test; the muted bar is the
-                    reference it has to beat. */}
+                <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 13 }} />
+                <ReferenceLine {...(compact ? { x: 0 } : { y: 0 })} stroke="hsl(var(--muted))" />
                 <Bar
                   dataKey="strategy"
                   name={t("walkforward.series_strategy", locale)}
                   fill="hsl(var(--primary))"
-                  radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
+                  radius={compact ? [0, 3, 3, 0] : [3, 3, 0, 0]}
                 />
                 <Bar
                   dataKey="benchmark"
                   name={t("walkforward.series_bh", locale)}
                   fill="hsl(var(--muted))"
-                  radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
+                  radius={compact ? [0, 3, 3, 0] : [3, 3, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-8 overflow-auto rounded border border-hairline bg-surface shadow-sm">
-            <table className="table">
+          <div className="mt-8 panel overflow-auto">
+            <table className="table financial-table pinned">
               <thead>
                 <tr>
                   {[
@@ -475,15 +390,13 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
                 {Object.entries(exchanges).map(([exchange, row]) => (
                   <tr key={exchange}>
                     <td className="font-mono">{exchange}</td>
-                    <td className="font-mono tabular-nums">{row.symbols}</td>
-                    <td className="font-mono tabular-nums">{formatPercent(row.strategy_median_return ?? 0)}</td>
-                    <td className="font-mono tabular-nums">{formatPercent(row.buy_hold_median_return ?? 0)}</td>
-                    <td className="font-mono tabular-nums">{formatNumber(row.strategy_median_sharpe ?? 0)}</td>
-                    <td className="font-mono tabular-nums">{formatNumber(row.buy_hold_median_sharpe ?? 0)}</td>
+                    <td className="font-mono tabular-nums">{row.symbols ?? "—"}</td>
+                    <td className="font-mono tabular-nums">{formatPercent(row.strategy_median_return)}</td>
+                    <td className="font-mono tabular-nums">{formatPercent(row.buy_hold_median_return)}</td>
+                    <td className="font-mono tabular-nums">{formatNumber(row.strategy_median_sharpe)}</td>
+                    <td className="font-mono tabular-nums">{formatNumber(row.buy_hold_median_sharpe)}</td>
                     <td>
-                      <Badge variant={(row.pct_symbols_beating_buy_hold ?? 0) >= 50 ? "primary" : "negative"}>
-                        {(row.pct_symbols_beating_buy_hold ?? 0).toFixed(1)}%
-                      </Badge>
+                      {share(row.pct_symbols_beating_buy_hold)}
                     </td>
                   </tr>
                 ))}
@@ -500,9 +413,9 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
             {`${t("walkforward.per_symbol", locale)} ${rows.length} ${t("walkforward.symbols_suffix", locale)}`}
           </h2>
         </div>
-        <div className="mt-4 max-h-[560px] overflow-auto rounded border border-hairline bg-surface shadow-sm">
-          <table className="table">
-            <thead className="sticky top-0">
+        <div className="mt-4 max-h-[560px] panel overflow-auto">
+          <table className="table financial-table pinned">
+            <thead className="sticky top-0 z-10">
               <tr>
                 {[
                   t("walkforward.col_symbol", locale),
@@ -526,12 +439,12 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
                   <td className="font-mono font-semibold">{row.symbol}</td>
                   <td className="font-mono text-muted">{row.exchange}</td>
                   <td className="font-mono tabular-nums text-muted">{row.passed_windows ?? "—"}</td>
-                  <td className="font-mono tabular-nums">{formatPercent(row.avg_test_return ?? 0)}</td>
-                  <td className="font-mono tabular-nums">{formatPercent(row.buy_hold_return ?? 0)}</td>
-                  <td className="font-mono tabular-nums">{formatNumber(row.avg_test_sharpe ?? 0)}</td>
-                  <td className="font-mono tabular-nums">{formatNumber(row.buy_hold_sharpe ?? 0)}</td>
-                  <td className="font-mono tabular-nums text-muted">{formatPercent(row.avg_test_max_drawdown ?? 0)}</td>
-                  <td className="font-mono tabular-nums text-muted">{formatPercent(row.buy_hold_max_drawdown ?? 0)}</td>
+                  <td className="font-mono tabular-nums">{formatPercent(row.avg_test_return)}</td>
+                  <td className="font-mono tabular-nums">{formatPercent(row.buy_hold_return)}</td>
+                  <td className="font-mono tabular-nums">{formatNumber(row.avg_test_sharpe)}</td>
+                  <td className="font-mono tabular-nums">{formatNumber(row.buy_hold_sharpe)}</td>
+                  <td className="font-mono tabular-nums text-muted">{formatPercent(row.avg_test_max_drawdown)}</td>
+                  <td className="font-mono tabular-nums text-muted">{formatPercent(row.buy_hold_max_drawdown)}</td>
                   <td>
                     {row.beat_buy_hold == null ? (
                       <span className="text-muted">—</span>
@@ -555,8 +468,8 @@ function ReportBody({ report }: { report: MultiSymbolReport }) {
               {`${t("walkforward.unmeasurable", locale)} ${report.errors.length}`}
             </h2>
           </div>
-          <div className="mt-4 overflow-auto rounded border border-hairline bg-surface shadow-sm">
-            <table className="table">
+          <div className="mt-4 panel overflow-auto">
+            <table className="table pinned">
               <thead>
                 <tr>
                   <th>{t("walkforward.col_symbol", locale)}</th>

@@ -68,11 +68,11 @@ export function DataTable<Row extends object>({
   return (
     <div
       className={cn(
-        "overflow-auto rounded-lg border border-hairline bg-surface shadow-sm",
+        "overflow-auto rounded-md border border-hairline bg-surface",
         maxHeight,
       )}
     >
-      <table className="table">
+      <table className="table pinned whitespace-nowrap">
         <thead className="sticky top-0 z-10">
           <tr>
             {columns.map((column) => {
@@ -103,7 +103,7 @@ export function DataTable<Row extends object>({
                       })
                     }
                     className={cn(
-                      "inline-flex min-h-9 items-center gap-1.5 transition-colors",
+                      "inline-flex min-h-8 items-center gap-1.5 transition-colors",
                       active ? "text-ink" : "hover:text-ink",
                     )}
                   >
@@ -112,7 +112,7 @@ export function DataTable<Row extends object>({
                       size={12}
                       className={cn(
                         "shrink-0",
-                        active ? "text-primary" : "text-hairline",
+                        active ? "text-primary" : "text-muted/60",
                       )}
                       aria-hidden="true"
                     />

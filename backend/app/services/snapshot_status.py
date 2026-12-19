@@ -99,7 +99,7 @@ def batches(key=None):
                        for name in ("checked_count", "invalid", "duplicate_count", "updated_rows", "rejected")},
                     **{
                         k: details.get(k) or []
-                        for k in ("issues", "warnings", "missing", "repaired")
+                        for k in ("issues", "warnings", "missing", "repaired", "no_trade")
                     },
                 }
             )
@@ -140,6 +140,9 @@ def lineage(key, symbol):
                 "changed_since",
                 "issues",
                 "warnings",
+                "missing",
+                "repaired",
+                "no_trade",
             )
         }
     )

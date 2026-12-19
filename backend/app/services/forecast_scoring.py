@@ -156,13 +156,12 @@ def observation_cutoff(symbol: str, day: date) -> pd.Timestamp | None:
     return bounds[1] if bounds else None
 
 
-# Chuyển kết quả của _last_daily_bars về nơi gọi hàm.
-def settled_bars(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
-    """Accept a daily Gold observation only if it was received after the cutoff."""
+def eligible_daily_bars(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Keep all eligible receipts, including alternate stamps for the same session."""
     required = {"timestamp", "symbol", "close", "source", "ingestion_time"}
     if not required.issubset(frame) or frame.empty:
-        return pd.DataFrame(columns=["close"])
-    bars = frame.loc[frame.symbol.eq(symbol) & frame.source.isin(DAILY_BAR_SOURCES), sorted(required)].copy()
+        return frame.iloc[:0].copy()
+    bars = frame.loc[frame.symbol.eq(symbol) & frame.source.isin(DAILY_BAR_SOURCES)].copy()
     if currency_for_symbol(symbol) == "VND":
         # Old unqualified fallbacks could resolve a different issuer abroad.
         bars = bars.loc[bars.source.isin(VN_DAILY_SOURCES)]
@@ -178,7 +177,15 @@ def settled_bars(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = No
     eligible = received.ge(earliest) & received.le(now) & received.ge(bars.timestamp)
     bars["ingestion_time"] = received
     bars["cutoff"] = earliest
-    return _last_daily_bars(bars.loc[eligible])
+    return bars.loc[eligible]
+
+
+def settled_bars(frame: pd.DataFrame, symbol: str, now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Select the last eligible daily observation with its original provenance."""
+    columns = ["close", "ingestion_time", "source", "symbol", "timestamp"]
+    if frame.empty or not set(columns).issubset(frame):
+        return pd.DataFrame(columns=["close"])
+    return _last_daily_bars(eligible_daily_bars(frame[columns], symbol, now))
 
 
 # Chuyển kết quả của to_dict về nơi gọi hàm.

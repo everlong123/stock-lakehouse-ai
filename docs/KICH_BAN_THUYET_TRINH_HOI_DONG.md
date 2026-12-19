@@ -278,7 +278,7 @@ Các đường dẫn API dưới đây có tiền tố chung `/api/v1`. Cột cu
 | AI Agent | `POST /agent/chat` | [Khung hội thoại và kết quả công cụ](../frontend/src/components/agent/ChatBox.tsx) · [Danh mục hàm được phép gọi](../backend/app/agent/tool_registry.py) |
 | Hệ thống | `GET /system/status`, `GET /quality/gate` | [Trang Hệ thống](../frontend/src/pages/SystemStatus.tsx) · [Cổng chất lượng](../backend/app/services/quality_gate_service.py) |
 
-Số liệu AAPL dùng trong lời nói được trích từ Bảng 5.1, 5.2 và 6.2. Để đối chiếu tỷ lệ đa mã, mở trường `head_to_head` trong hai báo cáo ngày 20/11/2026. Trường `paired_windows` ghi số cửa sổ thực sự ghép cặp. Trường `symbols_compared` ghi số mã thực sự được so. [Bản khóa luận](../KHOA_LUAN/KLTN_03.docx) · [Báo cáo giao cắt SMA](../backend/data/multi_symbol_walkforward.json) · [Báo cáo RSI](../backend/data/multi_symbol_walkforward_rsi.json)
+Số liệu AAPL dùng trong lời nói được trích từ Bảng 5.1, 5.2 và 6.2. Để đối chiếu tỷ lệ đa mã, mở trường `head_to_head` trong hai báo cáo ngày 20/11/2026. Trường `paired_windows` ghi số cửa sổ thực sự ghép cặp. Trường `symbols_compared` ghi số mã thực sự được so. [Bản khóa luận hiệu đính](../KHOA_LUAN/KLTN_04_HIEU_DINH.docx) · [Báo cáo giao cắt SMA](../backend/data/multi_symbol_walkforward.json) · [Báo cáo RSI](../backend/data/multi_symbol_walkforward_rsi.json)
 
 ## Câu hỏi bổ sung cho slide 6 và 7
 

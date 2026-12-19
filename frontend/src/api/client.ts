@@ -1,5 +1,6 @@
 // Axios cung cấp công cụ gửi yêu cầu HTTP và nhận diện lỗi từ máy chủ.
 import axios from "axios";
+import { storedLocale, t } from "@/lib/i18n";
 
 // Tạo một cấu hình dùng chung cho các yêu cầu đến API backend.
 // Dùng một cấu hình Axios chung cho các nhóm API.
@@ -34,27 +35,46 @@ export function isTimeout(error: unknown): boolean {
 
 // Chọn thông báo phù hợp theo loại lỗi, ưu tiên nội dung cụ thể từ backend.
 // Chọn thông báo có thể hiển thị từ lỗi HTTP hoặc thông báo dự phòng.
+export function outsideSnapshot(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 422 &&
+    /outside approved snapshot/i.test(error.response.data?.message ?? "");
+}
+
 export function errorMessage(error: unknown, fallback: string): string {
   // A timeout is NOT an offline backend: the request reached the server but
   // the answer took too long. Reporting it as "cannot connect" sent users
   // hunting for a networking bug that did not exist.
-  if (isTimeout(error)) {
-    return "Yêu cầu mất quá lâu (>90s) nên đã bị hủy. Backend vẫn đang xử lý — thử lại hoặc rút gọn câu hỏi.";
-  }
-  if (isBackendOffline(error)) return "Cannot connect to backend API.";
+  if (isTimeout(error)) return t("common.timeout", storedLocale());
+  if (isBackendOffline(error)) return t("common.offline", storedLocale());
   if (axios.isAxiosError(error)) {
     const payload = error.response?.data as
       | { message?: string; detail?: unknown }
       | undefined;
+    const serverMessage = payload?.message;
+    // A symbol can be valid in the search universe while absent from the
+    // currently published lakehouse snapshot. The snapshot hash is useful
+    // for system diagnostics, but it is noise for a reader trying to choose
+    // a stock. Keep the backend contract intact and turn only this known
+    // domain error into an actionable, reader-facing message.
+    if (outsideSnapshot(error)) {
+      return snapshotCoverageMessage(fallback);
+    }
     // Prefer the server's own message: a 504 from the agent service carries
     // a specific, actionable explanation that is more useful than the
     // generic axios text.
-    if (payload?.message) return payload.message;
+    if (serverMessage) return serverMessage;
     const detail = validationDetail(payload?.detail);
     if (detail) return detail;
     return error.message || fallback;
   }
   return fallback;
+}
+
+function snapshotCoverageMessage(fallback: string): string {
+  const english = /\b(cannot|could|unable|failed|error|load|request|backend|forecast|prices|data)\b/i.test(fallback);
+  return english
+    ? "This symbol is not included in the currently published data snapshot. Choose another symbol or check System status."
+    : "Mã này chưa nằm trong phiên dữ liệu đang được phê duyệt. Hãy chọn mã khác hoặc kiểm tra trạng thái dữ liệu trong Hệ thống.";
 }
 
 /**

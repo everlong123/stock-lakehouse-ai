@@ -17,6 +17,29 @@
 
 ---
 
+## Đối chiếu OHLCV toàn danh mục trước khi demo
+
+Chạy trong PowerShell từ thư mục `backend` với catalog và MinIO đang hoạt động.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/audit_ohlcv.py --days 31 --output audit.json
+.\.venv\Scripts\python.exe scripts/audit_ohlcv.py --days 31 --source all --output audit-sources.json
+.\.venv\Scripts\python.exe scripts/audit_ohlcv.py --full --source all --output audit-full.json
+```
+
+Lệnh đầu rà toàn bộ mã cấu hình và mã trong bản công bố hiện tại. Khoảng kiểm tra tính theo ngày lịch, kết thúc tại ngày chốt UTC của bản công bố. Công cụ lọc các bản ghi Bronze và Silver hiện có theo thời điểm chốt, dùng ngày phiên tại sàn và đọc đúng phiên bản Gold được duyệt. Giá dùng dung sai tương đối 1e-6 và tuyệt đối 1e-9. Khối lượng phải khớp chính xác. Công cụ chỉ ghi tệp báo cáo.
+
+Lệnh thứ hai còn tra Yahoo cho từng mã và SSI cho mã Việt Nam, lần lượt từng yêu cầu nên có thể mất nhiều thời gian. Thay `all` bằng `NSC PVE PXS SGT` để giới hạn phần tra nguồn hoặc `gaps` để tra mã có ngày nghi thiếu và các thị trường có ngày trống toàn bộ. Nguồn hiện tại có thể đã điều chỉnh lịch sử hoặc trùng nguồn nạp ban đầu.
+
+Lệnh thứ ba đọc toàn bộ phân vùng và tra lịch sử nguồn từ 01/01/1900 tới mốc chốt. Dùng `--full` hoặc `--days`, không dùng cùng lúc. Chế độ đầy đủ chỉ suy ra ngày nghi thiếu từ phiên đầu tiên quan sát được của từng mã. Với mỗi nguồn, `before_storage` đếm số phiên hợp lệ trước ngày đầu của Silver. `right_only` liệt kê ngày nguồn có thêm từ ngày đó trở đi. Nếu Silver trống, mọi ngày của nguồn nằm trong `right_only`. Hai nguồn có thể ghi nhận cùng một phiên, cần đếm theo cặp mã và ngày. Ngày đầu của nguồn phụ thuộc độ phủ lịch sử của nhà cung cấp.
+
+Khi chạy `--full`, mỗi kết quả đối chiếu nguồn lưu tối đa 25 ví dụ trường lệch trong `differences`. `fields` và `differing_sessions` luôn đếm toàn bộ. Mã thoát 1 cũng áp dụng nếu có lịch sử trước mốc lưu. Hãy kiểm tra phạm vi thu thập của đề tài trước khi kết luận thiếu dữ liệu.
+
+- `candidate_dates` là ngày có dữ liệu cùng thị trường nhưng thiếu ở Silver. `unconfirmed_market_dates` là ngày cần kiểm chứng lịch nghỉ hoặc gián đoạn toàn thị trường. Cả hai đều cần bằng chứng trước khi bù dữ liệu.
+- `invalid_rows` liệt kê các dòng Bronze có OHLCV hoặc timestamp không hợp lệ. Các dòng này vẫn giữ nguyên trong Bronze để truy vết, được loại khỏi phép so sánh hợp lệ và làm mã thoát thành 2. Không xóa hoặc thay bằng nến tự tạo.
+- Trong `comparisons`, thứ tự hai tầng theo tên khóa. Trong `sources`, bên trái là Silver và bên phải là nguồn vừa truy vấn. `right_only` là ngày chỉ bên phải có, `left_only` là ngày chỉ bên trái có, `differences` ghi từng trường lệch. Xem `errors` trước khi diễn giải các ngày trống.
+- Mã thoát 0 khi các phép kiểm tra đã chọn không phát hiện vấn đề, 1 khi có chênh lệch, ngày cần xác minh hoặc mã chưa công bố, 2 khi không đọc hoặc xác minh được một phần dữ liệu yêu cầu. Mặc định không truy vấn nguồn ngoài. Mã thoát 0 không xác nhận toàn bộ lịch sử.
+
 ## 1. Khởi động & hạ tầng
 
 | Script | Tác dụng |

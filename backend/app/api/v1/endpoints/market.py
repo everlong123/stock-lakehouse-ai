@@ -12,6 +12,7 @@ for the full 30s).
 """
 
 # Gom truy vấn chỉ số, độ rộng thị trường, sổ lệnh, giao dịch và báo cáo doanh nghiệp theo nhóm đường dẫn.
+import json
 from datetime import date, datetime
 from typing import Annotated, Any
 
@@ -24,6 +25,17 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/market", tags=["market"])
 
 
+def _market_rows(frame, limit: int | None = None) -> list[dict[str, Any]]:
+    """Convert provider frames, including undefined first-day returns, to JSON."""
+    if frame.empty:
+        return []
+    if "timestamp" in frame:
+        frame = frame.sort_values("timestamp").drop_duplicates("timestamp", keep="last")
+    if limit is not None:
+        frame = frame.tail(limit)
+    return json.loads(frame.to_json(orient="records", date_format="iso", double_precision=15))
+
+
 # Liệt kê dữ liệu các chỉ số thị trường.
 @router.get("/indices")
 def get_all_indices():
@@ -31,20 +43,31 @@ def get_all_indices():
     from app.data_sources.market_index_provider import MarketIndexProvider
 
     provider = MarketIndexProvider()
-    return provider.get_all_indices()
+    return {key: _market_rows(frame) for key, frame in provider.get_all_indices().items()}
+
+
+# Đọc hiệu suất theo ngành.
+@router.get("/indices/sectors")
+def get_sector_performance():
+    """Get sector performance data."""
+    from app.data_sources.market_index_provider import MarketIndexProvider
+
+    provider = MarketIndexProvider()
+    df = provider.get_sector_performance()
+    return _market_rows(df)
 
 
 # Đọc dữ liệu của chỉ số theo mã.
 @router.get("/indices/{symbol}")
 def get_index(
     symbol: str,
-    lookback_days: int = Query(30, ge=1, le=365),
+    lookback_days: int = Query(30, ge=1, le=365, description="Most recent trading sessions"),
 ):
     """Get historical data for a specific index."""
     from app.data_sources.market_index_provider import MarketIndexProvider
 
     provider = MarketIndexProvider()
-    return provider.get_index_data(symbol.upper())
+    return _market_rows(provider.get_index_data(symbol.upper()), lookback_days)
 
 
 # Đọc thông tin tổng hợp của chỉ số.
@@ -66,17 +89,6 @@ def get_market_breadth(symbol: str = "^GSPC"):
 
     provider = MarketIndexProvider()
     return provider.get_marketBreadth()
-
-
-# Đọc hiệu suất theo ngành.
-@router.get("/indices/sectors")
-def get_sector_performance():
-    """Get sector performance data."""
-    from app.data_sources.market_index_provider import MarketIndexProvider
-
-    provider = MarketIndexProvider()
-    df = provider.get_sector_performance()
-    return df.to_dict("records") if not df.empty else []
 
 
 # ─── Order Book Endpoints ────────────────────────────────────────────────────────

@@ -5,6 +5,8 @@ import { fetchPublishedForecasts } from "@/api/forecasting";
 import { errorMessage } from "@/api/client";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Loading } from "@/components/common/Loading";
+import { PriceBasisNotice } from "@/components/common/PriceBasisNotice";
+import { fetchLatest } from "@/api/stocks";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PublishedForecastComparison } from "@/components/forecasting/PublishedForecastComparison";
 import { ForecastPathReplay } from "@/components/forecasting/ForecastPathReplay";
@@ -25,6 +27,12 @@ export function ForecastingPage() {
   const [showGlobal, setShowGlobal] = useState(false);
   // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
   // được gọi để lấy dữ liệu.
+  const current = useQuery({
+    queryKey: ["latest", symbol],
+    queryFn: () => fetchLatest(symbol),
+    staleTime: 60_000,
+    retry: 1,
+  });
   const publishedQuery = useQuery({
     queryKey: ["published-forecasts", symbol],
     queryFn: () => fetchPublishedForecasts(symbol),
@@ -36,8 +44,8 @@ export function ForecastingPage() {
     <div className="space-y-6">
       <PageHeader
         section={t("nav.models", locale)}
-        title={locale === "vi" ? "Dự báo giá" : "Price forecasts"}
-        subtitle={locale === "vi" ? "Anchor lưu dự báo trước khi phiên mở cửa và kiểm tra lại khi có giá thật." : "Anchor saves forecasts before trading opens and checks them against actual closes."}
+        title={t("nav.forecast", locale)}
+        subtitle={locale === "vi" ? "Anchor lưu dự báo trước giờ mở cửa rồi so sánh với giá đóng cửa thực tế." : "Anchor saves forecasts before the market opens and checks them against the actual close."}
         aside={
           <span className="rounded border border-hairline bg-surface-2 px-2 py-1 font-mono text-small font-semibold text-ink">
             {symbol}
@@ -45,10 +53,13 @@ export function ForecastingPage() {
         }
       />
 
-      <section>
+      <PriceBasisNotice symbol={symbol} quote={current.data} forecasts={publishedQuery.data?.forecasts} unavailable={current.isError} />
+      <section className="panel p-4 sm:p-5">
         <div className="section-head">
           <div>
-            <h2 className="section-title">{locale === "vi" ? "Dự báo gần nhất cho phiên kế tiếp" : "Latest next-session forecast"}</h2>
+            <h2 className="section-title">{publishedQuery.data?.target_closed
+              ? (locale === "vi" ? "Dự báo đã lưu cho phiên vừa qua" : "Archived session forecast")
+              : (locale === "vi" ? "Dự báo cho phiên kế tiếp · T+1" : "Next-session forecast · T+1")}</h2>
           </div>
         </div>
         <div className="pt-4">
@@ -62,6 +73,7 @@ export function ForecastingPage() {
           ) : (
             <PublishedForecastComparison
               symbol={symbol}
+              currency={currency}
               reasonCode={publishedQuery.data?.reason_code}
               targetSession={publishedQuery.data?.target_session ?? null}
               targetClosed={publishedQuery.data?.target_closed}
@@ -72,10 +84,10 @@ export function ForecastingPage() {
         </div>
       </section>
 
-      <section id="forecast-verification">
+      <section id="forecast-verification" className="panel p-4 sm:p-5">
         <div className="section-head">
           <div>
-            <h2 className="section-title">{locale === "vi" ? "Dự báo có sát giá thật?" : "How close were the forecasts?"}</h2>
+            <h2 className="section-title">{locale === "vi" ? "Dự báo sát giá thực tế đến đâu?" : "How close were the forecasts?"}</h2>
           </div>
         </div>
         <div className="pt-4">
@@ -85,7 +97,7 @@ export function ForecastingPage() {
 
       <ForecastPathReplay key={symbol} symbol={symbol} />
 
-      <details className="rounded border border-hairline bg-surface p-4"
+      <details className="panel p-4"
         onToggle={event => setShowGlobal(event.currentTarget.open)}>
         <summary className="cursor-pointer font-medium text-ink">
           {locale === "vi" ? "Thử nghiệm dự báo nhiều kỳ hạn · Global LSTM" : "Experimental forecasts by horizon · Global LSTM"}

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, TrendingDown, TrendingUp } from "lucide-react";
-import { changeClass, formatPercent, formatPrice, isUsableNumber } from "@/utils/format";
+import { changeClass, formatSignedPercent, formatPrice, isUsableNumber } from "@/utils/format";
 import { useI18n } from "@/lib/i18n";
 import { MODELS } from "@/utils/constants";
 import { cn } from "@/lib/utils";
@@ -50,16 +50,16 @@ export function NextSessionCard({ forecast, currency, modelCount }: NextSessionC
   const DirectionIcon = direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : null;
 
   return (
-    <section className="rounded-lg border border-hairline bg-surface p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
+    <section className="panel p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-display text-heading font-semibold text-ink">{vi ? "Dự báo cho phiên kế tiếp" : "Published forecast · T+1"}</h2>
-          <p className="mt-1.5 font-mono text-label text-muted">
+          <h2 className="font-display text-heading font-semibold text-ink">{vi ? "Dự báo AI · T+1" : "Published forecast · T+1"}</h2>
+          <p className="mt-1.5 text-label text-muted">
             {forecast?.target_session?.slice(0, 10) ?? (vi ? "Chưa có phiên dự báo" : "No forecast session")}
           </p>
         </div>
         {forecast ? (
-          <span className="shrink-0 rounded-lg bg-surface-2 px-2.5 py-1 text-label font-semibold text-muted">
+          <span className="shrink-0 rounded bg-primary/10 px-2 py-1 text-label font-semibold text-primary">
             {MODELS.find((item) => item.id === forecast.model_name)?.label ?? forecast.model_name}
           </span>
         ) : null}
@@ -80,15 +80,15 @@ export function NextSessionCard({ forecast, currency, modelCount }: NextSessionC
           */}
           <p
             className={cn(
-              "mt-5 text-right font-display text-display font-semibold tabular-nums",
+              "mt-3 font-display text-display font-semibold tabular-nums",
               direction === "up" ? "text-up" : direction === "down" ? "text-negative" : "text-ink",
             )}
           >
             {formatPrice(forecast.predicted_close, currency)}
           </p>
-          <p className={cn("mt-1.5 flex items-center justify-end gap-1.5 font-mono text-body font-semibold tabular-nums", changeClass(forecast.predicted_return))}>
+          <p className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 text-small font-semibold tabular-nums", changeClass(forecast.predicted_return))}>
             {DirectionIcon ? <DirectionIcon size={15} aria-hidden="true" /> : null}
-            {formatPercent(forecast.predicted_return)}{" "}
+            {formatSignedPercent(forecast.predicted_return)}{" "}
             <span className="font-sans font-normal text-muted">
               {vi ? "so với giá tham chiếu" : "from reference close"}
             </span>
@@ -121,7 +121,7 @@ export function NextSessionCard({ forecast, currency, modelCount }: NextSessionC
             </dl>
           ) : null}
           {forecast.created_at ? (
-            <p className="mt-3 font-mono text-label text-muted">
+            <p className="mt-3 text-label text-muted">
               {vi ? "Công bố" : "Published"}: {forecast.created_at.replace("T", " ").slice(0, 16)} UTC
             </p>
           ) : null}
@@ -141,7 +141,7 @@ export function NextSessionCard({ forecast, currency, modelCount }: NextSessionC
             : "Explore forecasts"}
         <ArrowRight size={15} />
       </Link>
-      <p className="mt-3 font-mono text-label text-muted">
+      <p className="mt-3 text-label text-muted">
         {vi ? "Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư." : "For reference only, not investment advice."}
       </p>
     </section>

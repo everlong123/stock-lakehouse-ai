@@ -53,5 +53,23 @@ def evolution(before, after):
 
 
 def verify(frame, schema):
-    if schema != describe(frame):
+    actual = describe(frame)
+    if schema == actual:
+        return
+    # Pandas 3 writes inferred text as "str"; Pandas 2 reads the same
+    # Parquet values as object. Keep the stored fingerprint authoritative.
+    payload = {"version": schema.get("version"), "fields": schema.get("fields")}
+    fingerprint = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    if schema.get("sha256") != fingerprint or schema.get("version") != actual["version"]:
         raise DataValidationError("Gold schema or version mismatch")
+    expected = schema.get("fields") or {}
+    if expected.keys() != actual["fields"].keys():
+        raise DataValidationError("Gold schema or version mismatch")
+    text_types = {"str", "string", "object"}
+    for name, dtype in actual["fields"].items():
+        if expected[name] == dtype:
+            continue
+        values = frame[name].dropna()
+        if not (expected[name] in text_types and dtype in text_types
+                and not values.empty and values.map(lambda value: isinstance(value, str)).all()):
+            raise DataValidationError("Gold schema or version mismatch")

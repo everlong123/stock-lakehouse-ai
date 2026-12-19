@@ -8,7 +8,6 @@ from app.data_sources.yahoo_http_provider import YahooHttpProvider
 from app.features import universe_snapshot
 from app.services import session_repair as repair
 
-
 DAY = date(2025, 12, 15)
 NEXT = DAY + timedelta(days=1)
 NOW = pd.Timestamp("2025-12-17", tz="UTC")
@@ -87,6 +86,45 @@ def test_partial_primary_queries_ssi_for_remaining_session_only(monkeypatch):
     assert not errors
     assert frame.source.tolist() == ["yahoo_http", "ssi_vn"]
     assert repair.session_days(frame).tolist() == [DAY, NEXT]
+
+
+def test_source_evidence_marks_sparse_provider_days_as_no_trade(monkeypatch):
+    """A successful sparse feed can prove a gap is a no-trade session."""
+    friday = DAY + timedelta(days=(4 - DAY.weekday()) % 7)
+    later_friday = friday + timedelta(days=7)
+    sparse = pd.concat([
+        bar("PVE", friday, source="ssi_vn"),
+        bar("PVE", later_friday, source="ssi_vn"),
+    ], ignore_index=True)
+    monkeypatch.setattr(repair, "get_data_provider", lambda name: SimpleNamespace(
+        get_historical_data=lambda *args, **kwargs: sparse))
+
+    frame, errors, evidence = repair.fetch_missing(
+        "PVE", {friday, friday + timedelta(days=1), later_friday}, return_evidence=True
+    )
+
+    assert not errors
+    assert repair.session_days(frame).tolist() == [friday, later_friday]
+    assert evidence["yahoo_http"]["status"] == "observed"
+    assert friday + timedelta(days=1) in evidence["yahoo_http"]["covered_no_trade"]
+
+
+def test_unresolved_excludes_confirmed_no_trade(monkeypatch):
+    """No-trade evidence keeps an illiquid symbol publishable."""
+    stored = bar("PXS", DAY).assign(ingestion_time=lambda x: x.timestamp)
+    monkeypatch.setattr(repair, "GoldLayer", lambda: SimpleNamespace(
+        read_window=lambda *args, **kwargs: stored))
+    monkeypatch.setattr(repair, "missing_by_venue", lambda *args, **kwargs: {"PXS": {NEXT}})
+    monkeypatch.setattr(repair, "_probe_empty_dates", lambda *args, **kwargs: ({}, {}, {}))
+    # The venue has DAY, so NEXT is a candidate. The provider explicitly
+    # covers it as no-trade and it must not remain unresolved.
+    monkeypatch.setattr(repair, "market_for_symbol", lambda symbol: "VN")
+    monkeypatch.setattr(repair, "fetch_missing", lambda *args, **kwargs: (
+        pd.DataFrame(), [], {"ssi_vn": {"status": "observed", "requested": [NEXT], "observed": [DAY], "covered_no_trade": [NEXT]}}
+    ))
+    result = repair.repair_sessions(["PXS"], DAY, NEXT)
+    assert result["unresolved"] == {}
+    assert result["no_trade"] == {"PXS": [NEXT]}
 
 
 # Bài kiểm thử yêu cầu calls bằng ['bronze', 'silver', 'gold'].

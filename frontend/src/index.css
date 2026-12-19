@@ -1,97 +1,41 @@
-/* Định nghĩa kiểu toàn ứng dụng, biến màu theo chủ đề và các hiệu ứng giao diện dùng nhiều nơi. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/*
- * THE DESIGN SYSTEM
- * =====================================================================
- * Everything below obeys .cursor/rules/web-design-system.mdc:
- *
- *   - SEVEN colour roles (plus `negative` for falling prices). No other
- *     colour may exist in this codebase.
- *   - FIVE type sizes. No arbitrary `text-[13px]`.
- *   - TWO border radii: 6px and 9999px.
- *   - ONE elevation strategy: hairline borders. No shadows except popovers.
- *   - Spacing is a multiple of 4px, always.
- *
- * Both canvas and ink are shifted off pure white/black. A warm canvas with
- * cool ink is the classic accidental mismatch, so this picks one direction
- * and stays in it: cool.
- *
- * ─────────────────────────────────────────────────────────────────────────
- * 2026-11-20 REDESIGN
- *
- * The single most important change is that the palette is now a SET OF
- * THEMED ROLES rather than one fixed set of values. Every colour in the
- * app resolves through a CSS custom property, and the properties are
- * redefined under `[data-theme="dark"]`. That means:
- *
- *   - switching themes repaints the whole app in one style recalculation,
- *     with no JavaScript touching a single component;
- *   - every component keeps working unchanged across both themes, because
- *     none of them hard-codes a colour;
- *   - the charts (recharts) read `hsl(var(--primary))` and friends, so they
- *     follow the theme for free;
- *
- * The accent moved from emerald to NAVY. The reason is not decoration: the
- * previous emerald doubled as the brand colour AND the "brand green" a
- * reader associates with a rising price, which made the two meanings
- * indistinguishable on a candle chart. Navy has no such collision, so the
- * direction pair could be freed up — green for up, red for down, the
- * convention every finance reader already has in their fingers.
- *
- * Elevation is now a deliberate scale rather than "flat, except popovers".
- * A dense data table is unreadable when every region is the same flat
- * rectangle; the surfaces now step (canvas -> surface -> raised) so the
- * eye can tell a panel from a table from a popover.
- */
-/* Biến CSS định nghĩa bảng màu, kích thước và hiệu ứng dùng chung cho giao diện. */
 @layer base {
   :root {
-    /* ── Colour roles · LIGHT ──────────────────────────────────────── */
-    --canvas:      210 18% 97%;   /* giấy xám lạnh, không kem cliché   */
-    --surface:     0 0% 100%;
-    --surface-2:   210 16% 94.5%;
-    --surface-3:   210 14% 90%;
-    --ink:         215 32% 14%;
-    --muted:       215 10% 38%;
-    --hairline:    214 14% 86%;
-    --primary:     204 72% 32%;   /* teal-navy: thị trường, không neon */
-    --primary-2:   204 74% 24%;
-    --on-primary:  0 0% 100%;     /* #FFFFFF — text on primary         */
-    --negative:    0 72% 48%;     /* #D92D20 — falling prices only     */
-    --up:          152 58% 34%;   /* #1F9D57 — rising prices only       */
-
-    /* ── Elevation scale ─────────────────────────────────────────────
-       Shadows are the one thing a flat design system cannot fake, and a
-       screen full of identical hairlines reads as a spreadsheet rather
-       than an application. Four steps, each one a small step up from the
-       surface it sits on. They are defined as variables so the DARK
-       theme can use deeper, softer shadows without touching a component. */
-    --shadow-xs:  0 1px 2px 0 rgb(18 24 40 / 0.04);
-    --shadow-sm:  0 1px 3px 0 rgb(18 24 40 / 0.07), 0 1px 2px -1px rgb(18 24 40 / 0.05);
+    --canvas: 218 38% 97%;
+    --surface: 0 0% 100%;
+    --surface-2: 218 40% 96%;
+    --surface-3: 218 33% 91%;
+    --elevated: 0 0% 100%;
+    --ink: 222 47% 13%;
+    --secondary: 219 29% 28%;
+    --muted: 218 17% 41%;
+    --hairline: 216 27% 87%;
+    --primary: 223 82% 48%;
+    --primary-2: 224 80% 39%;
+    --on-primary: 0 0% 100%;
+    --negative: 350 79% 43%;
+    --up: 159 94% 24%;
+    --chart-violet: 266 67% 49%;
+    --chart-amber: 29 95% 34%;
+    --neutral: var(--muted);
+    --warning: var(--chart-amber);
+    --error: var(--negative);
+    --info: var(--primary);
+    --shadow-xs: 0 1px 2px rgb(16 36 72 / 4%);
+    --shadow-sm: 0 2px 4px -2px rgb(16 36 72 / 8%);
     --shadow-md:  0 4px 12px -2px rgb(18 24 40 / 0.09), 0 2px 5px -3px rgb(18 24 40 / 0.06);
     --shadow-lg:  0 14px 32px -8px rgb(18 24 40 / 0.14), 0 4px 10px -4px rgb(18 24 40 / 0.07);
     --shadow-popover: 0 16px 40px -10px rgb(18 24 40 / 0.22), 0 4px 10px -4px rgb(18 24 40 / 0.10);
 
-    /* ── Type scale — five sizes, no more ───────────────────────── */
-    /* WHY THE NUMBERS CHANGED (đo ngày 20/11/2026): the old ramp was
-       40 / 24 / 16 / 14 / 12. The 14px step carried most of the page's
-       text and the 12px step carried every caption, which is below the
-       project's own readability floor — the complaint was "the text is
-       small and hard to read", and it was accurate. The ramp is now
-       44 / 28 / 17 / 15 / 13: `small` is the floor for READABLE text,
-       so `label` is a caption size, and the display size grew because the
-       quote price is the biggest object on a quote page and it was losing
-       to the chrome around it. */
-    --fs-display: 36px;
-    --fs-heading: 22px;
-    --fs-body:    16px;
-    --fs-small:   15px;
-    --fs-label:   14px;
+    --fs-display: clamp(24px, 2vw, 28px);
+    --fs-heading: 18px;
+    --fs-body: 15px;
+    --fs-small: 14px;
+    --fs-label: 13px;
 
-    /* ── Spacing — base 4px ──────────────────────────────────────── */
     --sp-1:  4px;
     --sp-2:  8px;
     --sp-3:  12px;
@@ -101,16 +45,9 @@
     --sp-12: 48px;
     --sp-16: 64px;
 
-    /* ── Radii — one working radius, one pill ───────────────────── */
     --radius:    8px;
     --radius-pill: 9999px;
 
-    /* ── Motion ───────────────────────────────────────────────────
-       Three durations and two easings, and no more. A short UI
-       transition is 140ms; a state change that deserves attention is
-       220ms; a reveal is 320ms. Anything longer makes a data app feel
-       sluggish, because the reader is waiting for NUMBERS, not for
-       decoration. */
     --dur-fast: 140ms;
     --dur-mid: 220ms;
     --dur-slow: 320ms;
@@ -120,35 +57,24 @@
     color-scheme: light;
   }
 
-  /*
-   * THE DARK THEME
-   * -------------
-   * Not an inversion: a re-palette. The accent gets LIGHTER in dark
-   * mode (a deep navy on a dark canvas is unreadable), the canvas gets
-   * a cool blue-black rather than pure black, and the direction colours
-   * get brighter so a red candle still reads against the background.
-   *
-   * The `up` colour is worth a note: on a dark canvas, a mid green
-   * disappears. It is lifted in lightness and saturation so "up" stays
-   * as loud as it is in light mode.
-   */
   [data-theme="dark"] {
-    --canvas:      210 18% 8%;
-    --surface:     210 16% 11.5%;
-    --surface-2:   210 14% 15%;
-    --surface-3:   210 12% 20%;
-    --ink:         210 20% 94%;
-    --muted:       210 10% 68%;
-    --hairline:    210 12% 22%;
-    --primary:     186 48% 48%;
-    --primary-2:   186 50% 38%;
-    --on-primary:  225 50% 9%;    /* #0C1224 — dark text on the accent*/
-    --negative:    0 84% 63%;     /* #FF6B5E — falling prices         */
-    --up:          150 62% 52%;   /* #3DD68C — rising prices          */
+    --canvas: 221 41% 8%;
+    --surface: 220 36% 12%;
+    --surface-2: 219 32% 16%;
+    --surface-3: 219 28% 21%;
+    --elevated: 219 32% 17%;
+    --ink: 216 50% 96%;
+    --secondary: 214 39% 85%;
+    --muted: 217 22% 70%;
+    --hairline: 218 24% 24%;
+    --primary: 218 100% 73%;
+    --primary-2: 216 100% 81%;
+    --on-primary: 224 51% 11%;
+    --negative: 351 100% 73%;
+    --up: 159 70% 58%;
+    --chart-violet: 265 100% 79%;
+    --chart-amber: 37 95% 67%;
 
-    /* Dark surfaces need SHALLOWER, softer shadows: on a near-black
-       canvas a big dark shadow is invisible, so the depth comes from
-       the lighter border instead and the shadow only softens the edge. */
     --shadow-xs:  0 1px 2px 0 rgb(0 0 0 / 0.30);
     --shadow-sm:  0 1px 3px 0 rgb(0 0 0 / 0.36), 0 1px 2px -1px rgb(0 0 0 / 0.28);
     --shadow-md:  0 4px 14px -2px rgb(0 0 0 / 0.44), 0 2px 6px -3px rgb(0 0 0 / 0.30);
@@ -160,7 +86,7 @@
 
   *, *::before, *::after { box-sizing: border-box; }
 
-  html { scroll-behavior: smooth; }
+  html { scroll-padding-top: 116px; }
   html, body, #root { min-height: 100%; }
 
   body {
@@ -168,22 +94,17 @@
     background: hsl(var(--canvas));
     color: hsl(var(--ink));
     font-family: "DM Sans", system-ui, -apple-system, sans-serif;
-    /* WHY THE BASE SIZE IS `--fs-body` AND NOT `--fs-small`: the document
-       used to inherit 14px, so every element that did not set its own
-       size was two steps smaller than the type ramp intends. The base is
-       now the body size, and the smaller sizes are opt-in. */
+
     font-size: var(--fs-body);
-    line-height: 1.6;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    /* A theme switch repaints every surface. Without this the switch
-       feels like a jump cut; with it the two palettes blend. */
+
     transition: background-color var(--dur-mid) var(--ease-out),
                 color var(--dur-mid) var(--ease-out);
   }
 
-  /* Headings get their own family and tighter tracking. This is what makes
-     the page read as a system instead of one font at five sizes. */
   h1, h2, h3, h4 {
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
     color: hsl(var(--ink));
@@ -194,7 +115,6 @@
   h2 { font-size: var(--fs-heading); line-height: 1.3; font-weight: 600; }
   h3 { font-size: var(--fs-body); line-height: 1.6; font-weight: 600; }
 
-  /* Numbers are tabular everywhere so columns line up. */
   .font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }
 
   ::selection {
@@ -216,50 +136,37 @@
     border-radius: 3px;
   }
 
-  /*
-    Native form controls follow the theme. Without this a `<select>` in
-    dark mode renders a white dropdown with dark text - the single most
-    visible tell that a dark theme was bolted on afterwards.
-  */
+  select, input, textarea { max-width: 100%; min-width: 0; }
+  button:disabled { cursor: not-allowed; }
+  :is(select, textarea, input):focus-visible:not([role="combobox"]) {
+    outline: 2px solid hsl(var(--primary) / 0.55);
+    outline-offset: 1px;
+  }
   select option {
     background: hsl(var(--surface));
     color: hsl(var(--ink));
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   COMPONENT LAYER
-   Everything is flat. A hairline says "this is a region" better than a
-   shadow does, and it survives on a light canvas where shadows go muddy.
-   ════════════════════════════════════════════════════════════════════════════ */
-/* Lớp components tập hợp kiểu tái sử dụng cho bảng, nút, điều hướng và trạng thái. */
 @layer components {
-  /* ── Panel: the one container primitive ────────────────────────────
-     Kept deliberately few. If a region needs grouping but is not
-     interactive and not a data block, use a hairline rule + whitespace
-     instead of a panel. */
+
+  .shell {
+    @apply mx-auto w-full max-w-[1480px] px-3 sm:px-6 xl:px-10;
+  }
   .panel {
     @apply rounded-lg border border-hairline bg-surface;
-    box-shadow: var(--shadow-sm);
+    min-width: 0;
+    box-shadow: var(--shadow-xs);
   }
 
-  /* A recessed region: table heads, inactive strips, code blocks. */
   .recessed {
     @apply rounded-lg border border-hairline bg-surface-2;
   }
 
-  /* ── Section header: title left, controls right, hairline under ─── */
   .section-head {
-    @apply flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4;
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3;
   }
-  /*
-    WHY THE SECTION TITLE IS AT THE HEADING SIZE AND NOT THE BODY SIZE:
-    a section title is a HEADING, not a label — it names a region of the
-    page and the reader navigates by it. At the body size (17px) it read
-    as a caption sitting next to the paragraph underneath it, and the
-    paragraph looked like the real content. The heading step (28px)
-    puts the hierarchy back: page title > section title > body.
-  */
+
   .section-title {
     @apply font-display text-heading font-semibold text-ink;
   }
@@ -271,32 +178,15 @@
     @apply text-label font-medium tracking-normal text-muted;
   }
 
-  /* ── Buttons: four variants, one filled accent per view ──────────── */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded whitespace-nowrap
            font-medium transition-colors disabled:pointer-events-none disabled:opacity-40
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary
            focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
   }
-  .btn-primary {
-    /* WHY A GRADIENT AND NOT A FLAT FILL: one flat navy rectangle reads
-       as a disabled button on a light canvas. A two-stop gradient of the
-       SAME hue (the accent and one step of it) gives the button a lit
-       surface without introducing a second colour. */
-    background-image: linear-gradient(
-      180deg,
-      hsl(var(--primary)) 0%,
-      hsl(var(--primary-2)) 100%
-    );
-    @apply text-on-primary;
-    box-shadow: var(--shadow-xs);
-    transition: filter var(--dur-fast) var(--ease-out),
-                box-shadow var(--dur-fast) var(--ease-out);
-  }
-  .btn-primary:hover:not(:disabled) {
-    filter: brightness(1.08);
-    box-shadow: var(--shadow-sm);
-  }
+  .btn-primary { @apply bg-primary text-on-primary hover:bg-primary-2; }
+  .btn-outline:hover, .btn-text:hover { @apply bg-surface-2 text-primary; }
+  .btn-secondary:hover { background: hsl(var(--secondary)); }
   .btn-secondary {
     @apply bg-ink text-canvas;
   }
@@ -309,35 +199,41 @@
   .btn-h   { @apply h-9 px-4 text-small; }
   .btn-sm  { @apply h-8 px-3 text-small; }
 
-  /* ── Data table: the workhorse of this app ───────────────────────── */
-  .table {
-    @apply w-full text-left text-small;
-  }
+  .table { @apply w-full border-separate border-spacing-0 text-left text-small tabular-nums; }
   .table thead th {
-    @apply whitespace-nowrap border-b border-hairline bg-surface-2 px-4 py-3
-           text-label font-medium text-muted;
+    @apply whitespace-nowrap border-b border-hairline bg-surface-2 px-3 py-2 text-label font-semibold;
+    color: hsl(var(--secondary));
   }
-  .table tbody td {
-    @apply border-b border-hairline px-4 py-2.5 align-middle;
-  }
+  .table tbody td { @apply border-b border-hairline px-3 py-2.5 align-middle; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr:hover { @apply bg-surface-2; }
+  .table tbody tr:hover, .table tbody tr:focus-within { @apply bg-primary/5; }
+  .table .font-mono { @apply font-sans tabular-nums; }
+  .table [aria-sort="ascending"], .table [aria-sort="descending"] {
+    background-color: hsl(var(--surface-3));
+  }
+  .table tbody th {
+    @apply border-b border-hairline px-3 py-2 text-left font-semibold;
+  }
+  .table tbody tr:last-child th { @apply border-b-0; }
+  .financial-table :is(th, td):not(:first-child) { @apply whitespace-nowrap text-right; }
+  .pinned tbody th:first-child { @apply bg-surface; }
+  .pinned th:first-child, .pinned td:first-child {
+    @apply sticky left-0 z-[1] border-r border-hairline;
+  }
+  .pinned td:first-child { @apply bg-surface; }
 
-  /* ── The metric grid ───────────────────────────────────────────────
-     WHY A DEDICATED CLASS: a row of statistics is a TABLE of one
-     dimension, and the rule that divides it has to divide it correctly
-     at every breakpoint. The old approach put `border-l` on each card
-     and cancelled it with `first:border-l-0`, which only works for a
-     single-row list: in a two-column grid the first item of the SECOND
-     row kept its rule, so a hairline hung on the left of the panel with
-     nothing to divide.
+  .forecast-summary {
+    display: grid;
+    gap: var(--sp-4);
+    grid-template-columns: auto minmax(0, 1fr);
+    container-type: inline-size;
+  }
+  .forecast-summary > * { grid-column: 1 / -1; }
+  @container (min-width: 1080px) {
+    .forecast-summary > div { grid-column: 1; width: clamp(310px, 30cqw, 390px); }
+    .forecast-summary > details { grid-column: 2; grid-row: 1; }
+  }
 
-     The grid here solves it structurally. The container is painted in the
-     hairline colour and the cells are painted in the surface colour, so
-     a 1px gap between two cells shows the hairline THROUGH the gap. The
-     rules are therefore always between two things, at every column
-     count, with no `:first-child` special-casing to get wrong.
-     ─────────────────────────────────────────────────────────────────── */
   .metric-grid {
     display: grid;
     gap: 1px;
@@ -348,7 +244,6 @@
     background-color: hsl(var(--surface));
   }
 
-  /* ── Segmented control ────────────────────────────────────────────── */
   .segmented {
     @apply inline-flex items-center rounded border border-hairline bg-surface p-1;
   }
@@ -361,44 +256,15 @@
     @apply bg-primary text-on-primary;
   }
 
-  /* ── Nav tab: a raised pill, not a bare link ────────────────────────
-     WHY A PILL AND NOT AN UNDERLINED WORD: the previous bar was a flat
-     row of 14px grey words with a 2px rule under the active one. It read
-     as a terminal strip — no shape to aim at, and "where am I" answered
-     by a hairline that is easy to lose on a busy screen. The navigation
-     is the one piece of chrome the reader touches on every page, so it
-     gets a real button shape with a real hit area, and the active state
-     is carried by a TINT plus a weight change rather than by a rule.
-
-     WHY NO SOLID ACCENT FILL: the header already spends a solid accent
-     on the language switch, and a second solid accent on the same screen
-     would dilute the first one. The tint says "active" just as clearly.
-
-     WHY THE ICON CHANGES COLOUR WITH THE STATE: the glyph is the fast
-     path for recognition, and leaving it muted while the word is tinted
-     would split the state across two pieces of type.
-
-     WHY THE HOVER IS A RECESSED SURFACE AND NOT A TINT: hovering the
-     ACTIVE tab would otherwise brighten the accent, which reads as a
-     second state the reader has to disambiguate. Hovering a recessed
-     surface is neutral and only applies to the inactive items.
-     ─────────────────────────────────────────────────────────────────── */
   .navtab {
-    @apply inline-flex min-h-11 min-w-max items-center justify-center gap-2
-           whitespace-nowrap rounded-lg border border-transparent bg-transparent
-           px-3.5 text-small font-medium text-muted transition-colors;
+    @apply inline-flex min-h-12 items-center gap-2 whitespace-nowrap border-b-[3px] border-transparent
+      pt-[3px] text-small font-semibold transition-colors;
+    color: hsl(var(--secondary));
   }
-  .navtab:hover { @apply bg-surface-2 text-ink; }
-  .navtab[aria-current="page"] {
-    @apply border-primary/20 bg-primary/10 font-semibold text-primary;
-  }
-  /* The global `:focus-visible` outline is inherited on purpose: a ring
-     would be a box-shadow, and the design system allows a shadow only on
-     true overlays. */
-  .navtab:focus-visible { @apply text-ink; }
-  .navtab[aria-current="page"]:hover { @apply bg-primary/15 text-primary; }
+  .navtab:hover { @apply border-primary/30 text-primary; }
+  .navtab[data-active="true"] { @apply border-primary text-primary; }
+  .navtab svg { stroke-width: 1.8; }
 
-  /* ── Status dot: green when live, muted when idle ─────────────────── */
   .dot {
     @apply inline-block h-2 w-2 rounded-full;
     background: hsl(var(--muted) / 0.4);
@@ -412,39 +278,22 @@
     animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 
-  /* ── Market tape: the scrolling price strip in the nav bar ───────────
-     WHY A CSS KEYFRAME AND NOT A JS TICKER: a JS ticker has to run on
-     every frame, re-measure the track width, and re-position it — that is
-     a layout read every frame, which is exactly the kind of hidden cost
-     that makes a page feel heavy. The track is rendered twice and the
-     animation translates it by exactly -50%, so the loop is seamless with
-     a compositor-only transform.
-
-     WHY IT PAUSES ON HOVER: a trader needs to read one row without it
-     sliding out from under the pointer. Pausing is the one interaction
-     the strip has to support.
-
-     The mask is a hard edge, not a gradient: a faded edge would put a
-     colour ramp on the page, and the design system allows exactly one
-     accent colour per surface. */
-  .tape-viewport {
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      #000 24px,
-      #000 calc(100% - 24px),
-      transparent 100%
-    );
+  .ticker {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max(158px, calc(100% / var(--visible-quotes, 1)));
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
   }
-  .tape-track {
-    animation: tape-scroll 64s linear infinite;
-  }
-  .tape-viewport:hover .tape-track,
-  .tape-viewport:focus-within .tape-track {
-    animation-play-state: paused;
-  }
-
-  /* ── Skeleton ─────────────────────────────────────────────────────── */
+  .ticker > button { scroll-snap-align: start; }
+  @media (min-width: 460px) { .ticker { --visible-quotes: 2; } }
+  @media (min-width: 640px) { .ticker { --visible-quotes: 3; } }
+  @media (min-width: 860px) { .ticker { --visible-quotes: 4; } }
+  @media (min-width: 1024px) { .ticker { --visible-quotes: 5; } }
+  @media (min-width: 1220px) { .ticker { --visible-quotes: 6; } }
+  @media (min-width: 1390px) { .ticker { --visible-quotes: 7; } }
   .skeleton {
     background: linear-gradient(
       90deg,
@@ -456,44 +305,15 @@
     animation: skeleton-shimmer 1.5s ease-in-out infinite;
   }
 
-  /* ── Denser rows ──────────────────────────────────────────────────
-     The session table can hold 2 500 rows. At 40px a row the reader
-     scrolls through a column of white space to find one number, so the
-     row drops to ~36px: less padding, the SAME 15px type. Nothing gets
-     smaller, only the air around it. */
-  .table tbody td {
-    @apply border-b border-hairline px-4 py-2 align-middle;
-  }
-  .table thead th {
-    @apply px-4 py-2.5;
-  }
   .table tbody tr {
     transition: background-color 120ms linear;
   }
 
-  /* ── The nav underline ─────────────────────────────────────────────
-     REMOVED (đo ngày 20/11/2026): the active tab used to carry a 2px
-     accent rule that grew out from the centre. That was the right answer
-     for a flat row of bare words, and the wrong one for a row of pills —
-     with a tinted pill already carrying the state, the rule was a second
-     signal saying the same thing, drawn on top of the pill's own edge.
-     The active destination is now carried by the tint, the accent icon
-     and the weight change. */
-
-  /* ── A long table paints only what is on screen ───────────────────
-     The browser can skip the layout and paint of the off-screen rows
-     with `content-visibility`. `contain-intrinsic-size` keeps the
-     scrollbar the right length while those rows are skipped. */
   .cv-auto {
     content-visibility: auto;
-    contain-intrinsic-size: auto 520px;
+    contain-intrinsic-size: auto 42px;
   }
 
-  /* ── The live price flash ──────────────────────────────────────────
-     A price that just changed is the one thing on this screen that
-     moved since the reader last looked, so it says so: a brief tint in
-     the direction of the move. Two shades of the SAME direction colour
-     - never a new colour. */
   .flash-up {
     animation: flash-up 640ms ease-out;
   }
@@ -501,53 +321,20 @@
     animation: flash-down 640ms ease-out;
   }
 
-  /* ── The sparkline draws itself in ────────────────────────────────
-     A price line that appears fully drawn gives the reader no sense of
-     motion; one that draws from left to right in 700ms tells them the
-     series was just loaded. `pathLength="1"` normalises the dash maths
-     so the stroke length does not have to be measured in JS.
-
-     WHY `forwards`: without it the animation's final state is dropped
-     and the path falls back to its own `stroke-dashoffset: 1`, which
-     would leave the line INVISIBLE after the draw finished. */
   .spark-draw {
     animation: spark-draw 700ms cubic-bezier(0.33, 1, 0.68, 1) forwards;
   }
 
-  /* ── The route fade ───────────────────────────────────────────────
-     One 180ms fade as the page settles in. Without it a route change
-     is an instant hard cut, which reads as a flash on a light canvas. */
   .page-enter {
     animation: page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ── The glass bar ─────────────────────────────────────────────────
-     The header and the nav bar sit on top of scrolling content, so they
-     need to separate from it. A translucent surface plus a blur does
-     that without drawing a heavy border, and it is the one place in the
-     app where a backdrop filter is worth its cost: it is a fixed,
-     small area, and the browser caches the blurred result between
-     scrolls. */
-  .glass-bar {
-    background-color: hsl(var(--surface) / 0.82);
-    backdrop-filter: saturate(180%) blur(12px);
-    -webkit-backdrop-filter: saturate(180%) blur(12px);
-  }
+  .glass-bar { @apply bg-surface; }
 
-  /* ── The app background ───────────────────────────────────────────
-     A single, very faint radial wash of the accent behind the whole
-     page. It is what stops a large data screen from looking like a
-     spreadsheet: the canvas is no longer one flat colour, but it is
-     still one colour to the eye, and nothing casts a shadow over the
-     data. */
   .app-canvas {
     background: hsl(var(--canvas));
   }
 
-  /* ── The hover lift ───────────────────────────────────────────────
-     The one "lift" in the system, and it is reserved for elements the
-     reader can actually press. A card that rises on hover is noise; a
-     ROW that a reader clicks, that darkens, is feedback. */
   .pressable {
     transition: background-color var(--dur-fast) var(--ease-out),
                 color var(--dur-fast) var(--ease-out),
@@ -555,11 +342,6 @@
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   ANIMATIONS
-   Only purposeful ones: state changes, skeletons, the live pulse.
-   ════════════════════════════════════════════════════════════════════════════ */
-/* Các khung hình bên dưới định nghĩa chuyển động tải, trạng thái giá và chuyển trang. */
 @keyframes skeleton-shimmer {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -570,17 +352,6 @@
   50%       { opacity: 0.35; }
 }
 
-/* The tape track is rendered twice; translating by -50% moves exactly one
-   copy, so the second copy lands where the first started and the loop
-   has no seam. */
-@keyframes tape-scroll {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-50%, 0, 0); }
-}
-
-/* The price flash. The tint is a short wash over the number's own
-   colour, so the number stays the same hue it always was - only its
-   background changes, and only for a moment. */
 @keyframes flash-up {
   0%   { background-color: hsl(var(--up) / 0.22); }
   100% { background-color: transparent; }
@@ -595,17 +366,11 @@
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* The sparkline draws itself from left to right. `pathLength="1"` means
-   the dash maths is unitless, so the same keyframe works for a 56px
-   watchlist line and a 140px header line without measuring either. */
 @keyframes spark-draw {
   from { stroke-dashoffset: 1; }
   to   { stroke-dashoffset: 0; }
 }
 
-/* The theme crossfade. When the palette swaps, the two themes briefly
-   sit on top of each other and fade, so the switch reads as a dimmer
-   turning rather than a cut. */
 @keyframes theme-fade {
   from { opacity: 0.55; }
   to   { opacity: 1; }
@@ -615,9 +380,12 @@
   animation: theme-fade var(--dur-slow) var(--ease-out);
 }
 
-/* Giảm một số chuyển động khi hệ điều hành bật tùy chọn hạn chế hiệu ứng. */
 @media (prefers-reduced-motion: reduce) {
-  .tape-track { animation: none; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
   .dot-live,
   .dot-warn  { animation: none; }
   .flash-up,

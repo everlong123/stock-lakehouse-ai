@@ -131,6 +131,7 @@ services:
       CORS_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80"
       LLM_PROVIDER: gemini
       AGENT_REDIS_URL: redis://agent-memory:6379/0
+      MODEL_DIR: /app/data/models
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       # Batch is owned by Airflow (profile app/all). The API must not also refresh.
       ORCHESTRATOR: "${ORCHESTRATOR:-airflow}"
@@ -140,21 +141,12 @@ services:
       - path: ./backend/.env
         required: false
     extra_hosts:
-      # The MinIO service runs with `network_mode: host`, so it never joins
-      # the app_net bridge and therefore has no DNS entry there. Without this
-      # the backend cannot resolve "minio" and dies with
-      #   NameResolutionError: Failed to resolve 'minio'
-      # 172.18.0.1 is the bridge gateway, which is the WSL2 host — and
-      # MinIO, running on the host network, is listening on that host.
-      - "minio:172.18.0.1"
+      # MinIO stays on the host network; Docker resolves its gateway on this host.
+      - "minio:host-gateway"
     volumes:
       - ./backend/logs/monitor:/app/logs/monitor:ro
-      # Backend's main.py loads .env from parents[1] (i.e. /app/.env).
-      # Mount the project .env there so runtime config matches local dev.
-      - type: bind
-        source: ./backend/.env
-        target: /app/.env
-        read_only: true
+      # Share the same artifacts with Airflow jobs and preserve API-trained models.
+      - ${HOST_MODELS_DIR:-./backend/data/models}:/app/data/models
     ports:
       - "8000:8000"
     depends_on:
@@ -218,6 +210,9 @@ services:
 
   airflow-init:
     profiles: ["orchestration", "app", "all"]
+    build:
+      context: ./orchestration
+      dockerfile: Dockerfile
     image: stock-lakehouse-airflow:latest
     pull_policy: never
     depends_on:
@@ -281,9 +276,9 @@ services:
       AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
       AIRFLOW_BATCH_IMAGE: stock-lakehouse-backend:latest
       AIRFLOW_BATCH_NETWORK: stock-lakehouse-ai_app_net
-      HOST_MODELS_DIR: ${PWD}/backend/data/models
+      HOST_MODELS_DIR: ${HOST_MODELS_DIR:-${PWD}/backend/data/models}
       HOST_LOGS_DIR: ${PWD}/backend/logs
-      MINIO_HOST_IP: "172.18.0.1"
+      MINIO_HOST_IP: "host-gateway"
       _AIRFLOW_WWW_USER_USERNAME: admin
       _AIRFLOW_WWW_USER_PASSWORD: admin
     ports:
@@ -304,7 +299,7 @@ services:
         wait -n
         exit 1
     extra_hosts:
-      - "minio:172.18.0.1"
+      - "minio:host-gateway"
     networks:
       - app_net
 
@@ -380,7 +375,7 @@ services:
       AUTO_PREDICT_ENABLED: "${AUTO_PREDICT_ENABLED:-true}"
       AUTO_PREDICT_MODEL: "${AUTO_PREDICT_MODEL:-linear_regression}"
     extra_hosts:
-      - "minio:172.18.0.1"
+      - "minio:host-gateway"
     volumes:
       - type: bind
         source: ./backend/crontab

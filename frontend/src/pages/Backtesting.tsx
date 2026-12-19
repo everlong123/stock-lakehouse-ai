@@ -1,3 +1,4 @@
+import { SubTabs } from "@/components/common/SubTabs";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Explainer } from "@/components/common/Explainer";
@@ -56,43 +57,23 @@ export function BacktestingPage() {
       />
 
       {/* Đổi phạm vi kiểm thử khi bấm tab. aria-selected báo tab đang mở cho trình đọc màn hình. */}
-      <div
-        role="tablist"
-        aria-label={t("backtest.scope_label", locale)}
-        className="flex items-center gap-1 border-b border-hairline"
-      >
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            role="tab"
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={cn(
-              "relative -mb-px flex min-h-11 flex-col justify-center border-b-2 px-4 text-left transition-colors",
-              tab === item.id
-                ? "border-primary text-ink"
-                : "border-transparent text-muted hover:text-ink",
-            )}
-          >
-            <span className={cn("text-small", tab === item.id && "font-semibold")}>
-              {item.label}
-            </span>
-
-          </button>
-        ))}
-      </div>
+      <SubTabs tabs={tabs} active={tab} onChange={setTab} label={t("backtest.scope_label", locale)} />
 
       {/* Chọn chiến lược dùng chung. Mỗi nút báo trạng thái đã chọn qua aria-checked. */}
-      <section>
+      <section className="panel p-4 sm:p-5">
         <div className="section-head">
           <h2 className="section-title">{t("backtest.strategy_title", locale)}</h2>
 
         </div>
         <div className="pt-4">
+          {limitsQuery.isLoading && <p role="status">{locale === "vi" ? "Đang tải chiến lược…" : "Loading strategies…"}</p>}
+          {limitsQuery.isError && <button type="button" className="btn btn-outline btn-h" onClick={() => void limitsQuery.refetch()}>
+            {locale === "vi" ? "Tải lại chiến lược" : "Retry loading strategies"}
+          </button>}
           <div
             role="radiogroup"
             aria-label={t("backtest.strategy_label", locale)}
-            className="flex flex-wrap gap-x-8 gap-y-4"
+            className="grid gap-3 md:grid-cols-2"
           >
             {(limits?.strategies ?? []).map((spec) => {
               // Dùng cùng một cờ để đổi màu, dấu tròn và trạng thái của nút lựa chọn.
@@ -103,11 +84,12 @@ export function BacktestingPage() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setStrategy(spec.id)}
-                  className="group flex min-h-11 items-center gap-3 text-left"
+                  className={cn("flex items-start gap-3 rounded-md border p-3 text-left transition-colors",
+                      active ? "border-primary bg-primary/5" : "border-hairline hover:bg-surface-2")}
                 >
                   <span
                     className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
                       active ? "border-primary" : "border-hairline",
                     )}
                   >

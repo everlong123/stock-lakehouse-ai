@@ -2,9 +2,11 @@
 
 > **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md). Các mô tả lịch chạy và công bố theo từng mã bên dưới phản ánh phiên bản cũ.
 
+> **Trạng thái hiện tại 18/12/2026:** pipeline tin tức lưu trong Lakehouse và trang tin tức đã được gỡ. AI Agent vẫn giữ công cụ `market_news` đọc RSS VnExpress trực tiếp cho câu hỏi tin tức; dữ liệu này không đi qua Bronze/Silver/Gold và không được dùng để huấn luyện dự báo.
+
 > **Đính chính 19/11/2026:** xem [báo cáo sửa lỗi](audits/KET_QUA_SUA_LOI_2026-11-19.md) về mô hình đánh giá độc lập, cutoff nhãn, dự báo không hợp lệ, cập nhật dữ liệu và phạm vi lakehouse. Số đo ghi trước thời điểm này là snapshot lịch sử, không thay cho kết quả kiểm tra lại.
 
-> **Ngày cập nhật** 15/12/2026
+> **Ngày cập nhật** 18/12/2026
 >
 > Bronze lưu phiên bản phân vùng và manifest tại `_manifests/{run_id}/{write_id}.json`. Gold ghi các phân vùng mới trước khi công bố manifest của mã. `data_version` trong registry và sổ dự báo xác định bản Gold để đọc lại bằng `GoldLayer.read_version(symbol, version)`.
 >
@@ -22,10 +24,11 @@
 > Lịch EOD trên Compose do **Apache Airflow** (`lakehouse_daily`, UI cổng 8088).
 > Launcher `start-all.ps1` dùng profile `orchestration` và đặt `ORCHESTRATOR=airflow` cho FastAPI. Lịch trong API và profile `cron` là các phương án thay thế khi chạy riêng.
 >
-> **Thay đổi ngày 12/11/2026:** toàn bộ **hệ thống tin tức** (2 tầng lưu, provider,
-> 4 endpoint, 4 tool AI, 1 trang giao diện, 2 lịch cron) đã bị **gỡ khỏi dự án**.
-> Kiến trúc còn lại là **một nhánh dữ liệu duy nhất**: giá → Bronze → Silver →
-> Gold → mô hình → API → web. Lý do và số liệu đo được nêu ở mục 5B.1 của
+> **Thay đổi ngày 12/11/2026:** pipeline tin tức trong Lakehouse, các endpoint lưu trữ,
+> trang giao diện và lịch thu thập định kỳ đã bị **gỡ khỏi dự án**. Kiến trúc dữ liệu
+> chính vẫn là giá → Bronze → Silver → Gold → mô hình → API → web. Hiện AI Agent
+> có thêm công cụ `market_news` đọc RSS VnExpress trực tiếp, không tạo tầng dữ liệu
+> mới và không tham gia huấn luyện. Lý do gỡ pipeline được nêu ở mục 5B.1 của
 > `HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`.
 
 ---

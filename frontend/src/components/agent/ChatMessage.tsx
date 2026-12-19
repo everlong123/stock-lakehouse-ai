@@ -30,7 +30,7 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
   const isUser = turn.role === "user";
 
   return (
-    <div className={cn("flex items-end gap-2", isUser ? "justify-end" : "justify-start")}>
+    <div className={cn("flex items-start gap-3", isUser ? "justify-end" : "justify-start")}>
       {!isUser ? (
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary text-on-primary">
           <Bot size={13} />
@@ -38,10 +38,10 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
       ) : null}
       <div
         className={cn(
-          "min-w-0 max-w-2xl rounded px-4 py-3 text-small leading-relaxed",
+          "min-w-0 max-w-2xl rounded-lg px-3 py-2 text-body leading-relaxed",
           isUser
-            ? "bg-primary text-on-primary"
-            : "border border-hairline bg-surface text-ink",
+            ? "bg-primary/10 text-ink"
+            : "bg-surface text-ink",
         )}
       >
         {isUser ? (
@@ -50,7 +50,9 @@ export function ChatMessage({ turn }: { turn: ChatTurn }) {
           <>
             {turn.tools?.length && turn.answer_source ? (
               <p className="mb-2 text-label text-muted">
-                {turn.answer_source === "llm" ? "Gemini tổng hợp" : turn.planner === "gemini" ? "Gemini lập kế hoạch · Anchor tổng hợp" : "Anchor xử lý cục bộ"}
+                {turn.answer_source === "llm" ? (vi ? "Gemini tổng hợp" : "Gemini summary")
+              : turn.planner === "gemini" ? (vi ? "Gemini lập kế hoạch · Anchor tổng hợp" : "Gemini plan · Anchor summary")
+              : (vi ? "Anchor xử lý cục bộ" : "Processed locally by Anchor")}
                 {turn.timings ? ` · ${(turn.timings.total_ms / 1000).toFixed(2)} s` : null}
               </p>
             ) : null}

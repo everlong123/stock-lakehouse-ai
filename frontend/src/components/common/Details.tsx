@@ -8,16 +8,17 @@ interface DetailsProps {
   children: ReactNode;
   // Forms stay mounted for validation. Charts and data queries only run on demand.
   keepMounted?: boolean;
+  defaultOpen?: boolean;
 }
 
 // Nhận tiêu đề và nội dung lồng bên trong qua children. Khi mở mục, React đưa nội dung vào trang.
 // keepMounted cho phép giữ nội dung cả khi đóng.
-export function Details({ title, children, keepMounted = false }: DetailsProps) {
+export function Details({ title, children, keepMounted = false, defaultOpen = false }: DetailsProps) {
   // useState trả về một cặp. open là giá trị của lần hiển thị hiện tại, setOpen yêu cầu React cập nhật
   // giá trị và vẽ lại giao diện.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   return (
-    <details
+    <details open={open}
       className="group/disclosure min-w-0 border-t border-hairline"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >

@@ -42,6 +42,12 @@ def market_for_symbol(symbol: str) -> str | None:
     return "US" if symbol in SUPPORTED_UNIVERSE else None
 
 
+def venue_timezone(symbol: str) -> str:
+    """Local clock for request boundaries, including venues wholly within a UTC day."""
+    venue = market_for_symbol(symbol.upper())
+    return _HOURS[venue][0] if venue in _HOURS else "UTC"
+
+
 # Tra thời điểm bắt đầu và kết thúc phiên cho mã và ngày được hỏi.
 def session_bounds(symbol: str, day: date) -> tuple[pd.Timestamp, pd.Timestamp] | None:
     market = market_for_symbol(symbol)

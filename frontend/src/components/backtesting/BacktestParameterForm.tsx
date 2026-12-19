@@ -1,16 +1,11 @@
-import { useMemo } from "react";
 import { AlertTriangle, Loader2, Play } from "lucide-react";
 import { Details } from "@/components/common/Details";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useI18n, t, Locale } from "@/lib/i18n";
-import { currencyForSymbol } from "@/utils/format";
-import {
-  parameterHelp,
-  parameterLabel,
-
-} from "@/utils/backtestLabels";
+import { currencyForSymbol, formatPercent, formatNumber } from "@/utils/format";
+import { parameterHelp, parameterLabel } from "@/utils/backtestLabels";
 import { StrategyParameterSpec, StrategySpec } from "@/types/backtesting";
 
 /**
@@ -52,6 +47,7 @@ export interface BacktestParameterFormProps {
   onSlippageChange: (value: number) => void;
   onRun: () => void;
   running: boolean;
+  additionalProblems?: FieldProblem[];
   error: string | null;
   limits?: {
     initial_capital: { min: number; max: number };
@@ -173,6 +169,7 @@ export function BacktestParameterForm({
   onSlippageChange,
   onRun,
   running,
+  additionalProblems = [],
   error,
   limits,
   runLabel,
@@ -180,43 +177,51 @@ export function BacktestParameterForm({
   symbol,
 }: BacktestParameterFormProps) {
   const { locale } = useI18n();
-  // useMemo giữ lại kết quả tính problems giữa các lần hiển thị khi các giá trị phụ thuộc còn như cũ.
-  const problems = useMemo(
-    () => parameterProblems(strategy, values, locale),
-    [strategy, values, locale],
-  );
-  // Lập bảng tra cứu lỗi theo tên tham số.
-  const problemByKey = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const problem of problems) {
-      if (!map.has(problem.key)) map.set(problem.key, problem.message);
-    }
-    return map;
-  }, [problems]);
-
   const capitalBounds = limits?.initial_capital ?? { min: 1, max: 1e9 };
   const feeBounds = limits?.transaction_fee ?? { min: 0, max: 0.05 };
   const slippageBounds = limits?.slippage ?? { min: 0, max: 0.05 };
+  const problems = parameterProblems(strategy, values, locale);
+  for (const [key, value, bounds] of [
+    ["capital", capital, capitalBounds],
+    ["fee", fee, feeBounds],
+    ["slippage", slippage, slippageBounds],
+  ] as const) {
+    if (!Number.isFinite(value) || value < bounds.min || value > bounds.max) {
+      problems.push({
+        key,
+        message: t("backtest.err_param_range", locale)
+          .replace("{label}", t(`backtest.${key}`, locale))
+          .replace("{min}", formatNumber(bounds.min, key === "capital" ? 0 : 4))
+          .replace("{max}", formatNumber(bounds.max, key === "capital" ? 0 : 4)),
+      });
+    }
+  }
+  problems.push(...additionalProblems);
+  const problemByKey = new Map<string, string>();
+  for (const problem of problems) {
+    if (!problemByKey.has(problem.key)) problemByKey.set(problem.key, problem.message);
+  }
   const currency = currencyForSymbol(symbol);
 
   return (
-    <section className="rounded-lg border border-hairline bg-surface-2 p-4">
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+    <section className="panel p-4 sm:p-5">
+      <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(15rem,35%)]">
         <label className="block text-small">
           <span className="label mb-1 block">
             {t("backtest.capital", locale)} · {currency}
           </span>
           <Input
             type="number"
-            value={capital}
+            value={Number.isFinite(capital) ? capital : ""}
+            aria-invalid={problemByKey.has("capital") || undefined}
+            className="aria-[invalid=true]:border-negative"
             min={capitalBounds.min}
             max={capitalBounds.max}
-            onChange={(e) => onCapitalChange(Number(e.target.value))}
+            onChange={(e) => onCapitalChange(e.currentTarget.valueAsNumber)}
           />
-
         </label>
         <div className="flex items-end">
-          <Button variant="primary" onClick={onRun} disabled={running || problems.length > 0} className="w-full">
+          <Button variant="primary" onClick={onRun} disabled={running || !strategy || problems.length > 0} className="w-full">
             {running ? <><Loader2 size={14} className="animate-spin" />{runningLabel}</> : <><Play size={14} />{runLabel} · {symbol}</>}
           </Button>
         </div>
@@ -224,10 +229,10 @@ export function BacktestParameterForm({
       <div className="mt-4">
         <Details keepMounted title={
           locale === "vi"
-            ? `Tùy chỉnh quy tắc và chi phí · Phí ${(fee * 100).toFixed(2)}% · Trượt giá ${(slippage * 100).toFixed(2)}%`
-            : `Rule and cost settings · Fee ${(fee * 100).toFixed(2)}% · Slippage ${(slippage * 100).toFixed(2)}%`
+            ? `Tùy chỉnh quy tắc và chi phí · Phí ${formatPercent(fee)} · Trượt giá ${formatPercent(slippage)}`
+            : `Rule and cost settings · Fee ${formatPercent(fee)} · Slippage ${formatPercent(slippage)}`
         }>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 pt-2 md:grid-cols-2">
         <label className="block text-small">
           <span className="label mb-1 block">
             {t("backtest.fee", locale)} · {t("backtest.unit_ratio", locale)}
@@ -235,14 +240,16 @@ export function BacktestParameterForm({
           <Input
             type="number"
             step="0.0001"
-            value={fee}
+            value={Number.isFinite(fee) ? fee : ""}
+            aria-invalid={problemByKey.has("fee") || undefined}
+            className="aria-[invalid=true]:border-negative"
             min={feeBounds.min}
             max={feeBounds.max}
-            onChange={(e) => onFeeChange(Number(e.target.value))}
+            onChange={(e) => onFeeChange(e.currentTarget.valueAsNumber)}
           />
           <span className="mt-1 block text-label leading-snug text-muted">
             {t("backtest.fee_hint", locale)}{" "}
-            {Number.isFinite(fee) ? `(${t("backtest.ratio_equals", locale)} ${(fee * 100).toFixed(2)}%)` : ""}
+            {Number.isFinite(fee) ? `(${t("backtest.ratio_equals", locale)} ${formatPercent(fee)})` : ""}
           </span>
         </label>
         <label className="block text-small">
@@ -252,15 +259,17 @@ export function BacktestParameterForm({
           <Input
             type="number"
             step="0.0001"
-            value={slippage}
+            value={Number.isFinite(slippage) ? slippage : ""}
+            aria-invalid={problemByKey.has("slippage") || undefined}
+            className="aria-[invalid=true]:border-negative"
             min={slippageBounds.min}
             max={slippageBounds.max}
-            onChange={(e) => onSlippageChange(Number(e.target.value))}
+            onChange={(e) => onSlippageChange(e.currentTarget.valueAsNumber)}
           />
           <span className="mt-1 block text-label leading-snug text-muted">
             {t("backtest.slippage_hint", locale)}{" "}
             {Number.isFinite(slippage)
-              ? `(${t("backtest.ratio_equals", locale)} ${(slippage * 100).toFixed(2)}%)`
+              ? `(${t("backtest.ratio_equals", locale)} ${formatPercent(slippage)})`
               : ""}
           </span>
         </label>
@@ -280,7 +289,7 @@ export function BacktestParameterForm({
       </div>
 
       {problems.length ? (
-        <ul className="mt-4 space-y-2 border-l-2 border-negative pl-3">
+        <ul role="alert" className="mt-4 space-y-2 border-l-2 border-negative pl-3">
           {problems.map((problem) => (
             <li key={`${problem.key}-${problem.message}`} className="text-small text-negative">
               {problem.message}
@@ -326,13 +335,13 @@ function ParameterField({
       </span>
       <Input
         type="number"
-        value={value}
+        value={Number.isFinite(value) ? value : ""}
         min={parameter.min}
         max={parameter.max}
         step={parameter.integer ? 1 : parameter.step}
         aria-invalid={problem ? true : undefined}
         className={cn(problem && "border-negative")}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => onChange(e.currentTarget.valueAsNumber)}
       />
       {problem ? (
         <span className="mt-1 block text-label leading-snug text-negative">{problem}</span>

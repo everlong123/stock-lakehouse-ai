@@ -1,0 +1,415 @@
+PARAS 938 TABLES 31 IMAGES 22
+SECTIONS 3
+SECTION 0 page 21.00086111111111 29.70036111111111 margins 2.00025 2.00025 3.000375 2.00025
+SECTION 1 page 21.00086111111111 29.70036111111111 margins 2.00025 2.00025 3.000375 2.00025
+SECTION 2 page 21.00086111111111 29.70036111111111 margins 2.00025 2.00025 3.000375 2.00025
+STYLES
+Normal font Times New Roman size 13.0 bold None align None space None 0 line 1.5
+Title font None size 26.0 bold None align None space None 190500 line 1.0
+Heading 1 font None size 14.0 bold True align CENTER (1) space 76200 152400 line None
+Heading 2 font None size None bold True align None space 127000 76200 line None
+Heading 3 font None size None bold True align None space 101600 50800 line None
+Caption font None size 9.0 bold True align None space None None line None
+--- HEADINGS / non-empty paras ---
+0 STYLE Normal SIZE None BOLD True 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+1 STYLE Normal SIZE None BOLD True 'KHOA CÔNG NGHỆ THÔNG TIN'
+3 STYLE Normal SIZE None BOLD True 'PHAN HOÀNG AN – 22110095'
+4 STYLE Normal SIZE None BOLD True 'ĐỀ TÀI'
+5 STYLE Normal SIZE None BOLD True 'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN THỜI GIAN THỰC ỨNG DỤNG HỌC SÂU VÀ AI AGENT'
+6 STYLE Normal SIZE 16.0 BOLD True 'KHÓA LUẬN TỐT NGHIỆP'
+7 STYLE Normal SIZE None BOLD True 'GIÁO VIÊN HƯỚNG DẪN:'
+8 STYLE Normal SIZE None BOLD True 'ThS. Trần Quang Khải'
+9 STYLE Normal SIZE None BOLD True 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+10 STYLE Normal SIZE None BOLD True 'KHOA CÔNG NGHỆ THÔNG TIN'
+12 STYLE Normal SIZE None BOLD True 'PHAN HOÀNG AN – 22110095'
+13 STYLE Normal SIZE None BOLD True 'ĐỀ TÀI'
+14 STYLE Normal SIZE None BOLD True 'XÂY DỰNG NỀN TẢNG DATA LAKEHOUSE PHÂN TÍCH VÀ DỰ BÁO CHỨNG KHOÁN THỜI GIAN THỰC ỨNG DỤNG HỌC SÂU VÀ AI AGENT'
+15 STYLE Normal SIZE 16.0 BOLD True 'KHÓA LUẬN TỐT NGHIỆP'
+16 STYLE Normal SIZE None BOLD True 'GIÁO VIÊN HƯỚNG DẪN:'
+17 STYLE Normal SIZE None BOLD True 'ThS. Trần Quang Khải'
+19 STYLE Normal SIZE 12.0 BOLD True 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+20 STYLE Normal SIZE 12.0 BOLD True 'KHOA CNTT'
+22 STYLE Normal SIZE 12.0 BOLD True 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'
+23 STYLE Normal SIZE 12.0 BOLD True 'Độc lập – Tự do – Hạnh phúc'
+25 STYLE Normal SIZE None BOLD True 'PHIẾU NHẬN XÉT CỦA GIÁO VIÊN HƯỚNG DẪN'
+30 STYLE Normal SIZE None BOLD True 'NHẬN XÉT'
+46 STYLE Normal SIZE 12.0 BOLD True 'TRƯỜNG ĐẠI HỌC CÔNG NGHỆ KỸ THUẬT TP. HCM'
+47 STYLE Normal SIZE 12.0 BOLD True 'KHOA CNTT'
+49 STYLE Normal SIZE 12.0 BOLD True 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM'
+50 STYLE Normal SIZE 12.0 BOLD True 'Độc lập – Tự do – Hạnh phúc'
+52 STYLE Normal SIZE None BOLD True 'PHIẾU NHẬN XÉT CỦA GIÁO VIÊN PHẢN BIỆN'
+57 STYLE Normal SIZE None BOLD True 'NHẬN XÉT'
+73 STYLE Normal SIZE 14.0 BOLD True 'LỜI CẢM ƠN'
+81 STYLE Normal SIZE 14.0 BOLD True 'ĐỀ CƯƠNG CHI TIẾT KHÓA LUẬN TỐT NGHIỆP'
+89 STYLE Normal SIZE None BOLD True 'Nhiệm vụ của khóa luận tốt nghiệp'
+90 STYLE Normal SIZE None BOLD False 'Phần lý thuyết khảo sát kiến trúc kho dữ liệu, các mô hình dự báo và phương pháp đánh giá chiến lược giao dịch. Phần thực hành vận dụng các nội dung này để xây dựng nền tảng thu thập dữ liệu chứng khoán, dự báo giá và kiểm định chiến lược.'
+104 STYLE Normal SIZE None BOLD True 'Mục lục đề cương chi tiết'
+105 STYLE Normal SIZE None BOLD True 'PHẦN MỞ ĐẦU'
+112 STYLE Normal SIZE None BOLD True 'PHẦN NỘI DUNG'
+113 STYLE Normal SIZE None BOLD False 'Chương 1: Khảo sát thực trạng và xác định yêu cầu'
+114 STYLE Normal SIZE None BOLD False 'Chương 2: Cơ sở lý thuyết'
+115 STYLE Normal SIZE None BOLD False 'Chương 3: Phân tích và thiết kế hệ thống'
+116 STYLE Normal SIZE None BOLD False 'Chương 4: Cài đặt và xây dựng hệ thống'
+117 STYLE Normal SIZE None BOLD False 'Chương 5: Xây dựng bộ dự báo, kiểm chứng chiến lược và trợ lý AI'
+118 STYLE Normal SIZE None BOLD False 'Chương 6: Kiểm thử và đánh giá kết quả'
+119 STYLE Normal SIZE None BOLD True 'PHẦN KẾT LUẬN'
+123 STYLE Normal SIZE None BOLD True 'TÀI LIỆU THAM KHẢO'
+124 STYLE Normal SIZE None BOLD True 'PHỤ LỤC'
+125 STYLE Normal SIZE None BOLD True 'Kế hoạch thực hiện'
+127 STYLE Normal SIZE 14.0 BOLD True 'MỤC LỤC'
+129 STYLE toc 1 SIZE None BOLD False 'PHẦN MỞ ĐẦU 16'
+141 STYLE toc 1 SIZE None BOLD False 'PHẦN NỘI DUNG 1'
+142 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU 1'
+150 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 2: CƠ SỞ LÝ THUYẾT 6'
+177 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG 13'
+201 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG 27'
+238 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢC VÀ TRỢ LÝ AI 41'
+255 STYLE toc 1 SIZE None BOLD False 'CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ 47'
+276 STYLE toc 1 SIZE None BOLD False 'PHẦN KẾT LUẬN 59'
+290 STYLE Normal SIZE 14.0 BOLD True 'MỤC LỤC HÌNH ẢNH'
+312 STYLE Normal SIZE 14.0 BOLD True 'MỤC LỤC BẢNG'
+342 STYLE Normal SIZE 14.0 BOLD True 'DANH MỤC TỪ VIẾT TẮT'
+343 STYLE Heading 1 SIZE None BOLD False 'TÓM TẮT'
+350 STYLE Heading 1 SIZE None BOLD False 'PHẦN MỞ ĐẦU'
+351 STYLE Heading 2 SIZE None BOLD False '1. Tính cấp thiết của đề tài'
+355 STYLE Heading 2 SIZE None BOLD False '2. Mục đích của đề tài'
+364 STYLE Heading 2 SIZE None BOLD False '3. Đối tượng và phạm vi nghiên cứu'
+365 STYLE Heading 3 SIZE None BOLD False '3.1. Đối tượng nghiên cứu'
+367 STYLE Heading 3 SIZE None BOLD False '3.2. Phạm vi nghiên cứu'
+373 STYLE Heading 2 SIZE None BOLD False '4. Phân tích các công trình có liên quan'
+375 STYLE Heading 3 SIZE None BOLD False '4.1. Hướng tiếp cận dự báo giá chứng khoán'
+377 STYLE Heading 3 SIZE None BOLD False '4.2. Hướng tiếp cận kiểm thử chiến lược giao dịch'
+379 STYLE Heading 3 SIZE None BOLD False '4.3. Hướng tiếp cận kiến trúc kho dữ liệu và trợ lý AI'
+382 STYLE Heading 2 SIZE None BOLD False '5. Phương pháp nghiên cứu'
+389 STYLE Heading 2 SIZE None BOLD False '6. Kết quả dự kiến đạt được'
+392 STYLE Heading 1 SIZE None BOLD False 'PHẦN NỘI DUNG'
+393 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 1: KHẢO SÁT THỰC TRẠNG VÀ XÁC ĐỊNH YÊU CẦU'
+394 STYLE Heading 2 SIZE None BOLD False '1.1. Khảo sát thực trạng'
+398 STYLE Heading 2 SIZE None BOLD False '1.2. Hệ thống tương tự và ưu nhược điểm'
+402 STYLE Heading 2 SIZE None BOLD False '1.3. Xác định yêu cầu của hệ thống'
+403 STYLE Heading 3 SIZE None BOLD False '1.3.1. Yêu cầu chức năng'
+412 STYLE Heading 3 SIZE None BOLD False '1.3.2. Yêu cầu phi chức năng'
+419 STYLE Heading 3 SIZE None BOLD False '1.3.3. Yêu cầu về công nghệ'
+422 STYLE Heading 2 SIZE None BOLD False '1.4. Phân tích yêu cầu'
+428 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 2: CƠ SỞ LÝ THUYẾT'
+429 STYLE Normal SIZE None BOLD False 'Chương này trình bày cơ sở của kiến trúc Medallion, các phương pháp kiểm soát chất lượng dữ liệu, mô hình dự báo chuỗi thời gian, mô phỏng giao dịch, kiểm định cuốn chiếu và cơ chế gọi công cụ.'
+430 STYLE Heading 2 SIZE None BOLD False '2.1. Kiến trúc kho dữ liệu và mô hình Medallion'
+431 STYLE Heading 3 SIZE None BOLD False '2.1.1. Kho dữ liệu và kiến trúc Lakehouse'
+438 STYLE Heading 3 SIZE None BOLD False '2.1.2. Định dạng Parquet và kho đối tượng'
+441 STYLE Heading 2 SIZE None BOLD False '2.2. Quản lý chất lượng dữ liệu'
+442 STYLE Heading 3 SIZE None BOLD False '2.2.1. Kiểm tra tính hợp lệ của dữ liệu giá bằng hai mốc tham chiếu'
+445 STYLE Heading 3 SIZE None BOLD False '2.2.2. Xử lý chuỗi giá có nhiều thang đo'
+447 STYLE Heading 3 SIZE None BOLD False '2.2.3. Chuẩn hoá phiên giao dịch theo sàn'
+450 STYLE Heading 3 SIZE None BOLD False '2.2.4. Cổng chất lượng dữ liệu'
+453 STYLE Heading 2 SIZE None BOLD False '2.3. Học máy và dự báo chuỗi thời gian'
+454 STYLE Heading 3 SIZE None BOLD False '2.3.1. Hồi quy tuyến tính'
+456 STYLE Heading 3 SIZE None BOLD False '2.3.2. Mô hình ARIMA'
+458 STYLE Heading 3 SIZE None BOLD False '2.3.3. Mạng LSTM'
+460 STYLE Heading 3 SIZE None BOLD False '2.3.4. Nguyên tắc chia tập dữ liệu theo thời gian'
+463 STYLE Heading 3 SIZE None BOLD False '2.3.5. Xác định biến mục tiêu theo thời điểm dự báo'
+467 STYLE Heading 2 SIZE None BOLD False '2.4. Kiểm thử chiến lược giao dịch'
+468 STYLE Heading 3 SIZE None BOLD False '2.4.1. Nguyên tắc khớp lệnh ở phiên kế tiếp'
+471 STYLE Heading 3 SIZE None BOLD False '2.4.2. Mô phỏng phí giao dịch và trượt giá'
+476 STYLE Heading 3 SIZE None BOLD False '2.4.3. Năm chỉ số đánh giá chiến lược'
+478 STYLE Heading 3 SIZE None BOLD False '2.4.4. Phương án mua và giữ làm mốc so sánh'
+481 STYLE Heading 2 SIZE None BOLD False '2.5. Phương pháp kiểm định walk-forward'
+482 STYLE Heading 3 SIZE None BOLD False '2.5.1. Vấn đề với phép đo trên toàn bộ lịch sử'
+485 STYLE Heading 3 SIZE None BOLD False '2.5.2. Khởi tạo chỉ báo và dịch chuyển cửa sổ kiểm định'
+488 STYLE Heading 2 SIZE None BOLD False '2.6. Trợ lý AI và cơ chế gọi công cụ'
+489 STYLE Heading 3 SIZE None BOLD False '2.6.1. Vì sao không huấn luyện lại mô hình'
+491 STYLE Heading 3 SIZE None BOLD False '2.6.2. Giới hạn thời gian gọi mô hình và dung lượng kết quả'
+494 STYLE Heading 2 SIZE None BOLD False '2.7. Ngăn chặn rò rỉ dữ liệu'
+498 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 3: PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG'
+499 STYLE Heading 2 SIZE None BOLD False '3.1. Mô tả hệ thống'
+502 STYLE Heading 3 SIZE None BOLD False '3.1.1. Thành phần chính của hệ thống'
+518 STYLE Heading 3 SIZE None BOLD False '3.1.2. Luồng hoạt động chính'
+520 STYLE Normal SIZE None BOLD True '1. Airflow kích hoạt đợt nạp theo giờ UTC cố định. Mỗi sàn có lịch giao dịch riêng.'
+521 STYLE Normal SIZE None BOLD True '2. Quy trình nạp dữ liệu (data pipeline) tiếp nhận giá mới từ nhà cung cấp, kiểm tra tính hợp lệ và ghi bản ghi cùng thông tin nguồn vào tầng Bronze.'
+522 STYLE Normal SIZE None BOLD True '3. Tầng Silver chuẩn hóa theo phiên. Tầng Gold ghi các phân vùng đặc trưng trước khi cập nhật tệp mô tả phiên bản hiện hành.'
+523 STYLE Normal SIZE None BOLD True '4. Trước khi ghi vào MySQL, tác vụ dự báo kiểm tra phiên bản Gold, thứ tự phiên, giá, khối lượng và độ mới theo lịch sàn. Ba tầng phải khớp từ ngày cuối chuỗi lùi 30 ngày đến hết phiên cuối. Mã sai lệch bị loại khỏi lượt công bố.'
+524 STYLE Normal SIZE None BOLD True '5. Ở lượt chấm điểm sau, hệ thống tìm giá đóng cửa trong Gold theo đúng mã và phiên mục tiêu.'
+525 STYLE Normal SIZE None BOLD True '6. Báo cáo độ chính xác được cập nhật và hiển thị trên giao diện.'
+526 STYLE Heading 3 SIZE None BOLD False '3.1.3. Sơ đồ use case'
+530 STYLE Heading 2 SIZE None BOLD False '3.2. Kiến trúc hệ thống'
+531 STYLE Heading 3 SIZE None BOLD False '3.2.1. Kiến trúc phân tầng'
+535 STYLE Heading 3 SIZE None BOLD False '3.2.2. Quản lý tải và tách tác vụ nặng'
+540 STYLE Heading 3 SIZE None BOLD False '3.2.3. Bộ nhớ đệm và tối ưu truy vấn'
+543 STYLE Heading 2 SIZE None BOLD False '3.3. Thiết kế kho dữ liệu'
+544 STYLE Heading 3 SIZE None BOLD False '3.3.1. Nguyên tắc thiết kế và truy vết'
+549 STYLE Heading 3 SIZE None BOLD False '3.3.2. Thiết kế cơ sở dữ liệu quan hệ'
+556 STYLE Heading 3 SIZE None BOLD False '3.3.3. Luồng dữ liệu ba tầng'
+560 STYLE Heading 2 SIZE None BOLD False '3.4. Thiết kế hệ thống dự báo'
+561 STYLE Heading 3 SIZE None BOLD False '3.4.1. Tập đặc trưng đầu vào'
+564 STYLE Heading 3 SIZE None BOLD False '3.4.2. Bốn chỉ số đánh giá dự báo'
+567 STYLE Heading 3 SIZE None BOLD False '3.4.3. Đăng ký mô hình và dự báo phiên kế tiếp'
+573 STYLE Heading 2 SIZE None BOLD False '3.5. Thiết kế khung kiểm thử chiến lược'
+574 STYLE Heading 3 SIZE None BOLD False '3.5.1. Cấu trúc và nguyên tắc thực thi'
+577 STYLE Heading 3 SIZE None BOLD False '3.5.2. Công thức tính chỉ số'
+580 STYLE Heading 3 SIZE None BOLD False '3.5.3. Kiểm định walk-forward đa mã'
+583 STYLE Heading 2 SIZE None BOLD False '3.6. Thiết kế trợ lý AI'
+589 STYLE Heading 2 SIZE None BOLD False '3.7. Thiết kế giao diện người dùng'
+592 STYLE Heading 2 SIZE None BOLD False '3.8. Tổng hợp các quyết định thiết kế'
+595 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 4: CÀI ĐẶT VÀ XÂY DỰNG HỆ THỐNG'
+596 STYLE Normal SIZE None BOLD False 'Chương này trình bày môi trường triển khai, cấu trúc mã nguồn và cách cài đặt các thành phần của Anchor. Các số đo hiệu năng được dẫn từ kết quả đã lưu của từng lần thử nghiệm.'
+597 STYLE Heading 2 SIZE None BOLD False '4.1. Môi trường vận hành và tổ chức mã nguồn'
+598 STYLE Heading 3 SIZE None BOLD False '4.1.1. Thành phần hạ tầng'
+601 STYLE Heading 3 SIZE None BOLD False '4.1.2. Cấu trúc mã nguồn'
+604 STYLE Heading 3 SIZE None BOLD False '4.1.3. Cơ chế chuyển đổi nhà cung cấp dữ liệu'
+608 STYLE Heading 2 SIZE None BOLD False '4.2. Cài đặt tầng Bronze'
+609 STYLE Heading 3 SIZE None BOLD False '4.2.1. Ghi bổ sung và xử lý bản ghi trùng'
+612 STYLE Heading 3 SIZE None BOLD False '4.2.2. Kiểm tra dữ liệu giá và phát hiện sai lệch thang giá'
+615 STYLE Heading 3 SIZE None BOLD False '4.2.3. Nhận diện bản ghi ngày được thu thập giữa phiên'
+618 STYLE Heading 2 SIZE None BOLD False '4.3. Cài đặt tầng Silver và tầng Gold'
+619 STYLE Heading 3 SIZE None BOLD False '4.3.1. Tầng Silver: làm sạch và chuẩn hoá'
+622 STYLE Heading 3 SIZE None BOLD False '4.3.2. Tầng Gold: đặc trưng và biến mục tiêu'
+625 STYLE Heading 3 SIZE None BOLD False '4.3.3. Cổng chất lượng bảy lớp'
+629 STYLE Heading 2 SIZE None BOLD False '4.4. Cài đặt bộ dự báo'
+630 STYLE Heading 3 SIZE None BOLD False '4.4.1. Tiền xử lý và chia tập theo thời gian'
+633 STYLE Heading 3 SIZE None BOLD False '4.4.2. Hồi quy tuyến tính'
+636 STYLE Heading 3 SIZE None BOLD False '4.4.3. Mô hình ARIMA'
+640 STYLE Heading 3 SIZE None BOLD False '4.4.4. Mạng LSTM'
+645 STYLE Heading 3 SIZE None BOLD False '4.4.5. Dự báo đa bước bằng cơ chế đệ quy'
+648 STYLE Heading 3 SIZE None BOLD False '4.4.6. Quản lý mô hình đã huấn luyện'
+650 STYLE Heading 2 SIZE None BOLD False '4.5. Cài đặt khung backtest'
+651 STYLE Heading 3 SIZE None BOLD False '4.5.1. Cấu trúc khung'
+654 STYLE Heading 3 SIZE None BOLD False '4.5.2. Hạch toán danh mục'
+656 STYLE Heading 3 SIZE None BOLD False '4.5.3. Kiểm tra tính nhất quán khi hạch toán giao dịch'
+658 STYLE Heading 3 SIZE None BOLD False '4.5.4. Chiến lược giao cắt đường trung bình động và chiến lược chỉ số sức mạnh tương đối'
+660 STYLE Heading 2 SIZE None BOLD False '4.6. Cài đặt phương pháp kiểm định walk-forward'
+665 STYLE Heading 2 SIZE None BOLD False '4.7. Cài đặt trợ lý AI'
+666 STYLE Heading 3 SIZE None BOLD False '4.7.1. Danh mục công cụ và lược đồ hàm'
+669 STYLE Heading 3 SIZE None BOLD False '4.7.2. Giới hạn thời gian xử lý và dung lượng kết quả'
+672 STYLE Heading 3 SIZE None BOLD False '4.7.3. Định tuyến cục bộ khi xử lý câu hỏi'
+674 STYLE Heading 2 SIZE None BOLD False '4.8. Cài đặt giao diện người dùng'
+675 STYLE Heading 3 SIZE None BOLD False '4.8.1. Bảy trang và các thành phần dùng chung'
+681 STYLE Heading 3 SIZE None BOLD False '4.8.2. Quản lý dữ liệu từ máy chủ'
+683 STYLE Heading 3 SIZE None BOLD False '4.8.3. Xử lý lỗi và đa ngôn ngữ'
+685 STYLE Heading 2 SIZE None BOLD False '4.9. Tối ưu hiệu năng'
+690 STYLE Heading 3 SIZE None BOLD False '4.9.1. Xử lý tình huống tài nguyên bị giới hạn'
+692 STYLE Heading 3 SIZE None BOLD False '4.9.2. Giới hạn số tiến trình con theo bộ nhớ thực tế'
+700 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 5: XÂY DỰNG BỘ DỰ BÁO, KIỂM CHỨNG CHIẾN LƯỢC VÀ TRỢ LÝ AI'
+701 STYLE Normal SIZE None BOLD False 'Chương này trình bày bộ dự báo, bộ mô phỏng giao dịch và trợ lý AI. Mô hình được đánh giá trên các quan sát ngoài giai đoạn huấn luyện. Hiệu quả chiến lược được so sánh với mua và giữ trên cùng các phiên. Trợ lý truy xuất kết quả qua các cô'
+702 STYLE Heading 2 SIZE None BOLD False '5.1. Bộ dự báo'
+703 STYLE Heading 3 SIZE None BOLD False '5.1.1. Ba nhóm mô hình và đặc trưng đầu vào'
+706 STYLE Heading 3 SIZE None BOLD False '5.1.2. Chấm điểm dự báo ngoài tập huấn luyện'
+713 STYLE Heading 3 SIZE None BOLD False '5.1.3. Kết quả đánh giá trên tập kiểm tra'
+719 STYLE Heading 2 SIZE None BOLD False '5.2. Khung kiểm thử chiến lược'
+720 STYLE Heading 3 SIZE None BOLD False '5.2.1. Thực thi lệnh ở phiên kế tiếp'
+724 STYLE Heading 3 SIZE None BOLD False '5.2.2. Dung sai khi so sánh chi phí mua với số dư'
+726 STYLE Heading 3 SIZE None BOLD False '5.2.3. Lỗi hạch toán thiếu phí mua'
+729 STYLE Heading 3 SIZE None BOLD False '5.2.4. Phương án mua và giữ làm mốc so sánh'
+735 STYLE Heading 2 SIZE None BOLD False '5.3. Phương pháp kiểm định walk-forward'
+736 STYLE Heading 3 SIZE None BOLD False '5.3.1. Ba lỗi đã tìm và sửa'
+747 STYLE Heading 3 SIZE None BOLD False '5.3.2. Kết quả trên một mã và sự cần thiết của tầng đo đa mã'
+754 STYLE Heading 2 SIZE None BOLD False '5.4. Trợ lý AI'
+755 STYLE Heading 3 SIZE None BOLD False '5.4.1. Vì sao dùng cơ chế gọi công cụ thay vì huấn luyện lại mô hình'
+758 STYLE Heading 3 SIZE None BOLD False '5.4.2. Quy trình xử lý một câu hỏi'
+762 STYLE Heading 3 SIZE None BOLD False '5.4.3. Đối chiếu kết quả qua nhật ký công cụ'
+765 STYLE Heading 1 SIZE None BOLD False 'CHƯƠNG 6: KIỂM THỬ VÀ ĐÁNH GIÁ KẾT QUẢ'
+766 STYLE Normal SIZE None BOLD False 'Chương này trình bày kết quả kiểm thử phần mềm, đánh giá mô hình dự báo và kiểm định chiến lược trên dữ liệu lịch sử. Các bảng kết quả ghi rõ phạm vi và nguồn của từng phép đo.'
+767 STYLE Heading 2 SIZE None BOLD False '6.1. Kiểm thử tự động'
+768 STYLE Heading 3 SIZE None BOLD False '6.1.1. Phạm vi và kết quả'
+773 STYLE Heading 3 SIZE None BOLD False '6.1.2. Ba bài kiểm thử then chốt'
+781 STYLE Heading 2 SIZE None BOLD False '6.2. Đánh giá bộ dự báo'
+782 STYLE Heading 3 SIZE None BOLD False '6.2.1. Kết quả trên tập kiểm tra'
+787 STYLE Heading 3 SIZE None BOLD False '6.2.2. Nhật ký đối chiếu dự báo với giá thực tế'
+790 STYLE Heading 2 SIZE None BOLD False '6.3. Đánh giá chiến lược trên một mã'
+791 STYLE Heading 3 SIZE None BOLD False '6.3.1. Kết quả backtest trên AAPL'
+799 STYLE Heading 3 SIZE None BOLD False '6.3.2. Đối chiếu giữa backtest một mã và kiểm định đa mã'
+804 STYLE Heading 2 SIZE None BOLD False '6.4. Đánh giá chiến lược trên nhiều mã'
+805 STYLE Heading 3 SIZE None BOLD False '6.4.1. Thiết kế phép đo'
+809 STYLE Heading 3 SIZE None BOLD False '6.4.2. Kết quả đo được'
+813 STYLE Heading 3 SIZE None BOLD False '6.4.3. Phân tích kết quả'
+821 STYLE Heading 3 SIZE None BOLD False '6.4.4. Phân bố theo nhóm thị trường'
+826 STYLE Heading 3 SIZE None BOLD False '6.4.5. Giới hạn của phép đo'
+829 STYLE Heading 2 SIZE None BOLD False '6.5. Đánh giá chất lượng dữ liệu'
+835 STYLE Heading 2 SIZE None BOLD False '6.6. Đánh giá trợ lý AI'
+839 STYLE Heading 2 SIZE None BOLD False '6.7. Đánh giá hiệu năng và khả năng vận hành'
+842 STYLE Heading 2 SIZE None BOLD False '6.8. Đánh giá tổng hợp'
+845 STYLE Heading 2 SIZE None BOLD False '6.9. Thử nghiệm bổ sung dữ liệu ngữ cảnh cho dự báo'
+852 STYLE Heading 1 SIZE None BOLD False 'PHẦN KẾT LUẬN'
+853 STYLE Heading 2 SIZE None BOLD False '1. Kết quả đạt được'
+854 STYLE Heading 3 SIZE None BOLD False '1.1. Về kiến thức chuyên môn'
+856 STYLE Heading 3 SIZE None BOLD False '1.2. Về kỹ năng'
+859 STYLE Heading 3 SIZE None BOLD False '1.3. Về sản phẩm'
+862 STYLE Heading 2 SIZE None BOLD False '2. Ưu điểm và hạn chế của đề tài'
+863 STYLE Heading 3 SIZE None BOLD False '2.1. Ưu điểm'
+870 STYLE Heading 3 SIZE None BOLD False '2.2. Hạn chế'
+877 STYLE Heading 2 SIZE None BOLD False '3. Hướng phát triển'
+881 STYLE Heading 1 SIZE None BOLD False 'TÀI LIỆU THAM KHẢO'
+882 STYLE Normal SIZE 11.0 BOLD True '[1] Armstrong, J. S. (Ed.). (2001). Principles of forecasting: A handbook for researchers and practitioners. Springer. https://doi.org/10.1007/978-0-306-47630-3'
+883 STYLE Normal SIZE 11.0 BOLD True '[2] Bergmeir, C., & Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. Information Sciences, 191, 192–213.'
+884 STYLE Normal SIZE 11.0 BOLD True '[3] Box, G. E. P., Jenkins, G. M., Reinsel, G. C., & Ljung, G. M. (2015). Time series analysis: Forecasting and control (5th ed.). Wiley.'
+885 STYLE Normal SIZE 11.0 BOLD True '[4] Brockman, T., Donahue, J., Gunning, S., et al. (2024). Function calling for large language models. Google DeepMind. (Tài liệu kỹ thuật Gemini API).'
+886 STYLE Normal SIZE 11.0 BOLD True '[5] Carvalho, V., Leite, F., & Rio, V. (2018). The real effects of the financial crisis: Evidence from stock market liquidity. Journal of Financial Economics, 129(2), 383–406.'
+887 STYLE Normal SIZE 11.0 BOLD True '[6] Chollet, F. (2018). Deep learning with Python (2nd ed.). Manning Publications. (Chương 10: Understanding sequence data).'
+888 STYLE Normal SIZE 11.0 BOLD True '[7] Fama, E. F. (1970). Efficient capital markets: A review of theory and empirical work. The Journal of Finance, 25(2), 383–417.'
+889 STYLE Normal SIZE 11.0 BOLD True '[8] Fawcett, T. (2006). An introduction to ROC analysis. Pattern Recognition Letters, 27(8), 861–874.'
+890 STYLE Normal SIZE 11.0 BOLD True '[9] Feng, F., He, X., Wang, X., Luo, C., Liu, Y., & Chua, T.-S. (2019). Temporal relational ranking for stock prediction. ACM Transactions on Information Systems, 37(2), 1–30. https://doi.org/10.1145/3309547'
+891 STYLE Normal SIZE 11.0 BOLD True '[10] Friedman, M. (1937). The use of ranks to avoid the assumption of normality implicit in the analysis of variance. Journal of the American Statistical Association, 32(200), 675–701.'
+892 STYLE Normal SIZE 11.0 BOLD True '[11] Google. (2024). Gemini API developer documentation: Function calling. Trực tuyến tại https://ai.google.dev/gemini-api/docs/function-calling.'
+893 STYLE Normal SIZE 11.0 BOLD True '[12] Gurung, M., & Mager, J. (2023). Financial data science with Python: Build and deploy AI-powered trading systems. Apress.'
+894 STYLE Normal SIZE 11.0 BOLD True '[13] Harris, C. R., Millman, K. J., van der Walt, S. J., et al. (2020). Array programming with NumPy. Nature, 585(7825), 357–362. https://doi.org/10.1038/s41586-020-2649-2'
+895 STYLE Normal SIZE 11.0 BOLD True '[14] Hyndman, R. J., & Athanasopoulos, G. (2021). Forecasting: Principles and practice (3rd ed.). OTexts. (Chương 5: The forecasting process).'
+896 STYLE Normal SIZE 11.0 BOLD True '[15] James, G., Witten, D., Hastie, T., & Tibshirani, R. (2013). An introduction to statistical learning: With applications in R. Springer.'
+897 STYLE Normal SIZE 11.0 BOLD True '[16] Kendall, M. G., & Stuart, A. (1973). The advanced theory of statistics. Griffiths.'
+898 STYLE Normal SIZE 11.0 BOLD True '[17] Kearns, M., & Nevmyvaka, A. (2018). Algorithmic trading and DMA: An introduction to programmatic strategies (4th ed.). 4Myeloma Press.'
+899 STYLE Normal SIZE 11.0 BOLD True '[18] Klein, A., & Sauermann, B. (2020). The value of data in machine learning: An empirical analysis. SSRN Working Paper No. 3599606.'
+900 STYLE Normal SIZE 11.0 BOLD True '[19] Kuhn, T. S. (2012). The structure of scientific revolutions (4th ed., 50th anniversary edition, with an introductory essay by I. Hacking). University of Chicago Press. https://doi.org/10.7208/chicago/9780226458144.001.0001'
+901 STYLE Normal SIZE 11.0 BOLD True '[20] LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444.'
+902 STYLE Normal SIZE 11.0 BOLD True '[21] López de Prado, M. (2018). Advances in financial machine learning. Wiley. (Chương 7: Cross-validation in finance; Chương 8: The Dangers of Backtesting).'
+903 STYLE Normal SIZE 11.0 BOLD True '[22] Loughran, T., & McDonald, B. (2011). When is a liability not a liability? Textual analysis, dictionaries, and 10-Ks. The Journal of Finance, 66(1), 35–65.'
+904 STYLE Normal SIZE 11.0 BOLD True '[23] Manning, C. D., Raghavan, S., & Schütze, H. (2008). Introduction to information retrieval. Cambridge University Press.'
+905 STYLE Normal SIZE 11.0 BOLD True '[24] McKinney, W. (2010). Data structures for statistical computing in Python. Proceedings of the 9th Python in Science Conference, 56–61.'
+906 STYLE Normal SIZE 11.0 BOLD True '[25] MinIO. (2024). MinIO object store documentation. Trực tuyến tại https://min.io/docs/minio/linux/index.html.'
+907 STYLE Normal SIZE 11.0 BOLD True '[26] Ngonidze, N. (2024). TensorFlow 2.0 (Doctoral dissertation, Georgia Institute of Technology). (Tập chuyên khảo về cơ chế nạp trì hoãn và cải tiến hiệu năng).'
+908 STYLE Normal SIZE 11.0 BOLD True "[27] O'Reilly Media. (2022). Designing data-intensive applications: The big ideas behind reliable, scalable, and maintainable systems (2nd ed.). O'Reilly."
+909 STYLE Normal SIZE 11.0 BOLD True '[28] Park, J., & Kim, J. (2021). A deep learning approach to stock price prediction. In Proceedings of the 2021 International Conference on Innovations in Information Technology (pp. 1–6). IEEE.'
+910 STYLE Normal SIZE 11.0 BOLD True '[29] Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. Journal of Machine Learning Research, 12, 2825–2830.'
+911 STYLE Normal SIZE 11.0 BOLD True '[30] Pérez, F., & Granger, B. E. (2007). IPython: A system for interactive scientific computing. Computing in Science & Engineering, 9(1), 21–29.'
+912 STYLE Normal SIZE 11.0 BOLD True '[31] Pinson, P., & Wolfers, J. (2005). Testing for stationarity in panel data: Some Monte Carlo evidence and an empirical test. Journal of Business & Economic Statistics, 23(2), 169–190.'
+913 STYLE Normal SIZE 11.0 BOLD True '[32] Politis, D. N., & Romano, J. P. (1994). The stationary bootstrap. Journal of the American Statistical Association, 89(428), 1303–1313.'
+914 STYLE Normal SIZE 11.0 BOLD True '[33] Raschka, S. (2022). Machine learning with PyTorch and scikit-learn: Deploy machine learning algorithms with PyTorch. Packt.'
+915 STYLE Normal SIZE 11.0 BOLD True '[34] Ross, S. M. (2014). A first course in probability (9th ed.). McGraw-Hill.'
+916 STYLE Normal SIZE 11.0 BOLD True '[35] Rubinstein, A. (1987). Noise and speculation in financial markets. Journal of Economic Perspectives, 1(1), 35–54.'
+917 STYLE Normal SIZE 11.0 BOLD True '[36] Seitz, F., & Stick, C. (2021). Smart money: High-performance trading strategies. Wiley.'
+918 STYLE Normal SIZE 11.0 BOLD True '[37] Shumway, R. H., & Stoffer, D. S. (2017). Time series analysis: Its applications and practice (5th ed.). Springer.'
+919 STYLE Normal SIZE 11.0 BOLD True '[38] Sculley, D., Holt, G., Golovin, D., et al. (2015). Hidden technical debt in machine learning systems. In Advances in Neural Information Processing Systems 28 (pp. 2503–2511).'
+920 STYLE Normal SIZE 11.0 BOLD True '[39] Sutton, R. S., & Barto, A. G. (2018). Reinforcement learning: An introduction (2nd ed.). MIT Press.'
+921 STYLE Normal SIZE 11.0 BOLD True '[40] Team, P. D. (2023). Polars: User guide. Trực tuyến tại https://docs.pola.rs/.'
+922 STYLE Normal SIZE 11.0 BOLD True '[41] Van Buuren, S., & Groothuis-Oudshoorn, K. (2011). mice: Multivariate imputation by chained equations in R. Journal of Statistical Software, 45(3), 1–67.'
+923 STYLE Normal SIZE 11.0 BOLD True '[42] Vaswani, A., Shazeer, N., Parmar, N., et al. (2017). Attention is all you need. In Advances in Neural Information Processing Systems 30 (pp. 5998–6008).'
+924 STYLE Normal SIZE 11.0 BOLD True '[43] Varghese, B., & Poth, G. (2023). Next-generation data infrastructure architecture for AI-enabled applications: Limitations and challenges. Journal of Big Data, 10(1), 1–23.'
+925 STYLE Normal SIZE 11.0 BOLD True '[44] W3C. (2023). Web content accessibility guidelines (WCAG) 2.2. World Wide Web Consortium. Trực tuyến tại https://www.w3.org/TR/WCAG22/.'
+926 STYLE Normal SIZE 11.0 BOLD True '[45] Wilder, J. (1978). New concepts in technical trading systems. Trend Research.'
+927 STYLE Normal SIZE 11.0 BOLD True '[46] Yin, R. K. (2018). Machine learning with PyTorch: A gentle introduction for developers. Packt.'
+928 STYLE Normal SIZE 11.0 BOLD True '[47] Zaremba, W., Sutskever, I., & Le, Q. V. (2015). Reinforcement learning with recurrent neural networks. In Proceedings of the 3rd International Conference on Learning Representations (ICLR).'
+929 STYLE Normal SIZE 11.0 BOLD True '[48] Zhang, G., & Li, S. (2024). Data engineering for AI: The trifecta of data quality, governance, and observability. Manning Publications.'
+930 STYLE Heading 1 SIZE None BOLD False 'PHỤ LỤC'
+931 STYLE Heading 2 SIZE None BOLD False 'Phụ lục A. Bản đồ mã nguồn theo chương'
+934 STYLE Heading 2 SIZE None BOLD False 'Phụ lục B. Ma trận truy vết yêu cầu đề tài'
+--- TABLES ---
+TABLE 0 rows 12 cols 4 first ['STT', 'Thời gian', 'Công việc', 'Ghi chú']
+TABLE 1 rows 1 cols 2 first ['Ý kiến của giáo viên hướng dẫn / (Ký và ghi rõ họ tên)', 'Người viết đề cương / Phan Hoàng An']
+TABLE 2 rows 22 cols 3 first ['Từ viết tắt', 'Tiếng Anh', 'Ý nghĩa']
+TABLE 3 rows 6 cols 4 first ['Hệ thống / Thư viện', 'Nhóm nhu cầu', 'Ưu điểm', 'Hạn chế']
+TABLE 4 rows 8 cols 3 first ['Tầng', 'Công nghệ', 'Vai trò trong hệ thống']
+TABLE 5 rows 8 cols 3 first ['Tên trường', 'Kiểu dữ liệu', 'Mô tả và ràng buộc']
+TABLE 6 rows 11 cols 3 first ['Tên trường', 'Kiểu dữ liệu', 'Mô tả và ràng buộc']
+TABLE 7 rows 12 cols 3 first ['Tên trường', 'Kiểu dữ liệu', 'Mô tả và ràng buộc']
+TABLE 8 rows 6 cols 3 first ['Nhóm đặc trưng', 'Nội dung', 'Vai trò']
+TABLE 9 rows 5 cols 4 first ['Chỉ số', 'Ý nghĩa', 'Đặc điểm', 'Cách dùng']
+TABLE 10 rows 6 cols 3 first ['Chỉ số', 'Công thức', 'Ý nghĩa']
+TABLE 11 rows 6 cols 3 first ['Nhóm', 'Công cụ', 'Chức năng']
+TABLE 12 rows 17 cols 4 first ['#', 'Quyết định', 'Lý do', 'Bằng chứng']
+TABLE 13 rows 6 cols 4 first ['Thành phần', 'Công nghệ', 'Phiên bản', 'Vai trò']
+TABLE 14 rows 11 cols 3 first ['Gói', 'Trách nhiệm', 'Vài mô-đun tiêu biểu']
+TABLE 15 rows 8 cols 3 first ['Phép kiểm tra', 'Nội dung đối chiếu', 'Thông tin ghi nhận']
+TABLE 16 rows 8 cols 3 first ['Trang', 'Nội dung', 'Thành phần dùng chung']
+TABLE 17 rows 7 cols 4 first ['Nội dung', 'Trước', 'Sau', 'Cơ chế']
+TABLE 18 rows 9 cols 2 first ['Tác vụ', 'Thời gian đo được']
+TABLE 19 rows 4 cols 6 first ['Mô hình', 'MAE', 'RMSE', 'MAPE', 'Đúng hướng', 'Số điểm kiểm tra']
+TABLE 20 rows 4 cols 7 first ['Huấn luyện / kiểm tra (ngày)', 'Số cửa sổ', 'Lợi nhuận kiểm tra TB', 'Tính nhất quán', 'Tỷ lệ quá khớp', 'Số giao dịch', 'Thời gian (giây)']
+TABLE 21 rows 4 cols 3 first ['Nhóm kiểm thử', 'Số lượng', 'Nội dung kiểm tra']
+TABLE 22 rows 10 cols 2 first ['Chỉ số', 'Giá trị']
+TABLE 23 rows 10 cols 4 first ['Chỉ số', 'MA Crossover', 'RSI', 'Mua và giữ']
+TABLE 24 rows 7 cols 3 first ['Giới hạn', 'Lý do có', 'Hướng mở rộng']
+TABLE 25 rows 8 cols 3 first ['Phép kiểm tra', 'Dấu hiệu khi bất thường', 'Hướng xử lý đề xuất']
+TABLE 26 rows 10 cols 3 first ['Mục tiêu', 'Kết quả đo được', 'Trạng thái']
+TABLE 27 rows 6 cols 5 first ['Mã', 'Cặp tham chiếu', 'Giữ nguyên giá', 'Ridge cơ sở', 'Ridge có ngữ cảnh']
+TABLE 28 rows 5 cols 3 first ['Hướng', 'Nội dung cụ thể', 'Kỳ vọng']
+TABLE 29 rows 18 cols 3 first ['Nội dung trong đồ án', 'Vị trí trong mã nguồn', 'Chương']
+TABLE 30 rows 9 cols 3 first ['Mục tiêu đề ra', 'Mục trong báo cáo', 'Căn cứ đánh giá']
+--- CAPTIONS ---
+291 Hình 1.1. Kiến trúc tổng thể hệ thống Anchor 5
+292 Hình 2.1. Kiểm soát rò rỉ dữ liệu và đối soát kết quả mô phỏng 12
+293 Hình 3.1. Sơ đồ use case của hệ thống Anchor 15
+294 Hình 3.2. Kiến trúc Lakehouse và cơ chế truy vết phiên bản dữ liệu 17
+295 Hình 3.3. Xử lý dữ liệu AAPL qua ba tầng Bronze, Silver và Gold 19
+296 Hình 3.4. Công bố và chấm điểm dự báo cho phiên kế tiếp 22
+297 Hình 3.5. Trình tự gọi công cụ so sánh mô hình trên AAPL 24
+298 Hình 4.1. Chọn mã ^IXIC và xem biểu đồ nến theo ngày 37
+299 Hình 4.2. Triển khai Anchor trên Windows và Docker trong WSL 39
+300 Hình 4.3. Quan hệ phụ thuộc giữa các tác vụ trong Airflow 40
+301 Hình 5.1. Sai số dự báo giá của ba mô hình trên tập kiểm tra AAPL 42
+302 Hình 5.2. Thời điểm ghi nhận tín hiệu và thực thi lệnh ở phiên kế tiếp 43
+303 Hình 5.3. Cửa sổ huấn luyện và kiểm tra trong kiểm định cuốn chiếu 45
+304 Hình 5.4. Quy trình trả lời câu hỏi và gọi công cụ của trợ lý AI 46
+305 Hình 6.1. Tỷ lệ dự báo đúng hướng trên AAPL so với mốc tham chiếu 50% 49
+306 Hình 6.2. Giá trị danh mục và mức sụt giảm trên AAPL với SMA 20/50, 06/10/2016–09/12/2026 51Hình 6.2. Giá trị danh mục và mức sụt giảm trên AAPL với SMA 20/50, 06/10/2016–18/12/2026 51
+307 Hình 6.3. Lợi nhuận tích lũy trên AAPL và trung vị lợi nhuận ngoài mẫu trên 102 mã 51
+308 Hình 6.4. Lợi nhuận, tỷ lệ mã có lãi và mức sụt giảm ngoài mẫu trên 102 mã 53
+309 Hình 6.5. Trung vị lợi nhuận ngoài mẫu của hai chiến lược và mua và giữ theo nhóm thị trường 54
+310 Hình 6.6. Phạm vi của bảy phép kiểm tra chất lượng dữ liệu 56
+313 Bảng 1.1. So sánh hệ thống tương tự và ưu nhược điểm 1
+314 Bảng 1.2. Danh mục công nghệ sử dụng trong hệ thống 4
+315 Bảng 3.1. Cấu trúc bảng dữ liệu người dùng trong cơ sở dữ liệu MySQL 17
+316 Bảng 3.2. Cấu trúc bảng dữ liệu lịch sử huấn luyện mô hình 18
+317 Bảng 3.3. Cấu trúc bảng dữ liệu kết quả kiểm định chiến lược 19
+318 Bảng 3.4. Đặc trưng đầu vào của các mô hình dự báo 20
+319 Bảng 3.5. Bốn chỉ số đánh giá kết quả dự báo 21
+320 Bảng 3.6. Công thức tính năm chỉ số đánh giá chiến lược 22
+321 Bảng 3.7. Danh mục 24 công cụ của trợ lý AI 23Bảng 3.7. Danh mục 26 công cụ của trợ lý AI 23
+322 Bảng 3.8. Các quyết định thiết kế trọng yếu và bằng chứng kèm theo 25
+323 Bảng 4.1. Các thành phần hạ tầng của hệ thống 27
+324 Bảng 4.2. Cấu trúc mã nguồn và trách nhiệm của từng gói 28
+325 Bảng 4.3. Bảy lớp kiểm tra của cổng chất lượng dữ liệu 31
+326 Bảng 4.4. Danh mục bảy trang của giao diện người dùng 36
+327 Bảng 4.5. Các biện pháp tối ưu hiệu năng và số đo kèm theo 37
+328 Bảng 4.6. Thời gian thực thi đo được của các tác vụ chính 38
+329 Bảng 5.1. Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL 42
+330 Bảng 5.2. Kết quả kiểm định walk-forward trên AAPL theo ba cấu hình cửa sổ 45
+331 Bảng 6.1. Số trường hợp và nội dung kiểm thử theo nhóm 47
+332 Bảng 6.2. Kết quả kiểm thử chiến lược giao cắt đường trung bình động trên AAPL 50
+333 Bảng 6.3. Kết quả kiểm định walk-forward đa mã trên 102 mã thuộc 14 nhóm thị trường 52
+334 Bảng 6.4. Giới hạn của phép đo đa mã và hướng mở rộng 54
+335 Bảng 6.5. Bảy lớp kiểm tra chất lượng và hành động tương ứng 55
+336 Bảng 6.6. Tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài 57
+337 Bảng 6.7. MAE của dự báo giá đóng cửa phiên kế tiếp năm 2026 (USD) 58
+400 Bảng 1.1. So sánh hệ thống tương tự và ưu nhược điểm
+421 Bảng 1.2. Danh mục công nghệ sử dụng trong hệ thống
+425 Hình 1.1. Kiến trúc tổng thể hệ thống Anchor
+497 Hình 2.1. Kiểm soát rò rỉ dữ liệu và đối soát kết quả mô phỏng
+529 Hình 3.1. Sơ đồ use case của hệ thống Anchor
+548 Hình 3.2. Kiến trúc Lakehouse và cơ chế truy vết phiên bản dữ liệu
+551 Bảng 3.1. Cấu trúc bảng dữ liệu người dùng trong cơ sở dữ liệu MySQL
+553 Bảng 3.2. Cấu trúc bảng dữ liệu lịch sử huấn luyện mô hình
+555 Bảng 3.3. Cấu trúc bảng dữ liệu kết quả kiểm định chiến lược
+559 Hình 3.3. Xử lý dữ liệu AAPL qua ba tầng Bronze, Silver và Gold
+563 Bảng 3.4. Đặc trưng đầu vào của các mô hình dự báo
+566 Bảng 3.5. Bốn chỉ số đánh giá kết quả dự báo
+572 Hình 3.4. Công bố và chấm điểm dự báo cho phiên kế tiếp
+579 Bảng 3.6. Công thức tính năm chỉ số đánh giá chiến lược
+584 Bảng 3.7 phân loại 26 công cụ theo năm nhóm chức năng. Mỗi công cụ có tên, tham số và kiểu kết quả xác định. Chẳng hạn, khi người dùng hỏi RSI, trợ lý cần xác định phiên giao dịch và gọi dịch vụ tính chỉ báo cho đúng mã cổ phiếu.
+585 Bảng 3.7. Danh mục 26 công cụ của trợ lý AI
+588 Hình 3.5. Trình tự gọi công cụ so sánh mô hình trên AAPL
+594 Bảng 3.8. Các quyết định thiết kế trọng yếu và bằng chứng kèm theo
+600 Bảng 4.1. Các thành phần hạ tầng của hệ thống
+603 Bảng 4.2. Cấu trúc mã nguồn và trách nhiệm của từng gói
+627 Bảng 4.3. Bảy lớp kiểm tra của cổng chất lượng dữ liệu
+677 Bảng 4.4. Danh mục bảy trang của giao diện người dùng
+680 Hình 4.1. Chọn mã ^IXIC và xem biểu đồ nến theo ngày
+687 Bảng 4.5. Các biện pháp tối ưu hiệu năng và số đo kèm theo
+689 Bảng 4.6. Thời gian thực thi đo được của các tác vụ chính
+696 Hình 4.2. Triển khai Anchor trên Windows và Docker trong WSL
+699 Hình 4.3. Quan hệ phụ thuộc giữa các tác vụ trong Airflow
+715 Bảng 5.1. Kết quả đánh giá ba mô hình trên tập kiểm tra của AAPL
+718 Hình 5.1. Sai số dự báo giá của ba mô hình trên tập kiểm tra AAPL
+723 Hình 5.2. Thời điểm ghi nhận tín hiệu và thực thi lệnh ở phiên kế tiếp
+749 Bảng 5.2. Kết quả kiểm định walk-forward trên AAPL theo ba cấu hình cửa sổ
+753 Hình 5.3. Cửa sổ huấn luyện và kiểm tra trong kiểm định cuốn chiếu
+759 Hình 5.4 minh họa hai đường xử lý. Với câu hỏi đã khớp quy tắc, máy chủ gọi trực tiếp dịch vụ nội bộ. Với câu hỏi khác, Gemini có thể đề xuất công cụ nếu đã được cấu hình. Máy chủ kiểm tra đề xuất trước khi thực thi và tạo câu trả lời từ kết quả thu được.
+761 Hình 5.4. Quy trình trả lời câu hỏi và gọi công cụ của trợ lý AI
+771 Bảng 6.1. Số trường hợp và nội dung kiểm thử theo nhóm
+786 Hình 6.1. Tỷ lệ dự báo đúng hướng trên AAPL so với mốc tham chiếu 50%
+793 Bảng 6.2. Kết quả kiểm thử chiến lược giao cắt đường trung bình động trên AAPL
+798 Hình 6.2. Giá trị danh mục và mức sụt giảm trên AAPL với SMA 20/50, 06/10/2016–18/12/2026
+803 Hình 6.3. Lợi nhuận tích lũy trên AAPL và trung vị lợi nhuận ngoài mẫu trên 102 mã
+811 Bảng 6.3. Kết quả kiểm định walk-forward đa mã trên 102 mã thuộc 14 nhóm thị trường
+820 Hình 6.4. Lợi nhuận, tỷ lệ mã có lãi và mức sụt giảm ngoài mẫu trên 102 mã
+825 Hình 6.5. Trung vị lợi nhuận ngoài mẫu của hai chiến lược và mua và giữ theo nhóm thị trường
+828 Bảng 6.4. Giới hạn của phép đo đa mã và hướng mở rộng
+831 Bảng 6.5. Bảy lớp kiểm tra chất lượng và hành động tương ứng
+834 Hình 6.6. Phạm vi của bảy phép kiểm tra chất lượng dữ liệu
+844 Bảng 6.6. Tổng hợp kết quả đánh giá theo từng mục tiêu của đề tài
+849 Bảng 6.7. MAE của dự báo giá đóng cửa phiên kế tiếp năm 2026 (USD)

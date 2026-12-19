@@ -5,6 +5,7 @@ import { currencyForSymbol } from "../utils/format.ts";
 export type Observation = {
   symbol: string;
   session: string;
+  gold_version?: string | null;
   market: string;
   sector: string | null;
   close?: number | null;

@@ -27,18 +27,22 @@ export default {
         "on-primary": "hsl(var(--on-primary))",
         negative: "hsl(var(--negative))",
         up: "hsl(var(--up))",
+        secondary: "hsl(var(--secondary))",
+        neutral: "hsl(var(--neutral))",
+        warning: "hsl(var(--warning))",
+        error: "hsl(var(--error))",
+        info: "hsl(var(--info))",
+        elevated: "hsl(var(--elevated))",
       },
       borderRadius: {
-        // ONE working radius. Every rounded thing on the page is 8px;
-        // `rounded-full` is the only exception (pills, dots, avatars).
         none: "0",
-        sm: "8px",
-        DEFAULT: "8px",
+        sm: "4px",
+        DEFAULT: "6px",
         md: "8px",
-        lg: "8px",
-        xl: "8px",
-        "2xl": "8px",
-        "3xl": "8px",
+        lg: "10px",
+        xl: "12px",
+        "2xl": "16px",
+        "3xl": "20px",
         full: "9999px",
       },
       fontFamily: {
@@ -48,33 +52,11 @@ export default {
         mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       fontSize: {
-        // FIVE sizes. Nothing else is allowed.
-        //
-        // WHY THESE NUMBERS AND NOT THE OLD ONES (đo ngày 20/11/2026)
-        // -------------------------------------------------------
-        // The old ramp was 40 / 24 / 16 / 14 / 12. On a 1440p laptop the
-        // `small` size (14px) carried almost every piece of text on the
-        // page, and the `label` size (12px) carried every caption — which
-        // is below the project's own readability floor. The complaint was
-        // "the text is small and hard to read", and that was true.
-        //
-        // The ramp is now 44 / 28 / 17 / 15 / 13:
-        //   - `small` (15px) is the new floor for readable text, so the
-        //     label size can be used for CAPTIONS only;
-        //   - `label` (13px) stays at caption weight, and its tracking is
-        //     unchanged, so uppercase labels still read as labels;
-        //   - `display` grew by 4px because the quote price is the single
-        //     biggest object on a quote page and it was losing to the
-        //     surrounding chrome.
-        //
-        // The document's own base size was ALSO wrong: `body` was set to
-        // `--fs-small`, so every element without an explicit size
-        // inherited 14px. It now inherits `--fs-body`.
-        display: ["36px", { lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }],
-        heading: ["22px", { lineHeight: "1.3", letterSpacing: "-0.01em", fontWeight: "600" }],
-        body: ["16px", { lineHeight: "1.55" }],
-        small: ["15px", { lineHeight: "1.5" }],
-        label: ["14px", { lineHeight: "1.4", letterSpacing: "0", fontWeight: "500" }],
+        display: ["var(--fs-display)", { lineHeight: "1.15", letterSpacing: "-0.02em", fontWeight: "600" }],
+        heading: ["var(--fs-heading)", { lineHeight: "1.3", letterSpacing: "-0.01em", fontWeight: "600" }],
+        body: ["var(--fs-body)", { lineHeight: "1.55" }],
+        small: ["var(--fs-small)", { lineHeight: "1.5" }],
+        label: ["var(--fs-label)", { lineHeight: "1.4", letterSpacing: "0", fontWeight: "500" }],
       },
       boxShadow: {
         // A deliberate elevation SCALE rather than one flat strategy.

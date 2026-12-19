@@ -9,7 +9,16 @@ import time
 from functools import lru_cache
 from typing import Any
 
-from app.agent import backtest_context, dialogue, intent, markets, orchestration, review, usage
+from app.agent import (
+    backtest_context,
+    dialogue,
+    guardrails,
+    intent,
+    markets,
+    orchestration,
+    review,
+    usage,
+)
 from app.agent.conversation import (
     capability_reply,
     conversational_reply,
@@ -172,6 +181,12 @@ class StockAnalysisAgent:
         unknown = _unknown_target(user_message)
         if unknown:
             return _ask_code(unknown["code"].upper().lstrip("$"))
+        # Không được dùng mã đang chọn khi câu hỏi có ý định tài chính nhưng
+        # chưa nêu mã. Guard này chạy trước Gemini và trước fallback cục bộ,
+        # nên hai luồng có cùng nguyên tắc và không thể trả số liệu cho nhầm mã.
+        missing_symbol = guardrails.clarification(user_message, memory, default_symbol)
+        if missing_symbol:
+            return _guard_clarification(missing_symbol)
         if memory and user_message != original_message:
             # fullmatch yêu cầu khớp toàn bộ chuỗi. switch nhận kết quả khớp hoặc None để nhánh sau kiểm
             # tra.
@@ -240,9 +255,12 @@ class StockAnalysisAgent:
         if simple and _is_valid_ticker(simple["code"].lstrip("$")):
             code = simple["code"].upper().lstrip("$")
             return {**self._local_reply(f"Giá {code}", code), "answer_source": "local"}
-        # Với câu hỏi xếp hạng chung, không để mô hình tự chọn vài mã rồi so chéo tiền tệ.
-        if re.fullmatch(r"(?:ma nao|co phieu nao) (?:co )?gia (?:dong cua )?cao nhat", fold_text(text).strip(" .?!")):
-            return {**_ranking_reply(fold_text(text)), "answer_source": "local"}
+        # Câu hỏi xếp hạng giá phải đi qua dữ liệu cục bộ trước Gemini.
+        # Nếu để Gemini tự chọn mã, câu "giá thấp nhất" dễ bị hiểu thành
+        # hỏi số lượng mã hoặc hỏi cổ phiếu đang được đầu tư nhiều nhất.
+        ranking = _ranking_reply(text)
+        if ranking:
+            return {**ranking, "answer_source": "local"}
         if (not has_time_reference(user_message) and not SIMULATION.search(text)
                 and not _has_project_intent(text) and self.llm.is_configured()):
             needs_evidence = _has_finance_intent(text) and any(
@@ -272,6 +290,11 @@ class StockAnalysisAgent:
     # Kết quả là từ điển với các khóa như assistant_message, tools, answer_source, planner.
     def _llm_reply(self, user_message: str, default_symbol: str | None, *,
                    memory=(), deep=False, on_evidence=None) -> dict[str, Any]:
+        # Hàm này đôi khi được gọi trực tiếp trong test hoặc từ service khác,
+        # vì vậy vẫn kiểm tra ô bắt buộc dù không đi qua reply().
+        missing_symbol = guardrails.clarification(user_message, memory, default_symbol)
+        if missing_symbol:
+            return _guard_clarification(missing_symbol)
         lookup_stored = deep or bool(re.search(r"(?<!\w)\^?[A-Z]{2,}(?:[.=\-][A-Z0-9]+)*(?!\w)", user_message))
         requested_symbol = _extract_symbol(without_time_reference(user_message), default_symbol,
                                            lookup_stored=lookup_stored)
@@ -589,11 +612,34 @@ _TAPE_RANK = ("AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "FPT", "V
 
 # Phạm vi là nhóm mã trên dải bảng giá của trang chủ.
 def _ranking_reply(text: str) -> dict[str, Any] | None:
-    """Answer 'which ticker is highest / most invested' without dumping the catalog."""
-    asks_which = any(w in text for w in ("mã nào", "ma nao", "cổ phiếu nào", "co phieu nao", "which stock", "highest"))
+    """Xếp hạng giá trên dải mã có dữ liệu, không suy diễn khuyến nghị mua bán."""
+    normalized = fold_text(text)
+    asks_which = any(w in normalized for w in (
+        "ma nao", "co phieu nao", "ma co gia", "co phieu co gia",
+        "which stock", "which ticker", "lowest", "highest"
+    ))
     if not asks_which:
         return None
-    if any(w in text for w in ("đầu tư", "dau tu", "nên mua", "nen mua", "hot", "best stock")):
+
+    # Các từ này chỉ có nghĩa xếp hạng giá khi câu hỏi cũng nói về mã,
+    # cổ phiếu, tiền hoặc vốn. Nhờ vậy "rủi ro thấp nhất" không bị đổi
+    # thành bảng giá thấp nhất.
+    low_price = any(w in normalized for w in (
+        "thap nhat", "re nhat", "gia thap", "thap tien", "it tien",
+        "von nho", "gia nho", "cheap", "lowest"
+    )) and any(w in normalized for w in (
+        "gia", "tien", "von", "re", "cheap", "price", "cost"
+    ))
+    high_price = any(w in normalized for w in (
+        "cao nhat", "dat nhat", "gia lon", "highest", "most expensive"
+    ))
+
+    # "đầu tư" chỉ là mục đích của người hỏi. Nếu đồng thời có ý giá thấp,
+    # phải trả bảng xếp hạng giá trước rồi mới giải thích rằng giá thấp không
+    # tự nó là khuyến nghị đầu tư.
+    if not low_price and not high_price and any(w in normalized for w in (
+        "dau tu", "nen mua", "hot", "best stock"
+    )):
         return {
             "assistant_message": (
                 "Không có dữ liệu 'đang đầu tư nhất'. Kho chỉ có giá và khối lượng phiên, "
@@ -605,7 +651,7 @@ def _ranking_reply(text: str) -> dict[str, Any] | None:
             "tool_count": 0,
             "suggested_questions": ["mã nào giá cao nhất", "giá AAPL hôm nay", "Hệ thống có bao nhiêu mã cổ phiếu?"],
         }
-    if any(w in text for w in ("cao nhất", "cao nhat", "highest", "đắt nhất", "dat nhat", "giá lớn")):
+    if low_price or high_price:
         # Tách theo cả đơn vị tiền và phiên để không so giá VND với USD,
         # hoặc lấy giá cũ của một mã để xếp hạng phiên mới.
         groups: dict[tuple[str, str], list[tuple[str, float]]] = {}
@@ -629,11 +675,19 @@ def _ranking_reply(text: str) -> dict[str, Any] | None:
         lines = [f"Đọc được giá của {count}/{len(_TAPE_RANK)} mã trên **dải bảng giá**. "
                  "Mình chỉ so giá đóng cửa cùng phiên và cùng đồng tiền."]
         for (unit, session), rows in sorted(groups.items()):
-            price = max(value for _, value in rows)
+            price = min(value for _, value in rows) if low_price else max(value for _, value in rows)
             leaders = ", ".join(code for code, value in rows if value == price)
-            label = f"cao nhất trong {len(rows)} mã" if len(rows) > 1 else "chỉ có một mã"
+            adjective = "thấp nhất" if low_price else "cao nhất"
+            label = f"{adjective} trong {len(rows)} mã" if len(rows) > 1 else "chỉ có một mã"
             lines.append(f"**{leaders}** · {backtest_context.money(price, unit)} · {session} ({label}).")
-        lines.append("Giá mỗi cổ phiếu chưa cho biết công ty nào có giá trị lớn hơn.")
+        if low_price:
+            lines.append(
+                "Giá thấp chỉ là giá của một cổ phiếu, chưa cho biết doanh nghiệp tốt hoặc phù hợp với bạn. "
+                "Mình không thể đưa khuyến nghị đầu tư cá nhân. Hãy chọn cùng một thị trường và kiểm tra "
+                "khối lượng, rủi ro và số tiền tối đa bạn chấp nhận mất."
+            )
+        else:
+            lines.append("Giá mỗi cổ phiếu chưa cho biết công ty nào có giá trị lớn hơn.")
         return {
             "assistant_message": "\n\n".join(lines),
             "tools": traces,
@@ -654,6 +708,19 @@ def _guide_reply(topic: str) -> dict[str, Any]:
 def _clarify(message: str, symbol: str) -> dict[str, Any]:
     return {"assistant_message": message, "tools": [], "tool_count": 0,
             "clarification": True, "suggested_questions": _greeting_suggestions(symbol)}
+
+
+# Đóng gói câu hỏi làm rõ từ guardrails mà không đưa mã đang chọn vào nội dung.
+def _guard_clarification(message: str) -> dict[str, Any]:
+    return {
+        "assistant_message": message,
+        "tools": [],
+        "tool_count": 0,
+        "clarification": True,
+        "pending": "symbol",
+        "answer_source": "local",
+        "suggested_questions": ["Giá AAPL", "Giá FPT", "RSI VCB"],
+    }
 
 
 # Xác thực mã theo danh sách cấu hình hoặc danh mục lưu trữ, không chỉ dựa vào hình dạng chuỗi.

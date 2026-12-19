@@ -1,4 +1,6 @@
 ﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { marketFilters, withMarketFilter } from "@/utils/marketFilters";
 import { useQuery } from "@tanstack/react-query";
 import {
   CartesianGrid,
@@ -9,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { axisNumber, axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
 import { PriceMovement } from "@/components/common/PriceMovement";
 import { Details } from "@/components/common/Details";
 import { Download, X } from "lucide-react";
@@ -40,7 +43,7 @@ import {
   formatVolume,
   isUsableNumber,
   rangeStartDate,
-  shortDate,
+  tradingDay,
 } from "@/utils/format";
 import { resampleSolidBars, barPeriodLabel, type BarInterval, type SolidBar } from "@/utils/resample";
 import { cn } from "@/lib/utils";
@@ -63,19 +66,11 @@ const WINDOW_DAYS: Record<Exclude<TimeRange, "ALL">, number> = {
 
 const COMPARE_COLORS = [
   "hsl(var(--primary))",
-  "hsl(var(--up))",
+  "hsl(var(--chart-violet))",
   "hsl(var(--muted))",
   "hsl(var(--ink))",
-  "hsl(var(--hairline))",
+  "hsl(var(--chart-amber))",
 ];
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 6,
-  fontSize: 13,
-  fontFamily: '"IBM Plex Mono", monospace',
-} as React.CSSProperties;
 
 /**
  * MARKET DATA — the lakehouse exploration workbench.
@@ -122,22 +117,21 @@ const tooltipStyle = {
 // Trang xem lịch sử giá cho mã đang chọn và khoảng thời gian người dùng yêu cầu.
 export function MarketDataPage() {
   // Lấy mã đang chọn, chu kỳ dữ liệu và ngôn ngữ hiển thị.
-  const { symbol: activeSymbol, interval } = useMarket();
+  const { symbol: activeSymbol, interval, isAvailable, isUnpublished, loading, unavailable } = useMarket();
   const { locale } = useI18n();
 
-  // The window for the charts and the table.
-  // Lưu lựa chọn cho biểu đồ, danh sách so sánh và bảng phiên.
-  const [range, setRange] = useState<TimeRange>("1Y");
-  // The granularity of the drawn bars.
-  // useState trả về một cặp. barInterval là giá trị của lần hiển thị hiện tại, setBarInterval yêu cầu
-  // React cập nhật giá trị và vẽ lại giao diện.
-  const [barInterval, setBarInterval] = useState<BarInterval>("1d");
+  const [params, setParams] = useSearchParams();
+  const { range, barInterval } = marketFilters(params);
+  function setFilter(key: "range" | "bar", value: string) {
+    setParams(withMarketFilter(params, key, value), { replace: true });
+  }
   // Line or candles.
   const [view, setView] = useState<ChartView>("line");
   // The tickers being compared on the common-scale chart.
-  const [compareSymbols, setCompareSymbols] = useState<string[]>([
+  const [requestedSymbols, setCompareSymbols] = useState<string[]>([
     "AAPL", "MSFT", "FPT",
   ]);
+  const compareSymbols = requestedSymbols.filter(isAvailable);
   const [compareInput, setCompareInput] = useState("");
   // The session table's sort order. Newest session first is the default,
   // because that is what a reader opening an archive wants to see.
@@ -237,7 +231,7 @@ export function MarketDataPage() {
         sortValue: (row) => Date.parse(row.timestamp),
         render: (row) => (
           <span className="font-mono whitespace-nowrap text-muted">
-            {shortDate(row.timestamp)}
+            {tradingDay(row.timestamp)}
           </span>
         ),
       },
@@ -256,7 +250,7 @@ export function MarketDataPage() {
         align: "right",
         sortValue: (row) => (isUsableNumber(row.high) ? row.high : null),
         render: (row) => (
-          <span className="font-mono tabular-nums text-up">{formatNumber(row.high)}</span>
+          <span className="font-mono tabular-nums">{formatNumber(row.high)}</span>
         ),
       },
       {
@@ -265,7 +259,7 @@ export function MarketDataPage() {
         align: "right",
         sortValue: (row) => (isUsableNumber(row.low) ? row.low : null),
         render: (row) => (
-          <span className="font-mono tabular-nums text-negative">{formatNumber(row.low)}</span>
+          <span className="font-mono tabular-nums">{formatNumber(row.low)}</span>
         ),
       },
       {
@@ -320,7 +314,6 @@ export function MarketDataPage() {
   }, [windowedRows, barInterval]);
 
   // Ghép ngày giao dịch của các mã lên một trục thời gian chung.
-  // Khi một mã nghỉ giao dịch, đường so sánh giữ mức giá gần nhất của mã đó.
   const compareChart = useMemo(() => {
     const series = compareQuery.data?.series ?? [];
     if (!series.length) return [];
@@ -331,20 +324,14 @@ export function MarketDataPage() {
     }
     const axis = Array.from(days).sort();
 
-    // Walk each series once, carrying the last observed value forward.
-    const carried = series.map((s) => {
-      const byDay = new Map<string, number>();
-      for (const p of s.points) byDay.set(p.timestamp.slice(0, 10), p.rebased);
-      return { symbol: s.symbol, byDay, last: s.points[0]?.rebased ?? 100 };
-    });
-
-    return axis.map((day) => {
-      const row: Record<string, number | string> = { day };
-      for (const s of carried) {
-        const value = s.byDay.get(day);
-        if (value !== undefined) s.last = value;
-        row[s.symbol] = s.last;
-      }
+    // Keep unobserved trading dates empty, including before the first quote.
+    const observations = series.map(s => ({
+      symbol: s.symbol,
+      byDay: new Map(s.points.map(p => [p.timestamp.slice(0, 10), p.rebased])),
+    }));
+    return axis.map(day => {
+      const row: Record<string, number | string | null> = { day };
+      for (const s of observations) row[s.symbol] = s.byDay.get(day) ?? null;
       return row;
     });
   }, [compareQuery.data]);
@@ -403,11 +390,16 @@ export function MarketDataPage() {
   };
 
   // Thêm mã nhập vào danh sách so sánh sau khi chuẩn hóa.
+  const candidate = compareInput.trim().toUpperCase();
+  const compareIssue = !candidate || isAvailable(candidate) ? "" : loading ? "…"
+    : unavailable ? (locale === "vi" ? "Chưa tải được danh sách mã." : "Symbol list unavailable.")
+    : isUnpublished(candidate) ? (locale === "vi" ? "Mã này chưa được công bố." : "Unpublished symbol.")
+    : (locale === "vi" ? "Nhập mã có trong danh mục." : "Enter a listed symbol.");
   const addCompare = () => {
     const symbol = compareInput.trim().toUpperCase();
-    if (!symbol) return;
+    if (!isAvailable(symbol) || compareSymbols.length >= 5) return;
     setCompareSymbols((current) =>
-      current.includes(symbol) ? current : [...current, symbol].slice(0, 5),
+      current.includes(symbol) ? current : [...current.filter(isAvailable), symbol].slice(0, 5),
     );
     setCompareInput("");
   };
@@ -481,12 +473,10 @@ export function MarketDataPage() {
             <span className="rounded border border-hairline bg-surface-2 px-2 py-1 font-mono text-small font-semibold text-ink">
               {activeSymbol}
             </span>
-            <a href={csvUrl(activeSymbol, interval)}>
-              <Button variant="outline" size="sm">
+            <a className="btn btn-outline btn-sm" href={csvUrl(activeSymbol, interval)}>
                 <Download size={13} />
                 {t("market.csv", locale)}
-              </Button>
-            </a>
+              </a>
           </>
         }
       />
@@ -507,13 +497,13 @@ export function MarketDataPage() {
         of the data section so the chart below always shows what the
         controls say it shows.
       */}
-      <section>
-        <div className="mb-4"><PriceMovement points={windowedRows} /></div>
+      <section className="panel p-3 sm:p-5">
+        <div className="mb-1"><PriceMovement points={windowedRows} /></div>
         <ChartTimeControls
           barInterval={barInterval}
-          onBarIntervalChange={setBarInterval}
+          onBarIntervalChange={(value) => setFilter("bar", value)}
           range={range}
-          onRangeChange={setRange}
+          onRangeChange={(value) => setFilter("range", value)}
           dailyPoints={windowedRows}
           barCount={chartBars.length}
         >
@@ -540,8 +530,8 @@ export function MarketDataPage() {
         </div>
       </section>
 
-      <div>
-      <Details title={t("dashboard.volume_title", locale)}>
+      <div className="panel px-3 sm:px-5">
+      <Details defaultOpen title={t("dashboard.volume_title", locale)}>
         <div className="h-48 pt-4">
           <VolumeChart data={chartBars} barInterval={barInterval} />
         </div>
@@ -573,7 +563,7 @@ export function MarketDataPage() {
                 stats={statRows}
               />
               <p className="mt-3 font-mono text-label uppercase text-muted">
-                {shortDate(stats.window_start)} → {shortDate(stats.window_end)}
+                {tradingDay(stats.window_start)} → {tradingDay(stats.window_end)}
                 {" · "}
                 {stats.currency}
               </p>
@@ -609,7 +599,7 @@ export function MarketDataPage() {
                 <X size={11} className="text-muted" />
               </button>
             ))}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={compareInput}
                 onChange={(e) => setCompareInput(e.target.value)}
@@ -623,39 +613,39 @@ export function MarketDataPage() {
                 className="h-8 w-28 font-mono text-label"
                 aria-label={t("market.compare_add", locale)}
               />
-              <Button variant="outline" size="sm" onClick={addCompare}>
+              <Button variant="outline" size="sm" disabled={!candidate || !!compareIssue || compareSymbols.length >= 5} onClick={addCompare}>
                 {t("market.compare_add_short", locale)}
               </Button>
+              {compareIssue && <span role="status" className="text-small text-muted">{compareIssue}</span>}
             </div>
           </div>
 
           <div className="mt-4 h-72">
             {compareQuery.isLoading ? (
               <Loading variant="skeleton" />
+            ) : compareQuery.isError ? (
+              <ErrorState message={errorMessage(compareQuery.error, t("market.compare_empty", locale))} />
             ) : compareChart.length ? (
               <ResponsiveContainer>
                 <LineChart data={compareChart} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
                   <XAxis
                     dataKey="day"
-                    tickFormatter={(v: string) => v.slice(5)}
-                    minTickGap={32}
-                    stroke="hsl(var(--muted))"
-                    fontSize={13}
+                    tickFormatter={tradingDay}
+                    minTickGap={20}
+                    {...axisStyle}
                   />
                   <YAxis
-                    stroke="hsl(var(--muted))"
-                    fontSize={13}
-                    fontFamily='"IBM Plex Mono", monospace'
+                    {...axisStyle}
                     domain={["auto", "auto"]}
                     width={56}
-                    tickFormatter={(v: number) => v.toFixed(0)}
+                    tickFormatter={axisNumber}
                   />
                   <Tooltip
                     contentStyle={tooltipStyle}
                     labelStyle={{ color: "hsl(var(--muted))", fontSize: 12 }}
                     formatter={(v: number, name: string) => [
-                      `${v.toFixed(1)} (${(((v - 100) / 100) * 100).toFixed(2)}%)`,
+                      `${v.toFixed(1)} (${formatSignedPercent((v - 100) / 100)})`,
                       name,
                     ]}
                   />
@@ -667,7 +657,6 @@ export function MarketDataPage() {
                       stroke={COMPARE_COLORS[index % COMPARE_COLORS.length]}
                       strokeWidth={symbol === activeSymbol ? 2 : 1.25}
                       dot={false}
-                      connectNulls
                       isAnimationActive={false}
                     />
                   ))}
@@ -681,7 +670,7 @@ export function MarketDataPage() {
           {/* The ranked returns: a comparison chart without the numbers
               next to it is only half the answer. */}
           {compareQuery.data?.series?.length ? (
-            <table className="table mt-4">
+            <div className="overflow-x-auto"><table className="table financial-table pinned mt-4">
               <thead>
                 <tr>
                   <th>{t("market.compare_col_symbol", locale)}</th>
@@ -693,12 +682,12 @@ export function MarketDataPage() {
                 {compareQuery.data.series.map((series) => (
                   <tr key={series.symbol}>
                     <td className="font-mono font-semibold text-ink">{series.symbol}</td>
-                    <td className="font-mono tabular-nums text-muted">
+                    <td className="text-right tabular-nums text-muted">
                       {formatPrice(series.base_close, series.currency)}
                     </td>
                     <td
                       className={cn(
-                        "font-mono font-semibold tabular-nums",
+                        "text-right font-semibold tabular-nums",
                         changeClass(series.return_pct / 100),
                       )}
                     >
@@ -708,7 +697,7 @@ export function MarketDataPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           ) : null}
         </section>
       </Details>
@@ -719,7 +708,7 @@ export function MarketDataPage() {
         the page's reason to exist: the dashboard shows a summary of the
         latest session, this shows the archive.
       */}
-      <Details title={t("market.table_title", locale)}>
+      <Details defaultOpen title={t("market.table_title", locale)}>
         <div className="section-head">
           <div>
             <p className="section-sub">
@@ -727,7 +716,7 @@ export function MarketDataPage() {
             </p>
           </div>
           <span className="font-mono text-label uppercase text-muted">
-            {activeSymbol} · {interval}
+            {activeSymbol} · {interval}{currency && " · " + currency}
           </span>
         </div>
         <div className="mt-4">
@@ -799,18 +788,15 @@ function PriceLine({
           <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
           <XAxis
             dataKey="timestamp"
-            tickFormatter={(v: string) => v.slice(5)}
-            minTickGap={32}
-            stroke="hsl(var(--muted))"
-            fontSize={13}
+            tickFormatter={tradingDay}
+            minTickGap={20}
+            {...axisStyle}
           />
           <YAxis
-            stroke="hsl(var(--muted))"
-            fontSize={13}
-            fontFamily='"IBM Plex Mono", monospace'
+            {...axisStyle}
             domain={["auto", "auto"]}
             width={64}
-            tickFormatter={(v: number) => v.toFixed(0)}
+            tickFormatter={axisNumber}
           />
           <Tooltip
             contentStyle={tooltipStyle}
@@ -826,7 +812,7 @@ function PriceLine({
             dataKey="price"
             stroke="hsl(var(--primary))"
             strokeWidth={1.75}
-            dot={false}
+            dot={data.length === 1}
             activeDot={{ r: 3, fill: "hsl(var(--primary))" }}
             isAnimationActive={false}
           />

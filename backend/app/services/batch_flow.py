@@ -234,8 +234,10 @@ class Batch:
             since = pd.Timestamp(info["from"]).date() if previous and info.get("from") else None
             result = transform_to_silver(symbol, changed_since=since)
             quality = result["quality"]
-            if quality["quality_status"] == "failed":
-                raise ValueError("Invalid Silver")
+            if quality["quality_status"] != "passed":
+                raise ValueError(
+                    f"Silver quality gate rejected {symbol}: {quality.get('quality_status')}"
+                )
             return {
                 **info,
                 "silver_at": datetime.now(UTC).isoformat(),
@@ -423,9 +425,12 @@ class Batch:
             if inputs.get("reason") == "provider returned empty frame":
                 issues.append("empty_response")
             if symbol in gate["unchecked"]:
-                warnings.append("provider_unavailable")
+                issues.append("provider_unavailable")
             if inputs.get("invalid"):
-                warnings.append("rejected_silver_rows")
+                # A symbol with quarantined OHLCV rows has incomplete history.
+                # Keep Bronze and the quarantine evidence, but do not publish
+                # a candidate snapshot for that symbol.
+                issues.append("rejected_silver_rows")
             details = {
                 **output,
                 "issues": issues,
@@ -437,6 +442,7 @@ class Batch:
                 "ingest": inputs or output.get("ingest", {}),
                 "repaired": repair["repaired"].get(symbol, []),
                 "missing": repair["unresolved"].get(symbol, []),
+                "no_trade": repair.get("no_trade", {}).get(symbol, []),
             }
             decision = "FAIL" if issues else ("WARNING" if warnings else "PASS")
             members.append(
@@ -459,6 +465,7 @@ class Batch:
             "approved": sum(r["decision"] != "FAIL" for r in members),
             "repaired": sum(map(len, repair["repaired"].values())),
             "missing": repair["missing"],
+            "no_trade": sum(map(len, repair.get("no_trade", {}).values())),
             "unconfirmed_dates": repair["unconfirmed_market_dates"],
         }
         status = catalog.publish(self.engine, self.key, members, summary)

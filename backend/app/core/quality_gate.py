@@ -1257,6 +1257,11 @@ def check_against_provider(
     exact = 0
     tolerant = 0
     stale = 0
+    from math import isfinite
+
+    from app.core.constants import currency_for_symbol
+
+    mismatch_samples = []
     mismatch_sessions = 0
     mismatches: list[str] = []
     errors: list[str] = []
@@ -1267,7 +1272,7 @@ def check_against_provider(
         storage = get_storage_backend()
 
     # Trả về 2 giá trị theo thứ tự symbol, tally.
-    def _one(symbol: str) -> tuple[str, dict[str, int]]:
+    def _one(symbol: str):
         """Compare every shared session of one symbol, and tally the verdicts."""
         # Thống kê kết quả cho từng mã trước khi gộp vào báo cáo chung.
         tally = {"EXACT": 0, "TOLERANT": 0, "STALE": 0, "MISMATCH": 0}
@@ -1318,10 +1323,13 @@ def check_against_provider(
         sessions = sorted(set(stored) & set(live.index))[-window:]
         if not sessions:
             return symbol, {"ERROR": 1}
+        examples = []
         for day in sessions:
             stored_bar = stored[day]
             stored_close = stored_bar["close"]
             provider_close = float(live.loc[day, "_close"])
+            if not all(isfinite(value) and value > 0 for value in (stored_close, provider_close)):
+                return symbol, {"ERROR": 1}
             diff = abs(stored_close - provider_close)
             # Phân loại lần lượt giá khớp tuyệt đối và giá khớp trong dung sai.
             if diff == 0.0:
@@ -1349,7 +1357,11 @@ def check_against_provider(
             # Another day's price or a small difference alone cannot prove a
             # restatement. Preserve the discrepancy for investigation.
             tally["MISMATCH"] += 1
-        return symbol, tally
+            examples.append({
+                "symbol": symbol, "session": day, "currency": currency_for_symbol(symbol),
+                "silver_close": float(stored_close), "provider_close": provider_close,
+            })
+        return symbol, {**tally, "examples": examples}
 
     # Gọi nhà cung cấp song song tối đa tám luồng và tổng hợp kết quả từng mã.
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -1367,6 +1379,7 @@ def check_against_provider(
             stale += tally.get("STALE", 0)
             if tally.get("MISMATCH", 0):
                 mismatches.append(symbol)
+                mismatch_samples.extend(tally["examples"])
                 mismatch_sessions += tally["MISMATCH"]
 
     # All three top-level counts use symbols. Session counts are separate.
@@ -1378,6 +1391,7 @@ def check_against_provider(
         "provider": provider_name,
         "mismatch_sessions": mismatch_sessions,
         "mismatched_symbols": sorted(mismatches),
+        "mismatch_samples": sorted(mismatch_samples, key=lambda r: (r["session"], r["symbol"]), reverse=True)[:50],
         "exact_sessions": exact,
         "tolerant_sessions": tolerant,
         "stale_sessions": stale,

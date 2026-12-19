@@ -41,11 +41,10 @@ class ForecastingService:
             extra = {k: v for k, v in extra.items() if v is not None}
         # ARIMA sử dụng bộ ba bậc tự hồi quy, sai phân và trung bình trượt.
         if payload.get("model_name") == "arima":
-            # Toán tử or chọn giá trị dự phòng khi tham số thiếu hoặc có giá trị sai theo ngữ cảnh Boolean.
-            extra["order"] = (
-                payload.get("arima_p") or 5,
-                payload.get("arima_d") or 1,
-                payload.get("arima_q") or 0,
+            # Zero is a valid order; only missing/None values use defaults.
+            extra["order"] = tuple(
+                default if payload.get(key) is None else payload[key]
+                for key, default in (("arima_p", 5), ("arima_d", 1), ("arima_q", 0))
             )
         # Huấn luyện theo mã chứng khoán, tên mô hình và số phiên dự báo; mặc định một phiên.
         result = train_model(

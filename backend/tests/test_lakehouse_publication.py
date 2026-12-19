@@ -37,7 +37,27 @@ def rebuild(storage, symbol, changed_since=None):
     return gold.write(gold.transform(silver.read(symbol)), changed_since)["data_version"]
 
 
-# Bài kiểm thử yêu cầu gold.timestamp.max() bằng today - pd.Timedelta(days=1).
+def test_publication_checks_receipts_before_resolving_duplicate_session_stamps():
+    cutoff = pd.Timestamp("2026-12-18T08:38Z")
+    gold = make_ohlcv(3).assign(
+        symbol="SAP.DE", source="yahoo_http", ingestion_time=cutoff,
+        timestamp=pd.to_datetime(["2026-12-15T08:00Z", "2026-12-16T08:00Z", "2026-12-17T23:00Z"]),
+    )
+    gold.attrs["data_version"] = "published"
+    early = gold.tail(1).assign(timestamp=pd.Timestamp("2026-12-17T08:00Z"),
+                                ingestion_time=pd.Timestamp("2026-12-17T09:00Z"))
+    bronze = pd.concat([gold, early], ignore_index=True)
+    storage = Mock()
+    storage.read_prefix_window.side_effect = lambda layer, *a, **kw: bronze if layer == "bronze" else gold
+    validate_publication_input("SAP.DE", gold, storage, cutoff=cutoff)
+    bronze.loc[2, "volume"] += 1
+    with pytest.raises(DataValidationError, match="volume differs"):
+        validate_publication_input("SAP.DE", gold, storage, cutoff=cutoff)
+    bronze.loc[2, "ingestion_time"] = cutoff + pd.Timedelta(seconds=1)
+    with pytest.raises(DataValidationError, match="session coverage differs"):
+        validate_publication_input("SAP.DE", gold, storage, cutoff=cutoff)
+
+
 def test_crypto_gold_only_publishes_settled_sessions(storage):
     today = pd.Timestamp.now(tz="UTC").normalize()
     bars = make_ohlcv(80)

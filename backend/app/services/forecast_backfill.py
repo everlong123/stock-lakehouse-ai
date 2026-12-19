@@ -46,6 +46,7 @@ nothing.
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -148,8 +149,8 @@ def backfill_symbol(
             if target is None or actual is None or predicted is None:
                 continue
 
-            # Giá tham chiếu là giá thực tế của điểm liền trước, nếu có.
-            reference = _previous_close(points, point.get("timestamp"))
+            # The replay may omit sessions; only its explicit prior close is valid.
+            reference = _reference_close(point.get("reference_close"))
             # Tỷ suất dự báo chia cho giá tham chiếu; horizon 1 biểu thị một phiên.
             payload = {
                 "symbol": symbol,
@@ -271,27 +272,12 @@ def _session_date(timestamp: Any, symbol: str | None = None) -> Any:
         return None
 
 
-# Vòng for lấy lần lượt từng phần tử trong enumerate(points) và gán vào (position, point) để xử lý.
-def _previous_close(points: list[dict[str, Any]], timestamp: Any) -> float | None:
-    """The close of the session BEFORE the one being scored.
-
-    The direction of a move is measured from the previous close, not from
-    the close of the session being predicted - the same convention the
-    evaluator uses.
-    """
-    # Tìm lần xuất hiện đầu tiên; điểm đầu không có điểm liền trước.
-    index = None
-    for position, point in enumerate(points):
-        if point.get("timestamp") == timestamp:
-            index = position
-            break
-    if index is None or index == 0:
-        return None
-    # Giá tham chiếu lấy từ giá thực tế của phần tử liền trước trong danh sách.
-    previous = points[index - 1].get("actual")
-    if previous is None:
+def _reference_close(value: Any) -> float | None:
+    """Accept only an explicit, finite positive prior-session close."""
+    if isinstance(value, bool):
         return None
     try:
-        return float(previous)
-    except (TypeError, ValueError):
+        reference = float(value)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return reference if math.isfinite(reference) and reference > 0 else None

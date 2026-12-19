@@ -12,7 +12,9 @@ from __future__ import annotations
 import threading
 import time
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from math import isfinite
 
 import pandas as pd
 
@@ -101,7 +103,11 @@ def _cache_get(symbol: str) -> tuple[pd.DataFrame, str] | None:
         if time.monotonic() - stored_at > CACHE_TTL_SECONDS:
             del _cache_store[symbol]
             return None
-        return frame, layer
+    # A writer in a different process can replace the pointer within the TTL.
+    version = frame.attrs.get("data_version")
+    if layer != "gold" or not version or GoldLayer()._published(symbol).get("version") != version:
+        return None
+    return frame, layer
 
 
 # Lưu bảng theo mã; khi đầy, loại mục có thời điểm lưu sớm nhất.
@@ -119,7 +125,7 @@ def _cache_put(symbol: str, frame: pd.DataFrame, layer: str) -> None:
 def _load_symbol_frame_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
     gold = GoldLayer()
     frame = gold.read(symbol)
-    if getattr(gold, "snapshot", None):
+    if getattr(gold, "snapshot", None) or frame.attrs.get("data_version"):
         return _canonicalize_read_frame(frame), "gold"
     source_layer = "gold"
     if frame.empty:
@@ -151,6 +157,7 @@ def _canonicalize_read_frame(frame: pd.DataFrame) -> pd.DataFrame:
         return frame
     try:
         canonical, _report = canonicalize_daily_sessions(frame)
+        canonical.attrs.update(frame.attrs)
     # Nếu chuẩn hóa lỗi, ghi cảnh báo và giữ dữ liệu gốc thay vì chặn đọc.
     except Exception:  # noqa: BLE001 - never fail a read over a cosmetic issue
         logger.warning("Read-path canonicalisation failed; serving raw rows", exc_info=True)
@@ -202,7 +209,7 @@ def _load_symbol_latest_uncached(symbol: str) -> tuple[pd.DataFrame, str]:
         (BronzeLayer(), "bronze"),
     ):
         frame = layer.read_newest(symbol)
-        if not frame.empty or getattr(layer, "snapshot", None):
+        if not frame.empty or getattr(layer, "snapshot", None) or frame.attrs.get("data_version"):
             return _canonicalize_read_frame(frame), source_layer
     return pd.DataFrame(), "gold"
 
@@ -219,7 +226,8 @@ def _load_symbol_frame(symbol: str) -> tuple[pd.DataFrame, str]:
     if cached is not None:
         return cached
     frame, source_layer = _load_symbol_frame_uncached(symbol)
-    _cache_put(symbol, frame, source_layer)
+    if frame.attrs.get("data_version") and not frame.attrs.get("snapshot_id"):
+        _cache_put(symbol, frame, source_layer)
     return frame, source_layer
 
 
@@ -245,6 +253,8 @@ def _load_symbol_frame_window(
     round-trip. The windowed read is used only when the full frame has
     to be fetched anyway.
     """
+    if since is None and until is None:
+        return _load_symbol_frame(symbol)
     cached = _cache_get(symbol)
     if cached is not None:
         frame, source_layer = cached
@@ -257,8 +267,12 @@ def _load_symbol_frame_window(
     )
     for layer, source_layer in layers:
         frame = layer.read_window(symbol, since=since, until=until)
-        if not frame.empty or getattr(layer, "snapshot", None):
+        if not frame.empty or getattr(layer, "snapshot", None) or frame.attrs.get("data_version"):
             return _canonicalize_read_frame(frame), source_layer
+        # Legacy unversioned partitions may exist wholly outside this window.
+        # In that case an empty range must not expose a newer, lower layer.
+        if source_layer != "bronze" and not layer.read_newest(symbol).empty:
+            return frame, source_layer
     return pd.DataFrame(), "gold"
 
 
@@ -298,7 +312,63 @@ def invalidate_symbol_cache(symbol: str) -> None:
     frame_cache.invalidate_cached("bronze", symbol)
 
 
-# Cung cấp lịch sử giá, thông tin phiên mới nhất và dữ liệu dạng bản ghi.
+# Đếm phiên đã qua hạn nhận dữ liệu theo giờ sàn.
+def quote_freshness(symbol: str, frame: pd.DataFrame, now: pd.Timestamp | None = None) -> dict:
+    """Count sessions past the venue's closing-data cutoff, excluding today's open bar."""
+    from app.forecasting import sessions
+    from app.lakehouse.market_hours import market_for_symbol, session_bounds, venue_timezone
+
+    now = pd.Timestamp.now(tz="UTC") if now is None else now
+    today = now.tz_convert(venue_timezone(symbol)).date()
+    last = session_day_of(frame.iloc[-1]["timestamp"], symbol)
+    age = max(0, (today - last).days) if last else None
+    status, missing = "unknown", None
+    venue = market_for_symbol(symbol)
+    if last is not None and session_bounds(symbol, last) and last <= today:
+        # The quote path often only has one partition. One or two observations
+        # cannot establish the market weekdays or its recurring holidays.
+        days = pd.date_range(last + timedelta(days=1), today).date
+        if venue == "US":
+            holidays = _us_closures(last.year, today.year) if age else set()
+            candidates = (day for day in days if day.weekday() < 5 and day not in holidays)
+        elif venue == "CRYPTO":
+            candidates = iter(days)
+        else:
+            calendar = sessions.build_calendar(frame)
+            candidates = (day for day in days if
+                          (calendar.is_session(day) if len(calendar.weekdays) >= 5 else day.weekday() < 5))
+        missing = sum(session_bounds(symbol, day)[1] <= now for day in candidates)
+        status = "stale" if missing else "recent"
+    return {
+        "latest_session": last.isoformat() if last else None,
+        "age_calendar_days": age,
+        "data_status": status,
+        "missing_sessions": int(missing) if missing is not None else None,
+        "as_of": now.isoformat(),
+    }
+
+
+@lru_cache(maxsize=32)
+def _us_closures(first_year: int, last_year: int) -> frozenset[date]:
+    """Regular NYSE holidays. A Saturday New Year does not close the prior Friday."""
+    from pandas.tseries.holiday import (
+        AbstractHolidayCalendar, GoodFriday, Holiday, USLaborDay, USMartinLutherKingJr,
+        USMemorialDay, USPresidentsDay, USThanksgivingDay, nearest_workday, sunday_to_monday,
+    )
+
+    rules = [
+        Holiday("New Year", month=1, day=1, observance=sunday_to_monday),
+        USMartinLutherKingJr, USPresidentsDay, GoodFriday, USMemorialDay,
+        Holiday("Juneteenth", month=6, day=19, start_date="2022-01-01", observance=nearest_workday),
+        Holiday("Independence Day", month=7, day=4, observance=nearest_workday),
+        USLaborDay, USThanksgivingDay,
+        Holiday("Christmas", month=12, day=25, observance=nearest_workday),
+    ]
+    return frozenset(AbstractHolidayCalendar(rules=rules).holidays(
+        start=f"{first_year}-01-01", end=f"{last_year}-12-31"
+    ).date)
+
+
 class MarketService:
     """Read OHLCV from the lakehouse, preferring Gold then Silver then Bronze."""
 
@@ -422,16 +492,13 @@ class MarketService:
         The endpoint now loads the frame once and derives both the history
         and the latest bar from it.
         """
-        # Lấy dòng cuối và giá đóng cửa dòng trước; một dòng thì dùng chính giá đó.
+        # Chỉ có một dòng thì thiếu giá tham chiếu để tính biến động.
         last = frame.iloc[-1]
-        # Python xét len(frame) > 1 rồi chỉ tính nhánh được chọn để gán cho prev_close.
-        prev_close = float(frame.iloc[-2]["close"]) if len(frame) > 1 else float(last["close"])
-        # Mức thay đổi là tỷ lệ thập phân; giá trước bằng 0 cho kết quả 0.
-        change_pct = (float(last["close"]) - prev_close) / prev_close if prev_close else 0.0
-        # Xác định ngày phiên theo thị trường, rồi tính độ cũ theo ngày lịch UTC.
-        latest_day = session_day_of(last["timestamp"], symbol)
-        # Python xét latest_day rồi chỉ tính nhánh được chọn để gán cho age.
-        age = max(0, (pd.Timestamp.now(tz="UTC").date() - latest_day).days) if latest_day else None
+        previous = frame.iloc[-2]["close"] if len(frame) > 1 else None
+        prev_close = float(previous) if pd.notna(previous) else None
+        change_pct = None
+        if prev_close is not None and isfinite(prev_close) and prev_close > 0:
+            change_pct = (float(last["close"]) - prev_close) / prev_close
         # Chuyển giá và khối lượng sang số thực để tạo bản tóm tắt phiên.
         return {
             "symbol": symbol.upper(),
@@ -453,10 +520,7 @@ class MarketService:
             # quote from an invented one.
             "source": last.get("source"),
             "interval": interval,
-            "latest_session": latest_day.isoformat() if latest_day else None,
-            "age_calendar_days": age,
-            # Quá 10 ngày lịch được đánh dấu cũ; thiếu ngày phiên vẫn là recent.
-            "data_status": "stale" if age is not None and age > 10 else "recent",
+            **quote_freshness(symbol, frame),
             # The unit of the price. Prices here are unitless, and VCB's
             # 53,500 and AAPL's 330 are both "close" - without this the
             # consumer labels every symbol as if it traded in dong.

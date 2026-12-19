@@ -30,7 +30,10 @@ export interface OHLCVPoint {
 export interface LatestQuote {
   latest_session?: string | null;
   age_calendar_days?: number | null;
-  data_status?: "stale" | "recent";
+  data_status?: "stale" | "recent" | "unknown";
+  data_version?: string | null;
+  missing_sessions?: number | null;
+  as_of?: string;
   symbol: string;
   timestamp: string;
   open: number | null;

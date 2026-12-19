@@ -276,7 +276,7 @@ def forecast_ahead(
     # history. Nothing is hard-coded, so it works for a US, a
     # Vietnamese, a Hong Kong or a Korean listing alike.
     future_sessions = sessions.future_session_timestamps(
-        frame, current_ts, horizon, floor=calendar_floor
+        frame, current_ts, horizon, floor=calendar_floor or current_ts.date()
     )
     if len(future_sessions) < horizon:
         logger.warning(

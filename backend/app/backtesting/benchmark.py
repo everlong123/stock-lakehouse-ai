@@ -72,8 +72,14 @@ def run_buy_and_hold(
     initial_capital: float = 10_000.0,
     transaction_fee: float = 0.001,
     slippage: float = 0.0005,
+    *,
+    prior_decision: bool = False,
 ) -> tuple[dict, list[dict], list[dict]]:
     """Run buy-and-hold over ``frame``.
+
+    ``prior_decision=True`` supplies a buy decision from the preceding bar,
+    allowing entry at the first open, as in a warmed-up walk-forward window.
+    By default the decision is made on the first bar for second-open entry.
 
     Returns:
         ``(metrics, equity_curve, drawdown)`` - the same shapes the
@@ -84,8 +90,8 @@ def run_buy_and_hold(
     # chỉ số, đường vốn và đường sụt giảm để đối chiếu với chiến lược.
     from app.backtesting.metrics import drawdown_series
 
-    # Cần ít nhất hai phiên vì lệnh được thực hiện ở phiên sau tín hiệu.
-    if frame.empty or len(frame) < 2:
+    # Without a prior decision, at least two bars are needed for entry.
+    if frame.empty or (len(frame) < 2 and not prior_decision):
         return {}, [], []
 
     # Không thay đổi bảng đầu vào; chỉ mục mới giúp tín hiệu khớp từng dòng giá.
@@ -97,6 +103,8 @@ def run_buy_and_hold(
     # Tín hiệu bán ở phiên cuối không có phiên kế tiếp để khớp: vị thế còn mở
     # được simulate đóng bắt buộc tại giá đóng cửa cuối, vẫn tính phí và trượt giá.
     execution_signal = signals.shift(1).fillna(0)
+    if prior_decision:
+        execution_signal.iloc[0] = 1.0
 
     # Dùng cùng bộ mô phỏng và cùng chi phí như chiến lược để so sánh nhất quán.
     portfolio, _markers = simulate(

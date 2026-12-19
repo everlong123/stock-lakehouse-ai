@@ -15,6 +15,7 @@ from app.database.repositories.model_repository import ModelRepository
 from app.database.repositories.pipeline_repository import PipelineRepository
 from app.database.repositories.prediction_repository import PredictionRepository
 from app.database.session import check_database_connection
+from app.lakehouse.exchange_timezone import session_day_of
 from app.forecasting.model_registry import list_trained_models
 from app.indicators.service import describe_indicators
 from app.lakehouse.bronze import BronzeLayer
@@ -245,6 +246,8 @@ class DashboardService:
                                 if row.target_session
                                 else None,
                                 "reference_close": row.reference_close,
+                                "input_session": session_day_of(getattr(row, "input_data_end", None), symbol),
+                                "data_version": getattr(row, "data_version", None),
                                 "predicted_close": row.predicted_close,
                                 "predicted_return": row.predicted_return,
                                 "horizon": row.horizon,
@@ -262,6 +265,7 @@ class DashboardService:
         # Gom dữ liệu thành phản hồi; kết quả đếm tầng được tính khi tạo phản hồi.
         return {
             "symbol": symbol.upper(),
+            "quote": latest,
             "current_price": latest["close"],
             "change_pct": latest["change_pct"],
             "volume": latest["volume"],

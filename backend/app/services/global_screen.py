@@ -113,7 +113,7 @@ def gold_screen(symbol=None, abnormal=False, limit=30, session=None):
     columns = ["symbol", "session", "market", "sector", "return_1", "market_return", "sector_return",
                "sector_count", "relative_volume", "sector_observed_at", "advance_share", "market_count",
                "relative_return", "chaikin_money_flow_20"]
-    columns.extend(name for name in ("close", "volatility_20") if name in panel)
+    columns.extend(name for name in ("close", "volatility_20", "gold_version") if name in panel)
     return {"manifest": key, "snapshot_id": manifest.get("snapshot_id"), "snapshot_utc": manifest["snapshot_utc"], "count": len(panel),
             "sessions": sessions, "session": manifest["session"],
             "rows": json.loads(panel[columns].head(limit).to_json(orient="records", date_format="iso"))}

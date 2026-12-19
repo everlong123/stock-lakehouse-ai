@@ -1,5 +1,7 @@
 # Anchor AI Agent
 
+> **Cập nhật 18/12/2026:** Agent hiện có công cụ `market_news` đọc RSS VnExpress Kinh doanh theo yêu cầu. Đây là truy xuất trực tiếp, không lưu tin vào Lakehouse, không có route tin tức riêng và không dùng tin để huấn luyện dự báo. Các báo cáo cũ nói “gỡ tin tức” đang nói về pipeline lưu trữ và giao diện tin tức.
+
 Anchor giữ luồng nhanh cho chào hỏi, định nghĩa đã biết, giá theo ngày và mô phỏng có tham số rõ ràng bằng Python. Khi Gemini sẵn sàng, các câu hỏi mở được gửi kèm lịch sử hội thoại có giới hạn để mô hình trả lời trực tiếp hoặc chọn công cụ. Câu trả lời không có lời gọi công cụ không còn bị bỏ đi mặc định. Các yêu cầu số liệu vẫn dùng công cụ và lớp kiểm chứng; câu hỏi kiến thức không cần quét danh mục MinIO. Luồng phân tích sâu kết hợp dữ liệu và tài liệu. Chẳng hạn, khi hỏi “Tại sao AAPL giảm và tin tức nào liên quan?”, Anchor tra giá và tìm tiêu đề tin song song. Tiêu đề chỉ cho biết có tin liên quan, chưa chứng minh nguyên nhân.
 
 ## Học từ lời sửa trong chat
@@ -30,6 +32,33 @@ Phạm vi hiện tại gồm biệt danh nhiều từ khi hỏi giá, mẫu hỏ
 | Evidence Aggregation | `evidence.py` kiểm tra mã, ngày phiên, giá, các giá trị hữu hạn, mô hình, số phiên dự báo, mốc tham chiếu và xung đột giữa các nguồn. Kết quả lỗi bị loại trước khi tổng hợp. |
 | Response Generation | Gemini nhận câu hỏi và tối đa 1.100 ký tự mỗi nguồn được phép. Lượt này không có công cụ. Backend giữ nguyên số liệu đã kiểm tra và chỉ thêm phần diễn giải có mã nguồn hợp lệ như [E1]. Nếu Gemini lỗi hoặc câu trả lời vi phạm bộ lọc, Anchor hiển thị phần dữ liệu đã kiểm tra. |
 | Agent Evaluation | [agent_quality.py](../backend/scripts/agent_quality.py) chạy hằng ngày qua Airflow, kiểm tra bộ câu hỏi có đáp án và tổng hợp đánh giá của người dùng. Chat ghi thời gian, tên công cụ, nguồn trả lời và số lỗi mỗi lượt mà không phải chờ bài kiểm tra này. |
+
+## Lớp kiểm soát ý định và thông tin bắt buộc
+
+Từ phiên bản hiện tại, `backend/app/agent/guardrails.py` chạy trước cả Gemini
+và router Python. Lớp này không cố đoán mã. Nó phân biệt câu hỏi hội thoại,
+câu hỏi kiến thức, câu hỏi thị trường, xếp hạng và thao tác tài chính. Với
+thao tác tài chính, mã là một ô bắt buộc nếu người dùng chưa nói rõ phạm vi.
+
+Ví dụ, `giá hôm nay`, `RSI là bao nhiêu` và `backtest với 1 triệu đồng` sẽ hỏi
+lại mã. Mã đang chọn trên giao diện không được dùng thay cho mã bị thiếu.
+`mã nào có giá thấp nhất` được chuyển sang luồng xếp hạng vì đây là câu hỏi
+toàn danh mục. `giá HK` được xử lý bởi bộ định tuyến thị trường để hỏi người
+dùng muốn xem thị trường Hồng Kông hay một mã cụ thể.
+
+Guardrails cũng cho phép câu tiếp nối kế thừa một mã đã được xác nhận trong
+lịch sử. Các mã lịch sử ngoài danh mục cấu hình vẫn được nhường cho
+`_is_valid_ticker` và `stored_symbols` kiểm tra trước khi gọi công cụ. Vì vậy
+lớp này chỉ ngăn trả lời sai im lặng, không tự biến một token lạ thành mã hợp
+lệ.
+
+Mục tiêu kỹ thuật là **không có câu trả lời số liệu sai do thiếu ô bắt buộc**.
+Không mô hình nào bảo đảm hiểu đúng 100% mọi cách diễn đạt tự nhiên. Những
+trường hợp không đủ chắc chắn phải hỏi lại, còn dữ liệu sau đó vẫn đi qua
+Pydantic tool schema, kiểm tra bằng chứng và kiểm thử hồi quy.
+
+Các kiểm thử tương ứng nằm trong
+[`backend/tests/test_agent_guardrails.py`](../backend/tests/test_agent_guardrails.py).
 
 ## Hỏi tiếp trong cùng một cuộc trò chuyện
 
@@ -222,6 +251,10 @@ Ngày 17/12/2026, sau khi nạp lại backend, một phiên riêng gọi `POST /
 
 Một lần thử chưa đủ để tính thời gian phản hồi điển hình. Các số liệu mô phỏng phụ thuộc vào dữ liệu và thời điểm chạy.
 
+### Xếp hạng mã có giá thấp
+
+Các câu như “mã nào giá thấp nhất”, “mã có giá thấp nhất” và “cổ phiếu nào thấp tiền nhất để học sinh đầu tư” được định tuyến cục bộ vào cùng một hàm xếp hạng. Từ “đầu tư” chỉ được xem là mục đích của câu hỏi, không được ghi đè ý định tìm giá thấp. Anchor chỉ so các mã có cùng đồng tiền và cùng phiên trên dải bảng giá hiện có. Giá thấp không phải là khuyến nghị mua và không cho biết doanh nghiệp tốt hơn.
+
 ### Kiểm tra số liệu trước khi trả lời
 
 Khi chạy mô phỏng và khi đọc lại, [hàm kiểm tra kết quả](../backend/app/agent/backtest_context.py) đối chiếu mã, chiến lược, vốn, thời gian và phép tính lãi lỗ. Ví dụ, vốn 100 USD tăng 20% phải thành 120 USD. Nếu công cụ trả về 150 USD thì Agent loại kết quả. Khi so sánh giá đóng cửa của một nhóm mã, Anchor tách các phiên và đồng tiền khác nhau để tránh xếp chung giá bằng VND và USD.
@@ -260,4 +293,4 @@ Từ thư mục backend, lệnh sau chạy cục bộ và không lưu lịch s�
 .\.venv\Scripts\python.exe scripts\run_agent.py --fallback "So sánh AAPL và BID"
 ```
 
-Khi triển khai, cập nhật cả frontend và backend. Entrypoint Docker chạy `alembic upgrade head` và FastAPI cũng thử migration lúc startup. Kiểm tra MySQL đã áp dụng `0011_agent_feedback` sau `0010_chat_owner`. Bảng `agent_conversations` cần có `owner_hash`, `selected_symbol`, `feedback`, `feedback_reason` và `feedback_at`. Bảng `agent_quality_daily` lưu một báo cáo cho mỗi ngày.
+Khi triển khai, cập nhật cả frontend và backend. Entrypoint Docker chạy `alembic upgrade head` và FastAPI cũng thử migration lúc startup. Kiểm tra MySQL đã áp dụng migration hiện tại bằng `alembic current` và đạt `0013_lineage_indexes`. Bảng `agent_conversations` cần có `owner_hash`, `selected_symbol`, `feedback`, `feedback_reason` và `feedback_at`. Bảng `agent_quality_daily` lưu một báo cáo cho mỗi ngày.

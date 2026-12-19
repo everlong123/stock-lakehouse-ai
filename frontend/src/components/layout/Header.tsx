@@ -1,10 +1,9 @@
 // Gom phần nhận diện và các điều khiển dùng chung ở đầu ứng dụng.
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { runPipeline } from "@/api/agent";
-import { fetchSymbols } from "@/api/stocks";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n, t } from "@/lib/i18n";
 import { SymbolSearch } from "@/components/common/SymbolSearch";
@@ -56,15 +55,6 @@ export function Header() {
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
 
-  // Tải danh sách mã để cung cấp cho ô tìm kiếm.
-  const symbolsQuery = useQuery({
-    queryKey: ["symbols"],
-    queryFn: fetchSymbols,
-    staleTime: 5 * 60 * 1000,
-  });
-  // Toán tử ?? dùng [] khi symbolsQuery.data?.symbols có giá trị null hoặc undefined. Các giá trị như
-  // 0 vẫn được giữ.
-  const symbols = symbolsQuery.data?.symbols ?? [];
 
   // Chạy pipeline và cập nhật lại dữ liệu được lưu trong bộ nhớ đệm.
   const refresh = async () => {
@@ -90,40 +80,19 @@ export function Header() {
 
   return (
     <header className="glass-bar sticky top-0 z-40 border-b border-hairline">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:gap-4 sm:px-8">
+      <div className="shell flex h-16 items-center gap-2 sm:gap-5 xl:gap-8">
         <a
           href="/"
           className="group flex min-w-0 shrink-0 items-center gap-2.5 text-ink"
           aria-label={t("app.title", locale)}
         >
-          {/*
-            The logo mark. It is a gradient square rather than a flat one
-            because it is the ONE place in the app where the brand colour
-            is allowed to be loud: it is 36 pixels wide, it is the thing
-            the reader looks for when the page scrolls, and a flat navy
-            square would disappear against a navy canvas in dark mode.
-
-            The mark itself is drawn in `BrandMark` rather than taken from
-            an icon library, so it does not repeat the nautical anchor
-            that half a dozen unrelated products already use.
-          */}
-          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary text-on-primary">
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 opacity-90"
-              style={{
-                backgroundImage:
-                  "linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-2)) 100%)",
-              }}
-            />
-            <BrandMark className="relative h-5 w-5" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
+            <BrandMark className="h-7 w-7" />
           </span>
-          <span className="hidden whitespace-nowrap font-display text-body font-bold sm:block">
+          <span className="hidden whitespace-nowrap font-display text-[22px] font-bold tracking-tight sm:block">
             Anchor
           </span>
         </a>
-
-        <span className="hidden h-7 w-px shrink-0 bg-hairline sm:block" aria-hidden="true" />
 
         {/*
           The symbol search. It takes the room the market tape used to
@@ -133,13 +102,12 @@ export function Header() {
         */}
         <SymbolSearch
           value={symbol}
-          symbols={symbols}
           onSelect={setSymbol}
-          placeholder={locale === "vi" ? "Tìm mã chứng khoán" : "Search symbol"}
-          className="w-40 sm:w-60 lg:w-72"
+          placeholder={locale === "vi" ? "Tìm mã" : "Search"}
+          className="min-w-0 max-w-xl flex-1"
         />
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/*
             The refresh button spins while the pipeline runs. It is the
             only animated control in the bar, and the animation IS the
@@ -163,7 +131,7 @@ export function Header() {
           <ThemeToggle className="hidden sm:inline-flex" />
 
           <div
-            className="inline-flex items-center rounded-lg border border-hairline bg-surface-2 p-1"
+            className="inline-flex items-center rounded-md border border-hairline bg-surface-2 p-0.5"
             role="group"
             aria-label={locale === "vi" ? "Ngôn ngữ" : "Language"}
           >
@@ -174,9 +142,9 @@ export function Header() {
                 onClick={() => setLocale(code)}
                 aria-pressed={locale === code}
                 className={cn(
-                  "h-8 min-w-9 rounded px-2 font-mono text-label font-semibold uppercase transition-colors",
+                  "h-8 min-w-8 rounded px-1.5 text-label font-semibold uppercase transition-colors",
                   locale === code
-                    ? "bg-primary text-on-primary"
+                    ? "bg-surface text-primary shadow-sm"
                     : "text-muted hover:bg-surface-3 hover:text-ink",
                 )}
               >

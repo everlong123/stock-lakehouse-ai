@@ -18,13 +18,7 @@ import { BacktestLimits, StrategySpec } from "@/types/backtesting";
 import { formatNumber, formatPercent, formatPrice, shortDate, currencyForSymbol } from "@/utils/format";
 import { toast } from "sonner";
 import { strategyName } from "@/utils/backtestLabels";
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 6,
-  fontSize: 13,
-};
+import { axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
 
 /**
  * The single-symbol tab of the strategy evaluation page.
@@ -162,11 +156,11 @@ export function SingleSymbolBacktest({
             {locale === "vi" ? " đến " : " to "}
             {formatPrice(result.final_capital, currency)} ({formatPercent(result.total_return)}).
           </p>
-          {result.gross_return != null && <div className="flex flex-wrap gap-4 rounded border border-hairline p-3 text-sm tabular-nums">
+          {result.gross_return != null && <div className="panel flex flex-wrap gap-4 p-4 text-small tabular-nums">
             <span>{locale==="vi"?"Trước chi phí":"Gross"} <b>{formatPercent(result.gross_return)}</b></span>
             <span>{locale==="vi"?"Sau chi phí":"Net"} <b>{formatPercent(result.total_return)}</b></span>
-            <span>{locale==="vi"?"Phí đã trả":"Fees"} {formatPrice(result.total_fees ?? 0,currency)}</span>
-            <span>{locale==="vi"?"Chênh lệch vốn do phí và trượt giá":"Capital impact of fees and slippage"} {formatPrice(result.cost_impact ?? 0,currency)}</span>
+            <span>{locale==="vi"?"Phí đã trả":"Fees"} {formatPrice(result.total_fees, currency)}</span>
+            <span>{locale==="vi"?"Chênh lệch vốn do phí và trượt giá":"Capital impact of fees and slippage"} {formatPrice(result.cost_impact, currency)}</span>
             <button className="ml-auto font-semibold text-primary" onClick={()=>exportTrades(result)}>{locale==="vi"?"Tải CSV":"Export CSV"}</button>
           </div>}
           <VerdictPanel verdict={result.verdict} currency={currency} />
@@ -189,7 +183,7 @@ export function SingleSymbolBacktest({
             </div>
           </Details>
           <div className="space-y-6">
-            <section>
+            <section className="panel p-4 sm:p-5">
               <div className="section-head">
                 <h2 className="section-title">{t("backtest.equity_title", locale)}</h2>
               </div>
@@ -206,8 +200,9 @@ export function SingleSymbolBacktest({
                   <AreaChart data={result.drawdown}>
                     <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
                     <XAxis dataKey="timestamp" hide />
-                    <YAxis stroke="hsl(var(--muted))" fontSize={13} />
-                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
+                    <YAxis {...axisStyle} tickFormatter={(value) => formatPercent(value, 1)} width={68} />
+                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))}
+                      formatter={(value: number) => [formatPercent(value), t("backtest.drawdown_title", locale)]} />
                     <Area
                       type="monotone"
                       dataKey="drawdown"

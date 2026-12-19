@@ -52,22 +52,23 @@ export function ChartTimeControls({
   const last = dailyPoints.at(-1);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-hairline py-2">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <TimeRangeSelector value={range} onChange={onRangeChange} />
-        <span aria-hidden="true" className="hidden h-4 w-px bg-hairline sm:block" />
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
+      <TimeRangeSelector value={range} onChange={onRangeChange} className="w-full sm:w-auto" />
+      <div className="flex items-center gap-2 sm:ml-auto">
         <BarIntervalSelector value={barInterval} onChange={onBarIntervalChange} />
-      </div>
 
-      {children}
+        {children}
+      </div>
 
       <p
         aria-live="polite"
         aria-atomic="true"
-        className="w-full font-mono text-label text-muted sm:w-auto"
+        className="text-label text-muted lg:sr-only 2xl:not-sr-only 2xl:text-label 2xl:text-muted"
       >
         {first && last
-          ? `${dailyPoints.length.toLocaleString()} ${locale === "vi" ? "phiên" : "sessions"}` + (barCount === dailyPoints.length ? "" : ` · ${barCount.toLocaleString()} ${locale === "vi" ? "điểm" : "points"}`)
+          ? (locale === "vi" ? "Dữ liệu cuối ngày" : "End-of-day data") +
+            ` · ${dailyPoints.length.toLocaleString()} ${locale === "vi" ? "phiên" : "sessions"}` +
+            (barCount === dailyPoints.length ? "" : ` · ${barCount.toLocaleString()} ${locale === "vi" ? "điểm" : "points"}`)
           : (locale === "vi" ? "Không có phiên trong khoảng xem." : "No sessions in this range.")}
       </p>
     </div>

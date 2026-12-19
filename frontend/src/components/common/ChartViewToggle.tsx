@@ -1,4 +1,5 @@
 // Phát lựa chọn kiểu biểu đồ cho phần chứa biểu đồ để đổi cách vẽ.
+import { useI18n } from "@/lib/i18n";
 import { ChartLine, CandlestickChart as CandlestickIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,18 +35,19 @@ interface ChartViewToggleProps {
  */
 // Chuyển đổi cách thể hiện dữ liệu giá giữa đường và nến.
 export function ChartViewToggle({ value, onChange, className }: ChartViewToggleProps) {
+  const vi = useI18n().locale === "vi";
   return (
     <div
       className={cn("inline-flex items-center gap-0.5 rounded border border-hairline p-0.5", className)}
       role="group"
-      aria-label="Kiểu biểu đồ"
+      aria-label={vi ? "Kiểu biểu đồ" : "Chart style"}
     >
       <button
         type="button"
         onClick={() => onChange("line")}
         aria-pressed={value === "line"}
-        title="Biểu đồ đường"
-        aria-label="Biểu đồ đường"
+        title={vi ? "Biểu đồ đường" : "Line chart"}
+        aria-label={vi ? "Biểu đồ đường" : "Line chart"}
         className={cn(
           "flex h-8 w-8 items-center justify-center rounded transition-colors",
           value === "line" ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface-2 hover:text-ink",
@@ -57,8 +59,8 @@ export function ChartViewToggle({ value, onChange, className }: ChartViewToggleP
         type="button"
         onClick={() => onChange("candle")}
         aria-pressed={value === "candle"}
-        title="Biểu đồ nến"
-        aria-label="Biểu đồ nến"
+        title={vi ? "Biểu đồ nến" : "Candlestick chart"}
+        aria-label={vi ? "Biểu đồ nến" : "Candlestick chart"}
         className={cn(
           "flex h-8 w-8 items-center justify-center rounded transition-colors",
           value === "candle" ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface-2 hover:text-ink",

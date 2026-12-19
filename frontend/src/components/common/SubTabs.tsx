@@ -18,6 +18,7 @@ interface SubTabsProps<T extends string> {
   active: T;
   onChange: (id: T) => void;
   /** Rendered on the right of the tab row. */
+  label?: string;
   aside?: ReactNode;
   className?: string;
 }
@@ -41,16 +42,17 @@ interface SubTabsProps<T extends string> {
  * placeholder.
  */
 // Hiển thị các thẻ con và thông báo khi lựa chọn thay đổi.
-export function SubTabs<T extends string>({ tabs, active, onChange, aside, className }: SubTabsProps<T>) {
+export function SubTabs<T extends string>({ tabs, active, onChange, aside, label, className }: SubTabsProps<T>) {
   return (
     <div
       role="tablist"
+      aria-label={label}
       className={cn(
         "flex items-center justify-between gap-4 border-b border-hairline",
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden">
+      <div className="flex min-w-0 items-center gap-4 overflow-x-auto max-[360px]:gap-2 sm:gap-6 overflow-y-hidden">
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
@@ -59,15 +61,26 @@ export function SubTabs<T extends string>({ tabs, active, onChange, aside, class
               type="button"
               role="tab"
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(event) => {
+                const index = tabs.indexOf(tab);
+                const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+                  : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+                  : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+                if (next < 0) return;
+                event.preventDefault();
+                onChange(tabs[next].id);
+                event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+              }}
               onClick={() => onChange(tab.id)}
               className={cn(
-                "group relative flex min-h-12 shrink-0 flex-col justify-center px-4 text-left transition-colors",
-                selected ? "text-ink" : "text-muted hover:text-ink",
+                "group relative flex min-h-12 shrink-0 flex-col justify-center px-0.5 text-left transition-colors focus-visible:-outline-offset-2",
+                selected ? "text-primary" : "text-muted hover:text-ink",
               )}
             >
               <span
                 className={cn(
-                  "whitespace-nowrap text-body transition-colors",
+                  "whitespace-nowrap text-small transition-colors max-[360px]:text-label sm:text-body",
                   selected && "font-semibold",
                 )}
               >
@@ -91,7 +104,7 @@ export function SubTabs<T extends string>({ tabs, active, onChange, aside, class
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary transition-transform duration-200 ease-out",
+                  "absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-primary transition-transform duration-200 ease-out",
                   selected ? "scale-x-100" : "scale-x-0",
                 )}
               />

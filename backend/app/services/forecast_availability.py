@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from app.core.exceptions import DataValidationError
 from app.core.logging_config import get_logger
 from app.forecasting.sessions import build_calendar
+from app.lakehouse.exchange_timezone import session_day_of
 from app.lakehouse.gold import GoldLayer
 from app.lakehouse.market_hours import session_bounds
 from app.services.forecast_scoring import settled_closes
@@ -30,7 +31,9 @@ def published_inputs(row, registry):
         ),
         None,
     )
+    session = session_day_of(row.input_data_end, getattr(row, "symbol", None))
     return {
+        **({"input_session": session.isoformat()} if session else {}),
         "input_data_end": row.input_data_end.isoformat() if row.input_data_end else None,
         "input_features": matching.get("features") if matching else None,
         "input_window": model_window(matching) if matching else None,

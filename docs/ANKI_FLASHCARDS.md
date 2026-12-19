@@ -1,6 +1,6 @@
 # Anki — học hệ thống Anchor
 
-Cập nhật: 16/12/2026. Thẻ bám **code đang chạy**, không bám stack đã gỡ (Kafka, Iceberg, tin tức, XGBoost).
+Cập nhật: 18/12/2026. Thẻ bám **code đang chạy**, không bám stack đã gỡ (Kafka, Iceberg, pipeline tin tức trong Lakehouse, XGBoost). AI Agent vẫn có công cụ RSS trực tiếp `market_news`, không lưu vào Lakehouse.
 
 ## Build
 

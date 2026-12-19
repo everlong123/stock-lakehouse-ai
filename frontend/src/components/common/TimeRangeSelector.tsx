@@ -54,27 +54,23 @@ export function TimeRangeSelector({
   return (
     <fieldset className={cn("min-w-0", className)}>
       <legend className="sr-only">{label}</legend>
-      <div className="flex flex-wrap items-center gap-x-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-0.5 sm:justify-start">
         {RANGES.map((r) => {
           const active = r === value;
           return (
             <button
               key={r}
+              aria-label={labels[r]}
+              title={labels[r]}
               aria-pressed={active}
               onClick={() => onChange(r)}
               type="button"
               className={cn(
-                "relative min-h-9 whitespace-nowrap rounded px-2 text-small font-medium transition-colors",
-                active ? "text-primary" : "text-muted hover:text-ink",
+                "min-h-8 whitespace-nowrap rounded px-2 text-label sm:px-2.5 sm:text-small font-medium transition-colors",
+                active ? "bg-primary text-on-primary" : "text-secondary hover:bg-surface-2",
               )}
             >
-              {labels[r]}
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-1 -bottom-px h-0.5 rounded-full bg-primary"
-                />
-              ) : null}
+              {r === "ALL" ? labels[r] : locale === "vi" ? r.replace("M", "T").replace("Y", "N") : r}
             </button>
           );
         })}

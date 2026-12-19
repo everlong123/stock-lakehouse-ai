@@ -1,5 +1,5 @@
 // Published values and lineage only: current registry metrics belong in the lab.
-import { currencyForSymbol, formatPercent, formatPrice } from "@/utils/format";
+import { changeClass, currencyForSymbol, formatSignedPercent, formatPrice } from "@/utils/format";
 import { Details } from "@/components/common/Details";
 import { useI18n } from "@/lib/i18n";
 import { MODELS } from "@/utils/constants";
@@ -71,71 +71,77 @@ export function PublishedForecastComparison({
   const low = formatPrice(Math.min(...estimates), quoteCurrency);
   const high = formatPrice(Math.max(...estimates), quoteCurrency);
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium text-ink">
-          {vi ? "Phiên giao dịch" : "Trading session"} · {targetSession ?? "—"}
+    <div className="forecast-summary">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-medium text-ink">
+            {vi ? "Phiên giao dịch" : "Trading session"} · {targetSession ?? "—"}
+          </p>
+          <span className="rounded border border-hairline px-2 py-1 text-small text-muted">
+            {targetClosed
+              ? (vi ? "Phiên đã kết thúc · bản lưu" : "Session closed · archive")
+              : (vi ? "Đã ghi nhận trước phiên" : "Recorded before the session")}
+          </span>
+        </div>
+        <p className="rounded-md bg-surface-2 px-4 py-3 text-small text-secondary">
+          {!estimates.length ? (vi ? "Chưa có giá ước tính hợp lệ." : "No valid price estimate.") : (
+            <>
+              {vi ? "Giá đóng cửa ước tính " : "Estimated closing price "}
+              <strong className="mt-1 block font-display text-display tabular-nums text-primary">{low}{low !== high && " – " + high}</strong>
+              {estimates.length > 1 ? (
+                <span className="mt-1 block text-small text-muted">
+                  {vi ? `Đây là mức thấp nhất và cao nhất trong dự báo của ${estimates.length} mô hình. Giá đóng cửa thực tế có thể nằm ngoài khoảng này.`
+                    : `Lowest and highest estimates from ${estimates.length} models. The actual close may fall outside these estimates.`}
+                </span>
+              ) : (
+                <span className="mt-1 block text-small text-muted">
+                  {vi ? "Giá thực tế có thể khác dự báo của mô hình." : "The actual close may differ from this model estimate."}
+                </span>
+              )}
+            </>
+          )}
         </p>
-        <span className="rounded border border-hairline px-2 py-1 text-small text-muted">
-          {targetClosed
-            ? (vi ? "Phiên đã kết thúc · bản lưu" : "Session closed · archive")
-            : (vi ? "Đã ghi nhận trước phiên" : "Recorded before the session")}
-        </span>
       </div>
-      <p className="text-body text-ink">
-        {!estimates.length ? (vi ? "Chưa có giá ước tính hợp lệ." : "No valid price estimate.") : (
-          <>
-            {vi ? "Giá đóng cửa ước tính " : "Estimated closing price "}
-            <strong className="font-mono">{low}{low !== high && " – " + high}</strong>
-            {estimates.length > 1 && (
-              <span className="mt-1 block text-small text-muted">
-                {vi ? `Mức thấp nhất và cao nhất từ ${estimates.length} mô hình. Giá thật có thể nằm ngoài hai mức này.`
-                  : `Lowest and highest estimates from ${estimates.length} models. The actual close may fall outside these estimates.`}
-              </span>
-            )}
-          </>
-        )}
-      </p>
-      <Details title={vi ? "Xem từng mô hình và thời điểm công bố" : "Models and publication times"}>
-      <div className="overflow-x-auto rounded border border-hairline bg-surface">
-        <table className="table">
-          <thead><tr>
-            {[vi ? "Mô hình" : "Model", vi ? "Giá tham chiếu" : "Reference close",
-              vi ? "Giá dự báo" : "Forecast close", vi ? "Thay đổi dự báo" : "Forecast change",
-              vi ? "Công bố lúc (UTC+7)" : "Published (UTC+7)"].map((label) => <th scope="col" key={label}>{label}</th>)}
-          </tr></thead>
-          <tbody>{forecasts.map((row) => (
-            <tr key={row.model_name}>
-              <th scope="row" className="font-medium">{modelLabel(row.model_name)}</th>
-              <td className="tabular-nums">{formatPrice(row.reference_close, quoteCurrency)}</td>
-              <td className="font-semibold tabular-nums">{formatPrice(row.predicted_close, quoteCurrency)}</td>
-              <td className="tabular-nums">{formatPercent(row.predicted_return)}</td>
-              <td className="whitespace-nowrap">{dateTime(row.created_at)}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
+      <Details defaultOpen title={vi ? "Xem từng mô hình và thời điểm công bố" : "Models and publication times"}>
+        <div className="overflow-x-auto rounded border border-hairline bg-surface">
+          <table className="table financial-table pinned">
+            <thead><tr>
+              {[vi ? "Mô hình" : "Model", vi ? "Giá tham chiếu" : "Reference close",
+                vi ? "Giá dự báo" : "Forecast close", vi ? "Thay đổi dự báo" : "Forecast change",
+                vi ? "Công bố lúc (UTC+7)" : "Published (UTC+7)"].map((label) => <th scope="col" key={label}>{label}</th>)}
+            </tr></thead>
+            <tbody>{forecasts.map((row) => (
+              <tr key={row.model_name}>
+                <th scope="row" className="font-medium">{modelLabel(row.model_name)}</th>
+                <td className="tabular-nums">{formatPrice(row.reference_close, quoteCurrency)}</td>
+                <td className="font-semibold tabular-nums">{formatPrice(row.predicted_close, quoteCurrency)}</td>
+                <td className={changeClass(row.predicted_return)}>{formatSignedPercent(row.predicted_return)}</td>
+                <td className="whitespace-nowrap">{dateTime(row.created_at)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
 
-      {silentModels.length > 0 && <p className="text-small text-muted">
-        {silentModels.map((row) => modelLabel(row.model_name)).join(", ")}
-        {vi ? " đã huấn luyện nhưng chưa có dự báo đủ điều kiện cho phiên này." : " trained, with no eligible publication for this session."}
-      </p>}
-      <details className="text-small text-muted">
-        <summary className="cursor-pointer font-medium text-primary">{vi ? "Nguồn và phiên bản lúc công bố" : "Publication sources and versions"}</summary>
-        <div className="mt-2 space-y-3">{forecasts.map((row) => (
-          <div key={row.model_name} className="break-all">
-            <p className="font-medium text-ink">{modelLabel(row.model_name)}</p>
-            <p>{vi ? "Mô hình" : "Model"}: {row.model_version ?? "—"}</p>
-            <p className="break-normal">{explanations[row.model_name]}</p>
-            <p>Gold · {row.data_version ?? "—"}</p>
-            <p>{vi ? "Dữ liệu đến" : "Input cutoff"} · {dateTime(row.input_data_end ?? null)} UTC+7</p>
-            {row.input_window && <p>{vi ? "Số phiên đầu vào" : "Input sessions"} · {row.input_window}</p>}
-            <p className="break-words">{vi ? "Trường đầu vào" : "Input features"} · {row.input_features?.join(", ") ||
-              (vi ? "Chưa có danh sách cho phiên bản đã công bố." : "Unavailable for this published version.")}</p>
-            <p>{vi ? "Nguồn" : "Source"}: {row.source ?? "—"} / {row.source_layer ?? "gold"}</p>
-          </div>
-        ))}</div>
-      </details>
+        {silentModels.length > 0 && <p className="text-small text-muted">
+          {silentModels.map((row) => modelLabel(row.model_name)).join(", ")}
+          {vi ? " đã huấn luyện nhưng chưa có dự báo đủ điều kiện cho phiên này." : " trained, with no eligible publication for this session."}
+        </p>}
+        <details className="text-small text-muted">
+          <summary className="cursor-pointer font-medium text-primary">{vi ? "Nguồn và phiên bản lúc công bố" : "Publication sources and versions"}</summary>
+          <div className="mt-2 space-y-3">{forecasts.map((row) => (
+            <div key={row.model_name} className="break-all">
+              <p className="font-medium text-ink">{modelLabel(row.model_name)}</p>
+              <p>{vi ? "Mô hình" : "Model"}: {row.model_version ?? "—"}</p>
+              <p className="break-normal">{explanations[row.model_name]}</p>
+              <p>Gold · {row.data_version ?? "—"}</p>
+              <p>{vi ? "Dữ liệu đến" : "Input cutoff"} · {dateTime(row.input_data_end ?? null)} UTC+7</p>
+              {row.input_window && <p>{vi ? "Số phiên đầu vào" : "Input sessions"} · {row.input_window}</p>}
+              <p className="break-words">{vi ? "Trường đầu vào" : "Input features"} · {row.input_features?.join(", ") ||
+                (vi ? "Chưa có danh sách cho phiên bản đã công bố." : "Unavailable for this published version.")}</p>
+              <p>{vi ? "Nguồn" : "Source"}: {row.source ?? "—"} / {row.source_layer ?? "gold"}</p>
+            </div>
+          ))}</div>
+        </details>
       </Details>
     </div>
   );

@@ -333,6 +333,27 @@ def test_weekend_and_late_benchmark(env, monkeypatch):
     assert actual.index_close.iloc[1] == bench.close.iloc[0]
 
 
+def test_failed_or_unverified_providers_cannot_publish_a_new_version(env):
+    engine, store = env
+    symbols = ["AAPL", "PARA", "HNG", "IDC"]
+    first, _ = catalog.begin(engine, "last-good")
+    catalog.publish(engine, first, [member(s, "good") for s in symbols], {"symbols": symbols})
+    batch = batch_flow.Batch(engine, store, "provider-errors")
+    batch.put("initialize", {"symbols": symbols, "active": symbols})
+    batch.put("gold", {s: {"version": "new"} for s in symbols})
+    batch.put("silver", {s: {} for s in symbols})
+    batch.put("reconcile", {"repaired": {}, "unresolved": {}, "errors": [],
+                            "unconfirmed_market_dates": {}, "missing": 0})
+    batch.put("freeze", {"digest": "candidate"})
+    batch.put("quality_gate", {
+        "issues": {"PARA": ["provider_agreement"]}, "unchecked": ["HNG", "IDC"],
+        "freeze": batch.get("freeze"), "verdict": "failed", "candidates": dict.fromkeys(symbols, "new"),
+    })
+    assert batch.commit_snapshot()["approved"] == 1
+    assert catalog.pin() == (batch.key, {"AAPL": "new"})
+    assert catalog.resolve(engine, key=first)[1] == dict.fromkeys(symbols, "good")
+
+
 def test_failed_benchmark_never_moves_head(env):
     engine, store = env
     first, _ = catalog.begin(engine, "good")
@@ -575,6 +596,27 @@ def test_contract_and_checkpoint_tamper():
         contracts.verify_prior(gold, details)
     del gold.attrs["contract"]
     assert contracts.compute(source, source, gold)[1] == "full"
+
+
+def test_prior_allows_only_adjacent_json_floats_in_rsi_state():
+    from math import inf, nextafter
+
+    source = make_ohlcv(90)
+    gold = contracts.compute(source, source)[0]
+    state = gold.attrs["wilder"]
+    details = dict(checksum=contracts.digest(gold), schema_hash=gold.attrs["contract"]["sha256"])
+    original = state["loss"]
+    for direction in (inf, -inf):
+        adjacent = nextafter(original, direction)
+        details["wilder"] = dict(state, loss=adjacent)
+        contracts.verify_prior(gold, details)
+        assert state["loss"] == original
+        for broken in (nextafter(adjacent, direction), inf, float("nan"), None, str(original)):
+            with pytest.raises(DataValidationError, match="checkpoint"):
+                contracts.verify_prior(gold, dict(details, wilder=dict(state, loss=broken)))
+    for change in ({"schema_hash": "other"}, {"wilder": {}}, {"checksum": "bad"}):
+        with pytest.raises(DataValidationError):
+            contracts.verify_prior(gold, {**details, **change})
 
 
 def test_budget_per_attempt():

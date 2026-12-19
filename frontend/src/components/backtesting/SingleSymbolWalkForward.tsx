@@ -1,16 +1,7 @@
 // Nhận tham số cửa sổ và hiển thị kết quả kiểm tra ngoài mẫu trên từng giai đoạn.
-import { useEffect, useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { ExcessReturnHistogram } from "./ExcessReturnHistogram";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { runWalkForward } from "@/api/backtesting";
 import { errorMessage } from "@/api/client";
@@ -24,13 +15,6 @@ import { useI18n, t } from "@/lib/i18n";
 import { BacktestLimits, StrategySpec, WalkForwardResult } from "@/types/backtesting";
 import { formatPercent } from "@/utils/format";
 import { toast } from "sonner";
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 6,
-  fontSize: 13,
-};
 
 /**
  * The single-symbol walk-forward tab.
@@ -92,12 +76,23 @@ export function SingleSymbolWalkForward({
     [limits, strategy],
   );
 
-  // useEffect chạy phần xử lý sau khi React cập nhật giao diện. Mảng phụ thuộc ở cuối quyết định khi
-  // nào hiệu ứng cần chạy lại.
-  useEffect(() => {
-    setResult(null);
-    setError(null);
-  }, [symbol, strategy]);
+  const [submitted, setSubmitted] = useState<string>();
+  const periods = [
+    { key: "window_train_days", value: trainDays, set: setTrainDays, min: 60, max: 730 },
+    { key: "window_test_days", value: testDays, set: setTestDays, min: 10, max: 180 },
+    { key: "window_step_days", value: stepDays, set: setStepDays, min: 1, max: 180 },
+  ];
+  const periodProblems = periods
+    .filter(({ value, min, max }) => !Number.isInteger(value) || value < min || value > max)
+    .map(({ key, min, max }) => {
+      const field = t(`walkforward.${key}`, locale);
+      return {
+        key,
+        message: locale === "vi"
+          ? `${field} phải là số nguyên từ ${min} đến ${max}.`
+          : `${field} must be a whole number between ${min} and ${max}.`,
+      };
+    });
 
   // Tổng hợp cấu hình cửa sổ và tham số chiến lược cho yêu cầu.
   const payload = useMemo(() => {
@@ -129,24 +124,29 @@ export function SingleSymbolWalkForward({
   ]);
 
   // Khi người dùng bấm chạy, đọc các lựa chọn trên biểu mẫu và gửi yêu cầu mô phỏng.
+  const configuration = JSON.stringify(payload);
   const onRun = async () => {
+    setSubmitted(configuration);
+    setResult(null);
     setRunning(true);
     setError(null);
     try {
       const data = await runWalkForward(payload);
       setResult(data);
       toast.success(
-        `Walk-forward xong: ${data.summary.total_windows} cửa sổ kiểm tra ngoài mẫu.`,
+        locale === "vi"
+          ? `Đã đánh giá ${data.summary.total_windows} cửa sổ ngoài mẫu.`
+          : `Evaluated ${data.summary.total_windows} out-of-sample windows.`,
       );
     } catch (err) {
-      setError(errorMessage(err, "Walk-forward thất bại."));
+      setError(errorMessage(err, locale === "vi" ? "Walk-forward thất bại." : "Walk-forward evaluation failed."));
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <BacktestParameterForm
         strategy={spec}
         values={values}
@@ -159,7 +159,8 @@ export function SingleSymbolWalkForward({
         onSlippageChange={setSlip}
         onRun={() => void onRun()}
         running={running}
-        error={error}
+        additionalProblems={periodProblems}
+        error={submitted === configuration ? error : null}
         limits={limits}
         runLabel={t("walkforward.run", locale)}
         runningLabel={t("walkforward.running", locale)}
@@ -171,7 +172,7 @@ export function SingleSymbolWalkForward({
         parameters because it answers a different question: it defines
         what "one window" means, not which rule is being tested.
       */}
-      <section className="rounded-lg border border-hairline bg-surface-2 p-4">
+      <section className="panel p-4 sm:p-5">
         <div className="section-head">
           <h2 className="section-title">{t("walkforward.window_title", locale)}</h2>
         </div>
@@ -179,43 +180,24 @@ export function SingleSymbolWalkForward({
           {t("walkforward.window_note", locale)}
         </p>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("walkforward.window_train_days", locale)}</span>
-            <input
-              type="number"
-              className="w-full rounded border border-hairline bg-surface px-3 py-2 font-mono tabular-nums"
-              value={trainDays}
-              min={60}
-              max={730}
-              onChange={(e) => setTrainDays(Number(e.target.value))}
-            />
-          </label>
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("walkforward.window_test_days", locale)}</span>
-            <input
-              type="number"
-              className="w-full rounded border border-hairline bg-surface px-3 py-2 font-mono tabular-nums"
-              value={testDays}
-              min={10}
-              max={180}
-              onChange={(e) => setTestDays(Number(e.target.value))}
-            />
-          </label>
-          <label className="block text-small">
-            <span className="label mb-1 block">{t("walkforward.window_step_days", locale)}</span>
-            <input
-              type="number"
-              className="w-full rounded border border-hairline bg-surface px-3 py-2 font-mono tabular-nums"
-              value={stepDays}
-              min={1}
-              max={180}
-              onChange={(e) => setStepDays(Number(e.target.value))}
-            />
-          </label>
+          {periods.map(({ key, min, max, value, set }) => (
+            <label key={key} className="block text-small">
+              <span className="label mb-1 block">{t(`walkforward.${key}`, locale)}</span>
+              <Input
+                type="number" min={min} max={max} step={1}
+                value={Number.isFinite(value) ? value : ""}
+                aria-invalid={periodProblems.some((problem) => problem.key === key) || undefined}
+                className="aria-[invalid=true]:border-negative"
+                onChange={(e) => set(e.currentTarget.valueAsNumber)}
+              />
+            </label>
+          ))}
         </div>
       </section>
 
-      {result ? (
+      {running ? (
+        <p role="status" className="text-small text-muted">{t("walkforward.running", locale)}</p>
+      ) : result && submitted === configuration ? (
         <WalkForwardBody result={result} />
       ) : (
         <EmptyState
@@ -235,106 +217,10 @@ function WalkForwardBody({ result }: { result: WalkForwardResult }) {
   // giữ.
   const windows = result.windows ?? [];
 
-  /**
-   * THE DISTRIBUTION OF THE PER-WINDOW EXCESS RETURNS.
-   *
-   * This is the result. A strategy that wins half the windows by a
-   * little and loses half by a lot has a negative MEAN, and the mean
-   * alone would hide that. The histogram shows the shape.
-   */
-  // Gom kết quả các cửa sổ thành dữ liệu phân phối.
-  const histogram = useMemo(() => {
-    const excesses = windows
-      .map((window) => window.test_excess_return)
-      .filter((value): value is number => value != null && Number.isFinite(value));
-    if (!excesses.length) return [];
-
-    const min = Math.min(...excesses);
-    const max = Math.max(...excesses);
-    const binCount = Math.min(12, Math.max(4, Math.ceil(Math.sqrt(excesses.length))));
-    const width = (max - min) / binCount || 1;
-    const bins = Array.from({ length: binCount }, (_, index) => ({
-      low: min + index * width,
-      high: min + (index + 1) * width,
-      count: 0,
-    }));
-    for (const value of excesses) {
-      const index = Math.min(binCount - 1, Math.max(0, Math.floor((value - min) / width)));
-      bins[index].count += 1;
-    }
-    return bins.map((bin) => ({
-      label: `${(bin.low * 100).toFixed(1)}%`,
-      midpoint: ((bin.low + bin.high) / 2) * 100,
-      count: bin.count,
-    }));
-  }, [windows]);
-
   return (
     <>
       <VerdictPanel verdict={result.verdict} />
-
-      <section>
-        <div className="section-head">
-          <h2 className="section-title">{t("walkforward.window_dist_title", locale)}</h2>
-          <span className="font-mono text-label uppercase text-muted">
-            {t("walkforward.window_dist_count", locale).replace(
-              "{count}",
-              String(summary.windows_compared),
-            )}
-          </span>
-        </div>
-        <p className="mt-2 max-w-3xl text-small text-muted">
-          {t("walkforward.window_dist_note", locale)}
-        </p>
-        {histogram.length ? (
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={histogram}>
-                <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{
-                    fontSize: 13,
-                    fill: "hsl(var(--muted))",
-                    fontFamily: '"IBM Plex Mono", monospace',
-                  }}
-                  allowDecimals={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value: number) => [
-                    t("walkforward.tooltip_windows", locale).replace("{count}", String(value)),
-                    t("walkforward.tooltip_window_count", locale),
-                  ]}
-                  labelFormatter={(value) =>
-                    t("walkforward.tooltip_difference", locale).replace("{value}", String(value))
-                  }
-                />
-                <ReferenceLine x={0} stroke="hsl(var(--muted))" strokeDasharray="4 4" />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  {histogram.map((entry) => (
-                    <Cell
-                      key={entry.label}
-                      fill={entry.midpoint >= 0 ? "hsl(var(--up))" : "hsl(var(--negative))"}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <EmptyState message={t("walkforward.no_comparable_windows", locale)} />
-        )}
-      </section>
+      <ExcessReturnHistogram unit="window" values={windows.map((row) => row.test_excess_return)} />
 
       <section>
         <div className="metric-grid grid-cols-2 md:grid-cols-4">
@@ -352,7 +238,7 @@ function WalkForwardBody({ result }: { result: WalkForwardResult }) {
           />
           <MetricCard
             label={t("walkforward.metric_windows_won", locale)}
-            value={`${((summary.excess_return_consistency ?? 0) * 100).toFixed(0)}%`}
+            value={formatPercent(summary.excess_return_consistency, 0)}
           />
         </div>
       </section>
@@ -363,9 +249,9 @@ function WalkForwardBody({ result }: { result: WalkForwardResult }) {
             {`${t("walkforward.windows_title", locale)} ${windows.length}`}
           </h2>
         </div>
-        <div className="mt-4 max-h-[520px] overflow-auto rounded border border-hairline bg-surface shadow-sm">
-          <table className="table">
-            <thead className="sticky top-0">
+        <div className="mt-4 max-h-[520px] panel overflow-auto">
+          <table className="table financial-table pinned">
+            <thead className="sticky top-0 z-10">
               <tr>
                 <th>{t("walkforward.col_test_period", locale)}</th>
                 <th className="text-right">{t("backtest.col_strategy", locale)}</th>
@@ -397,7 +283,7 @@ function WalkForwardBody({ result }: { result: WalkForwardResult }) {
                     {formatPercent(window.test_excess_return)}
                   </td>
                   <td className="text-right font-mono tabular-nums text-muted">
-                    {window.test_num_trades}
+                    {window.test_num_trades ?? "—"}
                   </td>
                   <td>
                     {window.beat_benchmark === null ? (

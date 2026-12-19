@@ -1,4 +1,6 @@
-﻿# HỆ THỐNG ANCHOR — GIẢI THÍCH TOÀN DIỆN CHO NGƯỜI MỚI BẮT ĐẦU
+# HỆ THỐNG ANCHOR — GIẢI THÍCH TOÀN DIỆN CHO NGƯỜI MỚI BẮT ĐẦU
+
+> **Đồng bộ trạng thái 18/12/2026:** các đoạn lịch sử bên dưới mô tả việc gỡ pipeline tin tức trong Lakehouse và giao diện tin tức. Code hiện tại vẫn có công cụ `market_news` trong AI Agent để đọc RSS VnExpress trực tiếp theo yêu cầu. Công cụ này không ghi Bronze/Silver/Gold và không dùng cho huấn luyện dự báo.
 
 > **Tài liệu này dành cho bạn — người mới.**
 > Mỗi khái niệm kỹ thuật đều được giải thích bằng **đời thường trước**, rồi mới nêu **tên thuật ngữ** sau. Bạn đọc theo thứ tự, không cần biết trước gì cả.
@@ -12,7 +14,7 @@
 > được mô tả ở **Phần 5B**: dự báo phiên kế tiếp tự động, và bộ đếm cron. Lý do gỡ
 > nêu ở mục **2.4.1**.
 >
-> **Cập nhật 12/11/2026:** toàn bộ **hệ thống tin tức** (2 tầng lưu, provider,
+> **Cập nhật 12/11/2026:** toàn bộ **pipeline tin tức trong Lakehouse** (2 tầng lưu, provider,
 > 4 endpoint, 4 tool AI, 1 trang giao diện, 2 lịch cron) đã bị **gỡ khỏi dự án**.
 > Lý do và số liệu đo được nêu ở mục **5B.1**. Hệ thống còn lại là pipeline giá →
 > chỉ báo → dự báo → backtest, đầy đủ và truy vết được.
@@ -238,7 +240,7 @@ Hệ thống này là **cả 4 thứ trong một**, và làm thêm 3 việc mà 
 
 ### 1.5.1. Chi tiết: luật "Real Data Only" được ép bằng rule, không phải bằng lời hứa
 
-Nguyên tắc trên được cài thành **rule máy đọc được** tại `.cursor/rules/no-fake-data.mdc`
+Nguyên tắc trên được cài thành **rule máy đọc được** tại quy tắc kiểm tra dữ liệu thật của pipeline
 (`alwaysApply: true`), áp dụng cho `backend/**`, `frontend/src/**`, `scripts/**`:
 
 | Cấm | Ví dụ bị chặn |
@@ -786,7 +788,7 @@ Cả Silver và Gold đều có 2 đường: `_transform_spark` (khi `USE_SPARK=
 
 > **Cả hai đường đều là dữ liệu THẬT.** Filesystem local dưới `backend/data/<layer>/` không
 > phải dữ liệu giả — đó là cùng một lakehouse đã ingest từ nhà cung cấp thật, chỉ khác
-> chỗ lưu. Điều bị cấm tuyệt đối là **sinh số bịa** (xem `.cursor/rules/no-fake-data.mdc`).
+> chỗ lưu. Điều bị cấm tuyệt đối là **sinh số bịa** (xem quy tắc kiểm tra dữ liệu thật của pipeline).
 
 > **Đo ngày 10/11/2026:** backend trên Windows chạy với `STORAGE_BACKEND=minio`
 > (`MINIO_ENDPOINT=127.0.0.1:19000` qua relay). Kiểm chứng độc lập: đọc trực tiếp
@@ -5567,7 +5569,7 @@ quá nhỏ để đọc số trên trục. Sửa ở 10 file:
 
 ### 10.13.4. Chi tiết: số căn phải, chữ căn trái
 
-Quy tắc mới (đã đưa vào `.cursor/rules/web-design-system.mdc` mục 10a):
+Quy tắc mới (đã đưa vào quy tắc giao diện của dự án mục 10a):
 
 - **Số liệu**: `text-right font-mono tabular-nums`.
 - **Nhãn tương ứng**: vẫn căn trái (`label` hoặc `text-small text-muted`).
@@ -5639,7 +5641,7 @@ Thanh mới (`frontend/src/components/layout/NavBar.tsx` + class `.navtab`):
 
 ### 10.13.7. Chi tiết: không đụng gì tới backend
 
-Toàn bộ thay đổi nằm trong `frontend/src/` và `.cursor/rules/`. **Không** có
+Toàn bộ thay đổi nằm trong `frontend/src/` và các quy tắc của dự án. **Không** có
 API mới, **không** có thay đổi hợp đồng JSON, **không** có dữ liệu giả.
 
 Đo lại ngày **20/11/2026** trên backend thật (MinIO/Parquet thật, không mock):

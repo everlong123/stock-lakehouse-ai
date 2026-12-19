@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/select";
 import { useMarket } from "@/hooks/useMarket";
 import { useI18n } from "@/lib/i18n";
 import { filterObservations, initialScreen, sessionRows, type Observation } from "@/lib/stockScreen";
-import { currencyForSymbol, formatNumber, formatSignedPercent } from "@/utils/format";
+import { changeClass, currencyForSymbol, formatNumber, formatSignedPercent } from "@/utils/format";
 
 // Kiểu Snapshot mô tả dữ liệu có các trường như sessions, session, snapshot_utc. TypeScript dùng mô tả
 // này để kiểm tra cách truyền và đọc dữ liệu.
@@ -32,7 +32,7 @@ function readWatchlist(): string[] {
 // Ghép danh mục mã với giá của phiên đang xem, áp dụng bộ lọc rồi hiển thị từng trang kết quả.
 export function StockScreener() {
   const vi = useI18n().locale === "vi";
-  const { setSymbol } = useMarket();
+  const { setSymbol, isAvailable, isUnpublished } = useMarket();
   // useState trả về một cặp. session là giá trị của lần hiển thị hiện tại, setSession yêu cầu React
   // cập nhật giá trị và vẽ lại giao diện.
   const [session, setSession] = useState("");
@@ -97,7 +97,7 @@ export function StockScreener() {
       : query.isError ? <div role="alert">{vi ? "Không đọc được dữ liệu giao dịch." : "Could not load Gold data."}
         <Button variant="outline" onClick={() => void query.refetch()}>{vi ? "Thử lại" : "Retry"}</Button></div>
       : <>
-        <section className="space-y-4 rounded border border-hairline bg-surface p-4">
+        <section className="panel space-y-4 p-4 sm:p-5">
           <div className="grid gap-3 text-small sm:grid-cols-2 lg:grid-cols-4">
             <label className="grid gap-1">{vi ? "Phiên giao dịch" : "Session"}
               <Select value={session} onChange={e => { setSession(e.target.value); update({market: "", sector: ""}); }}>
@@ -122,7 +122,7 @@ export function StockScreener() {
               </Select>
             </label>
           </div>
-          <Details keepMounted title={<>{vi ? "Ngành, khối lượng và sắp xếp" : "Sector, volume and sorting"}
+          <Details defaultOpen keepMounted title={<>{vi ? "Ngành, khối lượng và sắp xếp" : "Sector, volume and sorting"}
             {(filters.sector || filters.volume || filters.sort !== initialScreen.sort) && (vi ? " · Đang áp dụng" : " · Active")}</>}>
             <div className="grid gap-3 text-small sm:grid-cols-3">
             <label className="grid min-w-0 gap-1">{vi ? "Ngành" : "Sector"}
@@ -195,11 +195,12 @@ export function StockScreener() {
             </Button>}
           </div>
             : <div className="overflow-x-auto rounded border border-hairline bg-surface">
-              <table className="table whitespace-nowrap tabular-nums">
+              <table className="table pinned whitespace-nowrap tabular-nums">
               <thead><tr>{(vi ? ["Mã", "Thị trường", "Ngành", "Đóng cửa", "Thay đổi", "Chênh lệch (điểm phần trăm)", "Khối lượng so với trung bình", "Trạng thái", "Dự báo"]
                 : ["Ticker", "Market", "Sector", "Close", "Change", "Gap (pp)", "Relative volume", "Status", "Forecasts"])
-                .filter((_, index) => expanded || ![2, 5, 6].includes(index))
-                  .map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+                .map((label, index) => expanded || ![2, 5, 6].includes(index)
+                  ? <th scope="col" key={label} className={index >= 3 && index <= 6 ? "text-right" : undefined}>{label}</th>
+                  : null)}</tr></thead>
                 <tbody>{results.slice(current * pageSize, (current + 1) * pageSize).map(row =>
                   <tr key={row.symbol}>
                     <th scope="row"><div className="flex items-center gap-2">
@@ -207,20 +208,21 @@ export function StockScreener() {
                         aria-pressed={watchlist.includes(row.symbol)} onClick={() => toggle(row.symbol)}>
                         <Star size={16} className={watchlist.includes(row.symbol) ? "fill-current text-primary" : ""} />
                       </button>
-                      <Link to="/analysis" className="text-primary underline" onClick={() => setSymbol(row.symbol)}>{row.symbol}</Link>
+                      {isAvailable(row.symbol) ? <Link to="/analysis" state={{ screen: row }} className="text-primary underline" onClick={() => setSymbol(row.symbol)}>{row.symbol}</Link> : row.symbol}
                     </div></th>
                   <td>{row.market}</td>{expanded && <td>{row.sector || "—"}</td>}
-                    <td>{row.close == null ? "—" : formatNumber(row.close) + " " + currencyForSymbol(row.symbol)}</td>
-                    <td>{formatSignedPercent(row.return_1)}</td>
+                    <td className="text-right font-semibold">{row.close == null ? "—" : formatNumber(row.close) + " " + currencyForSymbol(row.symbol)}</td>
+                    <td className={`text-right font-semibold ${changeClass(row.return_1)}`}>{formatSignedPercent(row.return_1)}</td>
                   {expanded && <>
-                    <td>{row.market_count > 1 && row.relative_return != null ? formatNumber(100 * row.relative_return) : "—"}</td>
-                    <td>{row.relative_volume == null ? "—" : formatNumber(row.relative_volume) + "×"}</td>
+                    <td className="text-right">{row.market_count > 1 && row.relative_return != null ? formatNumber(100 * row.relative_return) : "—"}</td>
+                    <td className="text-right">{row.relative_volume == null ? "—" : formatNumber(row.relative_volume) + "×"}</td>
                   </>}
                     <td><span className="inline-flex items-center gap-2">
-                      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${row.close == null ? "bg-amber-500" : "bg-up"}`} />
-                      {row.close == null ? (vi ? "Chưa có giá" : "Unconfirmed") : (vi ? "Đã có giá" : "Confirmed")}
+                      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${!isAvailable(row.symbol) || row.close == null ? "bg-warning" : "bg-up"}`} />
+                      {isUnpublished(row.symbol) ? (vi ? "Chưa công bố" : "Unpublished")
+                        : row.close == null ? (vi ? "Chưa có giá" : "Unconfirmed") : (vi ? "Đã có giá" : "Confirmed")}
                     </span></td>
-                    <td><Link className="text-primary underline" to="/forecast" onClick={() => setSymbol(row.symbol)}>{vi ? "Xem" : "View"}</Link></td>
+                    <td>{isAvailable(row.symbol) ? <Link className="text-primary underline" to="/forecast" state={{ screen: row }} onClick={() => setSymbol(row.symbol)}>{vi ? "Xem" : "View"}</Link> : "—"}</td>
                   </tr>)}</tbody>
               </table>
             </div>}

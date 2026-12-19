@@ -10,17 +10,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { axisNumber, axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
 import { EquityPoint } from "@/types/backtesting";
-import { shortDate } from "@/utils/format";
+import { formatNumber, shortDate, tradingDay } from "@/utils/format";
 import { useI18n, t } from "@/lib/i18n";
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 8,
-  fontSize: 13,
-  boxShadow: "var(--shadow-lg)",
-};
 
 // Kiểu MergedPoint mô tả dữ liệu có các trường như benchmark_equity. TypeScript dùng mô tả này để kiểm
 // tra cách truyền và đọc dữ liệu.
@@ -85,26 +78,18 @@ export function EquityCurve({
               <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.01} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="hsl(var(--hairline))" strokeDasharray="3 3" />
-          <XAxis dataKey="timestamp" tickFormatter={shortDate} minTickGap={32} stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
-          <YAxis stroke="hsl(var(--muted))" fontSize={13} tickLine={false} />
-          <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
+          <CartesianGrid stroke="hsl(var(--hairline))" vertical={false} />
+          <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={20} {...axisStyle} />
+          <YAxis tickFormatter={axisNumber} width={64} {...axisStyle} />
+          <Tooltip formatter={(v: number) => formatNumber(v)} contentStyle={tooltipStyle} labelFormatter={(v) => shortDate(String(v))} />
           {hasBenchmark ? (
-            <Legend
-              formatter={(value) => (
-                <span style={{ color: "hsl(var(--muted))", fontSize: 12 }}>
-                  {value === "equity"
-                    ? t("backtest.term_strategy", locale)
-                    : t("backtest.term_bh", locale)}
-                </span>
-              )}
-            />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
           ) : null}
           {hasBenchmark ? (
             <Line
               type="monotone"
               dataKey="benchmark_equity"
-              name="benchmark"
+              name={t("backtest.term_bh", locale)}
               stroke="hsl(var(--muted))"
               strokeWidth={1.5}
               strokeDasharray="5 4"
@@ -115,7 +100,7 @@ export function EquityCurve({
           <Area
             type="monotone"
             dataKey="equity"
-            name="equity"
+            name={t("backtest.term_strategy", locale)}
             stroke="hsl(var(--primary))"
             strokeWidth={2.25}
             fill="url(#equityAreaFill)"

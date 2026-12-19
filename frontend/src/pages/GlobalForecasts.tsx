@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import { useI18n } from "@/lib/i18n";
 import { useMarket } from "@/hooks/useMarket";
-import { currencyForSymbol, formatNumber, formatPercent } from "@/utils/format";
+import { changeClass, currencyForSymbol, formatNumber, formatPercent } from "@/utils/format";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ type Ledger = {
 // đối chiếu.
 export function GlobalForecasts({ verification = false, symbol }: { verification?: boolean; symbol?: string }) {
   const vi = useI18n().locale === "vi";
-  const { setSymbol } = useMarket();
+  const { setSymbol, isAvailable } = useMarket();
   // useState trả về một cặp. horizon là giá trị của lần hiển thị hiện tại, setHorizon yêu cầu React
   // cập nhật giá trị và vẽ lại giao diện.
   const [horizon, setHorizon] = useState(verification ? 1 : 5);
@@ -71,7 +71,7 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
   return <section className="space-y-4">
     {verification && <>
       <Link to="/forecast" className="text-small text-primary underline">{vi ? "Về dự báo theo mã" : "Symbol forecasts"}</Link>
-      <h1 className="text-2xl font-semibold">{vi ? "Kiểm chứng dự báo · Global LSTM" : "Forecast verification · Global LSTM"}</h1>
+      <h1 className="text-display font-semibold">{vi ? "Kiểm chứng dự báo · Global LSTM" : "Forecast verification · Global LSTM"}</h1>
     </>}
     <p className="max-w-4xl text-small text-muted">{vi
     ? "Chọn số phiên sau ngày dự báo. Anchor đối chiếu riêng từng kỳ hạn với giá thật."
@@ -79,10 +79,10 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
       {!verification && expanded && (vi
         ? " Xác suất do mô hình ước tính cho mức tăng trên 0,5% so với giá tham chiếu, chưa được kiểm định hiệu chỉnh."
         : " The estimated probability of gaining over 0.5% from the reference close has not been calibrated.")}</p>
-    <div className="flex flex-wrap items-end gap-4 text-small">
+    <div className="panel flex flex-wrap items-end gap-4 p-4 text-small">
       <label className="grid gap-1">{vi ? "Kỳ hạn" : "Horizon"}
         <Select value={horizon} onChange={e => {setHorizon(+e.target.value); setPage(0);}}>
-          {[1,5,10,20].map(h => <option key={h} value={h}>{vi ? `Sau ${h} phiên` : `After ${h} sessions`} (T+{h})</option>)}
+          {[1,5,10,20].map(h => <option key={h} value={h}>{vi ? `Sau ${h} phiên` : `After ${h} ${h === 1 ? "session" : "sessions"}`} (T+{h})</option>)}
         </Select>
       </label>
       {verification && <>
@@ -102,11 +102,15 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
           <Button variant="outline" onClick={() => void result.refetch()}>{vi ? "Thử lại" : "Retry"}</Button></p>
       : rows.length === 0 ? <p>{vi ? "Chưa có dự báo phù hợp cho kỳ hạn này." : "No matching forecasts at this horizon."}</p>
       : <>
-        {verification && summary && <div className="space-y-2 rounded border border-hairline bg-surface-2 p-4 text-small">
+        {verification && summary && <div className="panel space-y-2 p-4 text-small sm:p-5">
       <h2 className="section-title">{summary.verified}/{count} {vi ? "dự báo đã đối chiếu" : "verified forecasts"}</h2>
-          <p className="text-muted">{!showForecastRate(summary.target_dates)
+          <p className="text-muted">T+{horizon} · {summary.target_dates} {vi ? "ngày đích có giá thật" : "distinct verified target dates"}</p>
+          <p>{summary.verified === 0
+            ? (vi ? "Chưa có cặp dự báo và giá đóng cửa đủ điều kiện. Chưa thể so sánh với phương án giữ nguyên giá." : "No eligible forecast and close pairs yet. Baseline comparison is unavailable.")
+            : (vi ? "Hai MAE dùng cùng các cặp đã đối chiếu trong sổ Global. Kết quả mô phỏng lịch sử được báo riêng." : "Both MAEs use the same matched Global forecasts. Historical replay is reported separately.")}</p>
+          {summary.verified > 0 && <p className="text-muted">{!showForecastRate(summary.target_dates)
             ? (vi ? "Chưa đủ ngày đối chiếu để đánh giá độ ổn định." : "Too few target dates to assess stability.")
-            : (vi ? "Sai số được tính trên cùng các dự báo đã có giá thật, kể cả ở các trang sau." : "Both methods use all matched observations across filtered pages with equal weight.")}</p>
+            : (vi ? "Sai số được tính trên cùng các dự báo đã có giá thật, kể cả ở các trang sau." : "Both methods use all matched observations across filtered pages with equal weight.")}</p>}
       {summary.verified > 0 && <Details title={vi ? "Sai số trung bình theo mức thay đổi giá" : "Mean absolute return error"}>
         <p className="text-small">{vi ? "Số ngày đã đối chiếu" : "Verified dates"} · {summary.target_dates}</p>
         <p className="text-small">Global LSTM · {formatNumber(summary.mae_pct, 3)} {vi ? "điểm phần trăm" : "percentage points"}</p>
@@ -130,12 +134,12 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
           {vi ? "Hiện thêm số liệu và phiên bản mô hình" : "Show metrics and model versions"}
         </label>
         <div className="overflow-x-auto rounded border border-hairline bg-surface">
-          <table className="table whitespace-nowrap tabular-nums">
+          <table className="table financial-table pinned whitespace-nowrap tabular-nums">
             <thead><tr>{headers.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
             <tbody>{rows.map(r => {
               const actual = r.actual_close;
               return <tr key={r.symbol + r.origin}>
-                <th scope="row">{verification
+                <th scope="row">{verification && isAvailable(r.symbol)
                   ? <Link className="text-primary underline" to="/forecast" onClick={() => setSymbol(r.symbol)}>{r.symbol}</Link>
                   : r.symbol} · {currencyForSymbol(r.symbol)}</th>
                 {expanded && <><td>{r.market}</td><td>{r.origin}</td></>}<td>{r.target}</td>
@@ -146,7 +150,7 @@ export function GlobalForecasts({ verification = false, symbol }: { verification
                     : (vi ? "Chưa có giá đóng cửa" : "No settled close")}</td>
                   {expanded && <><td>{actual == null ? "—" : formatNumber(Math.abs(actual - r.price))}</td>
                   <td>{actual == null ? "—" : formatNumber(Math.abs(actual - r.reference_close))}</td></>}
-                </> : <><td>{formatNumber(r.return_pct)}%</td>{expanded && <td>{formatPercent(r.p_up)}</td>}</>}
+                </> : <><td className={changeClass(r.return_pct)}>{r.return_pct > 0 && "+"}{formatNumber(r.return_pct)}%</td>{expanded && <td>{formatPercent(r.p_up)}</td>}</>}
                 {expanded && <td>{r.p10 != null && r.p90 != null && r.p10 > 0 && r.p90 >= r.p10
                   ? `${formatNumber(r.p10)} – ${formatNumber(r.p90)}` : "—"}</td>}
                 {expanded && <td><details><summary className="cursor-pointer">{r.published_at.replace("T"," ").slice(0,19)}</summary>

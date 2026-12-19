@@ -1,5 +1,6 @@
 ﻿// Dựng nến từ giá mở, cao, thấp và đóng cửa để xem biên độ trong từng phiên.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { axisNumber } from "./chartStyles";
 import { OHLCVPoint } from "@/types/stock";
 import { isUsableNumber, formatPrice, formatVolume, tradingDay } from "@/utils/format";
 import { barPeriodLabel, type BarInterval } from "@/utils/resample";
@@ -7,6 +8,8 @@ import { useI18n } from "@/lib/i18n";
 
 // Kiểu CandleProps mô tả dữ liệu có các trường như points, height, barInterval. TypeScript dùng mô tả
 // này để kiểm tra cách truyền và đọc dữ liệu.
+const plotLeft = 68;
+
 interface CandleProps {
   points: OHLCVPoint[];
   height?: number;
@@ -120,7 +123,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     if (!bars.length) return null;
     // Match the visible container for short series and scroll long series.
     // CSS min-width alone enlarges the SVG canvas without moving its shapes.
-    const width = Math.max(320, containerWidth, bars.length * 8 + 50);
+    const width = Math.max(240, containerWidth, bars.length * 7 + plotLeft + 8);
     const highs = bars.map((p) => p.high);
     const lows = bars.map((p) => p.low);
     const max = Math.max(...highs);
@@ -130,7 +133,8 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     const span = max > min ? max - min : 1;
     const pad = 24;
     const chartH = height - pad - 42;
-    const candleW = Math.max(4, Math.min(12, width / bars.length - 2));
+    const slot = (width - plotLeft - 8) / bars.length;
+    const candleW = Math.max(3, Math.min(12, slot - 2));
 
     // return chuyển giá trị của biểu thức pad + ((max - price) / span) * chartH về chỗ gọi y.
     const y = (price: number) => pad + ((max - price) / span) * chartH;
@@ -140,7 +144,6 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
       (_, i) => pad + ((chartH / (gridLines - 1)) * i),
     );
     const gridPrices = gridYs.map((yPos) => max - ((yPos - pad) / chartH) * span);
-    const slot = (width - 50) / bars.length;
     return { width, chartH, candleW, y, gridYs, gridPrices, slot };
   }, [bars, height, containerWidth]);
 
@@ -170,7 +173,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     const domX = event.clientX - rect.left;
     // Subtract the 40px left axis gutter so dataX = 0 sits at candle 0's
     // left edge, then snap to the nearest candle centre.
-    const dataX = domX - 40;
+    const dataX = domX - plotLeft;
     const index = Math.min(
       bars.length - 1,
       Math.max(0, Math.round(dataX / slot - 0.5)),
@@ -180,7 +183,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
     // Crosshair x uses the literal DOM cursor position. With no viewBox
     // this is the same coordinate used when drawing the SVG <line>, so the
     // line stays visually under the pointer.
-    const cx = domX;
+    const cx = plotLeft + (index + 0.5) * slot;
     // Crosshair y is the candle mid (between high and low).
     const cy = (y(point.high) + y(point.low)) / 2;
     setHover({ index, x: cx, y: cy });
@@ -190,17 +193,20 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
   const handleLeave = () => setHover(null);
 
   const active = hover ? bars[hover.index] : null;
-  const tooltipSide: "right" | "left" =
-    hover && hover.x > width * 0.6 ? "left" : "right";
+  const scroll = containerRef.current?.scrollLeft ?? 0;
+  const tooltipWidth = Math.min(200, containerWidth);
+  const tooltipLeft = hover && hover.x + 12 + tooltipWidth <= scroll + containerWidth
+    ? hover.x + 12
+    : Math.max(scroll, (hover?.x ?? 0) - tooltipWidth - 12);
 
   return (
-    <div ref={containerRef} className="relative w-full overflow-x-auto">
+    <div onScroll={handleLeave} ref={containerRef} className="relative w-full overflow-x-auto">
       <svg
         width={width}
         height={height}
         className="select-none"
-        onMouseMove={handleMove}
-        onMouseLeave={handleLeave}
+        onPointerMove={handleMove}
+        onPointerLeave={handleLeave}
         role="img"
         aria-label={locale === "vi" ? "Biểu đồ nến" : "Candlestick chart"}
       >
@@ -208,7 +214,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
         {gridYs.map((yPos, i) => (
           <g key={i}>
             <line
-              x1={40}
+              x1={plotLeft}
               x2={width}
               y1={yPos}
               y2={yPos}
@@ -216,27 +222,22 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
               strokeDasharray="3 3"
             />
             <text
-              x={4}
+              x={plotLeft - 8}
+              textAnchor="end"
               y={yPos + 4}
-              fontSize={13}
+              fontSize={12}
               fill="hsl(var(--muted))"
-              fontFamily='"IBM Plex Mono", monospace'
             >
-              {gridPrices[i].toFixed(0)}
+              {axisNumber(gridPrices[i])}
             </text>
           </g>
         ))}
 
         {/* Candles */}
         {bars.map((point, index) => {
-          const x = 40 + (index + 0.5) * slot;
-          const up = point.close >= point.open;
-          // WHY THE UP-CANDLE IS GREEN AND NOT THE ACCENT NAVY: the accent
-          // is the app's own voice (logo, active tab, primary button).
-          // Painting half the candles with it made "up" and "this is the
-          // app" the same colour. The direction pair is green/red, the
-          // convention every finance reader already has in their fingers.
-          const color = up ? "hsl(var(--up))" : "hsl(var(--negative))";
+          const x = plotLeft + (index + 0.5) * slot;
+          const up = point.close > point.open;
+          const color = point.close === point.open ? "hsl(var(--muted))" : up ? "hsl(var(--up))" : "hsl(var(--negative))";
           const bodyTop = y(Math.max(point.open, point.close));
           const bodyBottom = y(Math.min(point.open, point.close));
           const bodyH = Math.max(1.5, bodyBottom - bodyTop);
@@ -256,7 +257,8 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
                 y={bodyTop}
                 width={candleW}
                 height={bodyH}
-                fill={color}
+                stroke={color}
+                fill={up ? "hsl(var(--surface))" : color}
                 rx={1}
                 opacity={hover && !isHover ? 0.55 : 1}
                 className="transition-opacity duration-150"
@@ -269,12 +271,11 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
         {bars.filter((_, index) => index % tickStep === 0).map((point, index) => (
           <text
             key={point.timestamp}
-            x={40 + (index * tickStep + 0.5) * slot}
+            x={Math.min(width - 40, plotLeft + (index * tickStep + 0.5) * slot)}
             y={height - 12}
             textAnchor="middle"
-            fontSize={13}
+            fontSize={12}
             fill="hsl(var(--muted))"
-            fontFamily='"IBM Plex Mono", monospace'
           >
             {tradingDay(point.timestamp)}
           </text>
@@ -294,7 +295,7 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
               opacity={0.7}
             />
             <line
-              x1={40}
+              x1={plotLeft}
               y2={hover.y}
               x2={width}
               y1={hover.y}
@@ -312,8 +313,8 @@ export function CandlestickChart({ points, height = 320, currency, barInterval =
         <div
           className="pointer-events-none absolute top-2 z-10 rounded border border-hairline bg-surface px-3 py-2 text-label shadow-lg"
           style={{
-            left: tooltipSide === "right" ? hover.x + 12 : hover.x - 200,
-            minWidth: 180,
+            left: tooltipLeft,
+            width: tooltipWidth,
           }}
         >
           <div className="mb-1 font-mono text-label uppercase tracking-wider text-muted">

@@ -1,5 +1,7 @@
 # Lakehouse
 
+> **Trạng thái 18/12/2026:** Lakehouse chỉ lưu dữ liệu giá qua Bronze → Silver → Gold. Công cụ `market_news` của AI Agent đọc RSS trực tiếp theo yêu cầu, không tạo bucket hay bảng tin tức và không làm thay đổi mô hình dữ liệu Lakehouse.
+
 > **Cập nhật 17/12/2026** · [Luồng Airflow hiện tại, snapshot, kiểm thử và khôi phục](UPGRADE_PIPELINE_2026.md). Các mô tả lịch chạy và công bố theo từng mã bên dưới phản ánh phiên bản cũ.
 
 > **Cập nhật 10/11/2026:** Apache Iceberg và Apache Kafka đã bị **gỡ khỏi dự án**.
@@ -361,7 +363,7 @@ showing fake numbers.
 """
 ```
 
-Lý do gỡ: luật "Real Data Only" (`.cursor/rules/no-fake-data.mdc`) cấm tuyệt đối mọi
+Lý do gỡ: luật "Real Data Only" (quy tắc kiểm tra dữ liệu thật của pipeline) cấm tuyệt đối mọi
 giá trị không truy vết được về một nguồn thật. Khi không có dữ liệu, hệ thống
 **báo lỗi thật** (`NotFoundError`) và giao diện hiện trạng thái "không có dữ liệu
 cho mã này" — thay vì vẽ một đường giá bịa ra.

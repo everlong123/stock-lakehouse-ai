@@ -60,6 +60,15 @@ function CheckRow({ name, label, check }: { name: string; label: string; check: 
     {name === "provider_agreement" && !!d.mismatch_sessions && (
       <p className="text-negative">{n("mismatch_sessions")} {vi ? "phiên lệch giá" : "mismatched sessions"}</p>
     )}
+    {name === "provider_agreement" && Array.isArray(d.unverified_symbols) && d.unverified_symbols.length > 0 &&
+      <p className="mt-1 break-words text-warning">{vi ? "Chưa xác minh" : "Unverified"} · {d.unverified_symbols.join(", ")}</p>}
+    {name === "provider_agreement" && Array.isArray(d.mismatch_samples) && d.mismatch_samples.length > 0 &&
+      <details className="mt-2">
+        <summary className="cursor-pointer text-primary">{vi ? "Giá lệch theo phiên" : "Price differences by session"} · Silver / {String(d.provider ?? "")}</summary>
+        {d.mismatch_samples.map(row => <p className="tabular-nums" key={row.symbol + row.session}>
+          {row.symbol} · {row.session} · {row.silver_close} / {row.provider_close} {row.currency}
+        </p>)}
+      </details>}
     {check.failed > 0 && (name !== "provider_agreement" || d.batch_symbols == null) &&
       <p className="text-negative">{vi ? "Số trường hợp lỗi" : "Failures"} · {check.failed}</p>}
     {!!check.offenders?.length && <details className="mt-2">

@@ -84,7 +84,7 @@ Pop-Location
 
 ## Triển khai và demo
 
-1. Đợi lô cũ kết thúc, tạm dừng lịch, sao lưu MySQL và kho đối tượng. Kiểm tra migration `0011_agent_feedback` đã có trong checkout trước `0012_lake_catalog`. Backend chạy migration khi khởi động. Xác nhận `alembic current` trong đúng môi trường là `0012_lake_catalog` trước khi bật lịch.
+1. Đợi lô cũ kết thúc, tạm dừng lịch, sao lưu MySQL và kho đối tượng. Kiểm tra migration `0013_lineage_indexes` đã có trong checkout. Backend chạy migration khi khởi động. Xác nhận `alembic current` trong đúng môi trường là `0013_lineage_indexes` trước khi bật lịch.
 2. Từ thư mục gốc, dùng `.\start-all.ps1 -RebuildBatch` để cập nhật image. Launcher, API Compose và DAG đã bật `ANCHOR_CATALOG=1`. Tiến trình riêng cần đặt biến này và dùng đúng cấu hình database và MinIO. Không đặt `ANCHOR_PIN_RUN` cố định cho API.
 3. Trước lần commit đầu, đường đọc tương thích có thể dùng Gold cũ. Khi bật catalog, `POST /api/v1/pipeline/run` trả 409 để tránh ghi ngoài DAG. Chỉ dùng cron hoặc chế độ in-process trong môi trường riêng. Huấn luyện lại mô hình cũ nếu danh sách đầu vào có `ichimoku_chikou`.
 4. Kích hoạt `lakehouse_daily`, theo dõi `/system` và các task trong Airflow. Đọc `GET /api/v1/quality/batches`, chọn lô theo `?batch=<ID>`, sau đó xem `GET /api/v1/quality/lineage?batch=<ID>&symbol=AAPL`. Phân biệt đầu vào Gold và kết quả của năm nhánh sau commit. Nếu một nhánh lỗi, chạy lại task đó trên cùng run.

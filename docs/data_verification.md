@@ -1154,13 +1154,15 @@ nhất, chạy song song 16 luồng): **1.005 symbol trong 95 giây**, 0 lỗi.
 fallback) và cả ba layer đều đang được phục vụ.
 
 ---
-## 10b. Hệ thống tin tức — đã gỡ khỏi dự án (đo ngày 12/11/2026)
+## 10b. Pipeline tin tức trong Lakehouse — đã gỡ khỏi dự án (đo ngày 12/11/2026)
 
 > **Đo ngày 12/11/2026 — trạng thái: ĐÃ GỠ BỎ TOÀN BỘ.**
 >
-> Dự án từng có một hệ thống tin tức riêng (2 tầng lưu Bronze/Silver, provider
-> đọc RSS, 4 endpoint, 4 tool AI, 1 trang giao diện, 2 lịch cron). Nó đã bị
+> Dự án từng có một pipeline tin tức riêng (2 tầng lưu Bronze/Silver, provider
+> đọc RSS, endpoint lưu trữ, trang giao diện và lịch cron). Pipeline này đã bị
 > **gỡ khỏi dự án**. Mục này ghi lại **số đo thật** dẫn tới quyết định đó, và
+> không mô tả công cụ `market_news` hiện tại của AI Agent. Công cụ đó đọc RSS
+> trực tiếp theo yêu cầu và không ghi dữ liệu vào Lakehouse.
 > cách kiểm chứng trạng thái sau khi gỡ.
 
 ### 10b.1. Số đo dẫn tới quyết định gỡ

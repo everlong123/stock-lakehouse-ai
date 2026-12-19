@@ -12,6 +12,7 @@ import {
   Area,
   AreaChart,
 } from "recharts";
+import { axisNumber, axisStyle, tooltipStyle } from "@/components/charts/chartStyles";
 import { OHLCVPoint } from "@/types/stock";
 import { formatPrice, formatVolume, isUsableNumber, toFinite, tradingDay } from "@/utils/format";
 import { barPeriodLabel, type BarInterval } from "@/utils/resample";
@@ -51,16 +52,6 @@ const GRID = "hsl(var(--hairline))";
 const AXIS = "hsl(var(--muted))";
 const UP = "hsl(var(--up))";
 const NEG = "hsl(var(--negative))";
-
-const tooltipStyle = {
-  background: "hsl(var(--surface))",
-  border: "1px solid hsl(var(--hairline))",
-  borderRadius: 8,
-  fontSize: 13,
-  fontFamily: '"IBM Plex Mono", monospace',
-  padding: "8px 12px",
-  boxShadow: "var(--shadow-lg)",
-} as React.CSSProperties;
 
 // ── Price area chart ─────────────────────────────────────────────────────────
 // React dùng phần JSX trả về để dựng giao diện của PriceAreaChart. Phần tử ngoài cùng ở nhánh này là
@@ -103,14 +94,12 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
           </linearGradient>
         </defs>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={13} tickLine={false} />
+        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={20} {...axisStyle} />
         <YAxis
-          stroke={AXIS}
-          fontSize={13}
-          fontFamily='"IBM Plex Mono", monospace'
+          {...axisStyle}
           domain={["auto", "auto"]}
           width={64}
-          tickFormatter={(v: number) => v.toFixed(0)}
+          tickFormatter={axisNumber}
         />
         <Tooltip
           contentStyle={tooltipStyle}
@@ -126,7 +115,7 @@ export function PriceAreaChart({ data, barInterval = "1d", currency }: {
           stroke={BRAND}
           strokeWidth={2}
           fill="url(#priceAreaFill)"
-          dot={false}
+          dot={data.length === 1}
           activeDot={{ r: 4, fill: BRAND, stroke: "hsl(var(--surface))", strokeWidth: 2 }}
           isAnimationActive={animate}
           animationDuration={700}
@@ -150,7 +139,7 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
   // with either side null/undefined silently evaluates false and paints the
   // bar red, i.e. a data gap is displayed as a down-volume day.
   // Chuẩn bị khối lượng và chiều biến động để tô màu cột.
-  const bars = useMemo<Array<{ timestamp: string; volume: number; up: boolean }>>(
+  const bars = useMemo<Array<{ timestamp: string; volume: number; movement: number | null }>>(
     () =>
       data.flatMap((d) => {
         const volume = toFinite(d.volume);
@@ -161,7 +150,7 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
           {
             timestamp: d.timestamp,
             volume,
-            up: isUsableNumber(open) && isUsableNumber(close) ? close >= open : true,
+            movement: isUsableNumber(open) && isUsableNumber(close) ? close - open : null,
           },
         ];
       }),
@@ -172,20 +161,20 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
     <ResponsiveContainer>
       <BarChart data={bars} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} />
-        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={32} stroke={AXIS} fontSize={13} tickLine={false} />
-        <YAxis
-          stroke={AXIS}
-          fontSize={13}
-          fontFamily='"IBM Plex Mono", monospace'
-          tickFormatter={(v: number) =>
-            v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(0)}K` : `${v}`
-          }
+        <XAxis dataKey="timestamp" tickFormatter={tradingDay} minTickGap={20} {...axisStyle} />
+        <YAxis width={64}
+          {...axisStyle}
+          tickFormatter={axisNumber}
         />
         <Tooltip
           contentStyle={tooltipStyle}
           labelStyle={{ color: AXIS, fontSize: 13, marginBottom: 4 }}
           labelFormatter={(v) => barPeriodLabel(String(v), barInterval, locale)}
-          formatter={(v: number) => [formatVolume(v), locale === "vi" ? "Khối lượng" : "Volume"]}
+          formatter={(v: number, _, item) => {
+            const move = item.payload.movement;
+            const direction = move == null ? "—" : move === 0 ? "=" : move > 0 ? "↑" : "↓";
+            return [formatVolume(v), (locale === "vi" ? "Khối lượng" : "Volume") + " " + direction];
+          }}
           itemStyle={{ color: AXIS }}
           cursor={{ fill: "hsl(var(--surface-2))" }}
         />
@@ -201,7 +190,7 @@ export function VolumeChart({ data, barInterval = "1d" }: { data: OHLCVPoint[]; 
           {bars.map((entry, index) => (
             <Cell
               key={`vol-${entry.timestamp}-${index}`}
-              fill={entry.up ? UP : NEG}
+              fill={!entry.movement ? AXIS : entry.movement > 0 ? UP : NEG}
               fillOpacity={0.7}
             />
           ))}

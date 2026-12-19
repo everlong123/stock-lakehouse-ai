@@ -316,6 +316,7 @@ export interface AccuracyResponse {
  */
 // Dự báo đã công bố; kết quả thực tế chỉ có sau khi đối chiếu.
 export interface PublishedForecast {
+  input_session?: string | null;
   input_features?: string[] | null;
   input_data_end?: string | null;
   input_window?: number | null;

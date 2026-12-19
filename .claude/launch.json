@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo-audit-api",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:STOCK_LH_WSL_IP='172.29.156.49'; $env:ORCHESTRATOR='airflow'; $env:ANCHOR_CATALOG='1'; $env:AUTO_REFRESH_ENABLED='false'; $env:AUTO_REFRESH_ON_START='false'; $env:AUTO_PREDICT_ENABLED='false'; $env:CRAWLER_ENABLED='false'; $env:WARM_LAYER_COUNTS_ON_START='false'; $env:CORS_ORIGINS='http://localhost:5174,http://127.0.0.1:5174'; Set-Location 'D:/School/kltn/stock-lakehouse-ai/backend'; & '.venv/Scripts/python.exe' -m uvicorn app.main:app --host 127.0.0.1 --port 8001"],
+      "port": 8001
+    },
+    {
+      "name": "demo-audit-web",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:VITE_API_BASE_URL='http://127.0.0.1:8001/api/v1'; Set-Location 'D:/School/kltn/stock-lakehouse-ai/frontend'; & npm.cmd run dev -- --port 5174 --strictPort"],
+      "port": 5174
+    }
+  ]
+}

@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { PriceMovement } from "@/components/common/PriceMovement";
 import { Details } from "@/components/common/Details";
 import { useMemo, useState } from "react";
+import { PriceBasisNotice } from "@/components/common/PriceBasisNotice";
+import type { PriceBasis } from "@/lib/priceBasis";
 import { fetchIndicators } from "@/api/indicators";
 import { errorMessage } from "@/api/client";
 import { PriceChart } from "@/components/charts/PriceChart";
@@ -114,6 +116,7 @@ export function TechnicalAnalysisPage() {
   const [macdOn, setMacdOn] = useState(false);
   const [bb, setBb] = useState(false);
   const [rsiPeriod, setRsiPeriod] = useState(14);
+  const [periodInput, setPeriodInput] = useState(String(rsiPeriod));
   // Truy vấn lại chỉ báo khi mã hoặc các tùy chọn thay đổi.
   const query = useQuery({
     queryKey: ["indicators", symbol, sma, ema, rsiOn, macdOn, bb, rsiPeriod],
@@ -129,19 +132,26 @@ export function TechnicalAnalysisPage() {
   // Xử lý lần lượt trạng thái đang tải, lỗi và không có dữ liệu.
 
 
+  const quote: PriceBasis | undefined = query.data ? {
+    latest_session: query.data.latest_session as string | null,
+    close: toFinite(series.at(-1)?.close),
+    data_version: query.data.data_version as string | null,
+    data_status: query.data.data_status as string,
+    missing_sessions: query.data.missing_sessions as number | null,
+  } : undefined;
   const summary = (query.data?.summary as IndicatorSummary) || {};
 
-  // Duyệt từ phiên mới nhất để lấy RSI 14 kỳ hợp lệ gần nhất. toFinite lọc dữ liệu trống hoặc vô cực.
+  // Duyệt từ phiên mới nhất để lấy RSI hợp lệ gần nhất. toFinite lọc dữ liệu trống hoặc vô cực.
   const latestRSI = (() => {
     for (let i = series.length - 1; i >= 0; i--) {
-      const v = toFinite(series[i].rsi_14);
+      const v = toFinite(series[i][`rsi_${rsiPeriod}`]);
       if (v !== undefined) return v;
     }
     return null;
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/*
         ── The page header ───────────────────────────────────────────
         The symbol is the subject, so it leads the title line.
@@ -156,10 +166,11 @@ export function TechnicalAnalysisPage() {
         }
       />
 
+      <PriceBasisNotice symbol={symbol} quote={quote} />
       <PriceMovement points={series.slice(-6).map(row => ({ timestamp: row.timestamp, close: toFinite(row.close) }))} />
-      <Details keepMounted title={locale === "vi" ? "Tùy chỉnh các đường trên biểu đồ" : "Choose indicators"}>
+      <Details defaultOpen keepMounted title={locale === "vi" ? "Tùy chỉnh các đường trên biểu đồ" : "Choose indicators"}>
       {/* Các ô chọn quyết định chỉ báo nào được tải và vẽ. Ô số đặt chu kỳ RSI. */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded border border-hairline bg-surface-2 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-hairline bg-surface px-4 py-3">
         <span className="label">{t("analysis.indicator_label", locale)}</span>
         <Checkbox label={locale === "vi" ? "Trung bình giá (SMA)" : "Moving averages (SMA)"} checked={sma} onChange={(e) => setSma(e.target.checked)} />
         <Checkbox label="EMA" checked={ema} onChange={(e) => setEma(e.target.checked)} />
@@ -171,10 +182,19 @@ export function TechnicalAnalysisPage() {
           <Input
             type="number"
             disabled={!rsiOn}
-            min={2}
-            value={rsiPeriod}
-            onChange={(e) => setRsiPeriod(Number(e.target.value))}
-            className="w-16 font-mono"
+            min={1}
+            max={5000}
+            value={periodInput}
+            onChange={(event) => setPeriodInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              const next = event.currentTarget.valueAsNumber;
+              if (Number.isSafeInteger(next) && next >= 1 && next <= 5000) setRsiPeriod(next);
+              else setPeriodInput(String(rsiPeriod));
+            }}
+            className="w-20 tabular-nums"
           />
         </label>
         <span className="ml-auto font-mono text-label text-muted">
@@ -186,10 +206,14 @@ export function TechnicalAnalysisPage() {
         <ErrorState message={errorMessage(query.error, t("analysis.err_connect", locale))} onRetry={() => query.refetch()} />
       ) : !series.length ? <EmptyState message={t("analysis.empty_symbol", locale)} /> : <>
           {/* Price + overlays */}
-          <section>
+          <section className="panel p-3 sm:p-5">
             <div className="section-head">
               <h2 className="section-title">{t("analysis.price_title", locale)}</h2>
-              {sma && <p className="section-sub">{locale === "vi" ? "Đường liền mảnh là trung bình 20 phiên, đường nét đứt là trung bình 50 phiên." : "Thin line for the 20-session average, dashed line for the 50-session average."}</p>}
+              <p className="section-sub">
+                {locale === "vi" ? "Giá đóng cửa theo ngày." : "Daily closing prices."}
+                {sma && (locale === "vi" ? " Đường mảnh là trung bình 20 phiên, nét đứt là trung bình 50 phiên." : " Thin line for the 20-session average, dashed line for the 50-session average.")}
+                {bb && (locale === "vi" ? " Hai đường chấm tím là dải Bollinger." : " Purple dotted lines show the Bollinger bands.")}
+              </p>
             </div>
             <div className="pt-4">
               <PriceChart
@@ -211,7 +235,7 @@ export function TechnicalAnalysisPage() {
         describes it sit directly above one another.
       */}
       {rsiOn ? (
-        <section>
+        <section className="panel p-3 sm:p-5">
           <div className="section-head">
             <h2 className="section-title">RSI ({rsiPeriod})</h2>
             {latestRSI !== null ? (
@@ -231,27 +255,13 @@ export function TechnicalAnalysisPage() {
                   ? "RSI từ 70 trở lên cho thấy đà tăng mạnh, từ 30 trở xuống cho thấy đà giảm mạnh. Hai mốc này không xác nhận giá sắp đảo chiều."
                   : "An RSI of 70 or more indicates strong gains, 30 or less strong losses. Neither threshold confirms a reversal."}
               </p>
-            {/*
-              WHY THE RSI LINE IS INK AND NOT THE BRAND GREEN: RSI is a
-              measure of the same direction the candles already use (blue
-              up, red down), so it inherits the direction pair's neighbour
-              in the visual hierarchy — the body text — rather than the
-              brand accent. A green RSI line next to blue candles reads as
-              a third, unrelated series.
-
-              WHY 70 IS RED AND 30 IS MUTED: 70 is the line the indicator
-              can cross *above* to mean "overbought" — the caution the
-              reader needs to notice. 30 is the calm side; the badge above
-              the chart already calls out "quá bán" when the value is
-              actually there.
-            */}
             <IndicatorChart
               data={series}
-              lines={[{ key: "rsi_14", color: "hsl(var(--ink))", name: "RSI" }]}
+              lines={[{ key: `rsi_${rsiPeriod}`, color: "hsl(var(--primary))", name: "RSI" }]}
               referenceLines={[
                 { y: 70, label: "70", color: "hsl(var(--negative))" },
                 { y: 30, label: "30", color: "hsl(var(--muted))" },
-                { y: 50, label: "50", color: "hsl(var(--hairline))" },
+                { y: 50, label: "50", color: "hsl(var(--muted))" },
               ]}
               height={220}
             />
@@ -260,25 +270,17 @@ export function TechnicalAnalysisPage() {
       ) : null}
 
       {macdOn ? (
-        <section>
+        <section className="panel p-3 sm:p-5">
           <div className="section-head">
             <h2 className="section-title">MACD (12,26,9)</h2>
           </div>
           <div className="pt-4">
-            {/*
-              WHY MACD, SIGNAL AND HISTOGRAM ARE THREE WEIGHTS OF INK:
-              they are three views of ONE indicator, so they must not
-              compete as three colours. The MACD line is the loud one, the
-              signal line is quieter, and the histogram is the faintest —
-              all in the same family, so the reader sees one figure with
-              three parts instead of three unrelated series.
-            */}
             <IndicatorChart
               data={series}
               lines={[
-                { key: "macd", color: "hsl(var(--ink))", name: "MACD" },
-                { key: "macd_signal", color: "hsl(var(--muted))", name: "Signal" },
-                { key: "macd_hist", color: "hsl(var(--hairline))", name: "Histogram" },
+                { key: "macd", color: "hsl(var(--primary))", name: "MACD" },
+                { key: "macd_signal", color: "hsl(var(--chart-amber))", name: locale === "vi" ? "Tín hiệu" : "Signal" },
+                { key: "macd_hist", color: "hsl(var(--chart-violet))", name: locale === "vi" ? "Chênh lệch" : "Histogram" },
               ]}
               height={220}
             />
@@ -306,7 +308,7 @@ export function TechnicalAnalysisPage() {
         </div>
       </Details>
       <Details title={locale === "vi" ? "So sánh với thị trường" : "Processed data"}>
-        <GoldContext symbol={symbol} />
+        <GoldContext symbol={symbol} quote={quote} />
       </Details>
       </>}
     </div>

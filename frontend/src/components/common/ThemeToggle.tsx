@@ -1,4 +1,5 @@
 // Chuyển giao diện sáng, tối hoặc theo hệ thống thông qua tùy chọn chủ đề chung.
+import { useI18n } from "@/lib/i18n";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemePreference } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ import { cn } from "@/lib/utils";
  */
 // Cho phép chọn giao diện sáng, tối hoặc theo hệ thống.
 export function ThemeToggle({ className }: { className?: string }) {
+  const vi = useI18n().locale === "vi";
   const { preference, setPreference } = useTheme();
 
   const options: Array<{
@@ -40,9 +42,9 @@ export function ThemeToggle({ className }: { className?: string }) {
     icon: typeof Sun;
     label: string;
   }> = [
-    { value: "light", icon: Sun, label: "Giao diện sáng" },
-    { value: "dark", icon: Moon, label: "Giao diện tối" },
-    { value: "system", icon: Monitor, label: "Theo hệ thống" },
+    { value: "light", icon: Sun, label: vi ? "Giao diện sáng" : "Light" },
+    { value: "dark", icon: Moon, label: vi ? "Giao diện tối" : "Dark" },
+    { value: "system", icon: Monitor, label: vi ? "Theo hệ thống" : "System" },
   ];
 
   return (
@@ -51,8 +53,8 @@ export function ThemeToggle({ className }: { className?: string }) {
         "inline-flex items-center gap-0.5 rounded border border-hairline bg-surface-2 p-0.5",
         className,
       )}
-      role="radiogroup"
-      aria-label="Giao diện"
+      role="group"
+      aria-label={vi ? "Giao diện" : "Theme"}
     >
       {options.map((option) => {
         const active = preference === option.value;
@@ -60,19 +62,18 @@ export function ThemeToggle({ className }: { className?: string }) {
           <button
             key={option.value}
             type="button"
-            role="radio"
-            aria-checked={active}
+            aria-pressed={active}
             onClick={() => setPreference(option.value)}
             title={option.label}
             aria-label={option.label}
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded transition-colors",
+              "flex h-8 w-8 items-center justify-center rounded transition-colors",
               active
-                ? "bg-primary text-on-primary"
+                ? "bg-surface text-primary shadow-sm"
                 : "text-muted hover:bg-surface-3 hover:text-ink",
             )}
           >
-            <option.icon size={14} aria-hidden="true" />
+            <option.icon size={16} aria-hidden="true" />
           </button>
         );
       })}

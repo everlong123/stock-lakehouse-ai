@@ -2,12 +2,12 @@
 import { Plus, RefreshCw, X } from "lucide-react";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchCompare, fetchSymbols, fetchTape, type TapeQuote } from "@/api/stocks";
+import { fetchCompare, fetchTape, type TapeQuote } from "@/api/stocks";
 import { Sparkline } from "@/components/common/Sparkline";
 import { SymbolSearch } from "@/components/common/SymbolSearch";
 import { useMarket } from "@/hooks/useMarket";
 import { useWatchlist } from "@/hooks/useWatchlist";
-import { currencyForSymbol, formatPrice } from "@/utils/format";
+import { changeClass, currencyForSymbol, formatPrice, formatSignedPercent } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -15,34 +15,24 @@ import { Button } from "@/components/ui/button";
 // React dùng phần JSX trả về để dựng giao diện của LakehouseWatchlist. Phần tử ngoài cùng ở nhánh này
 // là <section>.
 export function LakehouseWatchlist() {
-  const { symbol, setSymbol } = useMarket();
+  const { symbol, setSymbol, isAvailable, isUnpublished, loading } = useMarket();
   const { locale } = useI18n();
   const { symbols: watched, add, remove } = useWatchlist();
 
-  // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
-  // được gọi để lấy dữ liệu.
-  const catalogQuery = useQuery({
-    queryKey: ["symbols"],
-    queryFn: fetchSymbols,
-    staleTime: 5 * 60 * 1000,
-  });
-  // Toán tử ?? dùng [] khi catalogQuery.data?.symbols có giá trị null hoặc undefined. Các giá trị như
-  // 0 vẫn được giữ.
-  const catalog = catalogQuery.data?.symbols ?? [];
-
+  const eligible = watched.filter(isAvailable);
   const query = useQuery({
-    queryKey: ["tape", watched.join(",")],
-    queryFn: () => fetchTape(watched),
-    enabled: watched.length > 0,
+    queryKey: ["tape", eligible.join(",")],
+    queryFn: () => fetchTape(eligible),
+    enabled: eligible.length > 0,
     refetchInterval: 60_000,
     staleTime: 30_000,
     retry: 1,
   });
 
   const sparkQuery = useQuery({
-    queryKey: ["watchlist-spark", watched.join(",")],
-    queryFn: () => fetchCompare([...watched], 30),
-    enabled: watched.length > 0,
+    queryKey: ["watchlist-spark", eligible.join(",")],
+    queryFn: () => fetchCompare(eligible, 30),
+    enabled: eligible.length > 0,
     staleTime: 5 * 60_000,
     retry: 1,
   });
@@ -78,6 +68,7 @@ export function LakehouseWatchlist() {
           <span className="font-mono text-label text-muted">{rows.length}</span>
         </div>
         <Button
+          disabled={!eligible.length}
           variant="text"
           size="sm"
           onClick={() => {
@@ -95,7 +86,7 @@ export function LakehouseWatchlist() {
           <Plus size={14} className="shrink-0 text-muted" aria-hidden="true" />
           <SymbolSearch
             value=""
-            symbols={catalog.filter((item) => !watched.includes(item))}
+            exclude={watched}
             onSelect={(picked) => add(picked)}
             placeholder={locale === "vi" ? "Thêm mã từ lakehouse" : "Add a lakehouse symbol"}
             className="min-w-0 flex-1"
@@ -106,8 +97,8 @@ export function LakehouseWatchlist() {
       {rows.length === 0 ? (
         <p className="px-5 py-5 text-small text-muted">
           {locale === "vi"
-            ? "Chưa chọn mã. Gõ ticker ở trên — chỉ mã đã có trong Bronze mới thêm được. Mỗi dòng hiện giá đóng cửa, % so với phiên trước, ngày bar và sparkline 30 phiên."
-            : "No symbols yet. Type a ticker above — only names already in Bronze can be added. Each row shows close, session change, bar date and a 30-session sparkline."}
+            ? "Tìm mã có dữ liệu để thêm vào danh sách theo dõi."
+            : "Search available symbols to add to your watchlist."}
         </p>
       ) : (
         <ul>
@@ -115,12 +106,12 @@ export function LakehouseWatchlist() {
             const row = quoteBySymbol.get(ticker);
             const active = ticker === symbol;
             const currency = row?.currency || currencyForSymbol(ticker);
-            const up = (row?.change_pct ?? 0) >= 0;
             const spark = sparkBySymbol.get(ticker);
             return (
               <li key={ticker} className="flex items-stretch border-b border-hairline last:border-b-0">
                 <button
                   type="button"
+                  disabled={!isAvailable(ticker)}
                   onClick={() => setSymbol(ticker)}
                   className={cn(
                     "pressable flex min-h-16 min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-left",
@@ -139,11 +130,13 @@ export function LakehouseWatchlist() {
                     <span
                       className={cn(
                         "block font-mono text-small font-medium tabular-nums",
-                        row ? (up ? "text-up" : "text-negative") : "text-muted",
+                        changeClass(row?.change_pct),
                       )}
                     >
-                      {row
-                        ? `${up ? "+" : ""}${(row.change_pct * 100).toFixed(2)}%`
+                      {isUnpublished(ticker) ? (locale === "vi" ? "Chưa công bố" : "Unpublished")
+                        : loading ? "…" : !isAvailable(ticker) ? (locale === "vi" ? "Chưa xác minh" : "Unverified")
+                        : row
+                        ? formatSignedPercent(row.change_pct)
                         : query.isFetching
                           ? "…"
                           : locale === "vi"

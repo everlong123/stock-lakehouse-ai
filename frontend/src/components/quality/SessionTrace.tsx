@@ -11,6 +11,7 @@ type Version = {
   timing?: { received_at?: string; bronze_at?: string; silver_at?: string };
 };
 type Trace = {
+  lineage_reason?: string;
   versions: Version[]; current?: string; selected?: Version; symbol: string; session?: string;
   source?: string; received_at?: string; currency: string; run_id?: string; unavailable?: boolean;
   prices?: Fields; indicators?: Fields; schema?: Record<string,string>; inputs?: Record<string,string[]>;
@@ -18,7 +19,7 @@ type Trace = {
   bronze?: { partition: string; checksum: string; count: number; observations: Fields[] };
   silver?: { manifest: string; rule_version?: string; quality_status: string; source_count: number;
     record_count: number; duplicate_count: number; error_count: number };
-  forecasts?: { model_name: string; target_session: string; input_data_end: string }[];
+  forecasts?: { model_name: string; target_session: string; input_data_end: string }[] | null;
   incidents: { snapshot: string; started: string; decision: string; issues: string[];
     warnings: string[]; missing: string[]; updated_rows?: number }[];
 };
@@ -74,6 +75,17 @@ function TracePanel({initial, initialVersion}: {initial: string; initialVersion:
   }, [a, mountedAt]);
   const number = (n?: number|null) => n == null ? "—" : n.toLocaleString(vi?"vi-VN":"en-US",{maximumFractionDigits:8});
   const time = (value?: string|number) => value ? new Date(value).toLocaleString(vi?"vi-VN":"en-US",{timeZone:"Asia/Ho_Chi_Minh",hour12:false}) : "—";
+  const reasons: Record<string, [string, string]> = {
+    session_not_in_version: ["Bản Gold này không có phiên đã chọn. Hãy kiểm tra ngày hoặc chọn bản khác.", "No bar for this session in this Gold version. Check the date or choose another version."],
+    duplicate_session: ["Có nhiều dòng Gold cho cùng phiên.", "Multiple Gold bars match the session."],
+    gold_manifest_missing: ["Không tìm thấy hồ sơ phiên bản Gold.", "Gold manifest unavailable."],
+    legacy_session_not_unique: ["Bản Gold cũ thiếu liên kết từng dòng và không tìm được đúng một dòng Silver.", "Legacy Gold lacks a row link and no unique Silver bar was found."],
+    legacy_input_mismatch: ["Chưa xác nhận được phiên bản Silver, thời gian nhận và giá trùng với dữ liệu Gold cũ.", "Could not verify the Silver version, receipt time and prices against legacy Gold."],
+    silver_manifest_missing: ["Thiếu hồ sơ Silver của phiên này.", "Silver manifest unavailable."],
+    bronze_reference_missing: ["Hồ sơ Silver thiếu tham chiếu Bronze có thể xác minh.", "No verifiable Bronze reference in the Silver manifest."],
+    bronze_session_missing: ["Phân vùng Bronze đã liên kết thiếu phiên này.", "The linked Bronze partition has no matching session."],
+  };
+  const reason = reasons[a?.lineage_reason ?? ""]?.[vi ? 0 : 1];
   const missing = vi ? "Chưa có liên kết lịch sử" : "Historical link unavailable";
   const empty = vi ? "Không xác định được một bản ghi duy nhất. Kiểm tra mã, ngày giao dịch và phiên bản." : "No unique bar. Check symbol, trading day and version.";
   const v = a?.selected;
@@ -95,7 +107,7 @@ function TracePanel({initial, initialVersion}: {initial: string; initialVersion:
         <label>{vi?"Mã giao dịch":"Symbol"}
           <span className="flex gap-2"><input name="ticker" defaultValue={initial} required maxLength={32}
             pattern="[a-zA-Z0-9^][a-zA-Z0-9.^=_\-]*" className={field+" min-w-0 uppercase"} />
-          <button className="mt-1 rounded bg-primary px-3 font-medium text-white">{vi?"Tra":"Find"}</button></span>
+          <button className="mt-1 rounded bg-primary px-3 font-medium text-on-primary">{vi ? "Tra cứu" : "Find"}</button></span>
         </label>
       </form>
       <label>{vi?"Ngày tại sàn · để trống xem mới nhất":"Exchange date · blank for latest"}
@@ -117,13 +129,15 @@ function TracePanel({initial, initialVersion}: {initial: string; initialVersion:
       {vi?"Quay về bản đang phục vụ":"Return to the serving version"}</button>}
     {query.isError && <button className="text-negative" onClick={()=>void query.refetch()}>{vi?"Không đọc được phiên. Thử lại":"Session unavailable. Retry"}</button>}
     {a && <><p className="font-semibold">{a.symbol} · {a.session || "—"} · {a.currency} · {a.source || "—"}</p>
-      {!a.prices ? <p>{a.unavailable?missing:empty}</p> : <>
+      {reason && <p role="status" className="text-warning">{reason}</p>}
+      {!a.prices ? (!reason && <p>{a.unavailable?missing:empty}</p>) : <>
         <div className="grid gap-3 md:grid-cols-3">
           {[
             ["Bronze", a.bronze ? number(a.bronze.count)+(vi?" bản ghi gốc":" raw records") : missing, time(a.received_at)+" UTC+7"],
             ["Silver", silver ? number(silver.source_count)+" → "+number(silver.record_count)+" · "+silver.quality_status : missing,
               silver ? (vi?"Trùng / lỗi ":"Duplicates / errors ")+number(silver.duplicate_count)+" / "+number(silver.error_count) : ""],
-            ["Gold", v?.version?.slice(0,23), (vi?"Dự báo liên kết ":"Linked forecasts ")+number(a.forecasts?.length)]
+            ["Gold", v?.version?.slice(0,23), a.forecasts == null ? (vi ? "Chưa đọc được sổ dự báo" : "Forecast ledger unavailable")
+              : (vi ? "Dự báo liên kết (tối đa 20) " : "Linked forecasts (up to 20) ") + number(a.forecasts.length)]
           ].map(([name,info,sub])=><div key={name} className="rounded border border-hairline p-3">
             <strong className="text-primary">{name}</strong><p className="break-all py-1">{info}</p><span className="text-xs text-muted">{sub}</span>
           </div>)}

@@ -1,8 +1,10 @@
 // Tạo liên kết giữa các trang và làm nổi bật đường dẫn đang mở.
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
 import {
   Activity,
+  ListFilter,
   Bot,
   ChartCandlestick,
   ChartNoAxesCombined,
@@ -14,61 +16,16 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n, t } from "@/lib/i18n";
 
-/**
- * The section navigation.
- *
- * WHY THE NAV ROW IS A DOCK AND NOT A BARE LIST OF LINKS
- * ------------------------------------------------------
- * The bar used to be a flat row of 14px grey words with an underline on
- * the active one. It read as a terminal: nothing to look at, no shape to
- * aim at, and the active page was only distinguishable by a 2px rule
- * that was easy to miss. On a data app that is exactly the wrong
- * impression — the navigation is the one piece of chrome the reader
- * interacts with on every page.
- *
- * So the row now sits in a DOCK: a rounded, slightly raised container
- * that groups the destinations into one object. The active destination
- * is a filled accent pill inside it, so "where am I" is answered by
- * shape and colour, not by a hairline.
- *
- * WHY THE ACTIVE STATE IS A TINT AND NOT A SOLID ACCENT FILL
- * ----------------------------------------------------------
- * The header already spends a solid accent on the language switch and
- * the search field is a bordered control, so the bar carries exactly
- * one heavy accent block. A second solid accent on the same screen
- * would dilute the first one. The tint plus a bold weight plus the
- * accent icon says the same thing with less noise.
- *
- * WHY THE ICON IS CARRIED BY EVERY ITEM
- * -------------------------------------
- * Seven words in a row is a list to read; a word plus a glyph is a set
- * of things to recognise. The glyph is the fast path and the word is
- * the precise one, so both are kept.
- *
- * WHY THE GROUPS ARE STILL SEPARATED BY A HAIRLINE
- * -------------------------------------------------
- * The destinations really do fall into three families — what the data
- * is, what the models think, and what the system is doing — and the
- * reader does navigate by family. A hairline between the families
- * expresses that without adding a caption level above the bar.
- *
- * WHY THE MOBILE VERSION IS AN ACCORDION: on a narrow screen seven
- * destinations cannot sit on one line without the type dropping below
- * the readable floor, so they fold under the current page's name.
- */
 const LINKS = [
   { to: "/", labelKey: "nav.dashboard", icon: LayoutDashboard },
   { to: "/market", labelKey: "nav.market", icon: ChartCandlestick },
   { to: "/analysis", labelKey: "nav.analysis", icon: Activity },
   { to: "/forecast", labelKey: "nav.forecast", icon: ChartNoAxesCombined },
-  { to: "/screener", labelKey: "nav.screener", icon: Activity },
+  { to: "/screener", labelKey: "nav.screener", icon: ListFilter },
   { to: "/backtesting", labelKey: "nav.backtesting", icon: FlaskConical },
   { to: "/agent", labelKey: "nav.agent_full", icon: Bot },
   { to: "/system", labelKey: "nav.system", icon: Server },
 ];
-
-/** Where the family breaks fall, as an index into LINKS. */
-const FAMILY_BREAKS = new Set([3]);
 
 // Tạo thanh điều hướng và xác định mục đang khớp với đường dẫn.
 export function NavBar() {
@@ -82,29 +39,18 @@ export function NavBar() {
   return (
     <div className="glass-bar sticky top-16 z-30 border-b border-hairline">
       <nav
-        className="mx-auto hidden max-w-[1440px] px-4 sm:px-6 min-[1120px]:block"
+        className="shell hidden min-[1120px]:block"
         aria-label={locale === "vi" ? "Điều hướng chính" : "Main navigation"}
       >
-        <ul className="flex w-full items-center gap-2 py-2">
-          {LINKS.map((link, index) => (
-            <li
-              key={link.to}
-              className={cn(
-                "flex items-center",
-                // A hairline between the three families keeps them apart
-                // without drawing a box around any of them.
-                FAMILY_BREAKS.has(index) && "ml-1 border-l border-hairline pl-3",
-              )}
-            >
-              <NavLink to={link.to} end={link.to === "/"} className="navtab">
-                {({ isActive }) => (
+        <ul className="flex w-full items-center gap-6 xl:gap-9">
+          {LINKS.map((link) => (
+            <li key={link.to} className={link.to === "/system" ? "ml-auto" : undefined}>
+              <NavLink to={link.to} end={link.to === "/"} className="navtab" data-active={active.to === link.to}>
+                {() => (
                   <>
                     <link.icon
                       size={17}
-                      className={cn(
-                        "shrink-0 transition-colors",
-                        isActive ? "text-primary" : "text-muted group-hover:text-ink",
-                      )}
+                      className="shrink-0"
                       aria-hidden="true"
                     />
                     <span className="whitespace-nowrap">{t(link.labelKey, locale)}</span>
@@ -116,10 +62,12 @@ export function NavBar() {
         </ul>
       </nav>
 
-      {/*
-        ── Mobile: one accordion, the same seven destinations ──────────
-      */}
-      <div className="min-[1120px]:hidden">
+      <div className="min-[1120px]:hidden" onKeyDown={event => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          event.currentTarget.querySelector("button")?.focus();
+        }
+      }}>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -139,7 +87,7 @@ export function NavBar() {
         {open ? (
           <nav
             id="mobile-navigation"
-            className="border-t border-hairline p-3"
+            className="max-h-[calc(100dvh-7rem)] overflow-y-auto border-t border-hairline bg-surface p-3 shadow-md"
             aria-label={locale === "vi" ? "Điều hướng chính" : "Main navigation"}
           >
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -152,7 +100,7 @@ export function NavBar() {
                     className={({ isActive }) =>
                       cn(
                         "flex min-h-12 items-center gap-2.5 rounded-lg px-3 text-body font-medium transition-colors",
-                        isActive
+                        isActive || active.to === link.to
                           ? "bg-primary/10 font-semibold text-primary"
                           : "text-muted hover:bg-surface-2 hover:text-ink",
                       )
@@ -164,6 +112,10 @@ export function NavBar() {
                 </li>
               ))}
             </ul>
+            <div className="mt-2 flex items-center justify-between border-t border-hairline px-3 pt-3 sm:hidden">
+              <span className="text-small text-muted">{locale === "vi" ? "Giao diện" : "Theme"}</span>
+              <ThemeToggle />
+            </div>
           </nav>
         ) : null}
       </div>

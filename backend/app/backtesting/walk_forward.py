@@ -297,6 +297,7 @@ class WalkForwardValidator:
                         initial_capital=initial_capital,
                         transaction_fee=transaction_fee,
                         slippage=slippage,
+                        prior_decision=True,
                     )
                     # Ghi chênh lệch lợi nhuận theo từng cửa sổ có đủ hai kết quả.
                     if bench_metrics:

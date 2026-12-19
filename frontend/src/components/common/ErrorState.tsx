@@ -2,6 +2,7 @@
 import { AlertCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 // Kiểu ErrorStateProps mô tả dữ liệu có các trường như message, onRetry, className. TypeScript dùng mô
 // tả này để kiểm tra cách truyền và đọc dữ liệu.
@@ -21,19 +22,21 @@ interface ErrorStateProps {
  */
 // Hiển thị thông báo lỗi và nút thử lại khi có hàm xử lý.
 export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
+  const { locale } = useI18n();
   return (
     <div
+      role="alert"
       className={cn(
         "flex items-start gap-3 rounded border border-negative/30 bg-negative/5 px-4 py-3 text-small text-negative",
         className,
       )}
     >
       <AlertCircle size={15} className="mt-1 shrink-0" />
-      <div className="flex-1">{message}</div>
+      <div className="min-w-0 flex-1 break-words">{message}</div>
       {onRetry ? (
         <Button variant="text" size="sm" onClick={onRetry}>
           <RotateCcw size={13} />
-          Thó lỗi
+          {t("common.retry", locale)}
         </Button>
       ) : null}
     </div>

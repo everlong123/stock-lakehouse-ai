@@ -240,9 +240,11 @@ def test_the_table_holds_no_symbol_without_market_data() -> None:
         storage = get_storage_backend()
         gold: set[str] = set()
         for key in storage.list_objects("gold", "symbol="):
-            name = str(key)
-            if name.startswith("symbol="):
-                gold.add(name.split("=", 1)[1].split("/", 1)[0])
+            # Local storage returns full paths, MinIO returns layer-relative keys.
+            for part in str(key).replace("\\", "/").split("/"):
+                if part.startswith("symbol="):
+                    gold.add(part.removeprefix("symbol="))
+                    break
     except Exception as exc:  # noqa: BLE001
         pytest.skip(f"The Gold layer is unavailable: {exc}")
 

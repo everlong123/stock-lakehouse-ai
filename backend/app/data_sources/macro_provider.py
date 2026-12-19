@@ -263,28 +263,7 @@ class MacroDataProvider:
         except Exception as exc:
             logger.warning("Interest rate fetch failed: %s", exc)
         
-        # Common VN interest rates (fallback/default)
-        if not records:
-            records = [
-                {
-                    "timestamp": datetime.now(timezone.utc),
-                    "rate_type": "OMO",
-                    "rate_value": 0.045,
-                    "unit": "percent",
-                },
-                {
-                    "timestamp": datetime.now(timezone.utc),
-                    "rate_type": "REPO",
-                    "rate_value": 0.04,
-                    "unit": "percent",
-                },
-                {
-                    "timestamp": datetime.now(timezone.utc),
-                    "rate_type": "DEPOSIT_12M",
-                    "rate_value": 0.055,
-                    "unit": "percent",
-                },
-            ]
+        # Không có quan sát từ nguồn thì trả bảng rỗng, không tạo số liệu dự phòng.
         
         frame = pd.DataFrame(records)
         if not frame.empty:
@@ -327,19 +306,7 @@ class MacroDataProvider:
         except Exception as exc:
             logger.warning("CPI fetch failed: %s", exc)
         
-        # Monthly CPI change (default/fallback)
-        if not records:
-            records = [
-                {
-                    "timestamp": datetime.now(timezone.utc),
-                    "indicator": "CPI",
-                    "period": datetime.now().strftime("%Y-%m"),
-                    "value": 100,
-                    "unit": "index",
-                    "yoy_change": 0.035,  # 3.5% YoY
-                    "mom_change": 0.002,  # 0.2% MoM
-                }
-            ]
+        # Không có quan sát từ nguồn thì trả bảng rỗng, không tạo CPI của tháng hiện tại.
         
         frame = pd.DataFrame(records)
         if not frame.empty:

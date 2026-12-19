@@ -3,12 +3,13 @@
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import date, datetime, time as day_time, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import get_market_service
@@ -22,6 +23,7 @@ from app.core.constants import (
 )
 from app.core.exceptions import NotFoundError
 from app.core.logging_config import get_logger
+from app.lakehouse.market_hours import venue_timezone
 from app.lakehouse.storage_factory import get_storage_backend
 from app.schemas.common import ok
 from app.services.market_service import MarketService
@@ -413,11 +415,35 @@ def symbol_stats(
 
 # Đọc dữ liệu cổ phiếu theo mã và khoảng thời gian.
 # Trả cửa sổ OHLCV và thông tin về nguồn dữ liệu.
+def _history_bounds(symbol: str, start: str | None, end: str | None):
+    """Dates cover an exchange day. Explicit instants retain their exact precision."""
+    def parse(value: str | datetime | None, *, through: bool = False) -> datetime | None:
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        if len(value) == 10:
+            day = date.fromisoformat(value)
+            local = datetime.combine(day, day_time.max if through else day_time.min,
+                                     tzinfo=ZoneInfo(venue_timezone(symbol)))
+            return local.astimezone(timezone.utc)
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return stamp.astimezone(timezone.utc) if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+    try:
+        first, last = parse(start), parse(end, through=True)
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(422, "Use YYYY-MM-DD or an ISO timestamp for start and end.") from exc
+    if first and last and first > last:
+        raise HTTPException(422, "start must be on or before end.")
+    return first, last
+
+
 @router.get("/{symbol}")
 def get_stock(
     symbol: str,
-    start: datetime | None = None,
-    end: datetime | None = None,
+    start: str | None = None,
+    end: str | None = None,
     interval: str = Query(default="1d"),
     service: MarketService = Depends(get_market_service),
 ) -> dict:
@@ -428,7 +454,8 @@ def get_stock(
     # endpoint pulled the symbol's ~121 parquet partitions out of MinIO
     # twice per request and then re-sorted/re-copied the 2532 x 92 frame a
     # second time. Deriving both from one load removes that second pass.
-    frame = service.get_history(symbol.upper(), start=start, end=end, interval=interval)
+    first, last = _history_bounds(symbol, start, end)
+    frame = service.get_history(symbol.upper(), start=first, end=last, interval=interval)
     latest = service.latest_from_frame(symbol.upper(), frame, interval=interval)
     return ok(
         {
@@ -461,12 +488,13 @@ def get_latest(symbol: str, interval: str = "1d", service: MarketService = Depen
 @router.get("/{symbol}/csv")
 def download_csv(
     symbol: str,
-    start: datetime | None = None,
-    end: datetime | None = None,
+    start: str | None = None,
+    end: str | None = None,
     interval: str = "1d",
     service: MarketService = Depends(get_market_service),
 ) -> StreamingResponse:
-    frame = service.get_history(symbol.upper(), start=start, end=end, interval=interval)
+    first, last = _history_bounds(symbol, start, end)
+    frame = service.get_history(symbol.upper(), start=first, end=last, interval=interval)
     csv_data = frame[["symbol", "timestamp", "open", "high", "low", "close", "volume"]].to_csv(index=False)
     return StreamingResponse(
         iter([csv_data]),

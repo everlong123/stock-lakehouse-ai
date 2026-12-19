@@ -18,7 +18,7 @@ def replay(stage, sample):
         command=["-m", "scripts.rehearse_daily", "--stage", stage, *(["--sample"] if sample else [])],
         docker_url="unix://var/run/docker.sock",
         network_mode=os.environ.get("AIRFLOW_BATCH_NETWORK", "stock-lakehouse-ai_app_net"),
-        extra_hosts={"minio": os.environ.get("MINIO_HOST_IP", "172.18.0.1")},
+        extra_hosts={"minio": os.environ.get("MINIO_HOST_IP", "host-gateway")},
         mounts=[
             Mount(
                 source=str(logs.parent / name),

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from hashlib import sha256
+from math import isfinite, nextafter
 
 import numpy as np
 import pandas as pd
@@ -107,12 +108,38 @@ def validate_features(frame, symbol):
             raise DataValidationError(f"Missing {name} beyond warmup")
 
 
+def _same_wilder_state(manifest, catalog):
+    """JSON round trips through the catalog can move a float by one ULP.
+
+    Compare only the two RSI accumulators this way. The manifest remains
+    the input for incremental computation, never the rounded catalog copy.
+    """
+    if not isinstance(manifest, dict) or not isinstance(catalog, dict):
+        return manifest is None and catalog is None
+    if manifest.keys() != catalog.keys():
+        return False
+    for key, value in manifest.items():
+        stored = catalog[key]
+        if key not in ("gain", "loss"):
+            if value != stored:
+                return False
+            continue
+        if not all(type(x) in (float, int) and isfinite(x) and x >= 0 for x in (value, stored)):
+            return False
+        if value != stored and not (
+            isinstance(value, float) and isinstance(stored, float)
+            and nextafter(value, stored) == stored
+        ):
+            return False
+    return True
+
+
 def verify_prior(old, details):
     if digest(old) != details.get("checksum"):
         raise DataValidationError("Gold checksum mismatch")
     if details.get("schema_hash") and (
         old.attrs.get("contract", {}).get("sha256") != details["schema_hash"]
-        or old.attrs.get("wilder") != details.get("wilder")
+        or not _same_wilder_state(old.attrs.get("wilder"), details.get("wilder"))
     ):
         raise DataValidationError("Gold contract or checkpoint differs from catalog")
 

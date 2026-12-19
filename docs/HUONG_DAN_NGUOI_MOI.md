@@ -157,7 +157,7 @@ Cụ thể là 5 việc:
 
 ### 2.3 Nguyên tắc bất di bất dịch của đồ án
 
-Đây là quy tắc số 1 trong file `.cursor/rules/no-fake-data.mdc` của chính dự án:
+Đây là quy tắc số 1 của dự án về dữ liệu thật, được kiểm tra trong pipeline:
 
 > **Mọi con số trên màn hình phải truy vết được về một nguồn thật.**
 
@@ -964,7 +964,7 @@ Phần này quan trọng ngang với phần "làm gì". Đọc trước khi bả
 | **Không dùng dữ liệu trong ngày** | Chỉ có bar **ngày**. Không trade được intraday. |
 | **Không đặt mức cắt lỗ / quản trị danh mục thật** | Backtest chỉ giả lập. Không có logic sizing, risk limit, hay rebalancing thực tế. |
 | **Không phải lời khuyên tài chính** | Đây là prototype nghiên cứu học thuật. |
-| **Không có tin tức / sentiment** | Đã thử, đo được độ phủ 0,00% và tin bị gắn sai mã → đã **gỡ khỏi dự án** (12/11/2026). |
+| **Không có pipeline tin tức / sentiment trong Lakehouse** | Đã thử, đo được độ phủ 0,00% và tin bị gắn sai mã → pipeline lưu trữ đã **gỡ khỏi dự án** (12/11/2026). AI Agent hiện chỉ đọc RSS trực tiếp khi được hỏi. |
 | **Không chạy realtime** | Đường dẫn realtime (WebSocket, Kafka) đã thử và **đã gỡ** (11/11/2026). Dữ liệu đến từ cron 2 lần/ngày. |
 | **Không dùng Kafka / Iceberg** | Đã thử, không đáng giữ với khối lượng dữ liệu hiện tại → đã gỡ (10/11/2026). |
 

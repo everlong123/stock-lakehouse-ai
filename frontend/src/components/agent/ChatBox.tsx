@@ -220,7 +220,7 @@ export function ChatBox() {
   const sessions = sessionsQuery.data ?? [];
 
   return (
-    <div className="flex h-[calc(100dvh-13rem)] min-h-[29rem] md:h-[calc(100dvh-18rem)] md:min-h-[32rem] flex-col overflow-hidden rounded border border-hairline bg-surface md:flex-row">
+    <div className="flex h-[calc(100dvh-13rem)] panel min-h-[31rem] md:h-[calc(100dvh-17rem)] md:min-h-[32rem] flex-col overflow-hidden md:flex-row">
       {/*
         ── The history rail ───────────────────────────────────────────
         A Gemini-style list of past chats. It is a full-height column on
@@ -283,7 +283,7 @@ export function ChatBox() {
                       onClick={() => void removeSession(session.session_id)}
                       title={t("agent.delete_chat", locale)}
                       aria-label={t("agent.delete_chat", locale)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted opacity-0 transition-opacity hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted opacity-70 transition-opacity md:opacity-0 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -332,9 +332,9 @@ export function ChatBox() {
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 md:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface p-4 md:p-6">
           {turns.length === 0 ? (
-            <div className="flex min-h-full flex-col items-start justify-center">
+            <div className="mx-auto flex min-h-full max-w-xl flex-col items-center justify-center text-center">
               <h2 className="font-display text-heading text-ink">{t("agent.welcome_title", locale)}</h2>
               <p className="mt-3 max-w-lg text-body text-muted">
                 {t("agent.welcome_body", locale)}
@@ -344,7 +344,7 @@ export function ChatBox() {
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="mx-auto max-w-3xl space-y-6" role="log" aria-busy={busy}>
               {turns.map((turn, index) => (
                 <div key={turn.id ? `saved-${turn.id}` : `local-${index}`} className="space-y-2">
                   <ChatMessage turn={turn} />
@@ -390,13 +390,13 @@ export function ChatBox() {
         </div>
 
         {/* Quick prompts: text buttons, not chips with icons. */}
-        <div className="grid grid-cols-2 gap-2 border-t border-hairline p-3 lg:flex lg:flex-wrap">
+        <div className="flex flex-wrap justify-center gap-2 px-3 pt-3">
           {prompts.map((item) => (
             <button
               key={item.label}
               disabled={busy}
-              className="inline-flex min-h-10 items-center justify-center rounded border border-hairline bg-surface px-2 text-small font-medium text-ink transition-colors hover:bg-surface-2"
-              onClick={() => setInput(item.prompt)}
+              className="inline-flex min-h-9 items-center justify-center rounded-full border border-hairline bg-surface px-3 text-label font-medium text-secondary transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+              onClick={() => { setInput(item.prompt); inputRef.current?.focus(); }}
               type="button"
             >
               {item.label}
@@ -404,11 +404,11 @@ export function ChatBox() {
           ))}
         </div>
 
-        <form onSubmit={onSubmit} className="flex gap-2 border-t border-hairline p-3">
+        <form onSubmit={onSubmit} className="m-3 flex items-center gap-2 rounded-lg border border-hairline bg-surface-2 p-1.5 focus-within:border-primary md:m-5">
           <input
             ref={inputRef}
             aria-label={t("agent.placeholder", locale)}
-            className="h-10 min-w-0 flex-1 rounded border border-hairline bg-surface px-3 text-small text-ink outline-none placeholder:text-muted focus:border-primary"
+            className="h-10 min-w-0 flex-1 rounded bg-transparent px-2 text-body text-ink placeholder:text-muted"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={t("agent.placeholder", locale)}

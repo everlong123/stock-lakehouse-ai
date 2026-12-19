@@ -3,19 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiEnvelope } from "@/api/client";
 import { useI18n } from "@/lib/i18n";
 
-type Member = {
-  symbol: string; version?: string; decision: string; mode?: string; watermark?: string;
-  expected?: number; consistent?: boolean; rule_version?: string;
-  rejected?: number; checked_count?: number; invalid?: number; duplicate_count?: number; updated_rows?: number;
-  warnings: string[]; issues: string[]; repaired: string[]; missing: string[];
-};
-type Report = {
-  enabled: boolean; head?: string;
-  recent: { id: string; started: string; status: string }[];
-  batch?: { id: string; committed?: string; status: string; summary: { approved: number; repaired: number; missing: number } };
-  tasks: { stage: string; attempt: number; elapsed_seconds: number; budget_seconds?: number; over_budget?: boolean; status: string; metrics?: { [key:string]: number | string | undefined; errors?: number; exception?: string } }[];
-  members: Member[];
-};
+import { batchQuery } from "@/api/snapshots";
 
 export function SnapshotPanel({onOpen}: {onOpen: (symbol:string, version:string) => void}) {
   const vi = useI18n().locale === "vi";
@@ -24,9 +12,7 @@ export function SnapshotPanel({onOpen}: {onOpen: (symbol:string, version:string)
   const [filter, search] = useState("");
   const [symbol, inspect] = useState("");
   const report = useQuery({
-    queryKey: ["lake-batches", batch],
-    queryFn: async () => (await api.get<ApiEnvelope<Report>>("/quality/batches",
-      { params: { batch: batch || undefined } })).data.data,
+    ...batchQuery(batch),
     refetchInterval: 30000,
   });
   const data = report.data;
@@ -82,7 +68,8 @@ export function SnapshotPanel({onOpen}: {onOpen: (symbol:string, version:string)
     {!!members.length && <>
       <p className="text-sm">{summary?.approved}/{members.length} {vi ? "mã đạt" : "approved"}
         {" · "}{members.filter(m => m.decision === "FAIL").length} {vi ? "cách ly" : "quarantined"}
-        {" · "}{summary?.repaired}/{summary?.missing} {vi ? "phiên thiếu đã khôi phục" : "gaps repaired"}</p>
+        {" · "}{summary?.repaired}/{summary?.missing} {vi ? "phiên thiếu đã khôi phục" : "gaps repaired"}
+        {!!summary?.no_trade && <> · {summary.no_trade} {vi ? "ngày không giao dịch đã xác minh" : "verified no-trade sessions"}</>}</p>
       <input type="search" value={filter} onChange={e => {search(e.target.value); paginate(0);}}
         placeholder={vi ? "Tìm mã, trạng thái hoặc lỗi" : "Symbol, status or issue"}
         aria-label={vi ? "Lọc mã" : "Filter symbols"} className="w-full rounded border border-hairline bg-transparent p-2 text-sm" />
@@ -98,14 +85,15 @@ export function SnapshotPanel({onOpen}: {onOpen: (symbol:string, version:string)
           <td>{m.duplicate_count ?? "—"}</td><td>{m.updated_rows ?? "—"}</td>
           <td>{m.consistent?(vi?"Đạt":"Pass"):"—"}</td>
           <td>{m.mode}</td><td>{m.watermark?.slice(0, 10)}</td>
-          <td>{[...m.issues, ...m.warnings, ...m.missing, ...m.repaired].join(", ")}</td>
+          <td>{[...m.issues, ...m.warnings, ...m.missing, ...m.repaired,
+            ...(m.no_trade?.length ? [(vi ? `không giao dịch ${m.no_trade.length} ngày` : `no trade ${m.no_trade.length} days`)] : [])].join(", ")}</td>
         </tr>)}</tbody></table></div>
       <div className="flex items-center gap-3 text-sm">
         <button disabled={!page} onClick={()=>paginate(p=>p-1)}>← {vi?"Trước":"Previous"}</button>
         <span>{matches.length ? page+1 : 0}/{Math.ceil(matches.length/50)} · {matches.length} {vi?"mã":"symbols"}</span>
         <button disabled={(page+1)*50>=matches.length} onClick={()=>paginate(p=>p+1)}>{vi?"Sau":"Next"} →</button>
       </div>
-      <p className="text-xs text-muted">{vi?"Đủ phiên theo các ngày đã xác minh tại sàn. Hợp lệ trên các dòng Silver đã kiểm tra. Dấu — là chưa đo.":"Coverage uses verified venue dates. Validity uses checked Silver rows. A dash indicates no measurement."}</p>
+      <p className="text-xs text-muted">{vi?"Đủ phiên theo các ngày đã xác minh tại sàn. Ngày không giao dịch được ghi riêng và không bị lấp bằng giá giả. Hợp lệ trên các dòng Silver đã kiểm tra. Dấu — là chưa đo.":"Coverage uses verified venue dates. Confirmed no-trade sessions are recorded separately and never filled with synthetic prices. Validity uses checked Silver rows. A dash indicates no measurement."}</p>
       {symbol && <div><button onClick={() => inspect("")}>{symbol} ×</button>
         <p className="text-sm">{selected?.rule_version} · {selected?.missing.length
           ? (vi?"Kiểm tra nguồn và nạp bù phiên thiếu.":"Check the provider and repair missing sessions.")

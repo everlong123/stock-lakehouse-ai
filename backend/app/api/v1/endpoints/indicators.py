@@ -1,6 +1,8 @@
 """Technical indicator endpoints."""
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import get_indicator_service
 from app.schemas.common import ok
@@ -19,9 +21,9 @@ def get_indicators(
     rsi: bool = True,
     macd: bool = True,
     bollinger: bool = True,
-    rsi_period: int = 14,
-    bb_window: int = 20,
-    bb_std: float = 2.0,
+    rsi_period: Annotated[int, Query(ge=1, le=5000)] = 14,
+    bb_window: Annotated[int, Query(ge=2, le=5000)] = 20,
+    bb_std: Annotated[float, Query(gt=0, allow_inf_nan=False)] = 2.0,
     service: IndicatorService = Depends(get_indicator_service),
 ) -> dict:
     # Chuẩn hóa mã và chuyển cấu hình chỉ báo sang tầng dịch vụ.

@@ -56,6 +56,14 @@ def validate_publication_input(symbol: str, gold: pd.DataFrame, storage, *, cuto
     for layer in ("bronze", "silver"):
         raw = storage.read_prefix_window(layer, symbol_prefix(symbol), since=first_day - timedelta(days=1))
         if layer == "bronze" and not raw.empty:
+            if cutoff is not None:
+                # A common intraday stamp can otherwise displace the only
+                # settled receipt, which may use another provider's stamp.
+                from app.services.forecast_scoring import eligible_daily_bars
+
+                if "symbol" not in raw or not raw.symbol.eq(symbol).all():
+                    raise DataValidationError(f"{symbol}: unexpected ticker in bronze")
+                raw = eligible_daily_bars(raw, symbol, cutoff)
             raw, _ = canonicalize_daily_sessions(raw)
         if cutoff is not None:
             from app.lakehouse.contracts import confirmed

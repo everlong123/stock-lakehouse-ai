@@ -46,7 +46,7 @@ export async function fetchSymbols(): Promise<{
 export interface TapeQuote {
   symbol: string;
   close: number;
-  change_pct: number;
+  change_pct: number | null;
   currency: string;
   timestamp: string;
   source_layer?: string | null;

@@ -7,7 +7,7 @@ export function AIAgentPage() {
   // Lấy ngôn ngữ hiện tại để hiển thị tiêu đề phù hợp.
   const { locale } = useI18n();
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-[1240px] space-y-4">
       <div className="hidden md:block">
         <PageHeader
           section={t("nav.tools", locale)}

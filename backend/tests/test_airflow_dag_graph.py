@@ -31,6 +31,8 @@ def test_dag_file_orders_batch_jobs(monkeypatch):
                         SimpleNamespace(DockerOperator=Task))
     monkeypatch.setitem(sys.modules, "docker.types", SimpleNamespace(Mount=dict))
     monkeypatch.setenv("AUTO_PREDICT_ENABLED", "true")
+    monkeypatch.delenv("MINIO_HOST_IP", raising=False)
+    monkeypatch.setenv("HOST_MODELS_DIR", "/project/backend/data/models")
     monkeypatch.setenv("HOST_LOGS_DIR", "/project/backend/logs")
     runpy.run_path(str(DAG))
     # Trong biểu thức tạo schedules, call lần lượt nhận từng phần tử của dag.call_args_list.
@@ -63,6 +65,9 @@ def test_dag_file_orders_batch_jobs(monkeypatch):
     assert tasks["universe_forecast"]["trigger_rule"] == "all_success"
     assert tasks["quality_gate"]["trigger_rule"] == "all_success"
     assert tasks["walk_forward"]["trigger_rule"] == "all_success"
+    assert tasks["initialize"]["extra_hosts"] == {"minio": "host-gateway"}
+    models = [m for m in tasks["initialize"]["mounts"] if m["target"] == "/app/data/models"]
+    assert models == [{"source": "/project/backend/data/models", "target": "/app/data/models", "type": "bind"}]
 
     # Both replay DAGs reuse the same task IDs. Keep their definitions separate
     # so a correct full run cannot hide a broken sample or vice versa.
@@ -87,5 +92,6 @@ def test_dag_file_orders_batch_jobs(monkeypatch):
             assert task["command"] == ["-m", "scripts.rehearse_daily", "--stage", name, *extra]
             assert task["environment"]["REPLAY_RUN_ID"] == "{{ run_id }}"
             assert task["environment"]["STORAGE_BACKEND"] == "local"
+            assert task["extra_hosts"] == {"minio": "host-gateway"}
             assert [m["target"] for m in task["mounts"] if not m.get("read_only")] == ["/app/logs", "/app/data"]
             assert task["mounts"][-1]["source"] == "stock_lakehouse_replay_data"

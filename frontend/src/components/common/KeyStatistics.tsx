@@ -76,17 +76,17 @@ export function KeyStatistics({ title, stats, className }: KeyStatisticsProps) {
       <div className="section-head">
         <h2 className="section-title">{title}</h2>
       </div>
-      <dl className="mt-2">
+      <dl className="mt-1">
         {stats.map((stat) => (
           <div
             key={stat.label}
-            className="flex items-baseline justify-between gap-4 border-b border-hairline py-2.5 transition-colors last:border-b-0 hover:bg-surface-2/60"
+            className="flex items-baseline justify-between gap-3 border-b border-hairline py-2 transition-colors last:border-b-0 hover:bg-surface-2/60"
           >
             <dt className="min-w-0 text-small text-muted">{stat.label}</dt>
             <dd className="flex shrink-0 items-baseline gap-2 text-right">
               <span
                 className={cn(
-                  "font-mono text-body font-semibold tabular-nums",
+                  "text-small font-semibold tabular-nums",
                   typeof stat.tone === "number"
                     ? changeClass(stat.tone)
                     : stat.direction === "up"

@@ -352,3 +352,39 @@ def test_rank_separates_old_quotes_and_keeps_ties(monkeypatch):
     answer = agent.StockAnalysisAgent().reply("Cổ phiếu nào có giá đóng cửa cao nhất?", "BID")["assistant_message"]
     assert "9/10" in answer and "chỉ có một mã" in answer
     assert "AAPL, MSFT, NVDA, GOOGL, AMZN" in answer and "cao nhất trong 5 mã" in answer
+
+
+@pytest.mark.parametrize("question", [
+    "mã nào giá thấp nhất",
+    "mã có giá thấp nhất",
+    "theo bạn thì cổ phiếu nào thấp tiền nhất để học sinh đầu tư",
+])
+def test_low_price_question_ranks_price_before_investment_fallback(monkeypatch, question):
+    """Các từ 'đầu tư' không được che khuất ý định xếp hạng giá thấp."""
+    prices = {"AAPL": 100.0, "MSFT": 400.0, "NVDA": 120.0, "GOOGL": 90.0, "AMZN": 80.0,
+              "META": 70.0, "TSLA": 60.0, "FPT": 50_000.0, "VCB": 40_000.0, "VNM": 30_000.0}
+
+    def quote(name, arguments):
+        assert name == "query_stock_data"
+        symbol = arguments["symbol"]
+        return {"symbol": symbol, "last_close": prices[symbol],
+                "latest_session": today_vn().isoformat(), "volume": 100}
+
+    instance = agent.StockAnalysisAgent()
+    monkeypatch.setattr(agent, "execute_tool", quote)
+    monkeypatch.setattr(instance.llm, "is_configured", lambda: True)
+    monkeypatch.setattr(instance.llm, "chat", lambda *a, **kw: (_ for _ in ()).throw(
+        AssertionError("LLM must not run for a deterministic price ranking")))
+    result = instance.reply(question, "CAT")
+
+    assert result["answer_source"] == "local"
+    assert "thấp nhất" in result["assistant_message"]
+    assert "TSLA" in result["assistant_message"]
+    assert "VNM" in result["assistant_message"]
+    assert result["tools"]
+    assert all(t["tool_name"] == "query_stock_data" for t in result["tools"])
+
+
+def test_low_risk_question_is_not_mistaken_for_low_price():
+    """Từ 'thấp nhất' đi cùng rủi ro không phải là xếp hạng giá."""
+    assert agent._ranking_reply("mã nào rủi ro thấp nhất") is None

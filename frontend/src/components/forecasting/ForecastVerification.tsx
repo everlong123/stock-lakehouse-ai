@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Select } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import { fetchVerifiedPublications } from "@/api/forecasting";
 import { compareForecasts, MIN_FORECAST_DATES, showForecastRate } from "@/utils/forecastComparison";
@@ -30,6 +32,7 @@ interface ForecastVerificationProps {
 // Hiển thị kết quả đối chiếu dự báo đã công bố với giá thật của cùng mã.
 export function ForecastVerification({ symbol, currency, compact }: ForecastVerificationProps) {
   const vi = useI18n().locale === "vi";
+  const [chartModel, setChartModel] = useState("");
   // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
   // được gọi để lấy dữ liệu.
   const query = useQuery({
@@ -52,9 +55,30 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
 
   const excludedCount = Object.values(excluded).reduce((total, count) => total + (count ?? 0), 0);
   const { closer, compared } = compareForecasts(per_model ?? []);
+  const charts = [...new Set(series.map(row => row.model_name))].map(model => {
+    const rows = series.filter(row => row.model_name === model);
+    return { model, rows, sessions: new Set(rows.map(row => row.target_session)).size };
+  }).filter(chart => chart.sessions >= 2);
+  const selectedChart = charts.find(chart => chart.model === chartModel) ?? charts[0];
   return (
     <div className="space-y-5">
-      <div className="rounded border border-hairline bg-surface-2 p-4">
+      {selectedChart && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex min-w-0 flex-wrap items-center gap-2 text-small font-semibold">
+              {vi ? "Mô hình" : "Model"}
+              <Select value={selectedChart.model} onChange={event => setChartModel(event.target.value)}>
+                {charts.map(({ model }) => <option key={model} value={model}>{modelLabel(model)}</option>)}
+              </Select>
+            </label>
+            <span className="text-small text-muted">
+              {selectedChart.sessions} {vi ? "phiên đã đối chiếu" : "verified sessions shown"}
+            </span>
+          </div>
+          <VerifiedForecastChart data={selectedChart.rows} currency={currency} />
+        </div>
+      )}
+      <div className="border-l-[3px] border-primary bg-primary/5 px-4 py-3">
         <h3 className="font-medium text-ink">{!compared
           ? (vi ? "Chưa đủ dữ liệu để đánh giá" : "Too little data to assess accuracy")
           : (vi ? `${closer}/${compared} mô hình có sai số trung bình thấp hơn cách lấy giá phiên trước làm dự báo.`
@@ -65,14 +89,14 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
             ? (vi ? `Chỉ có một phiên đã đối chiếu (${summary.first_session}). Cần thêm phiên để đánh giá độ ổn định.` : `Only one session (${summary.first_session}) has verified results. More sessions are needed.`)
             : (vi ? `Đã đối chiếu ${summary.verified} dự báo trên ${sessionCount} phiên. Có ${summary.direction_sessions} phiên biến động giá.` : `${summary.verified} forecasts verified across ${sessionCount} sessions. Prices moved on ${summary.direction_sessions} dates.`)}</p>
         <p className="mt-2 max-w-3xl text-small text-muted">{vi
-          ? `Mỗi mô hình cần ${MIN_FORECAST_DATES} phiên để hiện mức cải thiện MAE và ${MIN_FORECAST_DATES} phiên có biến động để hiện tỷ lệ đúng hướng. Nhiều dự báo cùng ngày chỉ tính một phiên. Các tỷ lệ ban đầu có thể thay đổi mạnh.`
+          ? `Với mỗi mô hình, Anchor cần ít nhất ${MIN_FORECAST_DATES} phiên để so sánh sai số trung bình (MAE) với cách dùng giá phiên trước. Tỷ lệ dự báo đúng chiều tăng giảm chỉ hiện khi có đủ ${MIN_FORECAST_DATES} phiên thay đổi giá. Mỗi phiên chỉ tính một lần.`
           : `Each model needs ${MIN_FORECAST_DATES} dates for MAE skill and ${MIN_FORECAST_DATES} moving dates for direction rates. Multiple forecasts on one date count as one session. Early rates may vary widely.`}</p>
       </div>
 
       {(per_model?.length ?? 0) > 0 && <Details title={vi ? "Cách tính sai số và kết quả từng mô hình" : "Error calculations and model results"}>
         <p className="text-small text-muted">{vi ? "MAE là mức chênh lệch tuyệt đối trung bình giữa dự báo và giá thật. Số càng nhỏ, dự báo càng sát. Mốc so sánh là giá đóng cửa phiên trước." : "MAE is the average absolute difference between predicted and actual closes. Lower is better. The benchmark uses the previous close."}</p>
         <div className="overflow-x-auto rounded border border-hairline bg-surface">
-          <table className="table">
+          <table className="table financial-table">
             <caption className="px-4 py-3 text-left text-small text-muted">{vi ? "Giá trị bổ sung so với giữ nguyên giá tham chiếu" : "Added value versus the unchanged reference close"}</caption>
             <thead><tr>{[vi ? "Mô hình" : "Model", vi ? "Phiên" : "Sessions", "MAE",
               vi ? "MAE giữ nguyên giá" : "Unchanged-price MAE", vi ? "Cải thiện MAE" : "MAE improvement",
@@ -102,7 +126,7 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
         <summary className="cursor-pointer font-medium text-ink">{vi ? `Lịch sử đối chiếu (${formatNumber(summary.verified, 0)} dự báo)` : `Verified history (${formatNumber(summary.verified, 0)} forecasts)`}</summary>
         {series.length === 0 ? <p className="mt-3 text-small text-muted">{vi ? "Chưa có kết quả đủ điều kiện." : "No eligible results yet."}</p> : <>
           {series.length < summary.verified && <p className="mt-3 text-small text-muted">{vi ? `Đang hiển thị ${series.length}/${summary.verified} lượt. Thống kê dùng toàn bộ lượt đủ điều kiện, không chỉ các dòng bên dưới.` : `Showing ${series.length}/${summary.verified} rows. Statistics use all eligible rows, not just the displayed detail.`}</p>}
-          <div className="mt-3 overflow-x-auto"><table className="table">
+          <div className="mt-3 overflow-x-auto"><table className="table financial-table pinned">
             <thead><tr>{[vi ? "Phiên" : "Session", vi ? "Mô hình" : "Model", vi ? "Tham chiếu" : "Reference",
               vi ? "Dự báo" : "Forecast", vi ? "Đóng cửa" : "Actual close", vi ? "Sai số mô hình" : "Model error",
               vi ? "Sai số giữ nguyên" : "Baseline error", vi ? "Hướng" : "Direction", vi ? "Truy vết" : "Lineage"]
@@ -125,14 +149,6 @@ export function ForecastVerification({ symbol, currency, compact }: ForecastVeri
               </details></td>
             </tr>)}</tbody>
           </table></div>
-          {[...new Set(series.map((row) => row.model_name))].map((model) => {
-            const rows = series.filter((row) => row.model_name === model);
-            const sessions = new Set(rows.map((row) => row.target_session)).size;
-            return sessions < 2 ? null : <div key={model} className="mt-5">
-              <h3 className="text-small font-medium">{modelLabel(model)} · {sessions} {vi ? "phiên hiển thị" : "displayed sessions"}</h3>
-              <VerifiedForecastChart data={rows} currency={currency} />
-            </div>;
-          })}
         </>}
       </details>
 

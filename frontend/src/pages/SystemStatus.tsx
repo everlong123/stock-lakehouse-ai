@@ -201,7 +201,7 @@ export function SystemStatusPage() {
   ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/*
         ── The page header ───────────────────────────────────────────
         The refresh cadence is stated in the subtitle, because a status
@@ -217,7 +217,7 @@ export function SystemStatusPage() {
             : "Anchor collects and checks market data. FastAPI serves the results to the React interface."
         }
         aside={
-          <span className="inline-flex items-center gap-2 font-mono text-label uppercase text-muted">
+          <span className="inline-flex items-center gap-2 text-label text-muted">
             <span className="dot dot-live" />
             {query.isFetching
               ? (locale === "vi" ? "Đang làm mới" : "Refreshing")
@@ -257,6 +257,46 @@ export function SystemStatusPage() {
           </div>
         </div>
       )}
+
+      {data.orchestrator === "airflow" ? <PipelineStatus value={data.airflow} /> : (
+        <p className="text-small text-muted">
+          {vi ? "Cơ chế lập lịch" : "Scheduling mode"} · {String(data.orchestrator ?? "—")}
+        </p>
+      )}
+
+      {/* Services: one checklist column, on the left. */}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <section className="panel p-4 sm:p-5">
+          <div className="section-head">
+            <h2 className="section-title">{vi ? "Trạng thái hệ thống" : "Services"}</h2>
+            <span className="text-label text-muted">
+              {services.length} {vi ? "thành phần" : "components"}
+            </span>
+          </div>
+          <ul className="pt-2">
+            {services.map((s) => {
+              const info = data[s.key] as { status: string; label?: string } | undefined;
+              return (
+                <ServiceRow
+                  key={s.key}
+                  label={s.label}
+                  status={info?.status || "unknown"}
+                  icon={s.icon}
+                  sublabel={s.sublabel}
+                />
+              );
+            })}
+          </ul>
+        </section>
+
+        <aside className="panel p-4 sm:p-5">
+          {/* Data quality gate: the one panel that says whether the DATA
+              is right. It moved into this column because it is the
+              counterpart of the service checklist: "the services are up"
+              and "the data is good" are two different claims. */}
+          <QualityGatePanel latestRunId={(data.airflow as { run_id?: string } | undefined)?.run_id} />
+        </aside>
+      </div>
 
       <section>
         <h2 className="section-title">{vi ? "Dữ liệu đi qua ba tầng như thế nào?" : "How data moves through the lakehouse"}</h2>
@@ -304,45 +344,7 @@ export function SystemStatusPage() {
         <Link to="/forecast" className="font-semibold text-primary hover:underline">{vi ? "Xem dự báo và nguồn dữ liệu →" : "View forecasts and sources →"}</Link>
       </section>
       <SessionTrace />
-      {data.orchestrator === "airflow" ? <PipelineStatus value={data.airflow} /> : (
-        <p className="text-small text-muted">
-          {vi ? "Cơ chế lập lịch" : "Scheduling mode"} · {String(data.orchestrator ?? "—")}
-        </p>
-      )}
 
-      {/* Services: one checklist column, on the left. */}
-      <div className="grid gap-10 xl:grid-cols-2">
-        <section className="min-w-0">
-          <div className="section-head">
-            <h2 className="section-title">{vi ? "Trạng thái hệ thống" : "Services"}</h2>
-            <span className="font-mono text-label uppercase text-muted">
-              {services.length} {vi ? "thành phần" : "components"}
-            </span>
-          </div>
-          <ul className="pt-2">
-            {services.map((s) => {
-              const info = data[s.key] as { status: string; label?: string } | undefined;
-              return (
-                <ServiceRow
-                  key={s.key}
-                  label={s.label}
-                  status={info?.status || "unknown"}
-                  icon={s.icon}
-                  sublabel={s.sublabel}
-                />
-              );
-            })}
-          </ul>
-        </section>
-
-        <aside>
-          {/* Data quality gate: the one panel that says whether the DATA
-              is right. It moved into this column because it is the
-              counterpart of the service checklist: "the services are up"
-              and "the data is good" are two different claims. */}
-          <QualityGatePanel latestRunId={(data.airflow as { run_id?: string } | undefined)?.run_id} />
-        </aside>
-      </div>
       <Details title={vi ? "Lần xử lý dự báo nhiều mã" : "Batch forecasting status"}>
         <GlobalBatchStatus />
       </Details>
@@ -361,7 +363,7 @@ export function SystemStatusPage() {
             </Badge>
           </div>
 
-        <Details title={vi ? "Xem nhật ký xử lý" : "View processing log"}>
+        <Details defaultOpen title={vi ? "Xem nhật ký xử lý" : "View processing log"}>
           <div className="mt-4 grid gap-6 border-y border-hairline py-6 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <div className="label">{vi ? "Mã lần chạy" : "Run ID"}</div>

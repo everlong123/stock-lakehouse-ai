@@ -1271,8 +1271,9 @@ graph TD
 > và bộ đếm cron. Chi tiết ở
 > [`HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`](HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md).
 >
-> **Cập nhật 12/11/2026:** toàn bộ **hệ thống tin tức** cũng đã bị **gỡ khỏi dự án**
-> (2 tầng lưu, provider, 4 endpoint, 4 tool AI, trang `/news`, 2 lịch cron). Lý do:
+> **Cập nhật 12/11/2026:** pipeline **tin tức trong Lakehouse** cũng đã bị **gỡ khỏi dự án**
+> (2 tầng lưu, provider, endpoint lưu trữ, trang `/news`, 2 lịch cron). AI Agent hiện
+> vẫn có công cụ `market_news` đọc RSS trực tiếp theo yêu cầu, không lưu vào Lakehouse. Lý do:
 > độ phủ đo được chỉ **0,00%** (10 mã / 1.002 mã, 89 bài) và một số bài báo thật bị
 > **gắn sai mã** do trùng mã giữa các sàn. Chi tiết ở mục 5B.1 của
 > [`HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md`](HE_THONG_TOAN_DIEN_VA_GIAI_TRINH_KHOA_LUAN.md).

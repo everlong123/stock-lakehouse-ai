@@ -56,17 +56,11 @@ export function BarIntervalSelector({
               onClick={() => onChange(key)}
               type="button"
               className={cn(
-                "relative min-h-9 whitespace-nowrap rounded px-2 text-small font-medium transition-colors",
-                active ? "text-primary" : "text-muted hover:text-ink",
+                "min-h-8 whitespace-nowrap rounded px-2 text-label sm:px-2.5 sm:text-small font-medium transition-colors",
+                active ? "bg-primary/10 text-primary" : "text-secondary hover:bg-surface-2",
               )}
             >
               {labels[key]}
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-1 -bottom-px h-0.5 rounded-full bg-primary"
-                />
-              ) : null}
             </button>
           );
         })}

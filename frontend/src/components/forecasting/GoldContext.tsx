@@ -1,26 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useI18n } from "@/lib/i18n";
+import { matchesPrice, type PriceBasis } from "@/lib/priceBasis";
 
 // Kiểu Observation mô tả dữ liệu có các trường như session, market, sector. TypeScript dùng mô tả này
 // để kiểm tra cách truyền và đọc dữ liệu.
-type Observation = {session: string; market: string; sector: string | null; market_count: number;
+type Observation = {close?: number | null; gold_version?: string | null; session: string; market: string; sector: string | null; market_count: number;
   market_return: number | null; sector_return: number | null; relative_return: number | null;
   advance_share: number | null; chaikin_money_flow_20: number | null};
 
 // Đọc và hiển thị chỉ số của mã trong bảng Gold tổng hợp theo phiên.
-export function GoldContext({symbol}: {symbol: string}) {
+export function GoldContext({symbol, quote}: {symbol: string; quote?: PriceBasis}) {
   const vi = useI18n().locale === "vi";
   // useQuery quản lý việc tải dữ liệu. queryKey nhận diện kết quả trong bộ nhớ đệm, queryFn là hàm
   // được gọi để lấy dữ liệu.
   const query = useQuery({queryKey:["gold-context", symbol], queryFn: async () =>
     (await api.get<{rows: Observation[]}>("/global-forecasts/context", {params:{symbol}})).data});
   const row = query.data?.rows[0];
+  const mismatch = row && quote && !matchesPrice(quote, { latest_session: row.session.slice(0, 10), close: row.close, data_version: row.gold_version });
   // return chuyển giá trị của biểu thức v == null ? "—" : (v*100).toFixed(2)+"%" về chỗ gọi percent.
   const percent = (v: number | null) => v == null ? "—" : (v*100).toFixed(2)+"%";
   return <section className="rounded border border-hairline p-4"><h2 className="section-title">
     {vi ? "Mã này so với thị trường" : "Relative strength and market breadth"}</h2>
-    {row ? <><p>{symbol} · {row.market} · {row.session.slice(0,10)} · {row.market_count} {vi ? "mã" : "instruments"}</p>
+    {mismatch ? <p role="status" className="mt-2 text-small text-warning">{vi
+      ? `Dữ liệu thị trường ngày ${row.session.slice(0, 10)} không khớp với giá biểu đồ ngày ${quote.latest_session ?? "—"}. Đã ẩn so sánh.`
+      : `Market data for ${row.session.slice(0, 10)} does not match the chart for ${quote.latest_session ?? "—"}. Comparison hidden.`}</p>
+      : row ? <><p>{symbol} · {row.market} · {row.session.slice(0,10)} · {row.market_count} {vi ? "mã" : "instruments"}</p>
       <dl className="mt-3 grid gap-3 sm:grid-cols-3">{[
         [vi ? "Thay đổi trung bình của thị trường" : "Market return", percent(row.market_return)],
         [vi ? "Tỷ lệ mã tăng" : "Advancing share", percent(row.advance_share)],

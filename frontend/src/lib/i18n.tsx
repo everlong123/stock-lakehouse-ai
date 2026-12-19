@@ -8,7 +8,7 @@
  *   return <div>{t("dashboard.title")}</div>;
  */
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 // Dấu | liệt kê các giá trị hợp lệ của Locale. Mỗi lần dùng chỉ chọn một giá trị trong danh sách.
@@ -32,7 +32,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.dashboard": "Tổng quan",
     "nav.market": "Lịch sử giá",
     "nav.analysis": "Xu hướng",
-    "nav.forecast": "Dự báo",
+    "nav.forecast": "Dự báo AI",
     "nav.backtesting": "Mô phỏng",
     "nav.agent_full": "Trợ lý AI",
     "nav.system": "Hệ thống",
@@ -353,7 +353,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.headline_beats": "Trong {windows} giai đoạn kiểm tra, chiến lược vượt mua và giữ trung bình {excess}. Tỷ lệ giai đoạn đạt kết quả cao hơn là {wins}.",
     "walkforward.headline_lags": "Trong {windows} giai đoạn kiểm tra, chênh lệch trung bình so với mua và giữ là {excess}. Tỷ lệ giai đoạn đạt kết quả cao hơn là {wins}.",
     "walkforward.dist_title": "Phân phối chênh lệch theo mã",
-    "walkforward.dist_note": "Mỗi cột đếm số mã trong một khoảng chênh lệch. Giá trị dương cho biết chiến lược có tỷ suất sinh lời cao hơn mua và nắm giữ.",
+    "walkforward.dist_note": "Mỗi cột đếm số mã trong một khoảng chênh lệch. Giá trị dương cho biết chiến lược có tỷ suất sinh lời cao hơn mua và nắm giữ. Nhãn hiển thị trung điểm mỗi khoảng.",
     "walkforward.median_compare_title": "So sánh trung vị",
     "walkforward.count_symbols": "{count} mã",
     "walkforward.window_title": "Cách chia các giai đoạn",
@@ -366,7 +366,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.window_dist_title": "Phân phối chênh lệch theo cửa sổ",
     "walkforward.window_dist_count": "{count} cửa sổ có so sánh",
     "walkforward.window_dist_note":
-      "Mỗi cột đếm số cửa sổ mà chiến lược vượt (và thua) mua và giữ trong khoảng chênh lệch đó. Toàn bộ cột nằm bên trái đường 0% nghĩa là chiến lược thua ở mọi cửa sổ.",
+      "Mỗi cột đếm số cửa sổ trong một khoảng chênh lệch. Nhãn hiển thị trung điểm mỗi khoảng. Giá trị dương nghĩa là chiến lược vượt mua và giữ.",
     "walkforward.run": "Kiểm thử cuốn chiếu",
     "walkforward.running": "Đang kiểm thử cuốn chiếu",
     "walkforward.tooltip_windows": "{count} cửa sổ",
@@ -413,8 +413,8 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.sample_step_1": "1. Liệt kê mọi mã có dữ liệu gốc trong kho (Bronze) — đó là {universe} mã, không phải list tự gõ.",
     "walkforward.sample_step_2": "2. Gắn nhóm thị trường theo hậu tố mã (AAPL → Mỹ, FPT → Việt Nam, .AX → Úc, …).",
     "walkforward.sample_step_3": "3. Trong mỗi nhóm, sắp theo tên rồi lấy đều tối đa {cap} mã (bước = số mã nhóm / {cap}). Không random, không chọn tay.",
-    "walkforward.sample_step_4": "4. Vì sao không lấy hết {universe} mã: mỗi mã ~37 cửa sổ; cả vũ trụ mất hàng giờ và web sẽ hết hạn. Mẫu theo nhóm tránh kết luận bị NYSE nuốt.",
-    "walkforward.sample_result": "Ra {tested} mã / {universe} vũ trụ, {groups} nhóm. Đổi mẫu = chạy lại script với --per-exchange, không bấm form tab 1.",
+    "walkforward.sample_step_4": "4. Lấy mẫu theo nhóm giúp hạn chế ảnh hưởng của các sàn lớn đến kết quả chung.",
+    "walkforward.sample_result": "Báo cáo đánh giá {tested} trên {universe} mã thuộc {groups} nhóm tại thời điểm chạy.",
     "walkforward.headline": "Chiến lược vs mua & giữ ·",
     "walkforward.generated_at": "Đo lúc",
     "walkforward.note_caveat": "Kết quả mô phỏng chỉ phản ánh giai đoạn đã kiểm tra. Hai phương pháp dùng cùng phiên giao dịch, phí và độ trượt giá.",
@@ -430,8 +430,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.paired_note":
       "So sánh cặp trên {windows} cửa sổ kiểm tra. Mỗi cửa sổ đóng góp một chênh lệch giữa chiến lược và mua & giữ, nên hai bên luôn được đo trên cùng những phiên giống nhau.",
     "walkforward.verdict_label": "Kết luận của phép đo",
-    "walkforward.verdict_negative": "Chênh lệch trung vị so với mua và giữ là {excess}. Có {pct}% số mã đạt tỷ suất sinh lời cao hơn mua và giữ.",
-    "walkforward.verdict_positive": "Chiến lược vượt mua và giữ với chênh lệch trung vị {excess}. Có {pct}% số mã đạt kết quả cao hơn mốc so sánh.",
+    "walkforward.verdict_summary": "Chênh lệch trung vị trên các cửa sổ so với mua và giữ là {excess}. Chiến lược đạt tỷ suất sinh lời cao hơn mua và giữ ở {pct}% số mã.",
     "walkforward.by_exchange": "Phân phối theo sàn",
     "walkforward.per_symbol": "Chi tiết từng mã ·",
     "walkforward.symbols_suffix": "mã",
@@ -492,6 +491,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     "system.bronze": "Gốc (Bronze)",
     "system.silver": "Đã làm sạch (Silver)",
     "system.gold": "Sẵn sàng phân tích (Gold)",
+    "common.offline": "Không thể kết nối đến máy chủ.",
+    "common.timeout": "Yêu cầu đã hết thời gian chờ. Hãy thử lại hoặc thu hẹp phạm vi yêu cầu.",
+    "common.retry": "Thử lại",
+    "common.loading": "Đang tải dữ liệu…",
     "system.refresh": "Làm mới",
     "system.refreshing": "Đang tải…",
     "interval.loading": "đang tải…",
@@ -509,7 +512,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "nav.dashboard": "Home",
     "nav.market": "Prices",
     "nav.analysis": "Trends",
-    "nav.forecast": "Forecast",
+    "nav.forecast": "AI forecast",
     "nav.backtesting": "Backtest",
     "nav.agent_full": "AI assistant",
     "nav.system": "System",
@@ -857,7 +860,7 @@ const DICT: Record<Locale, Record<string, string>> = {
       "Across {windows} out-of-sample test windows, the strategy does NOT beat buy-and-hold: the average difference is {excess} per window, and only {wins} of the windows beat the baseline.",
     "walkforward.dist_title": "Distribution of the difference across tickers",
     "walkforward.dist_note":
-      "Each bar counts the tickers whose median difference falls in that band. Tickers to the right of the 0% line are the ones where the strategy beat buy-and-hold; those to the left are the ones where it lost. A strategy is only trustworthy when most of the bars sit on the right.",
+      "Each bar counts tickers by median excess return. Positive values indicate that the strategy outperformed buy-and-hold. Labels show the midpoint of each range.",
     "walkforward.median_compare_title": "Median comparison",
     "walkforward.count_symbols": "{count} tickers",
     "walkforward.window_title": "Window geometry",
@@ -873,7 +876,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.window_dist_title": "Distribution of the difference across windows",
     "walkforward.window_dist_count": "{count} comparable windows",
     "walkforward.window_dist_note":
-      "Each bar counts the windows where the strategy beat (and lost to) buy-and-hold within that difference band. Bars entirely to the left of the 0% line mean the strategy lost in every window.",
+      "Each bar counts test windows by excess return. Positive values indicate that the strategy outperformed buy-and-hold. Labels show the midpoint of each range.",
     "walkforward.run": "Run walk-forward",
     "walkforward.running": "Running walk-forward",
     "walkforward.tooltip_windows": "{count} windows",
@@ -927,12 +930,12 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.sample_step_1": "1. List every ticker that has Bronze history — {universe} names from storage, not a hand-typed list.",
     "walkforward.sample_step_2": "2. Assign a market group from the ticker suffix (AAPL → US, FPT → Vietnam, .AX → Australia, …).",
     "walkforward.sample_step_3": "3. Inside each group, sort by name and pick evenly spaced slots, at most {cap} names (step = group size / {cap}). Not random, not hand-picked.",
-    "walkforward.sample_step_4": "4. Why not all {universe} names: each ticker is ~37 windows; the full universe would take hours and the web request would time out. Stratifying by group stops NYSE from swallowing the result.",
-    "walkforward.sample_result": "Result: {tested} tickers / {universe} universe, {groups} groups. A different sample means re-running the script with --per-exchange, not the tab-1 form.",
+    "walkforward.sample_step_4": "4. Sampling by group limits the influence of larger exchanges on the combined results.",
+    "walkforward.sample_result": "The report covers {tested} of {universe} tickers across {groups} groups at the time of evaluation.",
     "walkforward.headline": "Strategy vs buy & hold ·",
     "walkforward.generated_at": "Measured at",
     "walkforward.note_caveat":
-      "Historical measurement only. A backtest measures what happened, not what will happen. The buy-and-hold baseline is simulated on the SAME test windows with the SAME fees and slippage, and the head-to-head numbers are PAIRED: each window contributes one difference, so both sides were measured over identical bars.",
+      "This simulation covers historical test windows. Both approaches use the same trading sessions, transaction fees and slippage.",
     "walkforward.symbols_on": "tickers out of",
     "walkforward.median_strategy": "Median return · strategy",
     "walkforward.median_bh": "Median return · buy & hold",
@@ -945,10 +948,7 @@ const DICT: Record<Locale, Record<string, string>> = {
     "walkforward.paired_note":
       "A paired comparison across {windows} test windows. Each window contributes one difference between the strategy and buy & hold, so both sides are always measured over the same sessions.",
     "walkforward.verdict_label": "What the measurement says",
-    "walkforward.verdict_negative":
-      "On this measurement, the strategy does NOT beat the buy-and-hold baseline: the median per-window gap is {excess}, and only {pct}% of tickers beat the baseline. That is a real finding, not a bug: the strategy's advantage is lower volatility (a smaller median drawdown), and the price of that is giving up part of a trending market's upside.",
-    "walkforward.verdict_positive":
-      "On this measurement, the strategy beats the buy-and-hold baseline with a median per-window gap of {excess}, and {pct}% of tickers beat the baseline.",
+    "walkforward.verdict_summary": "The median return difference across paired windows was {excess}. The strategy beat buy-and-hold on {pct}% of tickers.",
     "walkforward.by_exchange": "Distribution by exchange",
     "walkforward.per_symbol": "Per-ticker detail ·",
     "walkforward.symbols_suffix": "tickers",
@@ -1007,6 +1007,10 @@ const DICT: Record<Locale, Record<string, string>> = {
     "system.bronze": "Raw (Bronze)",
     "system.silver": "Cleaned (Silver)",
     "system.gold": "Ready to analyze (Gold)",
+    "common.offline": "Could not connect to the server.",
+    "common.timeout": "The request timed out. Try again or narrow your request.",
+    "common.retry": "Retry",
+    "common.loading": "Loading data…",
     "system.refresh": "Refresh",
     "system.refreshing": "Loading…",
     "interval.loading": "loading…",
@@ -1025,22 +1029,25 @@ const I18nContext = createContext<Ctx | null>(null);
 
 const STORAGE_KEY = "stock-lakehouse-locale";
 
+export function storedLocale(): Locale {
+  return typeof window !== "undefined" && window.localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "vi";
+}
+
 // Cấp ngôn ngữ cho cây giao diện và khôi phục lựa chọn đã lưu trong trình duyệt.
 export function I18nProvider({ children }: { children: ReactNode }) {
   // useState trả về một cặp. locale là giá trị của lần hiển thị hiện tại, setLocaleState yêu cầu React
   // cập nhật giá trị và vẽ lại giao diện.
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return "vi";
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "en" || stored === "vi" ? stored : "vi";
-  });
+  const [locale, setLocaleState] = useState<Locale>(storedLocale);
 
-  // Đồng bộ lựa chọn mới với trạng thái, bộ nhớ trình duyệt và thuộc tính ngôn ngữ HTML.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  // Lưu lựa chọn mới vào bộ nhớ trình duyệt.
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY, next);
-      document.documentElement.lang = next === "vi" ? "vi" : "en";
     }
   }, []);
 
